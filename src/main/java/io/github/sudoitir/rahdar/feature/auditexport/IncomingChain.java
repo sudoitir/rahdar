@@ -4,12 +4,17 @@ import io.github.sudoitir.rahdar.kernel.audit.AuditPosition;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditFollowers;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditHandOvers;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditHandOvers.HandOver;
+import io.github.sudoitir.rahdar.kernel.auditfeed.Standstill;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -19,6 +24,7 @@ import org.springframework.stereotype.Component;
  */
 @Component
 @RequiredArgsConstructor
+@Slf4j
 class IncomingChain {
 
     private static final String IN_USE = "audit_chain_entry";
@@ -48,14 +54,91 @@ class IncomingChain {
                         .toList());
     }
 
+    /** What was copied so far, for a verification. */
+    ReadableChain reading(HandOver handOver) {
+        ChainState state = new ChainState(
+                false,
+                null,
+                null,
+                handOver.copiedSeq(),
+                handOver.copiedHash(),
+                null,
+                handOver.firstSeq(),
+                handOver.boundaryHash(),
+                handOver.purged(),
+                null);
+        return new ReadableChain(jdbc, INCOMING) {
+            @Override
+            ChainState state() {
+                return state;
+            }
+        };
+    }
+
+    /**
+     * The lowest id of a record that has an entry after {@code seq}, or a place in the trail up to {@code through} and behind
+     * {@code after}; empty when nothing came.
+     */
+    Optional<Long> lowestIdSince(long seq, AuditPosition after, AuditPosition through) {
+        // Without OFFSET 0 PostgreSQL may walk the index on the ids from the lowest one on until it meets a new entry.
+        Long entry = jdbc.queryForObject(
+                "SELECT min(event_id) FROM (SELECT event_id FROM audit_chain_incoming WHERE kind = 'EVENT' AND seq > ?"
+                        + " OFFSET 0) added",
+                Long.class,
+                seq);
+        return Stream.of(Optional.ofNullable(entry), followers.lowestIdBetween(after, through))
+                .flatMap(Optional::stream)
+                .min(Comparator.naturalOrder());
+    }
+
     /** Whoever reads the table, such as a backup, is not waited for longer than other changes are. */
     void clear() {
         jdbc.execute("SET LOCAL lock_timeout = '5s'");
-        jdbc.execute("TRUNCATE audit_chain_incoming");
+        waitingForReaders(() -> jdbc.execute("TRUNCATE audit_chain_incoming"));
+    }
+
+    /**
+     * Deletes what is here when no hand-over is open: a release that does not know the copy can have purged the plugin. Whoever
+     * starts one clears the table first, so with its lock held the answer does not change any more.
+     */
+    void clearUnlessWanted() {
+        if (!Boolean.TRUE.equals(
+                jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM audit_chain_incoming)", Boolean.class))) {
+            return;
+        }
+        jdbc.execute("SET LOCAL lock_timeout = '5s'");
+        waitingForReaders(() -> jdbc.execute("LOCK TABLE audit_chain_incoming IN ACCESS EXCLUSIVE MODE"));
+        if (handOvers.all().stream().allMatch(HandOver::done)) {
+            clear();
+            log.info("audit-hand-over what was copied for a plugin that is gone was deleted");
+        }
+    }
+
+    private static void waitingForReaders(Runnable step) {
+        Standstill.waitingFor("the entries of the audit chain, most likely a database backup that is being made", step);
+    }
+
+    /**
+     * From when on a chain with this beginning has every record of the trail; empty when it has all there are.
+     *
+     * @param oldest when the oldest record with an entry was written
+     */
+    Optional<Instant> recordsFrom(long firstSeq, AuditPosition purged, Supplier<Optional<Instant>> oldest) {
+        if (firstSeq == 1 && purged.equals(AuditPosition.START)) {
+            return Optional.empty();
+        }
+        // A record can have been written a moment later than one that is behind it in the trail.
+        return Stream.of(oldest.get(), followers.newestUpTo(purged))
+                .flatMap(Optional::stream)
+                .max(Comparator.naturalOrder());
+    }
+
+    Optional<Instant> recordsFrom(HandOver handOver) {
+        return recordsFrom(handOver.firstSeq(), handOver.purged(), this::beginning);
     }
 
     /** When the oldest record of it was written. */
-    Optional<Instant> beginning() {
+    private Optional<Instant> beginning() {
         return jdbc
                 .query(
                         "SELECT ts FROM audit_chain_incoming WHERE kind = 'EVENT' ORDER BY seq LIMIT 1",
@@ -158,10 +241,14 @@ class IncomingChain {
      * chain; whoever reads an entry meanwhile waits for some milliseconds.
      */
     void takePlace() {
+        waitingForReaders(this::swap);
+        clear();
+    }
+
+    private void swap() {
         rename(IN_USE, BETWEEN);
         rename(INCOMING, IN_USE);
         rename(BETWEEN, INCOMING);
-        clear();
     }
 
     /** With its constraints and indexes, so that the schema is afterwards what it was. */

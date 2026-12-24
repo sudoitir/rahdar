@@ -59,7 +59,7 @@ class PluginAuditSwitch implements AuditSwitch {
         // Plugins that depend on the one that is uninstalled are only disabled.
         String asked = leaving.stream().findFirst().orElse(null);
         List<AuditOutlook> found = leaving.stream()
-                .flatMap(id -> whenStopped(id, uninstall && id.equals(asked)).stream())
+                .flatMap(id -> whenStopped(id, uninstall && id.equals(asked), leaving).stream())
                 .toList();
         List<AuditOutlook> lasting =
                 found.stream().filter(AuditOutlook::needsConfirmation).toList();
@@ -77,7 +77,7 @@ class PluginAuditSwitch implements AuditSwitch {
                                 + lasting.stream().map(AuditOutlook::pluginId).collect(Collectors.joining(", "))))));
     }
 
-    private Optional<AuditOutlook> whenStopped(String pluginId, boolean uninstall) {
+    private Optional<AuditOutlook> whenStopped(String pluginId, boolean uninstall, Set<String> leaving) {
         Optional<HandOver> handOver = handOvers.find(pluginId);
         if (handOver.filter(HandOver::done).isPresent()) {
             return Optional.empty();
@@ -85,7 +85,7 @@ class PluginAuditSwitch implements AuditSwitch {
         boolean running = keepers.isRunning(pluginId);
         AuditTakeover takeover = takeovers.getIfAvailable();
         if (running && handOver.isPresent() && takeover != null) {
-            return Optional.of(takeover.outlook(pluginId, handOver.get()));
+            return Optional.of(takeover.outlook(pluginId, handOver.get(), leaving));
         }
         if (!uninstall) {
             return running || handOver.isPresent()
@@ -153,7 +153,7 @@ class PluginAuditSwitch implements AuditSwitch {
         return switch (outlook.effect()) {
             case PAUSE -> NOTHING;
             case KEEP_HOLDS -> keepingHolds(outlook);
-            case SWITCH -> takeovers.getObject().begin(outlook);
+            case SWITCH -> takeovers.getObject().begin(outlook, leaving);
         };
     }
 
@@ -166,7 +166,7 @@ class PluginAuditSwitch implements AuditSwitch {
                 pluginId,
                 null,
                 null,
-                Map.of("known", outlook.running()),
+                Map.of("known", outlook.running(), "notCarried", outlook.notCarried()),
                 false);
         if (!outlook.running()) {
             return standstill.taking(
@@ -177,6 +177,12 @@ class PluginAuditSwitch implements AuditSwitch {
         Standstill.Plugin plugin = standstill.stop(pluginId, event);
         try {
             List<Hold> last = plugin.ask("holds", Stopped::holds);
+            // Before anything is disabled.
+            for (Hold hold : last) {
+                KeptHolds.refusal(hold).ifPresent(why -> {
+                    throw Standstill.refused(why);
+                });
+            }
             return standstill.taking(plugin, event, keeping(pluginId, () -> holds.keep(pluginId, last)));
         } catch (RuntimeException e) {
             throw standstill.failed(plugin, event, e);

@@ -124,6 +124,7 @@ function auditAfter(over: Partial<AuditOutlook> = {}): AuditOutlook {
       },
     ],
     replaces: null,
+    differences: null,
     gains: [],
     losses: [],
     policies: [],
@@ -870,6 +871,25 @@ describe('PluginDrawer: confirmations', () => {
     await holdButton(confirm);
 
     await waitFor(() => expect(posted).toBe('?acceptAudit=true'));
+  });
+
+  it('says that the chain does not match the audit trail', async () => {
+    server.use(
+      removal(
+        null,
+        auditAfter({
+          differences: { count: 1200, entry: 3, first: 'Audit record 7 has other content than its entry.' },
+        }),
+      ),
+    );
+    const { user } = setup(plugin());
+    await tab(user, 'Actions');
+    await user.click(screen.getByRole('button', { name: 'Disable…' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Disable Notes' });
+    expect(await within(dialog).findByText(/does not match the audit trail/)).toHaveTextContent(
+      '1,200 findings, the first at entry 3. Audit record 7 has other content than its entry.',
+    );
   });
 
   it('cannot be stopped while the copy is behind', async () => {

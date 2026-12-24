@@ -3,7 +3,10 @@ package io.github.sudoitir.rahdar.feature.auditexport;
 import io.github.sudoitir.rahdar.feature.auditexport.IncomingChain.Compared;
 import io.github.sudoitir.rahdar.feature.auditexport.wire.DestinationAddresses;
 import io.github.sudoitir.rahdar.kernel.audit.AuditKeeper;
+import io.github.sudoitir.rahdar.kernel.audit.AuditKeeper.Chain;
 import io.github.sudoitir.rahdar.kernel.audit.AuditKeeper.Destination;
+import io.github.sudoitir.rahdar.kernel.audit.AuditKeeper.Entry;
+import io.github.sudoitir.rahdar.kernel.audit.AuditKeeper.EntryKind;
 import io.github.sudoitir.rahdar.kernel.audit.AuditKeeper.Keeping;
 import io.github.sudoitir.rahdar.kernel.audit.AuditPosition;
 import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.AuditAccessLoss;
@@ -18,6 +21,7 @@ import io.github.sudoitir.rahdar.kernel.auditfeed.AuditFeedPermissions;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditFollowers;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditHandOvers;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditHandOvers.HandOver;
+import io.github.sudoitir.rahdar.kernel.auditfeed.AuditKeepers;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditOutlooks;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditOutlooks.Answers;
 import io.github.sudoitir.rahdar.kernel.auditfeed.KeeperUnavailableException;
@@ -34,13 +38,14 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
@@ -54,10 +59,14 @@ class KeeperOutlooks {
     /** The switch copies at most this many entries itself, while the plugin stands still. */
     static final int LAST_PART = 5000;
 
+    /** Among as many there is one of a record, unless the plugin lost some again and again. */
+    private static final int FIRST_ENTRIES = 10;
+
     private static final String WAS_OFF = "It is off in the plugin.";
 
     private final AuditOutlooks parts;
     private final AuditHandOvers handOvers;
+    private final AuditKeepers keepers;
     private final AuditFollowers followers;
     private final ChainStore chain;
     private final IncomingChain incoming;
@@ -74,6 +83,11 @@ class KeeperOutlooks {
 
     /** The whole of it, also before the hand-over was started. */
     AuditOutlook switching(String pluginId, Optional<HandOver> handOver) {
+        return switching(pluginId, handOver, Set.of(pluginId));
+    }
+
+    /** @param leaving every plugin that the same request stops */
+    AuditOutlook switching(String pluginId, Optional<HandOver> handOver, Set<String> leaving) {
         Answers answers;
         try {
             answers = parts.ask(pluginId);
@@ -82,16 +96,32 @@ class KeeperOutlooks {
             return AuditOutlooks.withObstacles(
                     unknown, List.of(new AuditObstacle("plugin-unavailable", e.getMessage())));
         }
-        return switching(pluginId, handOver, answers);
+        return switching(pluginId, handOver, answers, new Around(hindrances(answers.destinations()), leaving, null));
+    }
+
+    /**
+     * What a switch finds out before it holds any lock.
+     *
+     * @param hindrances why nothing would arrive at a destination, by its id; asking may take as long as a name server
+     * @param leaving every plugin that the same request stops
+     * @param policies what follows for them when the plugin that decided about approvals leaves too, because its policies have
+     *     come here by the time this one stops; null otherwise
+     */
+    record Around(Map<UUID, String> hindrances, Set<String> leaving, List<AuditPolicyChange> policies) {}
+
+    Around around(List<Destination> all, Set<String> leaving, List<AuditPolicyChange> seen) {
+        boolean decides = policies.decidingPlugin().filter(leaving::contains).isPresent();
+        return new Around(hindrances(all), leaving, decides ? seen : null);
     }
 
     /** The same from what the plugin said, which a switch asks while it stands still. */
-    AuditOutlook switching(String pluginId, Optional<HandOver> handOver, Answers answers) {
+    AuditOutlook switching(String pluginId, Optional<HandOver> handOver, Answers answers, Around around) {
         Keeping keeping = answers.keeping();
         List<AuditObstacle> obstacles = new ArrayList<>();
         long first = handOver.map(HandOver::firstSeq).orElse(keeping.chain().firstSeq());
         List<AuditDestinationAfter> after = answers.destinations().stream()
-                .map(d -> after(d, keeping.chain().headSeq(), first, obstacles))
+                .map(d -> after(
+                        d, keeping.chain().headSeq(), first, around.hindrances().get(d.id()), obstacles))
                 .toList();
         permission(pluginId, keeping.destinationsPermission(), obstacles);
         permission(pluginId, keeping.holdsPermission(), obstacles);
@@ -100,8 +130,19 @@ class KeeperOutlooks {
                 .forEach(type -> obstacles.add(new AuditObstacle(
                         "unknown-operation", "The plugin names the operation \"" + type + "\", which there is not.")));
         repeatedNames(answers.destinations(), obstacles);
+        obstacles.addAll(answers.refusedHolds());
         inTheWay(keeping, handOver, obstacles);
-        handOver.ifPresentOrElse(h -> behind(h, keeping, obstacles), () -> room(keeping, obstacles));
+        handOver.ifPresentOrElse(h -> behind(h, keeping, obstacles), () -> {
+            room(keeping, obstacles);
+            tooYoung(
+                            keeping.chain().purged(),
+                            incoming.recordsFrom(
+                                    keeping.chain().firstSeq(),
+                                    keeping.chain().purged(),
+                                    () -> oldestOf(pluginId, keeping.chain())),
+                            " Start after that, or uninstall the plugin: its holds stay, and its chain ends.")
+                    .ifPresent(obstacles::add);
+        });
         ChainState own = chain.state();
         List<AuditRoleGain> gains =
                 obstacles.stream().anyMatch(o -> "wrong-permission".equals(o.code())) ? List.of() : gains(keeping);
@@ -116,27 +157,32 @@ class KeeperOutlooks {
                 answers.activeHolds(),
                 after,
                 own.headSeq() == 0 ? null : new AuditChainReplaced(own.headSeq(), own.headHash()),
+                handOver.flatMap(IncomingVerification::differences).orElse(null),
                 gains,
                 losses(pluginId),
-                policies.plan(successors(keeping)).stream()
-                        .map(e -> new AuditPolicyChange(
-                                e.policyId(),
-                                e.policy(),
-                                e.added(),
-                                e.traits().stream().map(Trait::name).toList()))
-                        .toList(),
+                around.policies() != null ? around.policies() : policyChanges(keeping),
                 keeping.operationTypes().isEmpty()
                         ? null
                         : policies.decidingPlugin()
-                                .filter(id -> !id.equals(pluginId))
+                                .filter(id -> !around.leaving().contains(id))
                                 .orElse(null),
                 keeping.alertChannels(),
-                keeping.notCarried(),
+                answers.notCarried(),
                 List.copyOf(obstacles),
                 "");
         return AuditOutlooks.pinned(
                 outlook,
                 answers.destinations().stream().map(KeeperOutlooks::pinned).toList());
+    }
+
+    private List<AuditPolicyChange> policyChanges(Keeping keeping) {
+        return policies.plan(successors(keeping)).stream()
+                .map(e -> new AuditPolicyChange(
+                        e.policyId(),
+                        e.policy(),
+                        e.added(),
+                        e.traits().stream().map(Trait::name).toList()))
+                .toList();
     }
 
     static Map<String, Set<String>> successors(Keeping keeping) {
@@ -181,13 +227,14 @@ class KeeperOutlooks {
 
     // ---- destinations --------------------------------------------------------------------------------
 
-    private AuditDestinationAfter after(Destination d, long head, long first, List<AuditObstacle> obstacles) {
+    private static AuditDestinationAfter after(
+            Destination d, long head, long first, String hindrance, List<AuditObstacle> obstacles) {
         String address = "";
         String because = d.enabled() ? d.pausedBecause() : WAS_OFF;
         try {
             AuditDestinationSettings settings = settings(d);
             address = settings.shownAddress();
-            because = because != null ? because : hindrance(settings).orElse(null);
+            because = because != null ? because : hindrance;
         } catch (IllegalArgumentException e) {
             obstacles.add(new AuditObstacle(
                     "destination-refused",
@@ -211,7 +258,19 @@ class KeeperOutlooks {
                 d.kind() == AuditKeeper.DestinationKind.ELASTIC);
     }
 
-    Optional<String> hindrance(AuditDestinationSettings settings) {
+    private Map<UUID, String> hindrances(List<Destination> all) {
+        Map<UUID, String> found = new HashMap<>();
+        for (Destination d : all) {
+            try {
+                hindrance(settings(d)).ifPresent(why -> found.put(d.id(), why));
+            } catch (IllegalArgumentException _) {
+                // It is refused as a whole.
+            }
+        }
+        return found;
+    }
+
+    private Optional<String> hindrance(AuditDestinationSettings settings) {
         return addresses.hindrance(
                 settings.url() == null
                         ? URI.create("socket://" + bracketed(settings.target()) + ":" + settings.targetPort())
@@ -330,35 +389,49 @@ class KeeperOutlooks {
                     "%,d or more entries of the audit chain here are not compared with the plugin's yet, or the plugin is that far behind the audit trail."
                             .formatted(LAST_PART)));
         }
-        tooYoung(handOver).ifPresent(obstacles::add);
+        long verified = IncomingVerification.through(handOver);
+        if (handOver.copiedSeq() - verified > LAST_PART
+                || verified < handOver.firstSeq() && handOver.copiedSeq() >= handOver.firstSeq()) {
+            obstacles.add(new AuditObstacle(
+                    "not-verified-yet", "What was copied is still being compared with the audit trail."));
+        }
+        tooYoung(
+                        handOver.purged(),
+                        incoming.recordsFrom(handOver),
+                        " Wait until then, or give up the hand-over and uninstall the plugin: its holds stay, and its chain"
+                                + " ends.")
+                .ifPresent(obstacles::add);
+    }
+
+    /** When the oldest record with an entry was written, before anything is copied. */
+    private Optional<Instant> oldestOf(String pluginId, Chain chain) {
+        try {
+            return keepers
+                    .ask(pluginId, "entries", keeper -> keeper.entries(chain.firstSeq() - 1, FIRST_ENTRIES))
+                    .stream()
+                    .filter(entry -> entry.kind() == EntryKind.EVENT)
+                    .map(Entry::ts)
+                    .findFirst();
+        } catch (KeeperUnavailableException _) {
+            return Optional.empty();
+        }
     }
 
     /**
      * A verification takes the time from which on a chain has records as the reason why older ones have no entry, but only when that
      * is as long ago as retention may remove entries. Otherwise whoever deletes entries could say the same.
      */
-    private Optional<AuditObstacle> tooYoung(HandOver handOver) {
+    private Optional<AuditObstacle> tooYoung(AuditPosition purged, Optional<Instant> recordsFrom, String wayOut) {
         Instant now = clock.instant();
-        return recordsFrom(handOver)
-                .filter(from -> followers.newestUpTo(handOver.purged()).isPresent()
+        return recordsFrom
+                .filter(from -> followers.newestUpTo(purged).isPresent()
                         && !AuditFollowers.canName(from, ChainRetention.LEAST, now, now))
                 .map(from -> new AuditObstacle(
                         "chain-too-young",
                         "The plugin's chain begins at " + from
                                 + ". Older audit records have no entry in it and would look"
                                 + " as if their entries had been removed. That is no longer so "
-                                + ChainRetention.LEAST.toDays() + " days after that time."));
-    }
-
-    /** From when on the copy has every record of the trail; empty when it has all there are. */
-    Optional<Instant> recordsFrom(HandOver handOver) {
-        if (handOver.firstSeq() == 1 && handOver.purged().equals(AuditPosition.START)) {
-            return Optional.empty();
-        }
-        // A record can have been written a moment later than one that is behind it in the trail.
-        return Stream.of(incoming.beginning(), followers.newestUpTo(handOver.purged()))
-                .flatMap(Optional::stream)
-                .max(Comparator.naturalOrder());
+                                + ChainRetention.LEAST.toDays() + " days after that time." + wayOut));
     }
 
     private void room(Keeping keeping, List<AuditObstacle> obstacles) {

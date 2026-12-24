@@ -2,9 +2,13 @@ package io.github.sudoitir.rahdar.feature.auditexport;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
 
 import com.zaxxer.hikari.HikariDataSource;
 import io.github.sudoitir.rahdar.feature.auditexport.HandOverAdministration.Standing;
+import io.github.sudoitir.rahdar.feature.auditexport.wire.DestinationAddresses;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditFeed;
 import io.github.sudoitir.rahdar.kernel.audit.AuditHandOver;
@@ -36,6 +40,8 @@ import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.Ids;
 import io.github.sudoitir.rahdar.kernel.core.ProblemType;
 import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
+import io.github.sudoitir.rahdar.kernel.gate.PolicyOperationTypes;
+import io.github.sudoitir.rahdar.kernel.gate.PolicyOperationTypes.Extension;
 import io.github.sudoitir.rahdar.kernel.plugin.PluginScopedBeans;
 import io.github.sudoitir.rahdar.kernel.plugin.internal.host.PluginHost;
 import io.github.sudoitir.rahdar.kernel.security.Actor;
@@ -48,8 +54,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
@@ -68,12 +76,14 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -90,6 +100,12 @@ class AuditHandOverIntegrationTest extends PostgresIntegrationTest {
     private static final String ACTION = "AUDIT_HAND_OVER_TEST";
     private static final String OLD_HOST = "hand-over-old-host";
     private static final String PATH = "path-that-is-a-credential";
+
+    @MockitoSpyBean
+    DestinationAddresses addresses;
+
+    @MockitoSpyBean
+    PolicyOperationTypes policies;
 
     @Autowired
     HandOverAdministration administration;
@@ -762,25 +778,140 @@ class AuditHandOverIntegrationTest extends PostgresIntegrationTest {
         refusedToSwitch("Entry 3");
     }
 
-    @Test
-    void aChainThatBeganLaterIsNotTakenWhileOlderRecordsWouldLookRemoved() {
-        records(3);
-        AuditPosition from = jdbc.queryForObject(
-                "SELECT pos_txid::text::bigint, pos_seq FROM audit_event ORDER BY pos_txid DESC, pos_seq DESC LIMIT 1",
-                (rs, _) -> new AuditPosition(rs.getLong(1), rs.getLong(2)));
-        keeper.beginAt(from);
+    enum Differs {
+        /** Every hash is right, and each body says less than the record. */
+        LEAVES_OUT_NULLS,
+        LACKS_A_RECORD
+    }
+
+    /** It can be evidence of tampering, so the chain is taken as it is, but nobody does that unawares. */
+    @ParameterizedTest
+    @EnumSource
+    void whatDiffersFromTheTrailIsShownAcceptedAndKept(Differs differs) {
+        records(2);
+        pull();
+        long overlooked = record();
+        if (differs == Differs.LACKS_A_RECORD) {
+            keeper.overlooks.add(overlooked);
+        } else {
+            keeper.omitsNulls = true;
+        }
+        pull();
+        keeper.omitsNulls = false;
         records(2);
         begin();
 
+        assertThat(inTheWay()).isEmpty();
+        assertThat(outlook().differences()).as("what differs").isNotNull().satisfies(d -> {
+            assertThat(d.count()).isEqualTo(1);
+            assertThat(d.entry()).isEqualTo(3);
+            assertThat(d.first()).contains("Audit record " + overlooked);
+        });
+
+        stop(false);
+
+        assertThat(lastSwitch("outcome")).isEqualTo("SUCCESS");
+        assertThat(lastSwitch("outcome_detail::text")).contains("Audit record " + overlooked);
+        VerificationProgress p = verified();
+        assertThat(p.findings()).as("what was shown is what is found").isEqualTo(1);
+        assertThat(p.finding().seq()).isEqualTo(3);
+    }
+
+    @Test
+    void whatIsAddedIsComparedToo() {
+        records(2);
+        pull();
+        keeper.omitsNulls = true;
+        records(1);
+        AuditEvent open = audit.begin(Actor.ofSystem(), ACTION, "TEST", "x", null, null, Map.of(), false);
+        begin();
+        long count = outlook().differences().count();
+        long first = outlook().differences().entry();
+        copy.tick();
+        assertThat(outlook().differences().count())
+                .as("the same ones are counted once")
+                .isEqualTo(count);
+        audit.succeed(open, 1);
+        records(3);
+        pull();
+        copy.tick();
+
+        assertThat(outlook().differences().entry()).isEqualTo(first);
+        long shown = outlook().differences().count();
+        assertThat(shown).isGreaterThan(count);
+        keeper.omitsNulls = false;
+        stop(false);
+        VerificationProgress p = verified();
+        assertThat(shown)
+                .as("one more for the record that got its outcome in between")
+                .isBetween(p.findings(), p.findings() + 1);
+        assertThat(p.finding().seq()).isEqualTo(first);
+    }
+
+    @Test
+    void aDifferenceThatAppearsAtTheEndStopsTheSwitch() {
+        records(2);
+        begin();
+        assertThat(outlook().differences()).isNull();
+        long overlooked = record();
+        keeper.overlooks.add(overlooked);
+        records(1);
+        keeper.whenStopping = this::pull;
+
+        assertThatThrownBy(() -> stop(false)).isInstanceOf(StalePreviewException.class);
+
+        assertThat(status()).isEqualTo("active");
+        keeper.whenStopping = () -> {};
+        copy.tick();
+        assertThat(outlook().differences().first()).contains("Audit record " + overlooked);
+    }
+
+    private String lastSwitch(String column) {
+        return jdbc.queryForObject(
+                "SELECT " + column + " FROM audit_event WHERE action = 'START_AUDIT_CHAIN' ORDER BY id DESC LIMIT 1",
+                String.class);
+    }
+
+    @Test
+    void aChainThatBeganLaterIsNotTakenWhileOlderRecordsWouldLookRemoved() {
+        records(3);
+        pull();
+        administration.start(PLUGIN);
+        records(4);
+        pull();
+        // Before any of it was copied, so the copy begins there.
+        keeper.purge(keeper.headSeq() - 2);
+        copy.tick();
+        copy.tick();
+
         assertThat(inTheWay()).contains("chain-too-young");
-        refusedToSwitch("Older audit records");
+        refusedToSwitch("Older audit records", "give up");
 
         jdbc.update(
                 "DELETE FROM audit_event WHERE (pos_txid, pos_seq) <= (?::text::xid8, ?)",
-                Long.toString(from.txid()),
-                from.seq());
+                Long.toString(handOvers.find(PLUGIN).orElseThrow().purged().txid()),
+                handOvers.find(PLUGIN).orElseThrow().purged().seq());
         stop(false);
         assertComplete();
+    }
+
+    @Test
+    void aChainThatBeganTooLateIsNamedBeforeTheStart() {
+        records(3);
+        keeper.beginAt(newest());
+        records(2);
+        pull();
+
+        assertThat(administration.list().getFirst().outlook().obstacles()).anySatisfy(o -> {
+            assertThat(o.code()).isEqualTo("chain-too-young");
+            assertThat(o.message()).contains("Older audit records", "uninstall");
+        });
+    }
+
+    private AuditPosition newest() {
+        return jdbc.queryForObject(
+                "SELECT pos_txid::text::bigint, pos_seq FROM audit_event ORDER BY pos_txid DESC, pos_seq DESC LIMIT 1",
+                (rs, _) -> new AuditPosition(rs.getLong(1), rs.getLong(2)));
     }
 
     @Test
@@ -823,7 +954,95 @@ class AuditHandOverIntegrationTest extends PostgresIntegrationTest {
                 String.class);
     }
 
+    @Test
+    void whatIsWaitedForIsNamedAsWhatItIs() throws Exception {
+        records(2);
+        pull();
+        begin();
+        try (Connection adding = dataSource.getConnection()) {
+            adding.setAutoCommit(false);
+            try (var statement = adding.createStatement()) {
+                statement.execute("SELECT 1 FROM audit_chain FOR UPDATE");
+            }
+
+            refusedToSwitch("the state of the audit chain");
+
+            assertThat(lastError()).doesNotContain("backup");
+            adding.rollback();
+        }
+    }
+
+    /** A release that does not know the copy purges the plugin and with it the hand-over. */
+    @Test
+    void aCopyThatNobodyWaitsForIsDeleted() {
+        records(2);
+        begin();
+        handOvers.delete(PLUGIN);
+
+        copy.tick();
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM audit_chain_incoming", Long.class))
+                .isZero();
+    }
+
+    /** A name server that does not answer would hold them for as long. */
+    @Test
+    void noAddressIsLookedUpUnderTheLocks() {
+        keeper.destination("splunk", "https://10.1.2.3:8088", true, 0);
+        records(2);
+        begin();
+        AtomicBoolean locked = new AtomicBoolean();
+        doAnswer(asked -> {
+                    if (TransactionSynchronizationManager.isActualTransactionActive()) {
+                        locked.set(true);
+                    }
+                    return asked.callRealMethod();
+                })
+                .when(addresses)
+                .hindrance(any());
+
+        stop(false);
+
+        assertThat(status()).isEqualTo("disabled");
+        assertThat(locked).isFalse();
+    }
+
     // ---- between what was seen and what happens --------------------------------------------------------
+
+    /** The approval provider needs the plugin, so the host stops it first, and that changes who decides. */
+    @Test
+    void whatTheSameRequestStoppedIsNoReasonToRefuse() {
+        keeper.operationTypes = Map.of(PLUGIN + ".delete", "audit-destination.delete");
+        records(2);
+        begin();
+        Set<String> leaving = new LinkedHashSet<>(List.of(PLUGIN, "acme-gate"));
+        doReturn(Optional.of("acme-gate")).when(policies).decidingPlugin();
+
+        try (Taking taking = keeperSwitch.begin(leaving, false, true, keeperSwitch.follows(leaving, false))) {
+            doReturn(Optional.empty()).when(policies).decidingPlugin();
+            doReturn(List.of(new Extension(
+                            UUID.randomUUID(), "Taken over", List.of("audit-destination.delete"), List.of())))
+                    .when(policies)
+                    .plan(any());
+            doReturn(List.of()).when(policies).extend(any(), any(), any());
+            host.disable(PLUGIN, false, "tester", taking::takeOver);
+        }
+
+        assertThat(status()).isEqualTo("disabled");
+        assertComplete();
+    }
+
+    @Test
+    void whatChangedIsNoticedBeforeAnythingIsDisabled() {
+        records(2);
+        begin();
+        Set<String> leaving = Set.of(PLUGIN);
+        String seen = keeperSwitch.follows(leaving, false);
+        keeper.whenStopping = () -> keeper.destination("new", "https://10.1.2.4:8088", true, 0);
+
+        assertThatThrownBy(() -> keeperSwitch.begin(leaving, false, true, seen).close())
+                .isInstanceOf(StalePreviewException.class);
+    }
 
     enum Changed {
         DESTINATION_ADDED,
@@ -1122,6 +1341,91 @@ class AuditHandOverIntegrationTest extends PostgresIntegrationTest {
         assertThat(keeperSwitch.outlook(Set.of(PLUGIN), true)).isEmpty();
     }
 
+    private static final AuditHold EVERYTHING = new AuditHold(null, null, null, null, null, null, null);
+
+    private static Hold unlimited(Instant releasedAt) {
+        return covering(hold("Keep all of it", null), EVERYTHING, releasedAt);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void aHoldWithoutAnyLimitIsKeptForWhatComesLaterToo(boolean handedOver) {
+        Hold active = unlimited(null);
+        Hold released = unlimited(Instant.parse("2026-04-01T08:00:00Z"));
+        keeper.holds.addAll(List.of(active, released));
+        records(2);
+        if (handedOver) {
+            begin();
+            Hold later = unlimited(null);
+            keeper.holds.add(later);
+            copy.tick();
+            assertThat(legalHolds.get(later.id()).active()).isTrue();
+            assertThat(handOvers.find(PLUGIN).orElseThrow().problem()).isNull();
+        }
+        stop(!handedOver);
+
+        assertThat(legalHolds.get(active.id()).active()).isTrue();
+        assertThat(legalHolds.get(active.id()).records().to()).as("no end").isNull();
+        assertThat(legalHolds.get(active.id()).records().from()).isBefore(Instant.parse("2000-01-01T00:00:00Z"));
+        assertThat(legalHolds.get(released.id()).active()).isFalse();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void aHoldThatSelectsNothingIsLeftOutAndNamed(boolean handedOver) {
+        Hold empty = covering(
+                hold("Nothing", null),
+                new AuditHold(
+                        Instant.parse("2026-04-02T00:00:00Z"),
+                        Instant.parse("2026-04-01T00:00:00Z"),
+                        null,
+                        null,
+                        null,
+                        null,
+                        null),
+                null);
+        keeper.holds.add(empty);
+        records(2);
+        if (handedOver) {
+            begin();
+        }
+        assertThat(keeperSwitch
+                        .outlook(Set.of(PLUGIN), !handedOver)
+                        .orElseThrow()
+                        .notCarried())
+                .anySatisfy(what -> assertThat(what).contains(empty.id().toString()));
+
+        stop(!handedOver);
+
+        assertThat(legalHolds.list(true, null, 10).data()).isEmpty();
+    }
+
+    @Test
+    void aHoldThatCannotBeKeptIsNamedBeforehandAndStopsNoCopy() {
+        Hold good = hold("A case", null);
+        Hold bad = new Hold(UUID.randomUUID(), "x", good.records(), null, "erin", null, null, null, null, null);
+        keeper.holds.addAll(List.of(bad, good));
+        records(2);
+        assertThat(inTheWayAtTheStart()).contains("hold-refused");
+        refused(
+                () -> administration.start(PLUGIN),
+                AuditFeedProblems.AUDIT_HAND_OVER_REFUSED,
+                bad.id().toString());
+        assertThat(keeperSwitch.outlook(Set.of(PLUGIN), true).orElseThrow().obstacles())
+                .extracting(AuditObstacle::code)
+                .contains("hold-refused");
+
+        keeper.holds.remove(bad);
+        administration.start(PLUGIN);
+        keeper.holds.add(bad);
+        pull();
+        copy.tick();
+
+        assertThat(handOvers.find(PLUGIN).orElseThrow().copiedSeq()).isEqualTo(keeper.headSeq());
+        assertThat(inTheWay()).containsExactly("hold-refused");
+        refusedToSwitch(bad.id().toString());
+    }
+
     @Test
     void aHoldThatCoversSomethingElseNowIsKeptAsItWasAndAsItIs() {
         Hold hold = hold("A case", null);
@@ -1242,7 +1546,7 @@ class AuditHandOverIntegrationTest extends PostgresIntegrationTest {
         administration.start(PLUGIN);
         long began = System.nanoTime();
         long slowest = 0;
-        while (handOvers.find(PLUGIN).orElseThrow().copiedSeq() < entries) {
+        while (!inTheWay().isEmpty()) {
             copy.tick();
             long asked = System.nanoTime();
             record();

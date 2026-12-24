@@ -14,8 +14,16 @@ import { useGiveUpHandOver, useHandOver, useStartHandOver, type AuditOutlook } f
 
 const NEEDED = ['audit:chain', 'audit:forward', 'audit:hold'];
 
-/** That the copy is behind is no trouble, and the bar shows it. */
-const inTheWay = (outlook: AuditOutlook) => outlook.obstacles.filter(({ code }) => code !== 'not-copied-yet');
+/** That the copy is behind is no trouble, and the section says how far it is. */
+const inTheWay = (outlook: AuditOutlook) =>
+  outlook.obstacles.filter(({ code }) => code !== 'not-copied-yet' && code !== 'not-verified-yet');
+
+function next({ obstacles }: AuditOutlook): string {
+  if (obstacles.length === 0) return ' Disable the plugin to switch.';
+  return obstacles.some(({ code }) => code === 'not-verified-yet')
+    ? ' They are being compared with the audit trail.'
+    : '';
+}
 
 const size = (n: number | null | undefined) =>
   n == null ? 'How much space the copy takes is unknown.' : `The copy takes about ${bytes(n)} in the database.`;
@@ -28,7 +36,7 @@ function Copied({ outlook }: Readonly<{ outlook: AuditOutlook }>) {
       <Progress value={share} aria-label="Audit entries copied" />
       <Text size="sm">
         {formatNumber(outlook.copied)} of {formatNumber(outlook.chainEntries)} entries copied.
-        {outlook.obstacles.length === 0 ? ' Disable the plugin to switch.' : ''}
+        {next(outlook)}
       </Text>
     </Stack>
   );

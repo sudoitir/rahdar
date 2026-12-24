@@ -18,7 +18,7 @@ public class AuditHandOvers {
 
     private static final String SELECT = """
             SELECT plugin_id, started_at, started_by, done_at, first_seq, boundary_hash, purged_txid, purged_seq, copied_seq,
-                   copied_hash, compared_seq, problem
+                   copied_hash, compared_seq, problem, verification::text
             FROM audit_hand_over""";
 
     /**
@@ -28,6 +28,7 @@ public class AuditHandOvers {
      * @param copiedSeq the last entry that is here
      * @param comparedSeq up to which entry of the product's own chain it is known that the copy has its record too
      * @param problem why the copy does not go on; null when it does
+     * @param verification how far what is here is verified, and what was found, as whoever verifies it writes it; null before
      */
     public record HandOver(
             String pluginId,
@@ -40,7 +41,8 @@ public class AuditHandOvers {
             long copiedSeq,
             String copiedHash,
             long comparedSeq,
-            String problem) {
+            String problem,
+            String verification) {
 
         public boolean done() {
             return doneAt != null;
@@ -86,7 +88,7 @@ public class AuditHandOvers {
     public void restart(String pluginId, long firstSeq, String boundaryHash, AuditPosition purged) {
         jdbc.update("""
                 UPDATE audit_hand_over SET first_seq = ?, boundary_hash = ?, purged_txid = ?, purged_seq = ?, copied_seq = ?,
-                    copied_hash = ?, compared_seq = 0, problem = NULL
+                    copied_hash = ?, compared_seq = 0, problem = NULL, verification = NULL
                 WHERE plugin_id = ?""", firstSeq, boundaryHash, purged.txid(), purged.seq(), firstSeq - 1, boundaryHash, pluginId);
     }
 
@@ -100,6 +102,14 @@ public class AuditHandOvers {
 
     public void compared(String pluginId, long seq) {
         jdbc.update("UPDATE audit_hand_over SET compared_seq = ? WHERE plugin_id = ?", seq, pluginId);
+    }
+
+    /** Whether it was written; it is not when somebody else went on with it since {@code seen} was read. */
+    public boolean verified(HandOver seen, String verification) {
+        return jdbc.update("""
+                        UPDATE audit_hand_over SET verification = ?::jsonb
+                        WHERE plugin_id = ? AND done_at IS NULL AND first_seq = ?
+                            AND verification IS NOT DISTINCT FROM ?::jsonb""", verification, seen.pluginId(), seen.firstSeq(), seen.verification()) > 0;
     }
 
     public void problem(String pluginId, String problem) {
@@ -148,6 +158,7 @@ public class AuditHandOvers {
                 rs.getLong("copied_seq"),
                 rs.getString("copied_hash"),
                 rs.getLong("compared_seq"),
-                rs.getString("problem"));
+                rs.getString("problem"),
+                rs.getString("verification"));
     }
 }

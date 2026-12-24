@@ -25,7 +25,7 @@ class VerificationStore {
             FROM audit_chain_verification""";
 
     /** A field that a later release adds is not in what an earlier one stored. */
-    private static final JsonMapper JSON = JsonMapper.builder()
+    static final JsonMapper JSON = JsonMapper.builder()
             .disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
             .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
             .build();

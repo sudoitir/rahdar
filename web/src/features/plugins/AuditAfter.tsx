@@ -63,6 +63,13 @@ export function AuditMoves({ audit }: Readonly<{ audit: AuditOutlook }>) {
           would have no entry then.
         </Text>
       ) : null}
+      {audit.differences ? (
+        <Text size="sm" fw="strong">
+          Its chain does not match the audit trail: {count(audit.differences.count, 'finding')}, the first at entry{' '}
+          {formatNumber(audit.differences.entry)}. {audit.differences.first} It is kept as it is, and every verification
+          will report this.
+        </Text>
+      ) : null}
       {audit.destinations.length > 0 ? (
         <Named title="Destinations">
           {audit.destinations.map((destination) => (
@@ -159,7 +166,7 @@ export function AuditAfter({ audit }: Readonly<{ audit: AuditOutlook }>) {
       )}
       <Ends audit={audit} />
       {audit.effect === 'SWITCH' ? (
-        <Text size="sm" fw={600}>
+        <Text size="sm" fw="strong">
           There is no way back after this. Only a database backup from before undoes it.
         </Text>
       ) : null}

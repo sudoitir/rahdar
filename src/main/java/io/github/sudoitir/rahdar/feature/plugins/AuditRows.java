@@ -42,6 +42,15 @@ final class AuditRows {
                         "is replaced; its last entry was " + outlook.replaces().entry() + " with the hash "
                                 + outlook.replaces().hash()));
             }
+            if (outlook.differences() != null) {
+                rows.add(DisplayRow.of(
+                        "Chain does not verify",
+                        "%,d findings, the first at entry %,d: %s Every later verification finds them too"
+                                .formatted(
+                                        outlook.differences().count(),
+                                        outlook.differences().entry(),
+                                        outlook.differences().first())));
+            }
             list(rows, "Role gains", outlook.gains().stream().map(g -> g.role() + ": " + g.permission()));
             list(
                     rows,

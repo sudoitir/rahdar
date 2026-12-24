@@ -16,6 +16,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -56,6 +57,10 @@ final class KeeperFixture implements AuditKeeper, AutoCloseable {
     volatile Map<String, String> credentials = Map.of("token", TOKEN);
     volatile List<String> alertChannels = List.of("on-call");
     volatile String sourceType = "custom:audit";
+    volatile boolean omitsNulls;
+    /** The records it gives no entry, as if somebody had taken them out before it read them. */
+    final Set<Long> overlooks = ConcurrentHashMap.newKeySet();
+
     volatile String caPem = "# made by alice\n" + CA;
     private volatile Connection standing;
 
@@ -122,7 +127,10 @@ final class KeeperFixture implements AuditKeeper, AutoCloseable {
             String hash = head.hash();
             List<Object[]> rows = new ArrayList<>();
             for (AuditRecord r : fresh) {
-                String body = Canonical.of(r);
+                if (overlooks.contains(r.id())) {
+                    continue;
+                }
+                String body = omitsNulls ? withoutNulls(Canonical.of(r)) : Canonical.of(r);
                 String next = ChainEntry.hash(hash, body);
                 rows.add(new Object[] {
                     ++seq,
@@ -147,6 +155,10 @@ final class KeeperFixture implements AuditKeeper, AutoCloseable {
                     to.seq());
             return true;
         }));
+    }
+
+    private static String withoutNulls(String body) {
+        return body.replaceAll("\"[A-Za-z]+\":null,?", "").replace(",}", "}");
     }
 
     /** Sends the next entry of a destination; whether there was one. */

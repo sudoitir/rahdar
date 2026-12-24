@@ -10429,6 +10429,13 @@ export interface components {
             token: boolean;
             permissions: string[];
         };
+        AuditChainDifferences: {
+            /** Format: int64 */
+            count: number;
+            /** Format: int64 */
+            entry: number;
+            first: string;
+        };
         AuditChainReplaced: {
             /** Format: int64 */
             entry: number;
@@ -10480,6 +10487,7 @@ export interface components {
             activeHolds?: number | null;
             destinations: components["schemas"]["AuditDestinationAfter"][];
             replaces?: components["schemas"]["AuditChainReplaced"] | null;
+            differences?: components["schemas"]["AuditChainDifferences"] | null;
             gains: components["schemas"]["AuditRoleGain"][];
             losses: components["schemas"]["AuditAccessLoss"][];
             policies: components["schemas"]["AuditPolicyChange"][];

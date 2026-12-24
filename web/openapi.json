@@ -59978,6 +59978,23 @@
         },
         "required" : [ "holder", "permissions", "token" ]
       },
+      "AuditChainDifferences" : {
+        "type" : "object",
+        "properties" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "entry" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "first" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "count", "entry", "first" ]
+      },
       "AuditChainReplaced" : {
         "type" : "object",
         "properties" : {
@@ -60104,6 +60121,13 @@
           "replaces" : {
             "anyOf" : [ {
               "$ref" : "#/components/schemas/AuditChainReplaced"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "differences" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/AuditChainDifferences"
             }, {
               "type" : "null"
             } ]

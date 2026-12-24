@@ -123,14 +123,21 @@ public interface AuditKeeper {
      * lower-case hex.
      *
      * @param position of the record in the trail, as it was delivered; null for anything but an EVENT, like {@code eventId}
-     * @param body canonical JSON: compact, with the keys of every object sorted. An entry whose body is something else is refused,
-     *     as its verification would fail for good.
+     * @param body canonical JSON: compact, with the keys of every object sorted and exactly these keys. A null is written, never
+     *     left out.
      *     <ul>
-     *       <li>EVENT: the fields of the {@link AuditRecord}. {@code id} is {@code eventId}, {@code ts} is {@code ts} as {@link
-     *           Instant#toString} writes it, and {@code position} has {@code seq} and {@code txid}
+     *       <li>EVENT: {@code action, affectedCount, clusterId, clusterName, dryRun, error, id, nodeId, outcome, outcomeDetail,
+     *           params, parentId, position, requestId, sourceIp, targetName, targetType, ts, userId, username}, as the {@link
+     *           AuditRecord} has them. {@code id} is {@code eventId}, {@code ts} is {@code ts} as {@link Instant#toString}
+     *           writes it, {@code position} has {@code seq} and {@code txid}, and {@code params} and {@code outcomeDetail} are
+     *           the JSON they hold, not a string with it
      *       <li>GAP: {@code count}, null when it is not known, {@code from} and {@code to}
      *       <li>ANCHOR: {@code at}, and {@code headHash} and {@code headSeq} of the entry before it
      *     </ul>
+     *     The copy stops at an entry whose number, link or hash is wrong, whose {@code id}, {@code ts} or {@code position} is not
+     *     that of the entry, or that is not a GAP or an ANCHOR as it says. Any other difference from the audit trail is not
+     *     refused, because it can be evidence: whoever switches sees how many there are, with the first, and has to accept
+     *     them. Every later verification finds them again.
      */
     @PluginApi
     record Entry(

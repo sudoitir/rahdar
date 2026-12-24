@@ -5,6 +5,7 @@ import io.github.sudoitir.rahdar.kernel.audit.AuditKeeper.Destination;
 import io.github.sudoitir.rahdar.kernel.audit.AuditKeeper.Hold;
 import io.github.sudoitir.rahdar.kernel.audit.AuditKeeper.Keeping;
 import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.AuditAccessLoss;
+import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.AuditChainDifferences;
 import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.AuditDestinationAfter;
 import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.AuditEffect;
 import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.AuditObstacle;
@@ -20,6 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -38,6 +40,7 @@ public class AuditOutlooks {
             boolean running,
             List<PinnedDestination> destinations,
             boolean replaces,
+            PinnedDifferences differences,
             List<AuditRoleGain> gains,
             List<AuditAccessLoss> losses,
             List<AuditPolicyChange> policies,
@@ -49,11 +52,37 @@ public class AuditOutlooks {
     private record PinnedDestination(
             String id, String name, String address, boolean paused, boolean losesSome, String settings) {}
 
+    /**
+     * A plugin that writes every entry a little differently adds one with each record, and could never be left if the exact count
+     * had to stay the same. So what was seen holds until there are twice as many, or an earlier one is found.
+     */
+    private record PinnedDifferences(long entry, String first, int doublings) {
+
+        static PinnedDifferences of(AuditChainDifferences d) {
+            return d == null
+                    ? null
+                    : new PinnedDifferences(d.entry(), d.first(), Long.SIZE - Long.numberOfLeadingZeros(d.count()));
+        }
+    }
+
     /** What the plugin says, asked once. */
     public record Answers(Keeping keeping, List<Hold> holds, List<Destination> destinations) {
 
         public int activeHolds() {
-            return (int) holds.stream().filter(h -> h.releasedAt() == null).count();
+            return (int) holds.stream().filter(KeptHolds::stays).count();
+        }
+
+        public List<AuditObstacle> refusedHolds() {
+            return holds.stream()
+                    .flatMap(hold -> KeptHolds.refusal(hold).stream())
+                    .map(why -> new AuditObstacle("hold-refused", why))
+                    .toList();
+        }
+
+        /** What the plugin says is not carried over, and the holds that cover nothing. */
+        public List<String> notCarried() {
+            return Stream.concat(keeping.notCarried().stream(), KeptHolds.leftOut(holds).stream())
+                    .toList();
         }
     }
 
@@ -84,8 +113,11 @@ public class AuditOutlooks {
     /** @param answers null when the plugin could not be asked, or did not have to be */
     public AuditOutlook bare(
             String pluginId, AuditEffect effect, boolean running, Optional<HandOver> handOver, Answers answers) {
-        List<AuditObstacle> obstacles =
-                effect == AuditEffect.KEEP_HOLDS ? olderReplicas().stream().toList() : List.of();
+        List<AuditObstacle> obstacles = new ArrayList<>();
+        if (effect == AuditEffect.KEEP_HOLDS) {
+            olderReplicas().ifPresent(obstacles::add);
+            obstacles.addAll(answers == null ? List.of() : answers.refusedHolds());
+        }
         AuditOutlook outlook = new AuditOutlook(
                 pluginId,
                 effect,
@@ -105,13 +137,14 @@ public class AuditOutlooks {
                                 .map(d -> new AuditDestinationAfter(d.id(), d.name(), "", true, null, 0, 0, false))
                                 .toList(),
                 null,
+                null,
                 List.of(),
                 List.of(),
                 List.of(),
                 null,
                 answers == null ? List.of() : answers.keeping().alertChannels(),
-                answers == null ? List.of() : answers.keeping().notCarried(),
-                obstacles,
+                answers == null ? List.of() : answers.notCarried(),
+                List.copyOf(obstacles),
                 "");
         return pinned(outlook, List.of());
     }
@@ -138,6 +171,7 @@ public class AuditOutlooks {
                         o.running(),
                         destinations,
                         o.replaces() != null,
+                        PinnedDifferences.of(o.differences()),
                         o.gains(),
                         o.losses(),
                         o.policies(),
@@ -174,6 +208,7 @@ public class AuditOutlooks {
                 o.activeHolds(),
                 o.destinations(),
                 o.replaces(),
+                o.differences(),
                 o.gains(),
                 o.losses(),
                 o.policies(),

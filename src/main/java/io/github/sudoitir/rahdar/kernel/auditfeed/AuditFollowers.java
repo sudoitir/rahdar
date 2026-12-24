@@ -314,6 +314,20 @@ public class AuditFollowers {
         return found;
     }
 
+    /** The lowest id of a record behind {@code after} and up to {@code through}; empty when there is none. */
+    public Optional<Long> lowestIdBetween(AuditPosition after, AuditPosition through) {
+        // OFFSET 0 keeps PostgreSQL from walking the index on the ids until it meets one of these.
+        return Optional.ofNullable(jdbc.queryForObject(
+                """
+                SELECT min(id) FROM (SELECT id FROM audit_event
+                    WHERE (pos_txid, pos_seq) > (?::text::xid8, ?) AND (pos_txid, pos_seq) <= (?::text::xid8, ?) OFFSET 0) added""",
+                Long.class,
+                Long.toString(after.txid()),
+                after.seq(),
+                Long.toString(through.txid()),
+                through.seq()));
+    }
+
     /**
      * When the newest record up to and with this position was written; empty when there is none. Times and positions follow each
      * other but for what was written at the same moment, so the last {@value #SAME_MOMENT} are looked at.

@@ -12,6 +12,7 @@ import io.github.sudoitir.rahdar.kernel.auditfeed.AuditHandOvers.HandOver;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditKeepers;
 import io.github.sudoitir.rahdar.kernel.auditfeed.KeeperUnavailableException;
 import io.github.sudoitir.rahdar.kernel.auditfeed.KeptHolds;
+import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -23,7 +24,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Copies the chain of a plugin that hands over (ADR-0308): a batch, and how far it is, in one transaction, so it goes on where
- * it was cut off, on whichever replica. Every number and hash is checked on the way. It rests as long as it worked, because
+ * it was cut off, on whichever replica. Every number and hash is checked on the way, and then what is here is verified. It rests as long as it worked, because
  * nobody waits for it and the plugin and the database have other things to do. With each run the plugin's holds are kept here
  * as they are now.
  *
@@ -44,6 +45,7 @@ class HandOverCopy {
     private final AuditKeepers keepers;
     private final KeptHolds holds;
     private final IncomingChain incoming;
+    private final IncomingVerification verification;
     private final AuditFollowers followers;
     private final TransactionTemplate transactions;
 
@@ -60,10 +62,24 @@ class HandOverCopy {
 
     /** The {@code audit-hand-over} job. */
     void tick() {
-        for (HandOver handOver : handOvers.all()) {
-            if (!handOver.done() && keepers.isRunning(handOver.pluginId())) {
+        List<HandOver> open = handOvers.all().stream().filter(h -> !h.done()).toList();
+        if (open.isEmpty()) {
+            clearUnlessWanted();
+        }
+        for (HandOver handOver : open) {
+            if (keepers.isRunning(handOver.pluginId())) {
                 run(handOver.pluginId());
             }
+        }
+    }
+
+    private void clearUnlessWanted() {
+        try {
+            transactions.executeWithoutResult(_ -> incoming.clearUnlessWanted());
+        } catch (RuntimeException e) {
+            log.warn(
+                    "audit-hand-over what was copied could not be deleted: {}; it is tried again",
+                    e.getClass().getSimpleName());
         }
     }
 
@@ -78,9 +94,15 @@ class HandOverCopy {
                 rest(System.nanoTime() - began);
             }
             compare(pluginId, until);
+            more = true;
+            while (more && System.nanoTime() < until && !Thread.currentThread().isInterrupted()) {
+                long began = System.nanoTime();
+                more = verification.step(pluginId);
+                rest(System.nanoTime() - began);
+            }
         } catch (InterruptedException _) {
             Thread.currentThread().interrupt();
-        } catch (KeeperUnavailableException | BrokenChainException e) {
+        } catch (KeeperUnavailableException | BrokenChainException | ConflictException e) {
             handOvers.problem(pluginId, e.getMessage());
         } catch (RuntimeException e) {
             // The message of a database error can quote a record.
@@ -161,8 +183,8 @@ class HandOverCopy {
     }
 
     /**
-     * What a verification asks of each entry is asked here: a chain that is broken for good must not take the place of one that is
-     * not. The kind and the position are not hashed, so they can be wrong although every hash is right.
+     * What a verification asks of each entry first is asked here: when this does not hold it says nothing about any entry after
+     * it, so such a chain cannot be gone on with. What only the trail tells is for {@link IncomingVerification}. The kind and the position are not hashed, so they can be wrong although every hash is right.
      */
     private List<ChainEntry> checked(HandOver from, List<Entry> found) {
         GivenOut given = followers.givenOut();

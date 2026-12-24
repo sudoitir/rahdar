@@ -187,6 +187,7 @@ const AUDIT: S['AuditOutlook'] = {
     },
   ],
   replaces: null,
+  differences: null,
   gains: [
     { roleId: 'r-sec', role: 'Security', permission: 'audit:forward', because: 'acme-gate:destinations' },
     { roleId: 'r-sec', role: 'Security', permission: 'audit:hold', because: 'acme-gate:holds' },
@@ -216,6 +217,15 @@ function auditAfter(state: string): S['AuditOutlook'] {
       };
     case 'audit-holds':
       return { ...AUDIT, effect: 'KEEP_HOLDS', running: false, activeHolds: null, alertChannels: [], notCarried: [] };
+    case 'audit-differs':
+      return {
+        ...AUDIT,
+        differences: {
+          count: 12,
+          entry: 48_211,
+          first: 'Audit record 48198 is not what its entry says.',
+        },
+      };
     default:
       return AUDIT;
   }

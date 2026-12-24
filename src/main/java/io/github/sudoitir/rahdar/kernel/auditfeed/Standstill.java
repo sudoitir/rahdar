@@ -146,6 +146,27 @@ public class Standstill {
         return new ConflictException(AuditFeedProblems.AUDIT_HAND_OVER_REFUSED, why);
     }
 
+    /** Runs a step that takes a lock, and says what it waited for when it did not get that in time. */
+    public static void waitingFor(String what, Runnable step) {
+        waitingFor(what, () -> {
+            step.run();
+            return null;
+        });
+    }
+
+    public static <T> T waitingFor(String what, Supplier<T> step) {
+        try {
+            return step.get();
+        } catch (DataAccessException e) {
+            throw LockTimeouts.is(e) ? heldBy(what) : e;
+        }
+    }
+
+    private static ConflictException heldBy(String what) {
+        return refused("Something else held on to " + what
+                + " for more than 5 seconds, so nothing was changed. Try again" + " when it has ended.");
+    }
+
     /** What may be told and recorded: a database error quotes the statement and sometimes a record. */
     public static RuntimeException worded(String pluginId, RuntimeException e) {
         if (e instanceof ConflictException || e instanceof StalePreviewException) {
@@ -155,8 +176,7 @@ public class Standstill {
             return refused(e.getMessage());
         }
         if (e instanceof DataAccessException database && LockTimeouts.is(database)) {
-            return refused("Something else uses the audit chain, most likely a database backup that is being made, so"
-                    + " nothing was changed. Try again when it has ended.");
+            return heldBy("what this needs");
         }
         if (e instanceof QueryTimeoutException) {
             return refused("The database took too long, so nothing was changed. Try again.");

@@ -48,6 +48,19 @@ public interface AuditSwitch {
             @Schema(requiredMode = REQUIRED) long entry,
             @Schema(requiredMode = REQUIRED) String hash) {}
 
+    /**
+     * What a verification of the plugin's chain finds. It stays in the chain, where every later verification finds it again: it
+     * can be evidence.
+     *
+     * @param count a record that got its outcome while the chain was copied can be counted for both of its entries
+     * @param entry the first entry that something is wrong with
+     * @param first what is wrong with that one
+     */
+    record AuditChainDifferences(
+            @Schema(requiredMode = REQUIRED) long count,
+            @Schema(requiredMode = REQUIRED) long entry,
+            @Schema(requiredMode = REQUIRED) String first) {}
+
     record AuditRoleGain(
             @Schema(requiredMode = REQUIRED) UUID roleId,
             @Schema(requiredMode = REQUIRED) String role,
@@ -81,6 +94,7 @@ public interface AuditSwitch {
      * @param chainEntries how many entries the plugin's chain has
      * @param copied how many of them are here
      * @param bytes about how much room the copy takes; null when that is not known
+     * @param differences null when a verification of what was copied finds nothing wrong
      * @param activeHolds null when they are not known: then everything written until now is held
      * @param policiesElsewhere the plugin that decides about approvals, whose own policies nobody here can change
      * @param alertChannels these hear nothing about failed deliveries any more
@@ -97,6 +111,7 @@ public interface AuditSwitch {
             @Schema(nullable = true) Integer activeHolds,
             @Schema(requiredMode = REQUIRED) List<AuditDestinationAfter> destinations,
             @Schema(nullable = true) AuditChainReplaced replaces,
+            @Schema(nullable = true) AuditChainDifferences differences,
             @Schema(requiredMode = REQUIRED) List<AuditRoleGain> gains,
             @Schema(requiredMode = REQUIRED) List<AuditAccessLoss> losses,
             @Schema(requiredMode = REQUIRED) List<AuditPolicyChange> policies,
