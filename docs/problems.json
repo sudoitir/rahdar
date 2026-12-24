@@ -973,6 +973,12 @@
     "statuses" : [ 409 ],
     "title" : "Conflict"
   }, {
+    "description" : "The request names a user who is not the one signed in now, so nothing was changed. Read the preferences again.",
+    "module" : "kernel.preferences",
+    "slug" : "preferences-other-account",
+    "statuses" : [ 409 ],
+    "title" : "Another user is signed in"
+  }, {
     "description" : "The cluster's system cannot produce a record from Rahdar. Use a producer of your own.",
     "module" : "platform.broker",
     "slug" : "produce-unavailable",

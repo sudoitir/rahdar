@@ -9,6 +9,8 @@
  */
 export const PAGE_MOVES: Readonly<Record<string, string>> = {
   '/reference/': '/reference/architecture',
+  // Never a page: the address of the Helm repository, which people open in a browser too.
+  '/charts/': '/guide/kubernetes',
 };
 
 /** The file GitHub Pages serves for an address: `/x` is `x.html`, `/x/` is `x/index.html`. */

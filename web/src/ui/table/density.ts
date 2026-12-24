@@ -1,5 +1,7 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 import { useLocalStorage } from '@mantine/hooks';
+
+import { announceStored } from '../stored.ts';
 
 export type Density = 'compact' | 'comfortable';
 
@@ -23,7 +25,7 @@ export function densityToggleLabel(density: Density): string {
 }
 
 /**
- * The viewer's table density, for every table (ADR-0162): a per-browser preference, not part of the URL.
+ * The viewer's table density, for every table (ADR-0162): a preference of the account, not part of the URL.
  *
  * Storage is read synchronously, so the first render already uses it; `boot-prefs.js` has put the same
  * value on `<html data-density>` before React ran, and the hook keeps that attribute in step afterwards.
@@ -39,5 +41,12 @@ export function useDensity(): [Density, (density: Density) => void] {
   useEffect(() => {
     document.documentElement.dataset.density = density;
   }, [density]);
-  return [density, setDensity];
+  const choose = useCallback(
+    (next: Density) => {
+      setDensity(next);
+      announceStored(DENSITY_KEY);
+    },
+    [setDensity],
+  );
+  return [density, choose];
 }
