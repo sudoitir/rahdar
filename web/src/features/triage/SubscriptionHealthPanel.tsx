@@ -1,5 +1,6 @@
 import { NotRefreshed } from '../../kernel/api/NotRefreshed.tsx';
 import { unreadable } from '../../kernel/api/unreadable.ts';
+import { duration } from '../../kernel/lanes/readings.ts';
 import { serverNow } from '../../kernel/time/time.ts';
 import type { ResourceRef } from '../../kernel/api/resourceId.ts';
 import { Stack, Text } from '@mantine/core';
@@ -56,7 +57,7 @@ export function SubscriptionHealthPanel({
   }
 
   const copy = verdictCopy(row);
-  const eta = formatDuration(row.drainEtaSeconds);
+  const eta = row.drainEtaSeconds == null ? null : duration(row.drainEtaSeconds);
   const sampleAge = formatDuration(row.sampleSpanSeconds);
 
   return (

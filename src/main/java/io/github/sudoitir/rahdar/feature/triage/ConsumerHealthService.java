@@ -548,8 +548,12 @@ public class ConsumerHealthService {
         if (minutes < 60) {
             return minutes + "m";
         }
+        // Two units: "1h" for an hour and fifty minutes is wrong by almost half.
         long hours = d.toHours();
-        return hours < 48 ? hours + "h" : d.toDays() + "d";
+        if (hours < 24) {
+            return d.toMinutesPart() == 0 ? hours + "h" : hours + "h " + d.toMinutesPart() + "m";
+        }
+        return d.toHoursPart() == 0 ? d.toDays() + "d" : d.toDays() + "d " + d.toHoursPart() + "h";
     }
 
     /**

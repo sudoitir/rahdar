@@ -153,6 +153,13 @@ class ConsumerHealthOfLogsTest {
     }
 
     @Test
+    void theTimeUntilItIsDoneKeepsItsMinutes() {
+        assertThat(judged(65_400, TWELVE, course(Course.SHRINKS, 71_400, 65_400))
+                        .cause())
+                .contains("clears in about 1h 49m");
+    }
+
+    @Test
     void theMarkOfATransactionOnEachPartitionIsNotABacklog() {
         assertThat(judged(12, TWELVE, null).verdict()).isEqualTo(Verdict.HEALTHY);
         verify(logs).of(CLUSTER, Map.of());
