@@ -32,6 +32,16 @@ function Named({ title, children }: Readonly<{ title: string; children: ReactNod
   );
 }
 
+function Policies({ title, policies }: Readonly<{ title: string; policies: AuditOutlook['policies'] }>) {
+  return policies.length === 0 ? null : (
+    <Named title={title}>
+      {policies.map((policy) => (
+        <List.Item key={policy.policyId}>{policy.policy}</List.Item>
+      ))}
+    </Named>
+  );
+}
+
 /** What stays or ends of the plugin's holds. */
 function holds({ activeHolds }: AuditOutlook): string {
   if (activeHolds == null) return 'It cannot say what it holds, so every audit record written until now stays held.';
@@ -49,7 +59,8 @@ export function AuditMoves({ audit }: Readonly<{ audit: AuditOutlook }>) {
       </Text>
       {audit.replaces ? (
         <Text size="sm">
-          The chain here is replaced; its {formatNumber(audit.replaces.entry)} entries are all in the plugin&apos;s.
+          The chain of {formatNumber(audit.replaces.entry)} entries here is replaced. It stays when one of its records
+          would have no entry then.
         </Text>
       ) : null}
       {audit.destinations.length > 0 ? (
@@ -83,13 +94,14 @@ export function AuditMoves({ audit }: Readonly<{ audit: AuditOutlook }>) {
           ))}
         </Named>
       ) : null}
-      {audit.policies.length > 0 ? (
-        <Named title="Approval policies that hold the new operations too">
-          {audit.policies.map((policy) => (
-            <List.Item key={policy.policyId}>{policy.policy}</List.Item>
-          ))}
-        </Named>
-      ) : null}
+      <Policies
+        title="Approval policies that hold the new operations too"
+        policies={audit.policies.filter((policy) => policy.added.length > 0)}
+      />
+      <Policies
+        title="Hold only some kinds of change, so maybe not the new operations"
+        policies={audit.policies.filter((policy) => policy.onlyWith.length > 0)}
+      />
       {audit.policiesElsewhere ? (
         <Text size="sm">
           Policies in {audit.policiesElsewhere} name the plugin&apos;s operations. Change them there, or these changes

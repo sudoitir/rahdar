@@ -117,8 +117,13 @@ that over, and Rahdar goes on with it.
    holds are legal holds of Rahdar from now on, and its chain is copied in the background. During that time the
    database has the chain twice.
 3. **Disable the plugin.** The dialog says what moves, which destinations arrive paused and why, who gains or loses a permission,
-   and what is in the way. Each destination goes on with the next number, so its receiver sees no gap.
+   and what is in the way. Each destination goes on with the next number, so its receiver sees no gap, unless the plugin
+   removed entries before they were sent. Those are lost to it, and the dialog says how many.
    Elasticsearch may get the last batch twice, under other document ids.
+
+If Rahdar has an audit chain of its own, the plugin's takes its place. No record loses its entry: Rahdar refuses the
+switch when one is neither in the plugin's chain nor still in the audit trail. A backup that is running stops the switch too;
+try again when it has ended.
 
 Afterwards:
 
@@ -805,11 +810,16 @@ A plugin that keeps a chain, holds or destinations of its own may provide one `A
 `AuditReceiver`. It answers questions and never starts anything:
 
 - `keeping()`, `entries(after, limit)`, `holds()` and `destinations()` are asked again and again while the chain is copied.
-  Numbers are dense, and a hash is SHA-256 of the hash before, a line feed and the canonical JSON.
+  Numbers are dense, and a hash is SHA-256 of the hash before, a line feed and the canonical JSON. What the JSON has
+  to contain is in the Javadoc of `AuditKeeper.Entry`; an entry that Rahdar could not verify is refused.
 - `stop(atMost)` takes the plugin's own locks in one transaction with a time limit, so that every replica stands still, and
-  returns how things are. Closing it lets the plugin go on.
+  returns how things are. Closing it lets the plugin go on. Its `chain()` is asked again right before the switch and must
+  fail once the transaction has ended.
 - Inject `AuditHandOver` and ask `handedOver()` after taking the lock of the chain, before adding an entry and before
   sending one. When it says yes, do neither.
+
+Set `rahdar.since` in the manifest to the first Rahdar release with `AuditKeeper`: an older one runs the plugin but
+cannot hand anything over.
 
 None of it may depend on a licence. The release that adds it should change nothing in the plugin's schema, so that the
 one before can still be activated again.

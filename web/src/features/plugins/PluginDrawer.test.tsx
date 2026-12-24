@@ -888,6 +888,34 @@ describe('PluginDrawer: confirmations', () => {
     expect(within(dialog).getByRole('button', { name: 'Disable Notes' })).toBeDisabled();
   });
 
+  it('tells the policies that hold the new operations from those that may not', async () => {
+    const policy = { added: [], onlyWith: [] };
+    server.use(
+      removal(
+        null,
+        auditAfter({
+          replaces: { entry: 40, hash: 'h' },
+          policies: [
+            { ...policy, policyId: 'p1', policy: 'Audit changes', added: ['audit-destination.delete'] },
+            { ...policy, policyId: 'p2', policy: 'Any removal', onlyWith: ['DESTRUCTIVE'] },
+          ],
+        }),
+      ),
+    );
+    const { user } = setup(plugin());
+    await tab(user, 'Actions');
+    await user.click(screen.getByRole('button', { name: 'Disable…' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Disable Notes' });
+    expect(
+      await within(dialog).findByRole('list', { name: 'Approval policies that hold the new operations too' }),
+    ).toHaveTextContent(/^Audit changes$/);
+    expect(
+      within(dialog).getByRole('list', { name: 'Hold only some kinds of change, so maybe not the new operations' }),
+    ).toHaveTextContent(/^Any removal$/);
+    expect(dialog).toHaveTextContent('It stays when one of its records would have no entry then.');
+  });
+
   it('starts a hand-over, shows how far it is, and gives it up', async () => {
     let started = false;
     let deleted = false;

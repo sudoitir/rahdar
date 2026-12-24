@@ -192,7 +192,9 @@ const AUDIT: S['AuditOutlook'] = {
     { roleId: 'r-sec', role: 'Security', permission: 'audit:hold', because: 'acme-gate:holds' },
   ],
   losses: [{ holder: 'log-export', token: true, permissions: ['acme-gate:destinations'] }],
-  policies: [{ policyId: 'p1', policy: 'Destructive changes in production', added: ['audit-destination.delete'] }],
+  policies: [
+    { policyId: 'p1', policy: 'Destructive changes in production', added: ['audit-destination.delete'], onlyWith: [] },
+  ],
   policiesElsewhere: null,
   alertChannels: ['on-call'],
   notCarried: ['Its monthly report'],
