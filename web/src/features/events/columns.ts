@@ -86,7 +86,7 @@ export function eventColumns(
       priority: 'essential',
     },
     // Wide enough for the longest standard type: they share a prefix, so a cut one names nothing.
-    { id: 'type', header: 'Type', accessor: (e) => e.type, kind: 'code', priority: 'high', min: 28, grow: false },
+    { id: 'type', header: 'Type', accessor: (e) => e.type, kind: 'code', priority: 'high', min: 30, grow: false },
     { id: 'family', header: 'Family', accessor: (e) => family(e.type), kind: 'status', priority: 'low' },
     {
       id: 'destination',
@@ -128,6 +128,8 @@ export function eventColumns(
             accessor: (e: BrokerEventView) => e.remoteAddress ?? '—',
             kind: 'code',
             priority: 'low',
+            // An address without its port does not say which client it was.
+            min: 18,
             grow: false,
           } as const,
         ]

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Code, Drawer, Group, Menu, Select, Stack, Text, TextInput } from '@mantine/core';
+import { Button, Code, Group, Menu, Select, Stack, Text, TextInput } from '@mantine/core';
 import { IconDownload, IconLink } from '@tabler/icons-react';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useDebouncedValue } from '@mantine/hooks';
@@ -20,7 +20,8 @@ import { absoluteHref, clusterHref } from '../../kernel/routing/href.ts';
 import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import { permissionGate } from '../../ui/permissionGate.ts';
 import { ActionMenuItem } from '../../ui/ActionMenuItem.tsx';
-import { DataTable } from '../../ui/table/index.ts';
+import { DataTable, focusList } from '../../ui/table/index.ts';
+import { DetailHead } from '../../ui/DetailHead.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { DescriptionList, type DescriptionItem } from '../../ui/DescriptionList.tsx';
@@ -30,7 +31,9 @@ import { PageHeader } from '../../ui/PageHeader.tsx';
 import { Pager } from '../../ui/Pager.tsx';
 import { ReplicaLagNotice } from '../../ui/ReplicaLagNotice.tsx';
 import { Section } from '../../ui/Section.tsx';
+import { Split } from '../../ui/Split.tsx';
 import { Toolbar } from '../../ui/Toolbar.tsx';
+import styles from './AuditView.module.css';
 import { at, auditColumns, outcome } from './columns.tsx';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import { absoluteLabel, serverNow } from '../../kernel/time/time.ts';
@@ -39,6 +42,8 @@ import { useFilterShortcut } from '../../kernel/keyboard/filterShortcut.ts';
 import { formatNumber } from '../../ui/number.ts';
 
 const PAGE_SIZE = 100;
+
+const LIST = 'Audit events';
 
 function auditKey(e: AuditEventView): string {
   return `${e.ts}-${e.action}-${e.requestId}`;
@@ -270,6 +275,7 @@ function AuditEventDetail({
       hint: selected.dryRun ? 'Dry run: nothing was changed.' : undefined,
     },
     { term: 'Outcome', value: <StatusBadge tone={tone}>{word}</StatusBadge> },
+    ...(selected.affectedCount == null ? [] : [{ term: 'Count', value: formatNumber(selected.affectedCount) }]),
     ...(selected.error ? [{ term: 'Error', value: selected.error }] : []),
     { term: 'Request', value: selected.requestId ?? '—' },
     { term: 'From', value: selected.sourceIp ?? '—' },
@@ -291,10 +297,10 @@ function AuditEventDetail({
   ];
   return (
     <Stack gap="var(--as-space-group)">
-      <DescriptionList label="Audit event" columns={2} items={items} />
+      <DescriptionList label="Audit event" aligned items={items} />
       {selected.params ? (
         <Section headingLevel={3} title="Parameters">
-          <Code block tabIndex={0} role="region" aria-label="Audit event parameters">
+          <Code block className={styles.params} tabIndex={0} role="region" aria-label="Audit event parameters">
             {selected.params}
           </Code>
         </Section>
@@ -442,11 +448,16 @@ export function AuditView() {
   // The open event is held in the URL as its id and looked up in the rows each render. A shared
   // link can name an event that is not on the loaded page; it is fetched by id then, rather than
   // the link silently opening nothing.
-  const setOpen = (e: AuditEventView | null) =>
+  const setOpen = (id: number | undefined, replace = false) =>
     navigate({
       to: '.',
-      search: (prev: Record<string, unknown>) => ({ ...prev, event: e?.id }),
+      replace,
+      search: (prev: Record<string, unknown>) => ({ ...prev, event: id }),
     });
+  const close = () => {
+    focusList(LIST);
+    void setOpen(undefined);
+  };
   const onPage = rows.find((e) => e.id === search.event);
   const offPage = useAuditEvent(clusterId, !onPage ? search.event : undefined);
   const selected = onPage ?? offPage.data ?? null;
@@ -497,57 +508,65 @@ export function AuditView() {
 
       <ReplicaLagNotice mayLag={query.data?.mayLag} />
 
-      <DataTable
-        label="Audit events"
-        storageKey="audit"
-        height="fill"
-        columns={columns}
-        data={rows}
-        rowKey={auditKey}
-        loading={query.isPending}
-        error={query.isError ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : undefined}
-        onRowClick={setOpen}
-        toolbar={{
-          // The count and position live in the pager, stated once.
-          end: (
-            <Pager
-              page={page}
-              pageSize={PAGE_SIZE}
-              total={total}
-              onChange={(next) =>
-                navigate({
-                  to: '.',
-                  search: (p: Record<string, unknown>) => ({ ...p, page: next > 1 ? next : undefined }),
-                })
-              }
-              label="audit events"
-            />
-          ),
-        }}
-        rowMenu={{
-          label: (e) => `${e.action} at ${at(e)}`,
-          render: (e) => <CopyAuditLink clusterId={clusterId} id={e.id} />,
-        }}
-        empty={<AuditEmpty filtered={filtered} onClearFilters={clearFilters} />}
-      />
-
-      <Drawer
-        opened={search.event !== undefined}
-        onClose={() => setOpen(null)}
-        position="right"
-        size="lg"
-        title={selected ? selected.action : 'Audit event'}
-      >
-        {search.event === undefined ? null : (
-          <AuditEventDetail
-            selected={selected}
-            offPage={offPage}
-            setParam={setParam}
-            holds={selected ? holds.filter((hold) => keeps(hold.records, selected, clusterId)) : []}
-            holdsUnknown={mayHold && active.isError && !active.data}
+      <Split
+        detailLabel="The open audit event"
+        onClose={close}
+        detail={
+          search.event === undefined ? null : (
+            <>
+              <DetailHead
+                title={selected?.action ?? 'Audit event'}
+                closeLabel="Close the audit event"
+                onClose={close}
+              />
+              <AuditEventDetail
+                selected={selected}
+                offPage={offPage}
+                setParam={setParam}
+                holds={selected ? holds.filter((hold) => keeps(hold.records, selected, clusterId)) : []}
+                holdsUnknown={mayHold && active.isError && !active.data}
+              />
+            </>
+          )
+        }
+        list={
+          <DataTable
+            label={LIST}
+            openKey={selected ? auditKey(selected) : undefined}
+            storageKey="audit"
+            height="fill"
+            columns={columns}
+            data={rows}
+            rowKey={auditKey}
+            loading={query.isPending}
+            error={query.isError ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : undefined}
+            onRowClick={(e) => void setOpen(e.id)}
+            onFollow={(e) => void setOpen(e.id, true)}
+            toolbar={{
+              // The count and position live in the pager, stated once.
+              end: (
+                <Pager
+                  page={page}
+                  pageSize={PAGE_SIZE}
+                  total={total}
+                  onChange={(next) =>
+                    navigate({
+                      to: '.',
+                      search: (p: Record<string, unknown>) => ({ ...p, page: next > 1 ? next : undefined }),
+                    })
+                  }
+                  label="audit events"
+                />
+              ),
+            }}
+            rowMenu={{
+              label: (e) => `${e.action} at ${at(e)}`,
+              render: (e) => <CopyAuditLink clusterId={clusterId} id={e.id} />,
+            }}
+            empty={<AuditEmpty filtered={filtered} onClearFilters={clearFilters} />}
           />
-        )}
-      </Drawer>
+        }
+      />
     </Page>
   );
 }

@@ -24,6 +24,7 @@ import type { Column } from './columns.ts';
 import type { TableModel } from './DataTable.tsx';
 import { stepMatch } from './gridFind.ts';
 import { GridFind } from './GridFind.tsx';
+import { useFollow } from './useFollow.ts';
 import { useGridFind } from './useGridFind.ts';
 import { HeaderCell } from './HeaderCell.tsx';
 import { nextSort, sortingOf } from './sort.ts';
@@ -427,8 +428,13 @@ function useStickyEdges(scrollRef: RefObject<HTMLElement | null>, overflow: bool
 }
 
 export interface GridOnlyProps<T> {
-  /** Activating a row, by click or by Enter on any of its cells. */
+  /** Activating a row: a click, Enter on any of its cells, or Space where rows cannot be selected. */
   onRowClick?: (row: T) => void;
+  /**
+   * The focus moved to another row while the pane of the `Split` around the list shows one: the pane goes along. Replace
+   * the address rather than add to it, so Back leaves the list instead of walking back through every row.
+   */
+  onFollow?: (row: T) => void;
   /** A per-row action menu, opened by right-click, by the row's Actions control, or by Shift+F10. */
   rowMenu?: RowMenu<T>;
   /** Opt-in leading checkbox column. Selection state is owned by the caller. */
@@ -472,7 +478,7 @@ const isEmptyAndIdle = (rows: number, loading: boolean): boolean => rows === 0 &
  *
  * <p>The keyboard model is the WAI-ARIA grid (ADR-0108): the grid is one tab stop, the arrow keys
  * move a roving focus between cells (the header row included), Enter activates a row, Space selects
- * it, Shift+F10 opens its menu, Ctrl/Cmd+C copies a focused cell, and Ctrl+Shift+Left/Right on a
+ * it, or activates it where rows cannot be selected, Shift+F10 opens its menu, Ctrl/Cmd+C copies a focused cell, and Ctrl+Shift+Left/Right on a
  * header cell resizes its column. The active cell is remembered by row key and column id, so a
  * refresh, a re-sort or a hidden column does not move it, and its row is always rendered however far
  * it is scrolled.
@@ -480,6 +486,7 @@ const isEmptyAndIdle = (rows: number, loading: boolean): boolean => rows === 0 &
 export function GridTable<T>({
   model,
   onRowClick,
+  onFollow,
   rowMenu,
   selectable = false,
   selected,
@@ -770,6 +777,7 @@ export function GridTable<T>({
 
   const escapeKey = (e: KeyboardEvent): boolean => {
     if (e.key !== 'Escape' || !reveal) return false;
+    e.preventDefault();
     setReveal(null);
     return true;
   };
@@ -780,10 +788,10 @@ export function GridTable<T>({
     return true;
   };
 
-  /** Enter activates a row and Space selects it, from the row's cells but not from a control in one. */
+  /** Enter activates a row and Space selects it, or activates it where nothing is selected, from the row's cells but not from a control in one. */
   const activateKey = (e: KeyboardEvent, { pos, onWidget, row, key }: KeyTarget): boolean => {
     if (pos.row === 0 || onWidget) return false;
-    if (e.key === 'Enter' && row !== undefined && onRowClick) {
+    if ((e.key === 'Enter' || (e.key === ' ' && !selectable)) && row !== undefined && onRowClick) {
       e.preventDefault();
       onRowClick(row);
       return true;
@@ -810,6 +818,7 @@ export function GridTable<T>({
     return true;
   };
 
+  const follow = useFollow(onFollow);
   const moveKey = (e: KeyboardEvent, pos: GridPos) => {
     if (e.altKey) return;
     const page = Math.max(
@@ -820,6 +829,7 @@ export function GridTable<T>({
     if (!next) return;
     e.preventDefault();
     if (next.row !== pos.row || next.col !== pos.col) moveTo(next);
+    if (next.row !== pos.row && next.row > 0) follow(data[next.row - 1]);
   };
 
   const onGridKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {

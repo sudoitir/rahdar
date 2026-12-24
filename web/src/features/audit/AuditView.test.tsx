@@ -104,14 +104,14 @@ describe('AuditView', () => {
     );
     renderWithProviders(<AuditView />);
 
-    const dialog = await screen.findByRole('dialog', { name: 'DELETE_MESSAGES' });
+    const pane = await screen.findByRole('region', { name: 'The open audit event' });
     // The outcome is a word, the error its own term, and the request and source are facts beside them.
-    expect(await within(dialog).findByText('broker refused')).toBeInTheDocument();
-    expect(within(dialog).getByText('Error')).toBeInTheDocument();
-    expect(within(dialog).getByText('failure')).toBeInTheDocument();
-    expect(within(dialog).getByText('req-1')).toBeInTheDocument();
-    expect(within(dialog).getByText('10.0.0.1')).toBeInTheDocument();
-    expect(within(dialog).getByRole('region', { name: 'Audit event parameters' })).toHaveTextContent('"filter":"x"');
+    expect(await within(pane).findByText('broker refused')).toBeInTheDocument();
+    expect(within(pane).getByText('Error')).toBeInTheDocument();
+    expect(within(pane).getByText('failure')).toBeInTheDocument();
+    expect(within(pane).getByText('req-1')).toBeInTheDocument();
+    expect(within(pane).getByText('10.0.0.1')).toBeInTheDocument();
+    expect(within(pane).getByRole('region', { name: 'Audit event parameters' })).toHaveTextContent('"filter":"x"');
   });
 
   it('opens an event that is not on the loaded page by asking for it', async () => {
@@ -126,7 +126,7 @@ describe('AuditView', () => {
     );
     renderWithProviders(<AuditView />);
 
-    expect(await screen.findByRole('dialog', { name: 'PURGE_QUEUE' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'PURGE_QUEUE' })).toBeInTheDocument();
     expect(await screen.findByText('purge refused')).toBeInTheDocument();
   });
 
@@ -193,7 +193,7 @@ describe('AuditView', () => {
     const user = userEvent.setup();
     renderWithProviders(<AuditView />);
 
-    expect(await screen.findByRole('dialog', { name: 'DELETE_MESSAGES' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'DELETE_MESSAGES' })).toBeInTheDocument();
     await user.click(
       await screen.findByRole('button', { name: 'Show the operation this belongs to, with all its parts' }),
     );
@@ -445,19 +445,19 @@ describe('AuditView event detail', () => {
     );
     renderWithProviders(<AuditView />);
 
-    const dialog = await screen.findByRole('dialog', { name: 'DELETE_MESSAGES' });
-    expect(within(dialog).getByText('anonymous')).toBeInTheDocument();
-    expect(within(dialog).getByText('no target')).toBeInTheDocument();
-    expect(within(dialog).getByText('Dry run: nothing was changed.')).toBeInTheDocument();
+    const pane = await screen.findByRole('region', { name: 'The open audit event' });
+    expect(await within(pane).findByText('anonymous')).toBeInTheDocument();
+    expect(within(pane).getByText('no target')).toBeInTheDocument();
+    expect(within(pane).getByText('Dry run: nothing was changed.')).toBeInTheDocument();
     // The request and the source are unknown: each term says so, instead of a blank.
-    expect(within(dialog).getAllByText('—')).toHaveLength(2);
-    expect(within(dialog).queryByText('Error')).not.toBeInTheDocument();
-    expect(within(dialog).queryByRole('region', { name: 'Audit event parameters' })).not.toBeInTheDocument();
-    expect(within(dialog).queryByText(/Show the operation this belongs to/)).not.toBeInTheDocument();
-    expect(within(dialog).queryByText(/Show the event for each subscription/)).not.toBeInTheDocument();
+    expect(within(pane).getAllByText('—')).toHaveLength(2);
+    expect(within(pane).queryByText('Error')).not.toBeInTheDocument();
+    expect(within(pane).queryByRole('region', { name: 'Audit event parameters' })).not.toBeInTheDocument();
+    expect(within(pane).queryByText(/Show the operation this belongs to/)).not.toBeInTheDocument();
+    expect(within(pane).queryByText(/Show the event for each subscription/)).not.toBeInTheDocument();
   });
 
-  it('offers the events of each subscription for a bulk run, and closing the drawer drops the event from the address', async () => {
+  it('offers the events of each subscription for a bulk run, and Escape drops the event from the address', async () => {
     search = { event: 7 };
     server.use(grants([]), page([row({ id: 7, action: 'bulk.delete', targetName: 'cluster' })]));
     const user = userEvent.setup();
@@ -482,8 +482,8 @@ describe('AuditView event detail', () => {
     );
     renderWithProviders(<AuditView />);
 
-    const dialog = await screen.findByRole('dialog', { name: 'Audit event' });
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Rahdar failed to complete the request');
+    const pane = await screen.findByRole('region', { name: 'The open audit event' });
+    expect(await within(pane).findByRole('alert')).toHaveTextContent('Rahdar failed to complete the request');
   });
 
   it('shows a placeholder while an event that is not on the page loads', async () => {
@@ -497,9 +497,9 @@ describe('AuditView event detail', () => {
     );
     renderWithProviders(<AuditView />);
 
-    const dialog = await screen.findByRole('dialog', { name: 'Audit event' });
-    expect(within(dialog).queryByText(/no longer exists/)).not.toBeInTheDocument();
-    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
+    const pane = await screen.findByRole('region', { name: 'The open audit event' });
+    expect(within(pane).queryByText(/no longer exists/)).not.toBeInTheDocument();
+    expect(within(pane).queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('clears the run filter with the one action that says so', async () => {
@@ -577,8 +577,8 @@ describe('AuditView and legal holds', () => {
     server.use(grants(['audit:hold']), rows, holds);
     renderWithProviders(<AuditView />);
 
-    const dialog = await screen.findByRole('dialog', { name: 'DELETE_MESSAGES' });
-    expect(await within(dialog).findByRole('link', { name: 'Case 7' })).toHaveAttribute(
+    const pane = await screen.findByRole('region', { name: 'The open audit event' });
+    expect(await within(pane).findByRole('link', { name: 'Case 7' })).toHaveAttribute(
       'href',
       expect.stringContaining(`/admin/legal-holds/${held.id}`),
     );

@@ -297,7 +297,14 @@
   --row-tint: var(--as-open-row-tint, var(--as-row-open));
 }
 
-.bodyRow[data-open] > :last-child {
+/* On the row and not on its last cell, which ends before the row does where no column takes the spare width. The row's own
+   line is drawn with it. */
+.bodyRow[data-open]::after {
+  box-sizing: border-box;
+  inset-inline-end: 0;
+  block-size: var(--as-row-h);
+  background: none;
+  border-block-end: var(--as-border-w) solid var(--as-border);
   border-inline-end: calc(var(--as-border-w-strong) * 1.5) solid var(--as-open-row-edge, var(--as-accent));
 }
 
