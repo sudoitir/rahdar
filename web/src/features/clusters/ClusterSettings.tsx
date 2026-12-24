@@ -6,7 +6,7 @@ import { LoadingState } from '../../ui/LoadingState.tsx';
 import { SectionDescription } from '../../ui/Section.tsx';
 import { useCluster, type ClusterDetail } from './api.ts';
 import { ActiveMqConnectionForm } from './ActiveMqConnectionSettings.tsx';
-import { DeclaredGate } from './DeclaredGate.tsx';
+import { DeclaredConnection } from './DeclaredConnection.tsx';
 import { ConnectionWriteGate } from './ConnectionWriteGate.tsx';
 import { ConnectionForm } from './ConnectionSettings.tsx';
 import { KafkaConnectionForm } from './KafkaConnectionSettings.tsx';
@@ -61,17 +61,19 @@ export function ConnectionSection({ clusterId }: Readonly<{ clusterId: string }>
   return (
     <>
       <SectionDescription>
-        Check a change first; nothing is saved until you save it.{secretWords(cluster.data?.system.id)}
+        {cluster.data?.connection?.declared
+          ? "Declared in the server's clusters file. Change it there."
+          : `Check a change first; nothing is saved until you save it.${secretWords(cluster.data?.system.id)}`}
       </SectionDescription>
       <SectionBody cluster={cluster} blockSize="24rem">
         {(data) => {
           if (!data.connection) {
             return <Text size="sm">You can see this cluster only through a team, so its connection is not shown.</Text>;
           }
-          return (
-            <DeclaredGate declared={data.connection.declared}>
-              <ConnectionFields data={data} connection={data.connection} />
-            </DeclaredGate>
+          return data.connection.declared ? (
+            <DeclaredConnection connection={data.connection} />
+          ) : (
+            <ConnectionFields data={data} connection={data.connection} />
           );
         }}
       </SectionBody>
