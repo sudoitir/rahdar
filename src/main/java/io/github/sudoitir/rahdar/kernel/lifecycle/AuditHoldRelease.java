@@ -66,14 +66,17 @@ public class AuditHoldRelease {
 
     @PreAuthorize(MAY_HOLD)
     public Retention retention() {
-        return retention(clock.instant(), nextPurge());
+        Instant now = clock.instant();
+        return retention(now, nextPurge(now));
     }
 
-    private Instant nextPurge() {
+    /** Null when it is not known, and while it is overdue or runs: the time that has passed says nothing about the next. */
+    private Instant nextPurge(Instant now) {
         return jobs.all().stream()
                 .filter(job -> job.id().equals(LifecycleJobs.HOUSEKEEPING))
                 .map(JobStatus::nextRun)
                 .filter(Objects::nonNull)
+                .filter(at -> !at.isBefore(now))
                 .findFirst()
                 .orElse(null);
     }
@@ -98,8 +101,8 @@ public class AuditHoldRelease {
             throw new ConflictException(AuditFeedProblems.LEGAL_HOLD_RELEASED, "This legal hold was released already.");
         }
         Instant now = clock.instant();
-        Instant nextPurge = nextPurge();
-        Instant purge = nextPurge == null || nextPurge.isBefore(now) ? now : nextPurge;
+        Instant nextPurge = nextPurge(now);
+        Instant purge = nextPurge == null ? now : nextPurge;
         Retention retention = retention(purge, nextPurge);
         Plan plan;
         try {

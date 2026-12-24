@@ -51609,7 +51609,7 @@
           },
           "keptLonger" : {
             "type" : "boolean",
-            "description" : "Some records that are old enough stay, or may stay. It does not say why."
+            "description" : "Some records that are old enough may stay. It does not say why."
           }
         },
         "required" : [ "bytes", "heldRowsAtLeast", "keptLonger", "rows" ]

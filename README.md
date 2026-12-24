@@ -230,6 +230,8 @@ Details and what happens outside those ranges: [supported broker versions](https
   as every purge in production, before they run. Part of Rahdar, with no plugin.
 - **[Legal holds](https://rahdar.dev/guide/legal-holds)**: keep chosen audit records past the retention for a dispute or
   an investigation, and see what a release deletes before you confirm it.
+- **[Audit integrity](https://rahdar.dev/guide/audit-integrity)**: chain the audit trail, so that a record changed or
+  deleted in the database is found, and see how far that is proven.
 - **[Plugins](https://rahdar.dev/guide/plugins)** — install a
   plugin's `.jar` from the UI: screens, API, assistant tools and data of its own, with
   everything it can do shown before you confirm, and no restart unless it needs one.
