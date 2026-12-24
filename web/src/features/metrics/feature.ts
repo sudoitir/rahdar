@@ -4,13 +4,10 @@ import { createRoute } from '@tanstack/react-router';
 import { CONTRACT, defineFeature } from '../../kernel/feature.ts';
 import { clusterRoute } from '../../kernel/routing/roots.ts';
 import { lazyFeatureView, lazySlot } from '../../kernel/routing/lazy.tsx';
-import { METRIC_RANGES, type MetricRange } from './ranges.ts';
+import { carriesWindow, readWindow, type TimeWindow } from '../../kernel/time/window.ts';
 import { OpenSubscriptionHistory } from './rowActions.tsx';
 
-export interface MetricsSearch {
-  range?: MetricRange;
-  from?: string;
-  to?: string;
+export interface MetricsSearch extends TimeWindow {
   /** Subscription name to scope the series to; absent means cluster-wide. */
   subject?: string;
   /** `node`: a subscription's series also broken down per broker node. Ignored without a subscription. */
@@ -19,19 +16,11 @@ export interface MetricsSearch {
 
 function validateMetricsSearch(raw: Record<string, unknown>): MetricsSearch {
   const out: MetricsSearch = {};
-  // The scope survives a range change and an absolute window alike, so it is read
-  // before either branch returns.
   if (typeof raw.subject === 'string' && raw.subject) out.subject = raw.subject;
   if (raw.split === 'node') out.split = 'node';
-  if (typeof raw.from === 'string' && raw.from && typeof raw.to === 'string' && raw.to) {
-    out.from = raw.from;
-    out.to = raw.to;
-    return out;
-  }
-  if (typeof raw.range === 'string' && (METRIC_RANGES as readonly string[]).includes(raw.range)) {
-    out.range = raw.range as MetricRange;
-  }
-  return out;
+  const window = readWindow(raw);
+  // A chart has two ends: a window open at one of them is not one it can draw.
+  return window?.range || (window?.from && window.to) ? { ...out, ...window } : out;
 }
 
 const metricsRoute = createRoute({
@@ -39,6 +28,7 @@ const metricsRoute = createRoute({
   path: 'metrics',
   component: lazyFeatureView('metrics', () => import('./MetricsView.tsx'), 'MetricsView'),
   validateSearch: validateMetricsSearch,
+  search: { middlewares: [carriesWindow()] },
 });
 
 /** Time series of depth, throughput and consumers, cluster-wide and per subscription. */

@@ -42113,6 +42113,8 @@ export interface operations {
             query?: {
                 page?: number;
                 size?: number;
+                from?: string;
+                to?: string;
                 cursor?: string;
             };
             header?: never;
