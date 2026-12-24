@@ -102,9 +102,7 @@ describe('the estate Outlook page', () => {
   });
 
   it('lists the database of Rahdar itself, which is on no cluster', async () => {
-    answer({
-      items: [{ kind: 'DATABASE', cluster: null, subject: 'Rahdar database', by: at(24 * 12), usedPercent: 70 }],
-    });
+    answer({ database: { by: at(24 * 12), usedPercent: 70 } });
     expect(await screen.findByText('History runs out of room')).toBeInTheDocument();
     expect(screen.getByText('In about 12 days')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Rahdar database' })).toHaveAttribute('href', '/admin?tab=data');

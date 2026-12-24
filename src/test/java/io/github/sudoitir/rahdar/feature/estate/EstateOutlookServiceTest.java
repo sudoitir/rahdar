@@ -136,7 +136,7 @@ class EstateOutlookServiceTest extends PostgresIntegrationTest {
 
     private List<OutlookItem> mine() {
         return outlook.outlook().items().stream()
-                .filter(i -> i.cluster() != null && created.contains(i.cluster().id()))
+                .filter(i -> created.contains(i.cluster().id()))
                 .toList();
     }
 
@@ -156,24 +156,17 @@ class EstateOutlookServiceTest extends PostgresIntegrationTest {
 
     @Test
     void rahdarsOwnDatabaseIsListedWhenItsLimitIsNearAndTheCallerMayReadIt() {
-        when(database.forecast()).thenReturn(new DatabaseForecast.Forecast(70, 12L));
-        assertThat(outlook.outlook().items())
-                .filteredOn(i -> i.kind() == OutlookKind.DATABASE)
-                .singleElement()
-                .satisfies(i -> {
-                    assertThat(i.usedPercent()).isEqualTo(70);
-                    assertThat(i.cluster()).isNull();
-                });
-
         when(database.forecast()).thenReturn(new DatabaseForecast.Forecast(70, 400L));
-        assertThat(outlook.outlook().items()).noneMatch(i -> i.kind() == OutlookKind.DATABASE);
+        assertThat(outlook.outlook().database()).isNull();
 
         when(database.forecast()).thenReturn(new DatabaseForecast.Forecast(70, 12L));
+        assertThat(outlook.outlook().database().usedPercent()).isEqualTo(70);
+
         RahdarPrincipal member = new RahdarPrincipal(null, "member", Set.of(), false);
         SecurityContextHolder.getContext()
                 .setAuthentication(
                         UsernamePasswordAuthenticationToken.authenticated(member, null, member.getAuthorities()));
-        assertThat(outlook.outlook().items()).isEmpty();
+        assertThat(outlook.outlook().database()).isNull();
     }
 
     @Test

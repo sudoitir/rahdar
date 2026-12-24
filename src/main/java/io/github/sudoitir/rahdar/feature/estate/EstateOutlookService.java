@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.feature.estate;
 
 import io.github.sudoitir.openbroker.model.ResourceId;
+import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.DatabaseOutlook;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.EstateClusterRef;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.OutlookItem;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.OutlookKind;
@@ -91,9 +92,6 @@ public class EstateOutlookService {
                 storage(ref, now, found);
             }
         }
-        if (permissions.can(DataPermissions.DATA_READ)) {
-            database(now, found);
-        }
         found.items.sort(Comparator.comparing(OutlookItem::kind)
                 .thenComparing(OutlookItem::by, Comparator.nullsFirst(Comparator.naturalOrder()))
                 .thenComparing(OutlookItem::messages, Comparator.nullsLast(Comparator.reverseOrder()))
@@ -105,7 +103,8 @@ public class EstateOutlookService {
                 found.storageNotReported,
                 found.notChecked,
                 found.clustersNotChecked,
-                found.readersNotSeen);
+                found.readersNotSeen,
+                database(now));
     }
 
     /** One that lost messages and is about to lose more is listed once for each. */
@@ -168,14 +167,15 @@ public class EstateOutlookService {
         }));
     }
 
-    /** Rahdar's own database, which removes the oldest history when it reaches its limit. */
-    private void database(Instant now, Found found) {
-        DatabaseForecast.Forecast forecast = database.forecast();
-        if (forecast.daysToLimit() != null && forecast.daysToLimit() <= SOON_DAYS) {
-            Instant by = now.plus(Duration.ofDays(forecast.daysToLimit()));
-            found.items.add(new OutlookItem(
-                    OutlookKind.DATABASE, null, "Rahdar database", null, null, null, null, by, forecast.usedPercent()));
+    private @Nullable DatabaseOutlook database(Instant now) {
+        if (!permissions.can(DataPermissions.DATA_READ)) {
+            return null;
         }
+        DatabaseForecast.Forecast forecast = database.forecast();
+        if (forecast.daysToLimit() == null || forecast.usedPercent() == null || forecast.daysToLimit() > SOON_DAYS) {
+            return null;
+        }
+        return new DatabaseOutlook(now.plus(Duration.ofDays(forecast.daysToLimit())), forecast.usedPercent());
     }
 
     private static double left(Day day, double value) {

@@ -63602,20 +63602,29 @@
         },
         "required" : [ "items", "truncated" ]
       },
+      "DatabaseOutlook" : {
+        "type" : "object",
+        "properties" : {
+          "by" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "usedPercent" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "by", "usedPercent" ]
+      },
       "OutlookItem" : {
         "type" : "object",
         "properties" : {
           "kind" : {
             "type" : "string",
-            "enum" : [ "LOST", "EXPIRING", "STORAGE", "DATABASE" ]
+            "enum" : [ "LOST", "EXPIRING", "STORAGE" ]
           },
           "cluster" : {
-            "anyOf" : [ {
-              "$ref" : "#/components/schemas/EstateClusterRef"
-            }, {
-              "type" : "null"
-            } ],
-            "description" : "Null for Rahdar's own database"
+            "$ref" : "#/components/schemas/EstateClusterRef"
           },
           "subject" : {
             "type" : "string"
@@ -63643,7 +63652,7 @@
             "format" : "int32"
           }
         },
-        "required" : [ "kind", "subject" ]
+        "required" : [ "cluster", "kind", "subject" ]
       },
       "OutlookView" : {
         "type" : "object",
@@ -63676,6 +63685,13 @@
           },
           "readersNotSeen" : {
             "type" : "boolean"
+          },
+          "database" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/DatabaseOutlook"
+            }, {
+              "type" : "null"
+            } ]
           }
         },
         "required" : [ "at", "clustersNotChecked", "items", "notChecked", "readersNotSeen", "storageNotKnown", "storageNotReported" ]

@@ -22,12 +22,15 @@ const STATE = {
   DATABASE: { word: 'History runs out of room', tone: 'warning' },
 } as const;
 
+/** A line of the page: what a cluster loses or runs out of, or the database of Rahdar itself, which is on none. */
+type Row = Omit<OutlookItem, 'kind' | 'cluster'> & { kind: keyof typeof STATE; cluster?: OutlookItem['cluster'] };
+
 /** A full disk is no forecast any more. */
-const stateOf = (i: OutlookItem) =>
+const stateOf = (i: Row) =>
   i.kind === 'STORAGE' && !i.by ? ({ word: 'Storage full', tone: 'danger' } as const) : STATE[i.kind];
 
 /** When it happens or since when it does; a day for storage, as its date is no more exact than that. */
-function when(i: OutlookItem, now: number): string {
+function when(i: Row, now: number): string {
   if (i.since) return `Since ${elapsedLabel(now - Date.parse(i.since))} ago`;
   if (!i.by) return 'Now';
   const left = Date.parse(i.by) - now;
@@ -38,12 +41,12 @@ function when(i: OutlookItem, now: number): string {
   return left <= 0 ? 'Any time now' : `Any time within ${elapsedLabel(left)}`;
 }
 
-function howMuch(i: OutlookItem): string {
+function howMuch(i: Row): string {
   if (i.kind === 'LOST' || i.kind === 'EXPIRING') return `≈ ${formatNumber(i.messages ?? 0)} messages`;
   return i.usedPercent == null ? 'Free space shrinks' : `${formatNumber(i.usedPercent)}% of its limit`;
 }
 
-function subject(i: OutlookItem) {
+function subject(i: Row) {
   const name = <MiddleTruncate text={i.subject} />;
   if (i.kind === 'DATABASE') {
     return (
@@ -64,7 +67,7 @@ function subject(i: OutlookItem) {
   );
 }
 
-const columns = (now: number): Column<OutlookItem>[] => [
+const columns = (now: number): Column<Row>[] => [
   {
     id: 'state',
     header: 'What',
@@ -125,8 +128,12 @@ function unknowns(v: OutlookView): string[] {
   ].filter((words) => words !== false);
 }
 
+function rowsOf(v: OutlookView): Row[] {
+  return v.database ? [...v.items, { kind: 'DATABASE', subject: 'Rahdar database', ...v.database }] : v.items;
+}
+
 /** Two rows are of one group when it reads two topics whose names are withheld. */
-function keyed(items: OutlookItem[]): (OutlookItem & { key: string })[] {
+function keyed(items: Row[]): (Row & { key: string })[] {
   const seen = new Map<string, number>();
   return items.map((i) => {
     const key = `${i.kind}:${i.cluster?.id ?? ''}:${i.subjectId ?? i.subject}`;
@@ -143,12 +150,12 @@ export function OutlookPage() {
   const outlook = useOutlook();
   const v = outlook.data;
   const cols = useMemo(() => columns(now), [now]);
-  const rows = useMemo(() => keyed(v?.items ?? []), [v]);
+  const rows = useMemo(() => keyed(v ? rowsOf(v) : []), [v]);
   const open = v ? unknowns(v).join(' · ') : '';
   return (
     <Page fill>
       <PageHeader title="Outlook" description="What is lost or runs out unless somebody acts." />
-      {v && v.items.length > 0 && open && (
+      {v && rows.length > 0 && open && (
         <Toolbar
           label="What is not known"
           start={

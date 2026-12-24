@@ -12522,11 +12522,16 @@ export interface components {
              */
             truncated: number;
         };
+        DatabaseOutlook: {
+            /** Format: date-time */
+            by: string;
+            /** Format: int32 */
+            usedPercent: number;
+        };
         OutlookItem: {
             /** @enum {string} */
-            kind: "LOST" | "EXPIRING" | "STORAGE" | "DATABASE";
-            /** @description Null for Rahdar's own database */
-            cluster?: components["schemas"]["EstateClusterRef"] | null;
+            kind: "LOST" | "EXPIRING" | "STORAGE";
+            cluster: components["schemas"]["EstateClusterRef"];
             subject: string;
             subjectId?: string | null;
             destination?: string | null;
@@ -12552,6 +12557,7 @@ export interface components {
             /** Format: int32 */
             clustersNotChecked: number;
             readersNotSeen: boolean;
+            database?: components["schemas"]["DatabaseOutlook"] | null;
         };
         FindItem: {
             /** @enum {string} */
