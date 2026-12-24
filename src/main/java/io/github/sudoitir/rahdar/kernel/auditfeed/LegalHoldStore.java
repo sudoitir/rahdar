@@ -45,11 +45,13 @@ public class LegalHoldStore {
         jdbc.query("SELECT pg_advisory_xact_lock(hashtext(?))", _ -> {}, LOCK);
     }
 
+    List<LegalHold> listActive() {
+        return jdbc.query(SELECT + " WHERE r.hold_id IS NULL ORDER BY h.id", (rs, _) -> hold(rs));
+    }
+
     /** What every active hold covers. It throws when that cannot be read. */
     List<AuditHold> active() {
-        return jdbc.query(SELECT + " WHERE r.hold_id IS NULL ORDER BY h.id", (rs, _) -> hold(rs)).stream()
-                .map(LegalHold::records)
-                .toList();
+        return listActive().stream().map(LegalHold::records).toList();
     }
 
     int countActive() {
