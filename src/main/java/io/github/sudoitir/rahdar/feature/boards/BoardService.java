@@ -54,6 +54,8 @@ public class BoardService {
               LEFT JOIN team t ON t.id = b.team_id
             """;
 
+    private static final String MAY_OPEN = " WHERE b.owner_id = :me OR b.everyone OR b.team_id = ANY(:teams)";
+
     private final JdbcClient jdbc;
     private final JsonMapper json;
     /** Reads what a newer release stored: a value that is not known here is one panel's, never the whole list's. */
@@ -77,13 +79,12 @@ public class BoardService {
     public PagedView<Board> list(ResourceQuery page) {
         UUID me = sharing.caller(THINGS);
         UUID[] teams = sharing.teamsOf(me);
-        String mayOpen = " WHERE b.owner_id = :me OR b.everyone OR b.team_id = ANY(:teams)";
-        long count = jdbc.sql("SELECT count(*) FROM board b" + mayOpen)
+        long count = jdbc.sql("SELECT count(*) FROM board b" + MAY_OPEN)
                 .param("me", me)
                 .param("teams", teams)
                 .query(Long.class)
                 .single();
-        List<Board> boards = jdbc.sql(SELECT + mayOpen + """
+        List<Board> boards = jdbc.sql(SELECT + MAY_OPEN + """
                  ORDER BY b.owner_id <> :me, lower(b.name), b.id
                  LIMIT :limit OFFSET :offset
                 """)
