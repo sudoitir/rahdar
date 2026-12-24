@@ -9,6 +9,7 @@ import io.github.sudoitir.rahdar.feature.flow.KnownLinks.Read;
 import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterOwnership;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
@@ -24,6 +25,7 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+import org.springframework.web.util.UriUtils;
 
 /**
  * Reads who uses what on every cluster now and then, watched or not, so the estate map knows more than what is
@@ -116,8 +118,17 @@ class KnownLinksReader {
                 .filter(r -> r.kind() == RouteKind.TEMPORARY_QUEUE)
                 .map(Route::target)
                 .collect(Collectors.toSet());
+        // A shovel reads its queue over a connection of its own, and is on the map as the link it is.
+        Set<String> shovels = routes.stream()
+                .filter(r -> r.kind() == RouteKind.SHOVEL)
+                .map(r -> "Shovel "
+                        + UriUtils.decode(r.name().substring(r.name().lastIndexOf('/') + 1), StandardCharsets.UTF_8))
+                .collect(Collectors.toSet());
         Set<Client> out = new LinkedHashSet<>();
         for (Member m : members) {
+            if (m.clientId() != null && shovels.contains(m.clientId())) {
+                continue;
+            }
             String destination = passing(m.destination(), temporary) ? "" : m.destination();
             String subscription = passing(m.subscription(), temporary) ? "" : m.subscription();
             if (destination.isEmpty() && subscription.isEmpty()) {

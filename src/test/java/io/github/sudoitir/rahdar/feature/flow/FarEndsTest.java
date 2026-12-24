@@ -32,7 +32,7 @@ class FarEndsTest {
     void findsTheClusterAtItsHostAndPort(String end) {
         FarEnd read = FarEnds.read(end, "/").orElseThrow();
 
-        assertThat(ends.cluster(read)).contains(EU);
+        assertThat(ends.cluster(read, US)).contains(EU);
         assertThat(read.name()).isEqualTo("orders");
     }
 
@@ -43,12 +43,28 @@ class FarEndsTest {
                 "amqps://rabbit-eu.example orders",
                 "amqp://elsewhere.example orders",
                 "amqp://shared.example orders",
-                "amqp://localhost:5672 orders",
-                "amqp://:0 orders",
-                "amqp:// orders"
+                "amqp://localhost:5673 orders",
+                "amqp://:0 orders"
             })
     void namesNoClusterWhenItIsNotCertain(String end) {
-        assertThat(ends.cluster(FarEnds.read(end, "/").orElseThrow())).isEmpty();
+        assertThat(ends.cluster(FarEnds.read(end, "/").orElseThrow(), EU)).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "amqp://localhost:5672 orders",
+                "amqp://127.0.0.1/shop?heartbeat=5 orders",
+                "amqp:// orders",
+                "amqp:///shop orders",
+                "amqp://?heartbeat=5 orders"
+            })
+    void anAddressOfItsOwnMachineIsItsOwnCluster(String end) {
+        FarEnd read = FarEnds.read(end, "/").orElseThrow();
+
+        assertThat(ends.cluster(read, EU)).contains(EU);
+        assertThat(ends.cluster(read, US)).contains(US);
+        assertThat(read.vhost()).isEqualTo(end.contains("shop") ? "shop" : "/");
     }
 
     @Test

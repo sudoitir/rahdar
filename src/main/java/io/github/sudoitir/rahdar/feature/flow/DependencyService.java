@@ -89,6 +89,7 @@ public class DependencyService {
     private final ClusterDirectory directory;
     private final PermissionResolver permissions;
     private final SystemExtensions extensions;
+    private final List<FlowSampler> samplers;
     private final TeamIndex teams;
 
     /** The answer for one application, destination or subscription; not found when the caller cannot read it. */
@@ -128,12 +129,18 @@ public class DependencyService {
             hidden = directory.clusters().size() > visible.size() || readWhole.containsValue(false);
             // Every cluster's addresses, seen or not: one that two clusters share is certain for nobody. A match the
             // caller may not see ends as an unknown far end, because nothing on that cluster is readable.
-            ends = new FarEnds(
-                    directory.allNodes().stream().flatMap(Trail::addresses).toList());
+            ends = new FarEnds(Stream.concat(directory.allNodes().stream().flatMap(Trail::addresses), registered())
+                    .toList());
             // A link between clusters is shown only to who reads the whole cluster it is on.
             between = links.linksBetweenClusters(
                     visible.stream().filter(readWhole::get).toList());
             cut = between.values().stream().mapToInt(List::size).sum() == KnownLinks.MAX_LINKS_BETWEEN;
+        }
+
+        private Stream<Address> registered() {
+            return samplers.stream()
+                    .flatMap(s -> s.registeredAddresses().entrySet().stream())
+                    .flatMap(e -> e.getValue().stream().map(url -> new Address(e.getKey(), url)));
         }
 
         private static Stream<Address> addresses(ClusterNode node) {

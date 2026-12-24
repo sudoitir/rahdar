@@ -14,12 +14,15 @@ import io.github.sudoitir.openbroker.model.RouteEndpoint;
 import io.github.sudoitir.openbroker.model.StandardAttributes;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.FlowSampler;
+import io.github.sudoitir.rahdar.system.rabbitmq.internal.persistence.RabbitMqConnectionEntity;
+import io.github.sudoitir.rahdar.system.rabbitmq.internal.persistence.RabbitMqConnectionRepository;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -40,6 +43,7 @@ class RabbitMqFlowSampler implements FlowSampler {
     private static final int PAGE = 500;
 
     private final BrokerGateway gateway;
+    private final RabbitMqConnectionRepository connections;
 
     /** What one listing found, and whether the cap cut it short. */
     private record Found(List<Resource> items, boolean truncated) {}
@@ -62,6 +66,16 @@ class RabbitMqFlowSampler implements FlowSampler {
     @Override
     public String producersNote() {
         return PRODUCERS_NOTE;
+    }
+
+    @Override
+    public Map<UUID, List<String>> registeredAddresses() {
+        return connections.findAll().stream()
+                .filter(c ->
+                        c.getAmqpEndpoints() != null && !c.getAmqpEndpoints().isEmpty())
+                .collect(Collectors.toMap(
+                        RabbitMqConnectionEntity::getClusterId,
+                        c -> List.of(c.getAmqpEndpoints().split(","))));
     }
 
     @Override

@@ -79,6 +79,38 @@ class LinkMapTest {
                 .containsExactly(destination(EU, "%2F/orders"), destination(US, "%2F/orders"));
     }
 
+    /** As a real broker lists it: the source by loopback, the default virtual host left out. */
+    @Test
+    void aShovelsOwnBrokerIsTheClusterItRunsOn() {
+        for (String own : List.of("amqp://localhost:5672", "amqp://127.0.0.1", "amqp://", "amqp:///%2F")) {
+            LinkMap map = map(
+                    known(
+                            EU,
+                            List.of(),
+                            List.of(
+                                    route(RouteKind.BINDING, "%2F/orders", "%2F/orders.eu"),
+                                    route(
+                                            RouteKind.SHOVEL,
+                                            own + " orders.eu",
+                                            "amqp://rabbit-us.example:5672 orders.replica"))),
+                    known(US, List.of(consumes("billing", null, "%2F/orders.replica")), List.of()));
+
+            assertThat(map.after(List.of(destination(EU, "%2F/orders"))))
+                    .as(own)
+                    .containsExactly(
+                            subscription(EU, "%2F/orders.eu"), subscription(US, "%2F/orders.replica"), app("billing"));
+        }
+    }
+
+    @Test
+    void loopbackOnAPortTheClusterDoesNotUseIsAnotherBroker() {
+        LinkMap map =
+                map(known(EU, List.of(), List.of(route(RouteKind.SHOVEL, "v/a", "amqp://localhost:5673/v relay"))));
+
+        assertThat(map.after(List.of(destination(EU, "v/a"))))
+                .containsExactly(new Node(Type.ELSEWHERE, EU, "amqp://localhost:5673/v relay"));
+    }
+
     @Test
     void stopsAtAFarEndItDoesNotKnow() {
         LinkMap map = map(known(
@@ -176,11 +208,11 @@ class LinkMapTest {
     @Test
     void theSameUnknownAddressOnTwoClustersJoinsNothing() {
         LinkMap map = map(
-                known(EU, List.of(), List.of(route(RouteKind.SHOVEL, "v/a", "amqp://localhost:5672 relay"))),
-                known(US, List.of(), List.of(route(RouteKind.SHOVEL, "amqp://localhost:5672 relay", "v/b"))));
+                known(EU, List.of(), List.of(route(RouteKind.SHOVEL, "v/a", "amqp://localhost:5673 relay"))),
+                known(US, List.of(), List.of(route(RouteKind.SHOVEL, "amqp://localhost:5673 relay", "v/b"))));
 
         assertThat(map.after(List.of(destination(EU, "v/a"))))
-                .containsExactly(new Node(Type.ELSEWHERE, EU, "amqp://localhost:5672 relay"));
+                .containsExactly(new Node(Type.ELSEWHERE, EU, "amqp://localhost:5673 relay"));
     }
 
     @Test

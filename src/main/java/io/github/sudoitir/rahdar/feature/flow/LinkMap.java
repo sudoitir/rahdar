@@ -294,7 +294,7 @@ final class LinkMap {
         String vhost = far.get().vhost();
         String name = far.get().name();
         if (!vhost.isEmpty() && !name.isEmpty()) {
-            Optional<UUID> other = ends.cluster(far.get());
+            Optional<UUID> other = ends.cluster(far.get(), clusterId);
             if (other.isPresent()) {
                 List<Node> there = local(other.get(), path(vhost, name)).stream()
                         .filter(n -> readable.test(n.type(), n.clusterId(), n.name()))
