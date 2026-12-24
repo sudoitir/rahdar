@@ -66381,7 +66381,11 @@
             "description" : "Null for all clusters together."
           },
           "subscription" : {
-            "type" : [ "string", "null" ],
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/SeriesSubscription"
+            }, {
+              "type" : "null"
+            } ],
             "description" : "The subscription, when the split is by subscription."
           },
           "partial" : {
@@ -66479,6 +66483,23 @@
           }
         },
         "required" : [ "from", "kind", "metric", "more", "notReported", "series", "splitBy", "step", "to", "truncated", "unit", "unknownClusters" ]
+      },
+      "SeriesSubscription" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "within" : {
+            "type" : [ "string", "null" ],
+            "description" : "The topic a consumer group reads, or the namespace a queue is in, such as a virtual host; null on a system that has neither."
+          },
+          "id" : {
+            "type" : [ "string", "null" ],
+            "description" : "Its resource id; null when the subscription is gone."
+          }
+        },
+        "required" : [ "name" ]
       },
       "PreferencesView" : {
         "type" : "object",

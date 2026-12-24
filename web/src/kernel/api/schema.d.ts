@@ -12510,7 +12510,7 @@ export interface components {
             /** @description Null for all clusters together. */
             cluster?: components["schemas"]["SeriesCluster"] | null;
             /** @description The subscription, when the split is by subscription. */
-            subscription?: string | null;
+            subscription?: components["schemas"]["SeriesSubscription"] | null;
             /** @description True when the caller may read only some of the subscriptions behind it. */
             partial: boolean;
             points: components["schemas"]["MetricPoint"][];
@@ -12552,6 +12552,13 @@ export interface components {
              * @description How many of the clusters asked for do not exist, or not for the caller.
              */
             unknownClusters: number;
+        };
+        SeriesSubscription: {
+            name: string;
+            /** @description The topic a consumer group reads, or the namespace a queue is in, such as a virtual host; null on a system that has neither. */
+            within?: string | null;
+            /** @description Its resource id; null when the subscription is gone. */
+            id?: string | null;
         };
         PreferencesView: {
             /**
