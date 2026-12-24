@@ -4740,6 +4740,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/clusters/{clusterId}/creation-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["clusterCreationRules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/clusters/{clusterId}/consumers": {
         parameters: {
             query?: never;
@@ -9004,7 +9020,7 @@ export interface components {
             after?: string | null;
             /** @description The value the setting falls back to, for a removal. */
             fallback?: string | null;
-            /** @description The broker's validation message; nothing is applied then. */
+            /** @description Why the broker or a creation rule refuses the value; nothing is applied then. */
             error?: string | null;
         };
         ConfigPreview: {
@@ -14570,6 +14586,21 @@ export interface components {
             hasNext: boolean;
             /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
             gaps?: components["schemas"]["ListGap"][];
+        };
+        CreationRules: {
+            /** @description Patterns a new name must match one of; empty when every name is allowed. */
+            namePatterns: string[];
+            /** @description Whether a new name may hold only a to z, 0 to 9, dot, dash and underscore. */
+            lowerCase: boolean;
+            /** Format: int32 */
+            maxPartitions?: number | null;
+            /** Format: int32 */
+            minReplicationFactor?: number | null;
+            /**
+             * Format: int64
+             * @description The longest retention of a topic, in milliseconds.
+             */
+            maxRetentionMs?: number | null;
         };
         ConsumerView: {
             /** Format: uuid */
@@ -39263,6 +39294,63 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["DeadLetterRulePreview"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    clusterCreationRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CreationRules"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */

@@ -54,6 +54,9 @@ public class DestinationNames {
     private static final String OF_CLUSTER =
             "SELECT cluster_id, kind, kind_label, name, paths FROM destination_name WHERE cluster_id = :clusterId ORDER BY name, kind";
 
+    private static final String EXISTS =
+            "SELECT EXISTS (SELECT 1 FROM destination_name WHERE cluster_id = :clusterId AND name = :name)";
+
     private static final String STATUS =
             "SELECT destinations_read_at, destinations_failure FROM discovery_status WHERE cluster_id = :clusterId";
 
@@ -93,6 +96,13 @@ public class DestinationNames {
     @Transactional(readOnly = true)
     public List<Name> ofCluster(UUID clusterId) {
         return jdbc.query(OF_CLUSTER, Map.of("clusterId", clusterId), DestinationNames::name);
+    }
+
+    /** Whether the cluster had a destination of exactly this name when its names were last listed. */
+    @Transactional(readOnly = true)
+    public boolean exists(UUID clusterId, String name) {
+        return Boolean.TRUE.equals(
+                jdbc.queryForObject(EXISTS, Map.of("clusterId", clusterId, "name", name), Boolean.class));
     }
 
     /** What the last listing of the cluster's names did. */

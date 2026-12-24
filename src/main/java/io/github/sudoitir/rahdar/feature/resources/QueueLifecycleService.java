@@ -39,9 +39,11 @@ import io.github.sudoitir.rahdar.platform.clusters.BrokerCommands.NodeAction;
 import io.github.sudoitir.rahdar.platform.clusters.BrokerCommands.NodePreflight;
 import io.github.sudoitir.rahdar.platform.clusters.BrokerCommands.StepFailure;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
+import io.github.sudoitir.rahdar.platform.clusters.CreationRules;
 import io.github.sudoitir.rahdar.platform.clusters.LifecycleOutcome;
 import io.github.sudoitir.rahdar.platform.clusters.LifecycleOutcome.NodeStatus;
 import io.github.sudoitir.rahdar.platform.clusters.ResourceTargets.Target;
+import io.github.sudoitir.rahdar.platform.scrape.DestinationNames;
 import io.github.sudoitir.rahdar.platform.scrape.QueueLocator;
 import io.github.sudoitir.rahdar.platform.scrape.QueueLocator.QueueLocation;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshotUpsert;
@@ -103,6 +105,8 @@ public class QueueLifecycleService {
     private final ClusterKinds kinds;
     private final WholeClusterLifecycle wholeCluster;
     private final SubscriptionStates states;
+    private final CreationRules rules;
+    private final DestinationNames destinations;
 
     /** What a delete would touch: how many messages, and the target's identity for the gate's state key. */
     public record Reach(long count, String identity, String detail) {
@@ -192,6 +196,17 @@ public class QueueLifecycleService {
         if (req.hasDestination() || !classic(clusterId)) {
             access.requireCreate(
                     clusterId, ResourceRef.destination(req.destinationName()), ResourcePermissions.DESTINATION_CREATE);
+        }
+        if (kinds.readAsOne(clusterId)) {
+            rules.require(clusterId, createdId(req.kind(), req.name()), attributesOf(req));
+            return;
+        }
+        rules.requireName(clusterId, "name", req.name());
+        // The queue may create its address, which is then a new name too; an address that is there already may stay.
+        if (req.hasDestination()
+                && !rules.allowsName(clusterId, req.destinationName())
+                && !destinations.exists(clusterId, req.destinationName())) {
+            rules.requireName(clusterId, "destination", req.destinationName());
         }
     }
 
@@ -740,6 +755,11 @@ public class QueueLifecycleService {
         // Only Artemis addresses carry routing types; the other systems have no such attribute.
         if (ARTEMIS.equals(kinds.systemId(clusterId))) {
             req.routingTypes();
+        }
+        if (kinds.readAsOne(clusterId)) {
+            rules.require(clusterId, createdId(req.kind(), req.name()), attributesOf(req));
+        } else {
+            rules.requireName(clusterId, "name", req.name());
         }
     }
 
