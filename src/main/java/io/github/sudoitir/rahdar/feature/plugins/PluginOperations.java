@@ -2,6 +2,8 @@ package io.github.sudoitir.rahdar.feature.plugins;
 
 import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.RoleGrant;
+import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch;
+import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.AuditOutlook;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalSwitch;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalSwitch.Outlook;
@@ -51,19 +53,35 @@ class PluginOperations {
      * @param acceptUnheld true or absent, never false, so that a request of a release that did not have it reads and
      *     compares the same
      * @param follows what follows for approvals, as whoever asked saw it; absent when it is not about them
+     * @param acceptAudit as {@code acceptUnheld}, for what moves or ends for the audit trail for good
+     * @param auditFollows as {@code follows}, for the audit trail
      */
-    record DisablePlugin(String id, boolean cascade, Boolean acceptUnheld, String follows) {
+    record DisablePlugin(
+            String id,
+            boolean cascade,
+            Boolean acceptUnheld,
+            String follows,
+            Boolean acceptAudit,
+            String auditFollows) {
 
         DisablePlugin {
             acceptUnheld = Boolean.TRUE.equals(acceptUnheld) ? Boolean.TRUE : null;
+            acceptAudit = Boolean.TRUE.equals(acceptAudit) ? Boolean.TRUE : null;
         }
     }
 
     /** The parameters are those of {@link DisablePlugin}. */
-    record UninstallPlugin(String id, boolean cascade, Boolean acceptUnheld, String follows) {
+    record UninstallPlugin(
+            String id,
+            boolean cascade,
+            Boolean acceptUnheld,
+            String follows,
+            Boolean acceptAudit,
+            String auditFollows) {
 
         UninstallPlugin {
             acceptUnheld = Boolean.TRUE.equals(acceptUnheld) ? Boolean.TRUE : null;
+            acceptAudit = Boolean.TRUE.equals(acceptAudit) ? Boolean.TRUE : null;
         }
     }
 
@@ -88,14 +106,26 @@ class PluginOperations {
 
     private final ApprovalProviderRegistry providers;
     private final ObjectProvider<ApprovalSwitch> approvals;
+    private final ObjectProvider<AuditSwitch> auditSwitches;
 
     PluginOperations(
             ObjectProvider<PluginHost> hosts,
             ApprovalProviderRegistry providers,
-            ObjectProvider<ApprovalSwitch> approvals) {
+            ObjectProvider<ApprovalSwitch> approvals,
+            ObjectProvider<AuditSwitch> auditSwitches) {
         this.hosts = hosts;
         this.providers = providers;
         this.approvals = approvals;
+        this.auditSwitches = auditSwitches;
+    }
+
+    /** What follows for the audit trail, if it is still what whoever asked saw. */
+    private Optional<AuditOutlook> auditAfter(String id, boolean cascade, boolean uninstall, String follows) {
+        AuditSwitch audits = follows == null ? null : auditSwitches.getIfAvailable();
+        return audits == null
+                ? Optional.empty()
+                : audits.outlook(host().leaving(id, cascade), uninstall)
+                        .filter(outlook -> outlook.follows().equals(follows));
     }
 
     @Bean
@@ -216,7 +246,10 @@ class PluginOperations {
                         DisplayRow.of(LABEL_PLUGIN, p.id()),
                         new DisplayRow(LABEL_STATUS, statusOf(p.id()), "disabled"),
                         DisplayRow.of("Also its dependents", String.valueOf(p.cascade()))));
-                if (mayHoldAudit(p.id())) {
+                Optional<AuditOutlook> audit = auditAfter(p.id(), p.cascade(), false, p.auditFollows());
+                if (audit.isPresent()) {
+                    rows.addAll(AuditRows.of(audit.get()));
+                } else if (mayHoldAudit(p.id())) {
                     rows.add(DisplayRow.of(LABEL_AUDIT, "none is deleted while the plugin is disabled"));
                 }
                 seen(p.id(), p.cascade(), p.follows()).ifPresent(outlook -> rows.addAll(approvalRows(outlook)));
@@ -253,7 +286,10 @@ class PluginOperations {
                 List<DisplayRow> rows = new ArrayList<>(List.of(
                         DisplayRow.of(LABEL_PLUGIN, p.id()),
                         DisplayRow.of("Also its dependents", String.valueOf(p.cascade()))));
-                if (mayHoldAudit(p.id())) {
+                Optional<AuditOutlook> audit = auditAfter(p.id(), p.cascade(), true, p.auditFollows());
+                if (audit.isPresent()) {
+                    rows.addAll(AuditRows.of(audit.get()));
+                } else if (mayHoldAudit(p.id())) {
                     rows.add(DisplayRow.of(LABEL_AUDIT, "the ones it holds back are no longer kept"));
                 }
                 seen(p.id(), p.cascade(), p.follows()).ifPresent(outlook -> rows.addAll(approvalRows(outlook)));

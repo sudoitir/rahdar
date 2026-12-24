@@ -61,7 +61,8 @@ class PluginAdministrationTest {
                 mock(PluginTrust.class),
                 licenses,
                 mock(OperationGate.class),
-                mock(ApprovalSwitch.class));
+                mock(ApprovalSwitch.class),
+                mock(ObjectProvider.class));
     }
 
     @Test

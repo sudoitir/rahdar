@@ -217,6 +217,19 @@ public class AuditFollowers {
                 PREFIX + featureId);
     }
 
+    /**
+     * {@code featureId}, which follows from where the plugin ended, is told what the plugin was not told yet, and retention no
+     * longer waits for the plugin.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void succeed(String featureId, String pluginId) {
+        jdbc.update(
+                "UPDATE audit_receiver_gap SET plugin_id = ? WHERE plugin_id = ? AND delivered_at IS NULL",
+                PREFIX + featureId,
+                pluginId);
+        jdbc.update("DELETE FROM audit_receiver WHERE plugin_id = ?", pluginId);
+    }
+
     private static Optional<AuditGap> gap(ResultSet rs) throws SQLException {
         long count = rs.getLong(1);
         return rs.wasNull()

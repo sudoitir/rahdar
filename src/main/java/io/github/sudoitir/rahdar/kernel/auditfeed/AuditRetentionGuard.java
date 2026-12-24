@@ -79,7 +79,7 @@ public class AuditRetentionGuard {
     /**
      * Reads the legal holds and asks every plugin that declares a retention hold, each call bounded by {@code
      * audit.delivery.timeout}. A disabled one still counts, because it cannot say what it holds: only uninstalling it
-     * ends its holds.
+     * ends its holds, or that it handed them over.
      *
      * @throws AuditPurgeRefused when a declared plugin is disabled or not running on this replica, throws, times out or
      *     names more than 200 holds, or when the legal holds cannot be read
@@ -120,6 +120,7 @@ public class AuditRetentionGuard {
                 """
                 SELECT id, status FROM plugin_install
                 WHERE status <> ? AND coalesce((descriptor->'audit'->>'retentionHold')::boolean, false)
+                    AND NOT EXISTS (SELECT 1 FROM audit_hand_over h WHERE h.plugin_id = id AND h.done_at IS NOT NULL)
                 ORDER BY id""",
                 (rs, i) -> new Holder(rs.getString(1), PluginInstallStatus.fromDbValue(rs.getString(2))),
                 PluginInstallStatus.UNINSTALLED.dbValue());

@@ -64,7 +64,7 @@ public class AuditDestinations {
             "@perm.can(T(io.github.sudoitir.rahdar.feature.auditexport.AuditExportPermissions).FORWARD)";
 
     private static final String TARGET_TYPE = "AUDIT_DESTINATION";
-    private static final int MAX_NAME = 100;
+    static final int MAX_NAME = 100;
     private static final int MAX_SECRET = 4096;
     private static final String SIGNING_KEY = "signingKey";
     private static final String API_KEY = "apiKey";

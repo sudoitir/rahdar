@@ -2,6 +2,8 @@ package io.github.sudoitir.rahdar.feature.plugins;
 
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch;
+import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.AuditOutlook;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.RoleGrant;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalSwitch;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalSwitch.Clearance;
@@ -39,11 +41,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
 /**
@@ -76,6 +81,9 @@ public class PluginAdministration {
     private final PluginLicenseStore licenses;
     private final OperationGate gate;
     private final ApprovalSwitch approvals;
+
+    /** Absent while the audit export is switched off in the configuration. */
+    private final ObjectProvider<AuditSwitch> auditSwitches;
 
     /** Why the caller cannot install right now, or empty when they can. */
     public Optional<PluginAccessDeniedException> installBlocker() {
@@ -172,6 +180,7 @@ public class PluginAdministration {
         requireInstaller();
         requireUploadEnabled();
         String pluginId = host.uploadPluginId(sha256).orElse(sha256);
+        requireMayStart(pluginId);
         return gate.run(
                 Operation.of(new PluginOperations.ActivateUpload(sha256, acknowledge)),
                 () -> activation(
@@ -184,6 +193,7 @@ public class PluginAdministration {
     @Gated("plugin.enable")
     public ActivationPlan enable(String id, boolean acknowledge) {
         requireInstaller();
+        requireMayStart(id);
         return gate.run(Operation.of(new PluginOperations.EnablePlugin(id, acknowledge)), () -> {
             String sha256 = host.status(id).map(PluginSummary::sha256).orElse(null);
             return activation(
@@ -197,6 +207,7 @@ public class PluginAdministration {
     @Gated("plugin.rollback")
     public ActivationPlan rollback(String id, boolean acknowledge) {
         requireInstaller();
+        requireMayStart(id);
         return gate.run(Operation.of(new PluginOperations.RollbackPlugin(id, acknowledge)), () -> {
             String sha256 = host.status(id).map(PluginSummary::previousSha256).orElse(null);
             return activation(
@@ -208,14 +219,16 @@ public class PluginAdministration {
     }
 
     /**
+     * @param acceptAudit whether it is known that what moves or ends for the audit trail does so for good
      * @param acceptUnheld whether changes may run without approval that the approval provider holds now, when it is among
      *     the plugins that stop and its policies are not all taken over. Asked for before the request is held, and again
      *     in the transaction that stops the plugin
      */
-    public void disable(String id, boolean cascade, boolean acceptUnheld) {
+    public void disable(String id, boolean cascade, boolean acceptUnheld, boolean acceptAudit) {
         requireInstaller();
+        Set<String> leaving = host.leaving(id, cascade);
         gatedDisable(new PluginOperations.DisablePlugin(
-                id, cascade, acceptUnheld, approvals.follows(host.leaving(id, cascade))));
+                id, cascade, acceptUnheld, approvals.follows(leaving), acceptAudit, auditFollows(leaving, false)));
     }
 
     /** Runs an approved request, for what was approved to follow and nothing else. */
@@ -226,25 +239,32 @@ public class PluginAdministration {
 
     @Gated("plugin.disable")
     private void gatedDisable(PluginOperations.DisablePlugin p) {
-        Clearance clearance =
-                approvals.requireReady(host.leaving(p.id(), p.cascade()), p.acceptUnheld() != null, p.follows());
+        Set<String> stopped = host.leaving(p.id(), p.cascade());
+        Clearance clearance = approvals.requireReady(stopped, p.acceptUnheld() != null, p.follows());
+        auditSwitches.ifAvailable(
+                audits -> audits.requireReady(stopped, false, p.acceptAudit() != null, p.auditFollows()));
         gate.run(
                 Operation.of(p),
                 () -> audited("PLUGIN_DISABLE", p.id(), leaving(p.id(), p.cascade()), () -> {
-                    host.disable(
-                            p.id(),
-                            p.cascade(),
-                            actor().username(),
-                            plugin -> approvals.requireReadyNow(plugin, clearance));
+                    stopping(
+                            stopped,
+                            false,
+                            p.acceptAudit() != null,
+                            p.auditFollows(),
+                            taking -> host.disable(p.id(), p.cascade(), actor().username(), plugin -> {
+                                approvals.requireReadyNow(plugin, clearance);
+                                taking.accept(plugin);
+                            }));
                     return null;
                 }));
     }
 
     /** @param acceptUnheld as for {@link #disable} */
-    public void uninstall(String id, boolean cascade, boolean acceptUnheld) {
+    public void uninstall(String id, boolean cascade, boolean acceptUnheld, boolean acceptAudit) {
         requireInstaller();
+        Set<String> leaving = host.leaving(id, cascade);
         gatedUninstall(new PluginOperations.UninstallPlugin(
-                id, cascade, acceptUnheld, approvals.follows(host.leaving(id, cascade))));
+                id, cascade, acceptUnheld, approvals.follows(leaving), acceptAudit, auditFollows(leaving, true)));
     }
 
     /** Runs an approved request, for what was approved to follow and nothing else. */
@@ -255,18 +275,56 @@ public class PluginAdministration {
 
     @Gated("plugin.uninstall")
     private void gatedUninstall(PluginOperations.UninstallPlugin p) {
-        Clearance clearance =
-                approvals.requireReady(host.leaving(p.id(), p.cascade()), p.acceptUnheld() != null, p.follows());
+        Set<String> stopped = host.leaving(p.id(), p.cascade());
+        Clearance clearance = approvals.requireReady(stopped, p.acceptUnheld() != null, p.follows());
+        auditSwitches.ifAvailable(
+                audits -> audits.requireReady(stopped, true, p.acceptAudit() != null, p.auditFollows()));
         gate.run(
                 Operation.of(p),
                 () -> audited("PLUGIN_UNINSTALL", p.id(), leaving(p.id(), p.cascade()), () -> {
-                    host.uninstall(
-                            p.id(),
-                            p.cascade(),
-                            actor().username(),
-                            plugin -> approvals.requireReadyNow(plugin, clearance));
+                    stopping(
+                            stopped,
+                            true,
+                            p.acceptAudit() != null,
+                            p.auditFollows(),
+                            taking -> host.uninstall(p.id(), p.cascade(), actor().username(), plugin -> {
+                                approvals.requireReadyNow(plugin, clearance);
+                                taking.accept(plugin);
+                            }));
                     return null;
                 }));
+    }
+
+    private String auditFollows(Set<String> leaving, boolean uninstall) {
+        AuditSwitch audits = auditSwitches.getIfAvailable();
+        return audits == null ? null : audits.follows(leaving, uninstall);
+    }
+
+    /** Runs {@code stop} while the plugin whose audit records are gone on with stands still. */
+    private void stopping(
+            Set<String> leaving, boolean uninstall, boolean accepted, String seen, Consumer<Consumer<String>> stop) {
+        AuditSwitch audits = auditSwitches.getIfAvailable();
+        if (audits == null) {
+            stop.accept(_ -> {});
+            return;
+        }
+        try (AuditSwitch.Taking taking = audits.begin(leaving, uninstall, accepted, seen)) {
+            stop.accept(taking::takeOver);
+        }
+    }
+
+    /** What follows for the audit trail when {@code id} is disabled or uninstalled; empty when it is not about it. */
+    public Optional<AuditOutlook> auditWithout(String id, boolean cascade, boolean uninstall) {
+        requireInstaller();
+        if (host.status(id).isEmpty()) {
+            throw notFound("No installed plugin '" + id + "'.");
+        }
+        AuditSwitch audits = auditSwitches.getIfAvailable();
+        return audits == null ? Optional.empty() : audits.outlook(host.leaving(id, cascade), uninstall);
+    }
+
+    private void requireMayStart(String id) {
+        auditSwitches.ifAvailable(audits -> audits.requireMayStart(id));
     }
 
     /** What follows for approvals when {@code id} is disabled or uninstalled; empty when it is not about them. */
@@ -316,6 +374,7 @@ public class PluginAdministration {
             PurgePlan plan = host.purgePlan(id);
             return audited("PLUGIN_PURGE", id, Map.of("schema", plan.schema()), () -> {
                 host.purge(id, actor().username());
+                auditSwitches.ifAvailable(audits -> audits.purged(id));
                 return plan;
             });
         });

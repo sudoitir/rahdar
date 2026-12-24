@@ -68,6 +68,31 @@ class ChainStore {
                 by);
     }
 
+    /** The chain goes on after the entries that have just taken the place of its own. It is on from then on. */
+    void continueFrom(
+            long firstSeq,
+            String boundaryHash,
+            AuditPosition purged,
+            long headSeq,
+            String headHash,
+            Instant accountedTo,
+            Instant at,
+            String by) {
+        jdbc.update(
+                """
+                UPDATE audit_chain SET running = true, switched_at = ?, switched_by = ?, head_seq = ?, head_hash = ?,
+                    accounted_to = ?, first_seq = ?, boundary_hash = ?, purged_txid = ?, purged_seq = ?, purged_at = NULL""",
+                Timestamp.from(at),
+                by,
+                headSeq,
+                headHash,
+                accountedTo == null ? null : Timestamp.from(accountedTo),
+                firstSeq,
+                boundaryHash,
+                purged.txid(),
+                purged.seq());
+    }
+
     // ---- entries -------------------------------------------------------------------------------------
 
     void add(List<ChainEntry> entries) {
