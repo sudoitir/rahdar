@@ -5,9 +5,10 @@ import io.github.sudoitir.rahdar.feature.auditexport.web.AuditDestinationViews.A
 import io.github.sudoitir.rahdar.feature.auditexport.web.AuditDestinationViews.AuditDestinationSkipRequest;
 import io.github.sudoitir.rahdar.feature.auditexport.web.AuditDestinationViews.AuditDestinationTestView;
 import io.github.sudoitir.rahdar.feature.auditexport.web.AuditDestinationViews.AuditDestinationView;
+import io.github.sudoitir.rahdar.kernel.core.PagedView;
+import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
 import io.github.sudoitir.rahdar.kernel.gate.HeldResponse;
 import jakarta.validation.Valid;
-import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -18,6 +19,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -33,8 +35,14 @@ public class AuditDestinationController {
     private final AuditDestinations destinations;
 
     @GetMapping
-    public List<AuditDestinationView> list() {
-        return destinations.list().stream().map(AuditDestinationView::of).toList();
+    public PagedView<AuditDestinationView> list(
+            @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
+        return ResourceQuery.ofPage(page, size)
+                .paginate(
+                        destinations.list().stream()
+                                .map(AuditDestinationView::of)
+                                .toList(),
+                        null);
     }
 
     @GetMapping("/{id}")

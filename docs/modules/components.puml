@@ -135,6 +135,7 @@ Rel(RahdarApplication.RahdarApplication.Auditexport, RahdarApplication.RahdarApp
 Rel(RahdarApplication.RahdarApplication.Auditexport, RahdarApplication.RahdarApplication.Core, "depends on", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Auditexport, RahdarApplication.RahdarApplication.Datalifecycle, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Auditexport, RahdarApplication.RahdarApplication.Plugincontract, "depends on", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Auditexport, RahdarApplication.RahdarApplication.Replicas, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Auditexport, RahdarApplication.RahdarApplication.Scheduledjobs, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Auditexport, RahdarApplication.RahdarApplication.Security, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Auditexport, RahdarApplication.RahdarApplication.Settings, "depends on", $techn="", $tags="", $link="")
