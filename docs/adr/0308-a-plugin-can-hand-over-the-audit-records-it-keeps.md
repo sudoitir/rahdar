@@ -21,8 +21,9 @@ steps, the checks and what is recorded are the same for every plugin, and a mist
 1. **Start,** by an administrator with `audit:chain`, `audit:forward` and `audit:hold`. The plugin's holds become legal holds at once,
    and are brought up to date every few seconds. The plugin goes on as before.
 2. **Copy.** A job copies the chain into a table that nothing reads, in batches of 500, each with its place in one transaction. It
-   checks each entry as a verification does (number, link, hash, and that the body is what the entry is about), and rests as long
-   as it worked. It goes on where it was cut off, on any replica.
+   checks each entry's number, link, hash, and that the body is what the entry is about, and rests as long as it worked. Then the
+   verification of the chain itself reads the copy and compares it with the trail. Both go on where they were cut off, on any
+   replica.
 3. **Switch,** which is disabling or uninstalling the plugin. The plugin stops with its own locks in a transaction of its own, the
    last entries are copied, and in the transaction that disables the plugin the copied table and the chain's change names.
 
@@ -32,12 +33,27 @@ steps, the checks and what is recorded are the same for every plugin, and a mist
   asked for its chain once more: when its transaction has ended, another replica may go on with it, and nothing is committed. When
   the database does not say whether it committed, the record of the switch says so as well.
 - **Only what was seen happens.** With the plugin stopped and access locked, what follows is worked out again and compared with what
-  was confirmed: destinations with their settings, gains, losses, policies and alert channels.
+  was confirmed: destinations with their settings, gains, losses, policies and alert channels. This is done once before anything is
+  disabled as well, because plugins that need this one are disabled first. When the one that decides about approvals is among them,
+  its policies come here on the way, and that change is not held against the switch.
+- **A chain that does not match the trail is taken, and nobody does that unawares.** The same verification that checks the chain in
+  use reads the copy; a second comparison would miss what the first one finds. It runs once over everything and then over what was
+  added since, so that little is left at the switch, and the switch waits until it has reached the last entry. What it finds is
+  shown with the count and the first entry, is part of what is confirmed, and is in the record of the switch. It is not refused,
+  because it can be evidence of tampering. What was confirmed holds until the first finding is another one or the count has
+  doubled: a plugin that writes every entry differently adds one with each record, and could otherwise never be left. Only a wrong
+  number, link, hash or subject stops the copy, because a verification says nothing about any entry after it.
 - **A chain that began later is not taken while it is young.** A verification accepts that older records have no entry only when the
-  chain began at least seven days ago, or whoever deletes entries could say the same. Until then the switch is refused.
+  chain began at least seven days ago, or whoever deletes entries could say the same. Until then the start and the switch are refused, and the message says that uninstalling
+  without a hand-over is the way out.
 - **A verification that began on the chain that was replaced** ends as cancelled; it says nothing about the new one.
+- **A hold without any limit** begins in 1970, because a legal hold has to name something and an end would leave out what is written
+  later. One that ends before it begins covers nothing and is left out by name. Any other hold that cannot be stored stands in the way
+  before the switch and never stops the copy.
 - **A hold that covers other records by now** in the plugin gets a second legal hold. The first is never narrowed.
-- **Whoever reads the chain meanwhile,** such as a backup, makes the switch fail after 5 seconds with that as the likely reason.
+- **Whoever holds a lock that the switch needs,** such as a backup that reads the chain, makes it fail after 5 seconds. The message says
+  what it waited for.
+- **Nothing waits for a name server under a lock.** Whether an address may be sent to is looked up before the transaction.
 - **The plugin cannot stand still for good.** Its transaction ends after 60 seconds by itself, and Rahdar commits nothing later
   than 40 seconds after it asked. The last part is at most 5,000 entries and 15 seconds.
 - **No deadlock between the two connections:** Rahdar's transaction never touches the plugin's tables, and the plugin takes no lock
@@ -48,7 +64,9 @@ steps, the checks and what is recorded are the same for every plugin, and a mist
 - **A chain of Rahdar's own is replaced,** and no record loses its entry by that. At the switch, under the lock of the chain and
   with purges of the trail held off, each own entry has its record in the copy, or the record is in the trail behind the end of the
   copy and is chained next. Otherwise the switch is refused, also when the plugin's chain is empty. A record that got its
-  outcome before the plugin read it stands at a later place there and counts. The last own number and hash are in the audit trail. With destinations of its own it is refused, because their places are numbers of the chain that goes.
+  outcome before the plugin read it stands at a later place there and counts. The last own number and hash are in the audit trail:
+  in the record of the switch, which is written before it, and in `REPLACE_AUDIT_CHAIN` after it. An audit record is
+  never in the transaction of what it is about (ADR-0078), so a crash right after the commit can leave the second one out. With destinations of its own it is refused, because their places are numbers of the chain that goes.
 - **Where the chain comes from is recorded** with the plugin, the first number, and the number and hash up to which it was copied.
 - **What cannot be sent to from here arrives paused** and is named before. So does what was off. A destination whose credentials the
   plugin does not give arrives paused too; only the plugin that stands still gives them, so it is named in the record of the switch.
@@ -81,6 +99,7 @@ The start and the switch are refused while a replica of an older release runs. O
 
 - **During the copy** it runs the plugin as before and never touches the copy. If somebody disables the plugin there, nothing moves
   and the copy waits. If somebody uninstalls it there, the holds that were taken over stay.
+- **If it purges the plugin during the copy,** what was copied has no owner any more, and the copy job deletes it.
 - **After the switch** the chain is where it looks for it, and the database refuses to start the plugin. A purge there deletes the
   hand-over with the plugin's row, by the foreign key, so the plugin can be installed again.
 - The first release with a chain does not know destinations, so its purge does not wait for one that is behind. Only entries past the

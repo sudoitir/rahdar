@@ -121,9 +121,20 @@ that over, and Rahdar goes on with it.
    removed entries before they were sent. Those are lost to it, and the dialog says how many.
    Elasticsearch may get the last batch twice, under other document ids.
 
+While it copies, Rahdar verifies the plugin's chain against the audit trail. What does not match is no obstacle, because it
+can be evidence of tampering: the dialog says how many findings there are and which entry is the first, you accept them with
+the switch, and the audit record of the switch names them. The chain is kept as it is, so every later verification reports
+them again.
+
+A hold without any limit is kept as a legal hold on everything from 1970 on, with no end. One that ends before it begins
+covers nothing: it is left out, and the dialog names it.
+
+If the plugin's chain began less than seven days ago and older audit records have no entry in it, Rahdar does not take it yet.
+Wait until then, or give up the hand-over and uninstall the plugin: its holds stay, and its chain ends.
+
 If Rahdar has an audit chain of its own, the plugin's takes its place. No record loses its entry: Rahdar refuses the
 switch when one is neither in the plugin's chain nor still in the audit trail. A backup that is running stops the switch too;
-try again when it has ended.
+the message says what it waited for.
 
 Afterwards:
 
@@ -811,7 +822,8 @@ A plugin that keeps a chain, holds or destinations of its own may provide one `A
 
 - `keeping()`, `entries(after, limit)`, `holds()` and `destinations()` are asked again and again while the chain is copied.
   Numbers are dense, and a hash is SHA-256 of the hash before, a line feed and the canonical JSON. What the JSON has
-  to contain is in the Javadoc of `AuditKeeper.Entry`; an entry that Rahdar could not verify is refused.
+  to contain is in the Javadoc of `AuditKeeper.Entry`; the copy stops at an entry whose number, link or
+  hash is wrong. Any other difference from the audit trail is shown to whoever switches, who has to accept it.
 - `stop(atMost)` takes the plugin's own locks in one transaction with a time limit, so that every replica stands still, and
   returns how things are. Closing it lets the plugin go on. Its `chain()` is asked again right before the switch and must
   fail once the transaction has ended.
