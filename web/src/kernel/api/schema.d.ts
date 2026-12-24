@@ -7506,7 +7506,7 @@ export interface components {
             heldRows?: number | null;
             /** @description Not all of heldRows could be counted, so there are at least that many. */
             heldRowsAtLeast: boolean;
-            /** @description Some records that are old enough stay, or may stay. It does not say why. */
+            /** @description Some records that are old enough may stay. It does not say why. */
             keptLonger: boolean;
         };
         ActiveMqConnection: {

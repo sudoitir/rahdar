@@ -95,7 +95,9 @@ class AuditHoldReleaseTest {
     void countsForNowWhenTheNextPurgeIsUnknownOrOverdue() {
         when(housekeeping.nextRun()).thenReturn(NOW.minusSeconds(60));
 
-        release.preview(ID);
+        assertThat(release.preview(ID).retention().nextPurgeAt())
+                .as("a time that has passed is not the next one")
+                .isNull();
 
         assertThat(counted(NOW.minus(KEPT)).maxAgeCutoff()).isEqualTo(NOW.minus(Duration.ofDays(120)));
     }

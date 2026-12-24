@@ -64,7 +64,7 @@ function overQuota(store: StoreView, quota: Figure): string | null {
 
 /** The records old enough to go that stay. Who may not know of legal holds gets neither their number nor the reason. */
 function heldText({ heldRows: rows, heldRowsAtLeast: atLeast, keptLonger }: PreviewResponse): string {
-  if (rows == null) return keptLonger ? ' Some records are kept longer.' : '';
+  if (rows == null) return keptLonger ? ' Some records may be kept longer.' : '';
   if (rows === 0) return atLeast ? ' How many more are held and stay is not known.' : '';
   return ` ${atLeast ? 'At least ' : ''}${count(rows)} more ${rows === 1 ? 'is' : 'are'} held and ${rows === 1 ? 'stays' : 'stay'}.`;
 }
