@@ -82,9 +82,7 @@ class DiscoveryReads {
     private void readUnreadLosses(UUID clusterId) {
         try {
             Optional<UnreadExpiry> source = extensions.forCluster(clusterId, UnreadExpiry.class);
-            if (source.isPresent() && unreadLosses.due(clusterId)) {
-                unreadLosses.read(clusterId, source.get());
-            }
+            source.ifPresent(expiry -> unreadLosses.read(clusterId, expiry));
         } catch (RuntimeException e) {
             log.warn("What cluster {} deletes unread not recorded: {}", clusterId, e.toString());
         }

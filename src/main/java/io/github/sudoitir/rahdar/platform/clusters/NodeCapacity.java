@@ -84,7 +84,9 @@ public class NodeCapacity {
         for (Measure measure : Measure.values()) {
             Optional<Double> value = attributes.get(measure.value).map(MetricValue::value);
             Optional<Double> bound = attributes.get(measure.bound).map(MetricValue::value);
-            if (value.isPresent() && bound.isPresent() && bound.get() > 0) {
+            // A standby broker does not measure its disk and gives a usage of nothing.
+            boolean measured = measure != Measure.DISK_USAGE || value.orElse(0.0) > 0;
+            if (measured && value.isPresent() && bound.isPresent() && bound.get() > 0) {
                 jdbc.sql(RECORD)
                         .param("measure", measure.name())
                         .param("value", value.get())

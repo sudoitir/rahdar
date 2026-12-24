@@ -34,6 +34,9 @@ public class UnreadLosses {
 
     static final Duration EVERY = Duration.ofHours(1);
 
+    /** How soon again while some were never asked about, as on a cluster that was just added. */
+    static final Duration WHILE_WAITING = Duration.ofMinutes(10);
+
     /** The most asked about in one read; each costs the cluster a dozen requests. */
     static final int AT_MOST = 200;
 
@@ -83,7 +86,8 @@ public class UnreadLosses {
 
     /** What is known of the cluster's subscriptions; empty before its first read. */
     public Optional<Losses> ofCluster(UUID clusterId) {
-        if (never(clusterId, null)) {
+        if (jdbc.queryForList("SELECT 1 FROM unread_expiry_read WHERE cluster_id = ?", clusterId)
+                .isEmpty()) {
             return Optional.empty();
         }
         Timestamp oldest = Timestamp.from(clock.instant().minus(HOLDS));
@@ -102,25 +106,30 @@ public class UnreadLosses {
         return Optional.of(new Losses(losses, notKnown));
     }
 
-    boolean due(UUID clusterId) {
-        return never(clusterId, EVERY);
-    }
-
-    /** Whether the cluster was not gone through, ever or within the time given. */
-    private boolean never(UUID clusterId, @Nullable Duration within) {
+    /** Whether it is time to ask again: sooner while there is one that was never asked about. */
+    private boolean due(UUID clusterId) {
+        boolean waiting = Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM unread_expiry WHERE cluster_id = ? AND asked_at IS NULL)",
+                Boolean.class,
+                clusterId));
+        Timestamp since = Timestamp.from(clock.instant().minus(waiting ? WHILE_WAITING : EVERY));
         return Boolean.TRUE.equals(jdbc.queryForObject(
-                "SELECT NOT EXISTS (SELECT 1 FROM unread_expiry_read WHERE cluster_id = ?"
-                        + " AND (?::float8 IS NULL OR read_at > now() - make_interval(secs => ?::float8)))",
+                "SELECT NOT EXISTS (SELECT 1 FROM unread_expiry_read WHERE cluster_id = ? AND read_at > ?)",
                 Boolean.class,
                 clusterId,
-                within == null ? null : (double) within.toSeconds(),
-                within == null ? null : (double) within.toSeconds()));
+                since));
     }
 
-    /** Asks the cluster, outside any transaction, and stores what it said of each. */
+    /**
+     * Lists the subscriptions the cluster has now, so that a new one counts as not known at once. When it is time, asks the
+     * cluster about them, outside any transaction, and stores what it said of each.
+     */
     void read(UUID clusterId, UnreadExpiry source) {
         List<Candidate> all = candidates(clusterId);
         transactions.executeWithoutResult(_ -> list(clusterId, all));
+        if (!due(clusterId)) {
+            return;
+        }
         Instant start = clock.instant();
         List<Object[]> silent = new ArrayList<>();
         List<Object[]> answers = new ArrayList<>();
@@ -150,8 +159,9 @@ public class UnreadLosses {
                             + " WHERE cluster_id = ? AND subscription_id = ?",
                     answers);
             jdbc.update(
-                    "INSERT INTO unread_expiry_read (read_at, cluster_id) VALUES (now(), ?)"
+                    "INSERT INTO unread_expiry_read (read_at, cluster_id) VALUES (?, ?)"
                             + " ON CONFLICT (cluster_id) DO UPDATE SET read_at = EXCLUDED.read_at",
+                    Timestamp.from(start),
                     clusterId);
         });
     }

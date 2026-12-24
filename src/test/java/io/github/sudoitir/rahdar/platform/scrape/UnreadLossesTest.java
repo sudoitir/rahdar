@@ -187,10 +187,23 @@ class UnreadLossesTest extends PostgresIntegrationTest {
     }
 
     @Test
-    void aClusterNeverAskedSaysNothing() {
+    void aSubscriptionThatIsNewIsNotKnownAtOnceAndAskedSoon() {
         assertThat(losses.ofCluster(cluster)).isEmpty();
-        assertThat(losses.due(cluster)).isTrue();
         read();
-        assertThat(losses.due(cluster)).isFalse();
+        assertThat(known()).isEqualTo(new Losses(List.of(), List.of()));
+
+        says.put("orders", expiry(1, 0));
+        later(Duration.ofMinutes(2));
+        read(behind("orders", 1));
+        assertThat(asked).isEmpty();
+        assertThat(known().notKnown()).hasSize(1);
+
+        later(UnreadLosses.WHILE_WAITING);
+        read(behind("orders", 1));
+        assertThat(known().losses()).hasSize(1);
+
+        later(Duration.ofMinutes(30));
+        read(behind("orders", 1));
+        assertThat(asked).isEmpty();
     }
 }
