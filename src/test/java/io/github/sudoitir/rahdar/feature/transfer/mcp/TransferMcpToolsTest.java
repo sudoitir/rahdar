@@ -43,6 +43,7 @@ class TransferMcpToolsTest {
                 null,
                 List.of(),
                 0,
+                0,
                 null,
                 null,
                 null,

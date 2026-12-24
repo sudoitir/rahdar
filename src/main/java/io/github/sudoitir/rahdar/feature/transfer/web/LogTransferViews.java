@@ -118,6 +118,12 @@ public final class LogTransferViews {
             @Schema(requiredMode = REQUIRED, description = "A re-drive only: records with no origin, never sent.")
             long unresolved,
 
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description =
+                            "A re-drive only: dead letters that hold only headers, not the original record, never sent.")
+            long headersOnly,
+
             @Schema(nullable = true, description = "Exact, or null for not known.")
             Long estimate,
 

@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.platform.broker;
 
+import io.github.sudoitir.openbroker.messaging.Message;
 import java.util.Map;
 import java.util.Optional;
 
@@ -14,4 +15,10 @@ public interface DeadLetterOrigins extends SystemExtension {
      * header wins); empty when no header the system knows names one.
      */
     Optional<String> originTopic(Map<String, byte[]> headers);
+
+    /**
+     * Whether the system dead-lettered only a note about the record, its headers, and left the record's own key and
+     * value out. Such a dead letter holds nothing to send back. An ordinary record without a value is not one.
+     */
+    boolean headersOnly(Message deadLetter);
 }

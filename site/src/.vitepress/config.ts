@@ -116,6 +116,7 @@ const GUIDE = [
       'audit-integrity',
       'audit-destinations',
       'alert-delivery',
+      'kubernetes',
       'high-availability',
       'upgrading',
       'observability',

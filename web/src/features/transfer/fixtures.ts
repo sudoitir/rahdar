@@ -174,6 +174,7 @@ export function logRun(over: Partial<LogTransferRunView> = {}): LogTransferRunVi
     target: { clusterId: 'c2', clusterName: 'dr-site', topic: 'kafka.topic/orders-copy' },
     targets: [{ topic: 'kafka.topic/orders-copy', count: 1000, resolution: 'HEADER' }],
     unresolved: 0,
+    headersOnly: 0,
     estimate: 1000,
     estimateBytes: 4096,
     partitionRule: 'KEEP',
