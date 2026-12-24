@@ -11,6 +11,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 export COMPOSE_PROJECT_NAME="${PROJECT:-rahdar-restore-e2e}"
+# Compose prefers the shell's values to those of the .env, so a key exported for another stack would be every key here.
+unset SECRET_KEY DB_PASSWORD RAHDAR_IMAGE RAHDAR_BIND
 work=$(mktemp -d)
 env="$work/.env"
 stack=deploy/compose/compose.prod.yaml
