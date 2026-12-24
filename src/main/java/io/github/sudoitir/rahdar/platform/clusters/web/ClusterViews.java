@@ -559,7 +559,10 @@ public interface ClusterViews {
             @Schema(nullable = true, description = "Where the account signs in, when it is an OAuth client.")
             String oauthTokenUrl,
 
-            @Schema(nullable = true) String oauthScope)
+            @Schema(nullable = true) String oauthScope,
+
+            @Schema(nullable = true, description = "What the brokers are sent beside an OAuth client's token, by name.")
+            Map<String, String> oauthExtensions)
             implements SystemConnectionDetail {}
 
     /** One broker endpoint — a {@code broker_node} row, minus anything secret. */

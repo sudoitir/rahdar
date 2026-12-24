@@ -49,6 +49,7 @@ import io.github.sudoitir.rahdar.system.kafka.internal.persistence.KafkaConnecti
 import io.github.sudoitir.rahdar.system.kafka.internal.persistence.KafkaConnectionRepository;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -583,13 +584,54 @@ class KafkaRegistrarTest {
     private UUID storedClient() {
         UUID id = UUID.randomUUID();
         when(connections.findById(id))
-                .thenReturn(Optional.of(
-                        new KafkaConnectionEntity(id, "k1:9092", KafkaOptions.SASL_SSL, KafkaOptions.OAUTHBEARER, null)
-                                .withOAuth(TOKEN_URL, "rahdar", new byte[] {5}, "kafka")));
+                .thenReturn(Optional.of(new KafkaConnectionEntity(
+                                id, "k1:9092", KafkaOptions.SASL_SSL, KafkaOptions.OAUTHBEARER, null)
+                        .withOAuth(TOKEN_URL, "rahdar", new byte[] {5}, "kafka", Map.of("logicalCluster", "lkc-1"))));
         when(settings.coreSettings(id)).thenReturn(new CoreConnectionSettings(id, null, null, null, true));
         when(oauthSecrets.client(eq(id), any(), any()))
-                .thenReturn(Optional.of(new KafkaOAuthTokens.Client(TOKEN_URL, "rahdar", "stored-pw", "kafka")));
+                .thenReturn(Optional.of(new KafkaOAuthTokens.Client(
+                        TOKEN_URL, "rahdar", "stored-pw", "kafka", Map.of("logicalCluster", "lkc-1"))));
         return id;
+    }
+
+    @Test
+    void whatGoesBesideTheTokenIsKeptByAnEditThatNamesNoAccountAndReplacedByOneThatDoes() {
+        UUID id = storedClient();
+
+        KafkaConnection kept = (KafkaConnection)
+                registrar.edited(id, signIn(List.of("k1:9092"), null)).connection();
+        KafkaConnection cleared = (KafkaConnection) registrar
+                .edited(id, signIn(List.of("k1:9092"), oauth(TOKEN_URL, "rahdar", null)))
+                .connection();
+
+        assertThat(registrar.detail(id).oauthExtensions()).containsEntry("logicalCluster", "lkc-1");
+        assertThat(kept.credentials().oauth().extensions()).containsEntry("logicalCluster", "lkc-1");
+        assertThat(cleared.credentials().oauth().extensions()).isEmpty();
+    }
+
+    @Test
+    void anEditWithAnExtensionThatHasNoValueIsRefused() {
+        UUID id = storedClient();
+        Map<String, String> beside = new HashMap<>();
+        beside.put("logicalCluster", null);
+        KafkaConnectionUpdate edit = signIn(
+                List.of("k1:9092"),
+                new KafkaCredentials(null, null, null, new KafkaOAuth(TOKEN_URL, "rahdar", null, null, beside)));
+
+        assertThatThrownBy(() -> registrar.edited(id, edit))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("logicalCluster needs a value");
+    }
+
+    @Test
+    void anExtensionTheBrokersCouldNotBeSentIsRefused() {
+        for (Map<String, String> beside :
+                List.of(Map.of("logical_cluster", "a"), Map.of("auth", "a"), Map.of("logicalCluster", " "))) {
+            KafkaCredentials given =
+                    new KafkaCredentials(null, null, null, new KafkaOAuth(TOKEN_URL, "rahdar", "s", null, beside));
+            assertThatThrownBy(() -> KafkaRegistrar.validated(sasl(KafkaOptions.OAUTHBEARER, given)))
+                    .hasMessageContaining("credentials.oauth.extensions");
+        }
     }
 
     @Test
@@ -696,10 +738,10 @@ class KafkaRegistrarTest {
         CoreConnectionSettings account = new CoreConnectionSettings(UUID.randomUUID(), "app", "pw", null, true);
         KafkaConnectionEntity client = new KafkaConnectionEntity(
                         UUID.randomUUID(), "k1:9092", KafkaOptions.SASL_SSL, KafkaOptions.OAUTHBEARER, null)
-                .withOAuth(TOKEN_URL, "rahdar", new byte[] {5}, null);
+                .withOAuth(TOKEN_URL, "rahdar", new byte[] {5}, null, null);
         KafkaConnectionEntity scram = new KafkaConnectionEntity(
                         UUID.randomUUID(), "k1:9092", KafkaOptions.SASL_SSL, KafkaOptions.SCRAM_SHA_512, null)
-                .withOAuth(TOKEN_URL, "rahdar", new byte[] {5}, null);
+                .withOAuth(TOKEN_URL, "rahdar", new byte[] {5}, null, null);
 
         assertThat(KafkaOAuthSecrets.inUse(client, none)).isTrue();
         assertThat(KafkaOAuthSecrets.inUse(client, account)).isFalse();

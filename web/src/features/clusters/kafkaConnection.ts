@@ -23,6 +23,8 @@ export interface KafkaFields {
   oauthClientId: string;
   oauthClientSecret: string;
   oauthScope: string;
+  /** One `name=value` per line. */
+  oauthExtensions: string;
   tlsBundle: string;
   clientId: string;
   registryKind: 'none' | 'confluent';
@@ -50,6 +52,7 @@ export const KAFKA_EMPTY: KafkaFields = {
   oauthClientId: '',
   oauthClientSecret: '',
   oauthScope: '',
+  oauthExtensions: '',
   tlsBundle: '',
   clientId: '',
   registryKind: 'none',
@@ -79,6 +82,32 @@ export const MECHANISMS: SaslMechanism[] = ['PLAIN', 'SCRAM-SHA-256', 'SCRAM-SHA
 
 export const usesSasl = (protocol: SecurityProtocol): boolean => protocol.startsWith('SASL_');
 export const usesTls = (protocol: SecurityProtocol): boolean => protocol === 'SSL' || protocol === 'SASL_SSL';
+
+/** What the brokers are sent beside the token, and what is wrong with the lines typed. */
+export function extensionsOf(text: string): { extensions: Record<string, string>; problem: string | null } {
+  const extensions: Record<string, string> = {};
+  let problem: string | null = null;
+  for (const line of text.split('\n').map((l) => l.trim())) {
+    if (!line) continue;
+    const at = line.indexOf('=');
+    const name = line.slice(0, at).trim();
+    const value = line.slice(at + 1).trim();
+    if (at < 1 || !value) problem ??= 'Enter each extension as name=value, one per line.';
+    else if (!/^[A-Za-z]{1,64}$/.test(name) || name === 'auth')
+      problem ??= `“${name}” is not a valid name: use letters only, and not “auth”.`;
+    else if (!/^[\x20-\x7E]{1,256}$/.test(value))
+      problem ??= `The value of ${name} has characters that cannot be sent.`;
+    else if (Object.hasOwn(extensions, name)) problem ??= `${name} is there twice.`;
+    else extensions[name] = value;
+  }
+  return { extensions, problem };
+}
+
+const extensionLines = (extensions?: Record<string, string> | null): string =>
+  Object.entries(extensions ?? {})
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([name, value]) => `${name}=${value}`)
+    .join('\n');
 
 /** The addresses typed, each with `host:port`, and what is wrong with them by field. */
 export function bootstrapOf(values: KafkaFields): { servers: string[]; problem: string | null } {
@@ -128,6 +157,8 @@ export function kafkaProblems(values: KafkaFields, stored: KafkaConnection | nul
     if (!/^https?:\/\/\S+$/i.test(values.oauthTokenUrl.trim()))
       problems.oauthTokenUrl = 'Enter the token endpoint, as an http or https URL.';
     if (!values.oauthClientId.trim()) problems.oauthClientId = 'Enter the client id.';
+    const beside = extensionsOf(values.oauthExtensions).problem;
+    if (beside) problems.oauthExtensions = beside;
     if (again && !values.oauthClientSecret.trim())
       problems.oauthClientSecret = stored
         ? 'Enter the client secret again: the connection changed.'
@@ -168,6 +199,7 @@ export function kafkaProblems(values: KafkaFields, stored: KafkaConnection | nul
 export function kafkaConnection(values: KafkaFields): KafkaConnection {
   const sasl = usesSasl(values.securityProtocol);
   let credentials: KafkaConnection['credentials'];
+  const { extensions } = extensionsOf(values.oauthExtensions);
   if (sasl && values.saslMechanism === 'OAUTHBEARER' && values.oauthSource === 'client')
     credentials = {
       oauth: {
@@ -175,6 +207,7 @@ export function kafkaConnection(values: KafkaFields): KafkaConnection {
         clientId: values.oauthClientId.trim(),
         ...(values.oauthClientSecret.trim() ? { clientSecret: values.oauthClientSecret } : {}),
         ...(values.oauthScope.trim() ? { scope: values.oauthScope.trim() } : {}),
+        ...(Object.keys(extensions).length > 0 ? { extensions } : {}),
       },
     };
   else if (sasl && values.saslMechanism === 'OAUTHBEARER')
@@ -281,6 +314,7 @@ export function kafkaFieldsOf(
     oauthClientId: stored.credentials?.oauth?.clientId ?? '',
     oauthClientSecret: '',
     oauthScope: stored.credentials?.oauth?.scope ?? '',
+    oauthExtensions: extensionLines(stored.credentials?.oauth?.extensions),
     tlsBundle: stored.tlsBundle ?? '',
     clientId: stored.clientId ?? '',
     registryKind: stored.registryKind ?? 'none',
@@ -307,6 +341,7 @@ export function storedKafka(detail: {
   connectUrl?: string | null;
   oauthTokenUrl?: string | null;
   oauthScope?: string | null;
+  oauthExtensions?: Record<string, string> | null;
 }): KafkaConnection {
   let credentials: KafkaConnection['credentials'];
   if (detail.oauthTokenUrl)
@@ -315,6 +350,7 @@ export function storedKafka(detail: {
         tokenUrl: detail.oauthTokenUrl,
         clientId: detail.username ?? '',
         ...(detail.oauthScope ? { scope: detail.oauthScope } : {}),
+        ...(detail.oauthExtensions ? { extensions: detail.oauthExtensions } : {}),
       },
     };
   else if (detail.username) credentials = { username: detail.username };

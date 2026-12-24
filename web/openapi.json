@@ -56492,6 +56492,13 @@
           "scope" : {
             "type" : [ "string", "null" ],
             "description" : "Omitted lets the endpoint decide."
+          },
+          "extensions" : {
+            "type" : [ "object", "null" ],
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "description" : "SASL extensions the brokers are sent beside the token, by name, such as the logical cluster of a hosted service. Not secret."
           }
         },
         "required" : [ "clientId", "tokenUrl" ]
@@ -57335,6 +57342,13 @@
           },
           "oauthScope" : {
             "type" : [ "string", "null" ]
+          },
+          "oauthExtensions" : {
+            "type" : [ "object", "null" ],
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "description" : "What the brokers are sent beside an OAuth client's token, by name."
           }
         },
         "required" : [ "bootstrapServers", "connectSecretStored", "registryKind", "registrySecretStored", "secretStored", "securityProtocol" ]

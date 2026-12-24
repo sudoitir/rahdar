@@ -134,6 +134,7 @@ export function KafkaConnectionFields({
                 form.clearFieldError('oauthTokenUrl');
                 form.clearFieldError('oauthClientId');
                 form.clearFieldError('oauthClientSecret');
+                form.clearFieldError('oauthExtensions');
               }}
             />
           ) : null}
@@ -161,6 +162,15 @@ export function KafkaConnectionFields({
                 autoComplete="off"
                 spellCheck={false}
                 {...form.getInputProps('oauthScope')}
+              />
+              <Textarea
+                label="Extensions"
+                description="Optional, one name=value per line. Confluent Cloud takes logicalCluster and identityPoolId."
+                autosize
+                minRows={2}
+                autoComplete="off"
+                spellCheck={false}
+                {...form.getInputProps('oauthExtensions')}
               />
             </>
           ) : null}

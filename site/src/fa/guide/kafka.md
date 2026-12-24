@@ -21,9 +21,9 @@ description: "مدیریت consumer groupها و lag در Kafka، ریست ام�
 | Aiven | SASL over TLS، روی پورت SASL | `SCRAM-SHA-256` | یک کاربر سرویس، همراه با گواهی‌ای که به CA پروژه اعتماد دارد |
 | Azure Event Hubs | SASL over TLS، پورت 9093 | `PLAIN` | `$ConnectionString` به‌عنوان نام کاربری و connection string فضای نام به‌عنوان رمز |
 
-کنترل دسترسی IAM در Amazon MSK و OAuth در Confluent Cloud پشتیبانی نمی‌شوند. Event Hubs فقط به بخشی از API مدیریتی Kafka جواب می‌دهد؛ بخش Supported features کلاستر می‌گوید چه چیزی کم است.
+کنترل دسترسی IAM در Amazon MSK پشتیبانی نمی‌شود. Event Hubs فقط به بخشی از API مدیریتی Kafka جواب می‌دهد؛ بخش Supported features کلاستر می‌گوید چه چیزی کم است.
 
-**کلاینت OAuth.** برای کلاستری که `OAUTHBEARER` می‌پذیرد، نشانی token endpoint، شناسه‌ی کلاینت و secret آن را بدهید تا Rahdar خودش وارد شود و token را تمدید کند. tokenی که خودتان وارد می‌کنید فقط تا زمان انقضا کار می‌کند و بعد باید عوضش کنید.
+**کلاینت OAuth.** برای کلاستری که `OAUTHBEARER` می‌پذیرد، نشانی token endpoint، شناسه‌ی کلاینت و secret آن را بدهید تا Rahdar خودش وارد شود و token را تمدید کند. اگر brokerها همراه token چیز دیگری هم می‌خواهند، آن را در **Extensions** بنویسید، هر خط یک `name=value`. برای Confluent Cloud، `logicalCluster` شناسه‌ی کلاستر است (`lkc-…`) و `identityPoolId` شناسه‌ی pool (`pool-…`)؛ اگر Confluent خودش pool را انتخاب می‌کند، دومی لازم نیست. tokenی که خودتان وارد می‌کنید فقط تا زمان انقضا کار می‌کند و بعد باید عوضش کنید.
 
 ## Consumer groupها {#consumer-groups}
 

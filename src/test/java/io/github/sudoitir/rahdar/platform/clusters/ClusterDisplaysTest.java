@@ -9,6 +9,8 @@ import static org.mockito.Mockito.when;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterService.ClusterUpdateParams;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.ActiveMqNode;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.KafkaCredentials;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.KafkaOAuth;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest.KafkaConnection;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.UpdateClusterRequest.ActiveMqConnectionUpdate;
@@ -23,6 +25,7 @@ import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.KafkaConnect
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.RabbitMqConnectionDetail;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -153,6 +156,7 @@ class ClusterDisplaysTest {
             "https://connect-old",
             false,
             null,
+            null,
             null);
 
     private static ClusterConnectionView stored(
@@ -236,6 +240,38 @@ class ClusterDisplaysTest {
                 .contains(
                         new DisplayRow("Jolokia URLs", "http://a:8161/api/jolokia", "http://b:8161/api/jolokia"),
                         new DisplayRow("OpenWire URLs", "tcp://a:61616", "tcp://b:61616"));
+    }
+
+    @Test
+    void anEditShowsEachOauthExtensionItAddsChangesOrRemoves() {
+        KafkaConnectionDetail before = new KafkaConnectionDetail(
+                List.of("k:9092"),
+                "SASL_SSL",
+                "OAUTHBEARER",
+                "rahdar",
+                true,
+                null,
+                null,
+                "none",
+                null,
+                false,
+                null,
+                false,
+                "https://login",
+                null,
+                Map.of("kept", "1", "changed", "1", "removed", "1"));
+        KafkaOAuth after = new KafkaOAuth(
+                "https://login", "rahdar", null, null, Map.of("kept", "1", "changed", "2, added=3", "added", "3"));
+
+        assertThat(rows(
+                        stored(null, before, null, null),
+                        new KafkaConnectionUpdate(
+                                "kafka", null, null, null, new KafkaCredentials(null, null, null, after), null, null)))
+                .filteredOn(row -> row.label().startsWith("OAuth extension"))
+                .containsExactly(
+                        new DisplayRow("OAuth extension added", null, "3"),
+                        new DisplayRow("OAuth extension changed", "1", "2, added=3"),
+                        new DisplayRow("OAuth extension removed", "1", "none"));
     }
 
     @Test

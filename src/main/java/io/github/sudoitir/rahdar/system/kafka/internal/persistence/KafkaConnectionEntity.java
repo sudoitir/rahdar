@@ -4,10 +4,13 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.util.Map;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 /** Maps the {@code kafka_connection} table: how a Kafka cluster is reached beyond its brokers. */
 @Entity
@@ -65,6 +68,11 @@ public class KafkaConnectionEntity {
     @Column(name = "oauth_scope")
     private String oauthScope;
 
+    /** What the brokers are sent beside the token, or null for none. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "oauth_extensions")
+    private Map<String, String> oauthExtensions;
+
     public KafkaConnectionEntity(
             UUID clusterId, String bootstrapServers, String securityProtocol, String saslMechanism, String clientId) {
         this.clusterId = clusterId;
@@ -81,11 +89,13 @@ public class KafkaConnectionEntity {
         return this;
     }
 
-    public KafkaConnectionEntity withOAuth(String tokenUrl, String clientId, byte[] secret, String scope) {
+    public KafkaConnectionEntity withOAuth(
+            String tokenUrl, String clientId, byte[] secret, String scope, Map<String, String> extensions) {
         this.oauthTokenUrl = tokenUrl;
         this.oauthClientId = clientId;
         this.oauthSecret = secret;
         this.oauthScope = scope;
+        this.oauthExtensions = extensions == null || extensions.isEmpty() ? null : Map.copyOf(extensions);
         return this;
     }
 
