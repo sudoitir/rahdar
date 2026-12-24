@@ -722,4 +722,44 @@ public final class EstateViews {
 
             @Schema(requiredMode = REQUIRED, description = "How many more matched than the list holds.")
             int truncated) {}
+
+    /** What is being lost, or runs out, in the order it needs somebody. */
+    public enum OutlookKind {
+        /** Messages retention deleted before they were read. */
+        LOST,
+        /** Unread messages retention deletes soon. */
+        EXPIRING,
+        /** A node's storage. */
+        STORAGE
+    }
+
+    /**
+     * @param subject the subscription or the node
+     * @param subjectId the subscription's id; null for a node, and where the destination is
+     * @param destination what the subscription reads; null when the caller may not read it, and for a node
+     * @param messages how many are lost or expiring, an estimate; null for storage
+     * @param since when messages were first found lost; null otherwise
+     * @param by when it happens at the latest, or the day the storage is full; null when it has happened
+     * @param usedPercent how much of the storage's limit is used; null where only free space is known
+     */
+    public record OutlookItem(
+            @Schema(requiredMode = REQUIRED) OutlookKind kind,
+            @Schema(requiredMode = REQUIRED) EstateClusterRef cluster,
+            @Schema(requiredMode = REQUIRED) String subject,
+            String subjectId,
+            String destination,
+            Long messages,
+            Instant since,
+            Instant by,
+            Integer usedPercent) {}
+
+    /**
+     * @param storageNotKnown nodes whose storage is watched but not long or steadily enough to give a date
+     * @param notChecked subscriptions that are behind and were not checked for loss
+     */
+    public record OutlookView(
+            @Schema(requiredMode = REQUIRED) Instant at,
+            @Schema(requiredMode = REQUIRED) List<OutlookItem> items,
+            @Schema(requiredMode = REQUIRED) int storageNotKnown,
+            @Schema(requiredMode = REQUIRED) int notChecked) {}
 }
