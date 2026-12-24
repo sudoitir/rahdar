@@ -98,7 +98,7 @@ export function useChartMoments({
   enabled = true,
 }: MomentsOf): ChartMoment[] {
   const navigate = useNavigate();
-  const asked = [...clusters].sort();
+  const asked = [...clusters].sort((a, b) => a.localeCompare(b));
   const about = JSON.stringify([asked, subscription ?? null]);
   const alerts = useQuery<Schemas['AlertStartsView'], ApiError>({
     queryKey: ['alerts', 'started', from, to, about],
