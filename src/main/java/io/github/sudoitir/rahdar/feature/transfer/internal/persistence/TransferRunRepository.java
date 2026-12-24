@@ -32,15 +32,32 @@ public interface TransferRunRepository extends JpaRepository<TransferRunEntity, 
     List<TransferRunEntity> history(@Param("cluster") UUID clusterId, Limit limit);
 
     /**
-     * Move a run from one of {@code from} to {@code to}, once: zero when it was in none of them any
-     * more. Fails on the partial unique index when another run is active on the same source queue. A
-     * stop asked of the previous segment is forgotten, so a resumed run is not stopped at once.
+     * Move a run from one of {@code from} to the active state {@code to}, executed by {@code replicaId}, once: zero
+     * when it was in none of them any more. Fails on the partial unique index when another run is active on the same
+     * source queue. A stop asked of the previous segment is forgotten, so a resumed run is not stopped at once. The
+     * replica is written with the state: recovery interrupts an active run that names none, or one that is gone.
      */
     @Modifying
     @Transactional
-    @Query("update TransferRunEntity r set r.state = :to, r.stopRequestedAt = null"
+    @Query("update TransferRunEntity r set r.state = :to, r.replicaId = :replicaId, r.stopRequestedAt = null"
             + " where r.id = :id and r.state in :from")
-    int transition(@Param("id") UUID id, @Param("from") Collection<TransferState> from, @Param("to") TransferState to);
+    int claim(
+            @Param("id") UUID id,
+            @Param("from") Collection<TransferState> from,
+            @Param("to") TransferState to,
+            @Param("replicaId") UUID replicaId);
+
+    /**
+     * Mark a run that {@code replicaId} was executing as interrupted, once: zero when it is in none of {@code from} any
+     * more, or another replica executes it. Null is a run that names no replica.
+     */
+    @Modifying
+    @Transactional
+    @Query("update TransferRunEntity r set"
+            + " r.state = io.github.sudoitir.rahdar.feature.transfer.TransferState.INTERRUPTED, r.stopRequestedAt = null"
+            + " where r.id = :id and r.state in :from and r.replicaId is not distinct from :replicaId")
+    int interrupt(
+            @Param("id") UUID id, @Param("from") Collection<TransferState> from, @Param("replicaId") UUID replicaId);
 
     /**
      * Keep a preview that is held for approval until {@code to}, so it is still there when the hold is approved:

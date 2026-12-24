@@ -95,6 +95,11 @@ spec: { selector: { app: postgres }, ports: [{ port: 5432 }] }
 EOF
 kubectl -n data wait --for=condition=Ready pod/postgres --timeout=180s
 
+# The node needs a moment to route a changed node port. What an upgrade may not lose is counted by the poller, not here.
+answers() {
+  curl -sf -m 5 --retry 20 --retry-delay 1 --retry-all-errors "$URL/readyz" >/dev/null || fail "the service does not answer"
+}
+
 # $1 is the chart, the rest goes to helm.
 deploy() {
   chart=$1; shift
@@ -105,23 +110,12 @@ deploy() {
   k rollout status deployment/rahdar --timeout=600s
 }
 
-# Until 20 requests in a row are answered, for at most 60 s after what $1 names.
-steady() {
-  local start good=0
-  start=$(date +%s)
-  while [ "$good" -lt 20 ]; do
-    if curl -sf -m 2 -o /dev/null "$URL/readyz"; then good=$((good + 1)); else good=0; fi
-    [ $(($(date +%s) - start)) -lt 60 ] || fail "the service did not answer steadily within 60 s of $1"
-    sleep 0.2
-  done
-}
-
 say "install $FROM_IMAGE"
 deploy "$WORK/published/rahdar" --set image.pullPolicy=Never \
   --set database.url=jdbc:postgresql://postgres.data.svc:5432/rahdar \
   --set database.existingSecret=rahdar-db --set secretKey.existingSecret=rahdar-keys \
   --set service.type=NodePort --set resources.requests.memory=1Gi --set resources.requests.cpu=100m
-curl -sf "$URL/readyz" >/dev/null || fail "the service does not answer"
+answers
 # Not `grep -q`: it stops reading at the first match, and pipefail then reports kubectl's broken pipe.
 k logs -l app.kubernetes.io/name=rahdar --tail=-1 | grep 'password:' >/dev/null || fail "no replica logged the one-time password"
 
@@ -154,12 +148,17 @@ printf '  %s requests, none failed\n' "$ok"
 say "kill a replica"
 pod=$(k get pods -l app.kubernetes.io/name=rahdar -o jsonpath='{.items[0].metadata.name}')
 k delete pod "$pod" --grace-period=0 --force >/dev/null 2>&1
-steady "the kill"
+start=$(date +%s)
+good=0
+while [ "$good" -lt 20 ]; do
+  if curl -sf -m 2 -o /dev/null "$URL/readyz"; then good=$((good + 1)); else good=0; fi
+  [ $(($(date +%s) - start)) -lt 60 ] || fail "the service did not answer steadily within 60 s of the kill"
+  sleep 0.2
+done
 k rollout status deployment/rahdar --timeout=300s
 
 say "read the key through the API server"
 deploy "$ROOT/deploy/helm/rahdar" --reset-then-reuse-values --set secretKey.provider=kubernetes
-# The replica that is stopping says it is not ready while it finishes its requests, and may be asked for a moment more.
-steady "the rollout"
+answers
 
 printf '\n✓ the chart installs, upgrades without a failed request, and survives a killed replica\n'

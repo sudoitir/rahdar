@@ -9,6 +9,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.github.sudoitir.rahdar.feature.bulk.internal.persistence.BulkRunRepository;
 import io.github.sudoitir.rahdar.feature.bulk.web.BulkViews.BulkExecuteRequest;
 import io.github.sudoitir.rahdar.feature.bulk.web.BulkViews.BulkItemView;
 import io.github.sudoitir.rahdar.feature.bulk.web.BulkViews.BulkRunDetailView;
@@ -56,6 +57,9 @@ class BulkRunTest extends BulkTestSupport {
 
     @Autowired
     BulkRecovery recovery;
+
+    @Autowired
+    BulkRunRepository runs;
 
     @Autowired
     ReplicaRegistry replicas;
@@ -373,6 +377,122 @@ class BulkRunTest extends BulkTestSupport {
         jdbc.update("UPDATE bulk_run SET replica_id = ? WHERE id = ?", UUID.randomUUID(), id);
         recovery.recover();
         assertThat(bulk.get(clusterId, id).run().status()).isEqualTo(BulkRunStatus.INTERRUPTED);
+    }
+
+    @Test
+    void aRunIsNeverSeenExecutingWithoutItsReplica() {
+        fourQueues();
+        UUID id = preview(BulkOperation.PAUSE, "orders").run().id();
+        assertThat(runs.claim(id, replicas.id())).isOne();
+
+        recovery.recover();
+
+        assertThat(bulk.get(clusterId, id).run().status())
+                .as("recovery between the claim and the start leaves the run alone")
+                .isEqualTo(BulkRunStatus.RUNNING);
+        assertThat(runs.claim(id, replicas.id())).as("claimed once").isZero();
+    }
+
+    /** What an outage of the database leaves: the run's end could not be written, and its replica lives on. */
+    @Test
+    void aRunThisReplicaNoLongerExecutesIsInterruptedOnTheSecondLook() {
+        fourQueues();
+        when(queues.setPaused(eq(clusterId), anyString(), eq(true), eq(false))).thenReturn(ok(NodeStatus.APPLIED));
+        BulkRunDetailView done = execute(preview(BulkOperation.PAUSE, "orders"), false);
+        UUID id = done.run().id();
+        await(() -> !background.isActive(id));
+        jdbc.update("UPDATE bulk_run SET status = 'RUNNING', finished_at = NULL WHERE id = ?", id);
+        jdbc.update("UPDATE bulk_run_item SET status = 'RUNNING' WHERE run_id = ? AND ordinal = 1", id);
+        jdbc.update("UPDATE bulk_run_item SET status = 'PENDING' WHERE run_id = ? AND ordinal > 1", id);
+        reopenAudit(done.run().auditEventId());
+
+        recovery.recover();
+        assertThat(bulk.get(clusterId, id).run().status())
+                .as("it may be about to start")
+                .isEqualTo(BulkRunStatus.RUNNING);
+
+        recovery.recover();
+        BulkRunDetailView run = bulk.get(clusterId, id);
+        assertThat(run.run().status()).isEqualTo(BulkRunStatus.INTERRUPTED);
+        assertThat(run.run().error()).isEqualTo(BulkRecovery.LOST_TRACK);
+        assertThat(statuses(run))
+                .containsExactly(
+                        BulkItemStatus.SUCCEEDED,
+                        BulkItemStatus.UNKNOWN,
+                        BulkItemStatus.CANCELLED,
+                        BulkItemStatus.CANCELLED);
+        assertThat(auditOutcome(done.run().auditEventId())).isEqualTo("FAILURE");
+    }
+
+    @Test
+    void aRecoveryThatIsCutOffIsDoneAgainAtTheNextLook() {
+        fourQueues();
+        when(queues.setPaused(eq(clusterId), anyString(), eq(true), eq(false))).thenReturn(ok(NodeStatus.APPLIED));
+        BulkRunDetailView done = execute(preview(BulkOperation.PAUSE, "orders"), false);
+        UUID id = done.run().id();
+        await(() -> !background.isActive(id));
+        jdbc.update(
+                "UPDATE bulk_run SET status = 'RUNNING', finished_at = NULL, replica_id = ? WHERE id = ?",
+                UUID.randomUUID(),
+                id);
+        jdbc.update("UPDATE bulk_run_item SET status = 'PENDING' WHERE run_id = ? AND ordinal > 1", id);
+        reopenAudit(done.run().auditEventId());
+
+        failOneWriteOf("CANCELLED");
+        try {
+            assertThatThrownBy(() -> recovery.recover()).hasMessageContaining("injected");
+            assertThat(bulk.get(clusterId, id).run().status()).isEqualTo(BulkRunStatus.RUNNING);
+
+            recovery.recover();
+        } finally {
+            stopFailingWrites();
+        }
+        BulkRunDetailView run = bulk.get(clusterId, id);
+        assertThat(run.run().status()).isEqualTo(BulkRunStatus.INTERRUPTED);
+        assertThat(run.run().finishedAt()).isNotNull();
+        assertThat(statuses(run)).doesNotContain(BulkItemStatus.PENDING);
+        assertThat(auditOutcome(done.run().auditEventId())).isEqualTo("FAILURE");
+    }
+
+    @Test
+    void anOutcomeTheDatabaseCouldNotTakeIsWrittenWhenTheRunEnds() {
+        fourQueues();
+        when(queues.setPaused(eq(clusterId), anyString(), eq(true), eq(false))).thenReturn(ok(NodeStatus.APPLIED));
+        BulkRunDetailView preview = preview(BulkOperation.PAUSE, "orders");
+        failOneWriteOf("SUCCEEDED");
+        BulkRunDetailView run;
+        try {
+            run = execute(preview, false);
+        } finally {
+            stopFailingWrites();
+        }
+
+        assertThat(run.run().status()).isEqualTo(BulkRunStatus.PARTIAL);
+        assertThat(statuses(run))
+                .containsExactly(
+                        BulkItemStatus.SUCCEEDED,
+                        BulkItemStatus.CANCELLED,
+                        BulkItemStatus.CANCELLED,
+                        BulkItemStatus.CANCELLED);
+    }
+
+    /** The first write of an item with this status fails, as when the database goes away for a moment. */
+    private void failOneWriteOf(String status) {
+        // A sequence is not rolled back, so the second write passes.
+        jdbc.execute("CREATE SEQUENCE blip");
+        jdbc.execute("""
+                CREATE FUNCTION blip() RETURNS trigger LANGUAGE plpgsql AS $$
+                BEGIN
+                    IF NEW.status = '%s' AND nextval('blip') = 1 THEN RAISE EXCEPTION 'injected'; END IF;
+                    RETURN NEW;
+                END $$""".formatted(status));
+        jdbc.execute("CREATE TRIGGER blip BEFORE UPDATE ON bulk_run_item FOR EACH ROW EXECUTE FUNCTION blip()");
+    }
+
+    private void stopFailingWrites() {
+        jdbc.execute("DROP TRIGGER blip ON bulk_run_item");
+        jdbc.execute("DROP FUNCTION blip()");
+        jdbc.execute("DROP SEQUENCE blip");
     }
 
     @Test

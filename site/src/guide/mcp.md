@@ -78,6 +78,7 @@ can be run again.
 | Kind | Name | For |
 |---|---|---|
 | Tool | `rahdar_help` | the catalogue itself: every tool, its posture and its parameters |
+| Tool | `estate_overview` | what needs attention across every cluster this key can see, and the totals; start here |
 | Tool | `diagnose` | a cluster (HA role per node, split-brain, replication lag, firing alerts) or one subscription end to end |
 | Tool | `list_resources` | destinations, subscriptions, routes, connections, channels, consumers and producers, by `role`, each with its id and kind |
 | Tool | `metric_series` | a bucketed timeseries for one metric |
@@ -93,6 +94,7 @@ can be run again.
 | Tool | `connection_action` | close a connection, channel, consumer or a destination's consumers |
 | Tool | `send_message` | enqueue one message (refused on Kafka: use `produce_record`) |
 | Tool | `produce_record` | preview one record for a topic, or produce it with the preview's `etag` |
+| Tool | `copy_records` | preview a copy of a topic's records to another topic, or a re-drive of a dead-letter topic, and run it with the preview's `planHash`; it removes nothing |
 | Tool | `describe_topology` | a cluster of any system as **Observe → Topology** shows it: groups, nodes with their state and load (a figure the broker does not report is null with a reason), edges, the health strip and what needs attention; needs `cluster:read` |
 | Tool | `kafka_list_groups`, `kafka_describe_group` | consumer groups with state, members and lag, and one group's partitions and members |
 | Tool | `kafka_preview_offset_reset`, `kafka_reset_offsets` | what a reset would move, and the reset itself, run against the preview |
@@ -103,6 +105,14 @@ can be run again.
 | Tool | `kafka_change_connector`, `kafka_control_connector` | create, update or delete a connector, and pause, resume or restart it, after a preview |
 | Tool | `kafka_list_transactions` | the coordinator's open transactional ids; `hangingOnly` finds what is a problem, the open ones it has missed and the hanging transactions on partitions (`topic` narrows the search) |
 | Tool | `kafka_abort_transaction` | abort a transaction the coordinator has missed, or a hanging transaction by the id the list returns, after its preview |
+| Tool | `kafka_create_topic`, `kafka_increase_partitions`, `kafka_delete_topic`, `kafka_delete_group` | create, grow or delete a topic, and delete an empty group, after a preview |
+| Tool | `kafka_list_partitions`, `kafka_list_replication`, `kafka_list_reassignments` | a topic's partitions; those that are under-replicated, offline or off their preferred leader; replica moves in progress |
+| Tool | `kafka_suggest_replicas`, `kafka_preview_reassign`, `kafka_reassign` | a placement over racks, what moving a partition's replicas would copy, and the move, always throttled |
+| Tool | `kafka_preview_cancel_reassignment`, `kafka_cancel_reassignment` | what cancelling a move would leave, and cancelling it |
+| Tool | `kafka_preview_preferred_election`, `kafka_elect_preferred` | what electing the preferred leaders would change, and the election |
+| Tool | `kafka_schema_subjects`, `kafka_schema_subject` | the schema subjects, and one subject's versions and compatibility |
+| Tool | `kafka_register_schema`, `kafka_set_schema_compatibility`, `kafka_set_schema_binding`, `kafka_delete_subject` | register a schema, set a compatibility, choose how a topic is decoded, and delete a subject |
+| Tool | `rabbitmq_list_vhosts`, `rabbitmq_list_bindings`, `rabbitmq_list_policies`, `rabbitmq_list_permissions`, `rabbitmq_list_shovels` | a RabbitMQ cluster's virtual hosts, bindings, policies, permissions, and shovels with federation links |
 | Tool | `setup_review` | the latest configuration review of a cluster |
 | Tool | `alert_rule` / `rahdar_setting` | alert rules; operational settings |
 | Resource | `rahdar://clusters`, `rahdar://permissions`, `rahdar://tools` | what this key can see and do |
@@ -120,7 +130,7 @@ system gives it. The arguments are named for what the resource is: `subscription
 
 A tool that exists for one broker system carries that system's id as a prefix:
 `artemis_config`, `artemis_config_change`, `artemis_config_diff`,
-`artemis_divert_lifecycle`, the `kafka_*` tools, and `setup_review`. It is offered only to a key that can read
+`artemis_divert_lifecycle`, the `kafka_*` and `rabbitmq_*` tools, and `setup_review`. It is offered only to a key that can read
 a cluster of that system, and a call that names a cluster of another system is a tool
 error that says which system the cluster runs.
 
