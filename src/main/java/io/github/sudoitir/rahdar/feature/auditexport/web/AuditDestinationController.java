@@ -100,7 +100,8 @@ public class AuditDestinationController {
      */
     @HeldResponse
     @PostMapping("/{id}/resend")
-    public AuditDestinationView resend(@PathVariable UUID id, @Valid @RequestBody AuditDestinationResendRequest request) {
+    public AuditDestinationView resend(
+            @PathVariable UUID id, @Valid @RequestBody AuditDestinationResendRequest request) {
         return AuditDestinationView.of(destinations.resend(id, request.from()));
     }
 }

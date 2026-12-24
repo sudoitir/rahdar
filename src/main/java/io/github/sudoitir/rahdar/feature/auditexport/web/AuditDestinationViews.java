@@ -57,8 +57,7 @@ public final class AuditDestinationViews {
             Long entry) {}
 
     public record AuditDestinationResendRequest(
-            @NotNull
-            @Schema(requiredMode = REQUIRED, description = "Everything written at this time or later is sent again.")
+            @NotNull @Schema(requiredMode = REQUIRED, description = "Everything written at this time or later is sent again.")
             Instant from) {}
 
     public record AuditDestinationResendView(
@@ -68,7 +67,8 @@ public final class AuditDestinationViews {
             @Schema(requiredMode = REQUIRED, description = "When that audit record was written.")
             Instant firstAt,
 
-            @Schema(requiredMode = REQUIRED, description = "How many entries the destination gets again.") long entries,
+            @Schema(requiredMode = REQUIRED, description = "How many entries the destination gets again.")
+            long entries,
 
             @Schema(
                     requiredMode = REQUIRED,
