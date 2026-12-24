@@ -134,6 +134,24 @@ export const GALLERY = [
     states('default|Default', 'disabled|Disabled'),
   ),
   part(
+    'choice-cards',
+    'ChoiceCards',
+    'Controls',
+    'ui',
+    ['ChoiceCards'],
+    'A choice among things that differ in kind, each with its mark and what tells it from the others.',
+    states('default|Default'),
+  ),
+  part(
+    'with-side',
+    'WithSide, FieldGroups and FormFoot',
+    'Page structure',
+    'ui',
+    ['WithSide', 'FieldGroups', 'FormFoot'],
+    'A main column and a panel that stays in view, together as wide as the page; the buttons of a form never leave it.',
+    states('default|Default', 'refused|Refused'),
+  ),
+  part(
     'page',
     'Page',
     'Page structure',
@@ -203,7 +221,7 @@ export const GALLERY = [
     'ui',
     ['DescriptionList'],
     'Terms and values in a native description list, never a two-column key and value table.',
-    states('default|Default', 'with-hint|With hints', 'two-columns|Two columns', 'one-line|One line'),
+    states('default|Default', 'with-hint|With hints', 'two-columns|Two columns', 'one-line|One line', 'across|Across'),
   ),
   part(
     'list-rows',

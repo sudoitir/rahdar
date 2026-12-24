@@ -1,0 +1,83 @@
+/* What the two share is measured here, not on the page: a list of sections may stand beside them. */
+.frame {
+  container: with-side / inline-size;
+}
+
+/* A main column with a panel beside it, together exactly as wide as the page: the panel grows with the page and the
+   column takes the rest, so neither ends short of the edge a table reaches. Too narrow for both, the panel goes under
+   the column, or over it when it holds what the page is for. */
+.root {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(20rem, 33cqi, 40rem);
+  gap: var(--as-space-group);
+  align-items: start;
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--as-space-group);
+  min-inline-size: 0;
+}
+
+.side {
+  position: sticky;
+  inset-block-start: calc(var(--app-shell-header-offset, 0rem) + var(--as-space-page-top));
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-md);
+  max-block-size: calc(
+    100dvh - var(--app-shell-header-offset, 0rem) - var(--as-space-page-top) - var(--as-space-page-end)
+  );
+  min-inline-size: 0;
+  overflow-y: auto;
+  padding: var(--as-space-card);
+  border: var(--as-border-w) solid var(--as-border);
+  border-radius: var(--as-radius-surface);
+  background: var(--as-surface-raised);
+}
+
+@container with-side (max-width: 48rem) {
+  .root {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .side {
+    position: static;
+    max-block-size: none;
+  }
+
+  .root[data-side-first] > .side {
+    order: -1;
+  }
+}
+
+/* Groups of fields beside each other while each keeps a comfortable width, as many as the page has room for. */
+.groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: var(--mantine-spacing-xl) var(--as-space-group);
+  align-items: start;
+}
+
+/* The buttons of a form stay in the window however long it is, and a field that takes the focus stops above them. */
+.main:has(.foot) :is(input, textarea, button) {
+  scroll-margin-block-end: 5rem;
+}
+
+.foot {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--as-space-control) var(--mantine-spacing-md);
+  padding-block: var(--mantine-spacing-sm);
+  border-block-start: var(--as-border-w) solid var(--as-border);
+  background: var(--as-surface);
+}
+
+.notice {
+  flex: 1 0 100%;
+}
