@@ -2,6 +2,8 @@ import { useMemo } from 'react';
 import { Button } from '@mantine/core';
 import { Link, useParams } from '@tanstack/react-router';
 
+import { NotRefreshed } from '../../kernel/api/NotRefreshed.tsx';
+import { unreadable } from '../../kernel/api/unreadable.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { ApiError } from '../../kernel/api/request.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
@@ -41,7 +43,7 @@ export function PartitionsView() {
       </Page>
     );
   }
-  if (partitions.isError) {
+  if (unreadable(partitions) || (partitions.isError && isKafkaAclRefusal(partitions.error))) {
     return (
       <Page>
         <PageHeader title={`Partitions of ${topic}`} />
@@ -78,6 +80,7 @@ export function PartitionsView() {
         }
         description="Where each partition's replicas sit, and how far each is behind."
       />
+      <NotRefreshed query={partitions} />
       <LogDirNotice clusterId={clusterId} pages={partitions.data.pages} rows={rows} />
       <DataTable
         label={`Partitions of ${topic}`}

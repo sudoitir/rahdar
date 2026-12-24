@@ -10,6 +10,8 @@ import {
   useEvaluateBrokerConfigDrift,
   type ConfigDeclarationView,
 } from './api.ts';
+import { NotRefreshed } from '../../kernel/api/NotRefreshed.tsx';
+import { unreadable } from '../../kernel/api/unreadable.ts';
 import { absoluteLabel, elapsedLabel, useServerNow } from '../../kernel/time/time.ts';
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
 import { PermissionGate } from '../../ui/PermissionGate.tsx';
@@ -85,7 +87,7 @@ export function ConfigurationView() {
     );
 
   const d = declaration.data;
-  if (declaration.isError || !d) {
+  if (unreadable(declaration) || !d) {
     return (
       <Page>
         <PageHeader title="Configuration" description={LEAD} />
@@ -186,6 +188,7 @@ export function ConfigurationView() {
         }
       />
 
+      <NotRefreshed query={declaration} />
       <StatusBar
         declaration={d}
         writeGate={writeGate}

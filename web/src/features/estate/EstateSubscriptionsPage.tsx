@@ -3,6 +3,7 @@ import { Select, TextInput } from '@mantine/core';
 import { useDebouncedCallback } from '@mantine/hooks';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 
+import { unreadable } from '../../kernel/api/unreadable.ts';
 import { BacklogDrawer, type BacklogTarget } from '../../kernel/backlog/BacklogDrawer.tsx';
 import { ResourceActions } from '../../kernel/actions/ResourceActions.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
@@ -198,7 +199,8 @@ export function EstateSubscriptionsPage() {
   const clusters = useClusters();
   let content;
   if (clusters.isPending) content = <LoadingState label="Loading clusters" blockSize="24rem" />;
-  else if (clusters.isError) content = <ErrorState error={clusters.error} onRetry={() => void clusters.refetch()} />;
+  else if (!clusters.data || unreadable(clusters))
+    content = <ErrorState error={clusters.error} onRetry={() => void clusters.refetch()} />;
   else if (clusters.data.length === 0) content = <NoClusters action={<RegisterCluster />} />;
   else {
     const silent = clusters.data.filter((c) => c.health === 'UNKNOWN').map((c) => c.name);

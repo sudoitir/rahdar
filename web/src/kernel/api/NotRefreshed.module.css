@@ -1,0 +1,8 @@
+/* One line: a refresh that failed is a small fact, and what it stands over must hardly move. */
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--as-space-label) var(--as-space-control);
+  font-size: var(--mantine-font-size-sm);
+}
