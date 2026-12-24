@@ -48,6 +48,11 @@ if ! tail -1 "$work/calls" | grep -q -- '-s .*/.github/ci/maven-mirror.xml$' || 
   failed=1
 fi
 check "a throttled download that never works" "$throttled" 0 7 3
+check "a new version the mirror does not have yet" "$missing" 3 0 3
+if [ "$(grep -c -- ' -s ' "$work/calls")" != 1 ] || tail -1 "$work/calls" | grep -q -- ' -s '; then
+  echo "FAIL the third attempt goes back to Central"
+  failed=1
+fi
 check "an artifact Central says it does not have" "$missing" 3 0 3
 check "Maven itself could not be fetched" "$wrapper" 2 0 2
 check "a failing test, even one that mentions a 429" "$test_failure" 2 7 1
