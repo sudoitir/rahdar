@@ -34,7 +34,9 @@ const homeOf = (t: DependencyThing) => (t.type === 'ELSEWHERE' ? null : (t.clust
 
 /** What positions depend on: a refresh that finds the same things moves nothing. */
 export function signatureOf(view: DependencyView): string {
-  return `${view.things.map((t) => `${t.id}=${keyOf(t)}`).join('|')}#${view.links.map((l) => `${l.from}>${l.to}`).join('|')}`;
+  const things = view.things.map((t) => `${t.id}=${keyOf(t)}`).join('|');
+  const links = view.links.map((l) => `${l.from}>${l.to}`).join('|');
+  return `${things}#${links}`;
 }
 
 export function toElk(view: DependencyView): ElkNode {

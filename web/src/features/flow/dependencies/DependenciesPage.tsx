@@ -217,7 +217,10 @@ export function DependenciesPage() {
       if (t.clusterId || !view) return nameOfCluster(t.clusterId);
       // One application wherever it connects: the clusters of what it uses here.
       const used = [...nearOf(view, t, 'from'), ...nearOf(view, t, 'to')].map((n) => nameOfCluster(n.thing.clusterId));
-      return [...new Set(used)].filter(Boolean).sort().join(', ');
+      return [...new Set(used)]
+        .filter(Boolean)
+        .sort((a, b) => a.localeCompare(b))
+        .join(', ');
     };
     return { clusterName, list: view ? columnsOf(view, clusterName, whatOf) : [] };
   }, [view, names, whatOf]);
