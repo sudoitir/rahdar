@@ -57,6 +57,16 @@ describe('the page of a copy of a log', () => {
     expect(screen.getByText('The selection’s size was not known at preview.', { exact: false })).toBeInTheDocument();
   });
 
+  it('says which records a re-drive did not send, and does not call them gone', async () => {
+    show({ purpose: 'REDRIVE', state: 'PARTIAL', copied: 1, missing: 2, unresolved: 0, headersOnly: 2, estimate: 3 });
+
+    expect(await state()).toHaveTextContent(
+      '1 record copied and 2 records left out: not sent, or gone before they were read',
+    );
+    expect(screen.getByText('Not sent · headers only')).toBeInTheDocument();
+    expect(screen.getByText(/they do not hold the original record/i)).toBeInTheDocument();
+  });
+
   it('names the batch that may be duplicated when a run stopped mid-flight, and offers Resume', async () => {
     show({
       state: 'INTERRUPTED',

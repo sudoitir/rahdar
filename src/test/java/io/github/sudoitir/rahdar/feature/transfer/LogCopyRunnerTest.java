@@ -19,8 +19,10 @@ import io.github.sudoitir.rahdar.feature.transfer.LogCursors.Cursor;
 import io.github.sudoitir.rahdar.feature.transfer.LogTransferService.LogPlan;
 import io.github.sudoitir.rahdar.feature.transfer.web.LogTransferViews.LogPurpose;
 import io.github.sudoitir.rahdar.feature.transfer.web.LogTransferViews.LogSelection;
+import io.github.sudoitir.rahdar.feature.transfer.web.LogTransferViews.LogTarget;
 import io.github.sudoitir.rahdar.feature.transfer.web.LogTransferViews.PartitionRule;
 import io.github.sudoitir.rahdar.feature.transfer.web.LogTransferViews.RecordRange;
+import io.github.sudoitir.rahdar.feature.transfer.web.LogTransferViews.Resolution;
 import io.github.sudoitir.rahdar.feature.transfer.web.TransferViews.FindingKind;
 import io.github.sudoitir.rahdar.platform.broker.DeadLetterOrigins;
 import java.util.List;
@@ -135,11 +137,12 @@ class LogCopyRunnerTest {
                 "",
                 new LogSelection(null, new RecordRange(null, null, null, null, null), null),
                 List.of(),
-                List.of(),
+                List.of(new LogTarget("kafka.topic/orders", 1, Resolution.HEADER)),
                 0,
                 null,
                 true,
                 Map.of(),
+                null,
                 null,
                 null);
     }
@@ -166,6 +169,36 @@ class LogCopyRunnerTest {
                 .isEqualTo(1);
         assertThat(LogCopyRunner.redrivenThrough(new Cursor(0, 0, 3, 3, 3, 0, null, null)))
                 .isEqualTo(3);
+    }
+
+    /** The operator's right to publish is checked for the previewed topics only. */
+    @Test
+    void aRecordForATopicThePreviewDidNotListIsNotSentAndHoldsTheRedrivenMark() {
+        when(origins.originTopic(anyMap())).thenReturn(Optional.of("payroll"));
+        Cursor cursor = new Cursor(0, 0, 1, 0, 0, 0, null, null);
+
+        Slice slice = LogCopyRunner.slice(redrive(), cursor, List.of(at(0, Map.of())), origins, DEAD_LETTER);
+
+        assertThat(slice.send()).isEmpty();
+        assertThat(slice.unresolved()).isEqualTo(1);
+        assertThat(slice.firstUnresolved()).isZero();
+    }
+
+    @Test
+    void aDeadLetterWithOnlyHeadersIsNotSentWhateverNamesItsTopicAndDoesNotHoldTheRedrivenMark() {
+        when(origins.originTopic(anyMap())).thenReturn(Optional.of("orders"));
+        Message note = at(0, Map.of());
+        Message whole = at(1, Map.of());
+        when(origins.headersOnly(note)).thenReturn(true);
+        Cursor cursor = new Cursor(0, 0, 2, 0, 0, 0, null, null);
+
+        Slice slice = LogCopyRunner.slice(redrive(), cursor, List.of(note, whole), origins, DEAD_LETTER);
+
+        assertThat(slice.send()).containsExactly(whole);
+        assertThat(slice.headersOnly()).isEqualTo(1);
+        assertThat(slice.unresolved()).isZero();
+        assertThat(slice.firstUnresolved()).isNull();
+        assertThat(slice.until()).isEqualTo(2);
     }
 
     @Test

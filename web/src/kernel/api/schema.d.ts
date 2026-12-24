@@ -8536,6 +8536,11 @@ export interface components {
             unresolved: number;
             /**
              * Format: int64
+             * @description A re-drive only: dead letters that hold only headers, not the original record, never sent.
+             */
+            headersOnly: number;
+            /**
+             * Format: int64
              * @description Exact, or null for not known.
              */
             estimate?: number | null;

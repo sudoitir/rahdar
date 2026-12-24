@@ -117,6 +117,11 @@ class LogCopyRunner {
         return origins != null && origins.originTopic(headers(record)).isPresent();
     }
 
+    /** Whether the record is a dead letter that holds only headers, so there is nothing to send back. */
+    static boolean headersOnly(DeadLetterOrigins origins, Message record) {
+        return origins != null && origins.headersOnly(record);
+    }
+
     private static Map<String, byte[]> headers(Message record) {
         Map<String, byte[]> out = new HashMap<>();
         record.properties().forEach((name, value) -> {
@@ -228,14 +233,20 @@ class LogCopyRunner {
             long bytes,
             long missing,
             long unresolved,
+            long headersOnly,
             Long firstUnresolved,
             long until) {}
 
-    /** The batch a page holds. A record no topic is known for is counted unresolved and never sent. */
+    /**
+     * The batch a page holds. A record no topic is known for is counted unresolved and never sent, and so is one for a
+     * topic the preview did not list: the operator's right to publish is checked for the listed ones. Neither is a dead
+     * letter that holds only headers sent; no later run could send it either, so it does not hold back the re-driven mark.
+     */
     static Slice slice(LogPlan plan, Cursor cursor, List<Message> page, DeadLetterOrigins origins, ResourceId source) {
         long expected = cursor.next();
         long missing = 0;
         long unresolved = 0;
+        long headersOnly = 0;
         Long firstUnresolved = null;
         long bytes = 0;
         long last = cursor.next() - 1;
@@ -255,10 +266,14 @@ class LogCopyRunner {
             if (!selected(plan.selection(), cursor.partition(), offset)) {
                 continue;
             }
+            if (plan.purpose() == LogPurpose.REDRIVE && headersOnly(origins, record)) {
+                headersOnly++;
+                continue;
+            }
             String topic = plan.purpose() == LogPurpose.REDRIVE
                     ? targetOf(origins, record, plan.mappingOrigin(), plan.nameOrigin(), source)
                     : plan.targetTopic();
-            if (topic == null) {
+            if (topic == null || (plan.purpose() == LogPurpose.REDRIVE && !previewed(plan, topic))) {
                 unresolved++;
                 if (firstUnresolved == null) {
                     firstUnresolved = offset;
@@ -269,7 +284,11 @@ class LogCopyRunner {
             targets.add(ResourceId.parse(topic));
             bytes += record.body().size();
         }
-        return new Slice(send, targets, bytes, missing, unresolved, firstUnresolved, last + 1);
+        return new Slice(send, targets, bytes, missing, unresolved, headersOnly, firstUnresolved, last + 1);
+    }
+
+    private static boolean previewed(LogPlan plan, String topic) {
+        return plan.targets().stream().anyMatch(target -> target.topic().equals(topic));
     }
 
     /** The offset up to which a finished span counts as re-driven: never past the first record left unresolved. */
@@ -290,7 +309,7 @@ class LogCopyRunner {
         List<Message> send = slice.send();
         List<ResourceId> targets = slice.targets();
         long copied = 0;
-        long missing = slice.missing() + slice.unresolved();
+        long missing = slice.missing() + slice.unresolved() + slice.headersOnly();
         long bytes = slice.bytes();
         long until = slice.until();
         if (!send.isEmpty()) {

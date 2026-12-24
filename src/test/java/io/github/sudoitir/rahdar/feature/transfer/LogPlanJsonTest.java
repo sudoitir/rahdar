@@ -35,7 +35,7 @@ class LogPlanJsonTest extends PostgresIntegrationTest {
     void aPlanWithoutANameDerivedOriginIsWrittenWithoutTheNewFields() {
         LogPlan plan = mapper.readValue(OLD_PLAN, LogPlan.class);
 
-        assertThat(mapper.writeValueAsString(plan)).doesNotContain("nameOrigin").doesNotContain("nameRule");
+        assertThat(mapper.writeValueAsString(plan)).doesNotContain("nameOrigin", "nameRule", "headersOnly");
     }
 
     @Test
