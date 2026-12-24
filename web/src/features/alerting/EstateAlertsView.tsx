@@ -147,6 +147,15 @@ export function EstateAlertsView() {
               columns={columns}
               data={firing.data?.data ?? []}
               rowKey={rowKey}
+              paged={(firing.data?.count ?? 0) > (firing.data?.data.length ?? 0)}
+              cellFilters={{
+                cluster: ({ clusterId }) => {
+                  const label = names.get(clusterId ?? '');
+                  return clusterId && label && clusterId !== search.cluster
+                    ? { label, apply: () => write({ cluster: clusterId }) }
+                    : undefined;
+                },
+              }}
               loading={firing.isPending}
               error={
                 firing.isError ? (

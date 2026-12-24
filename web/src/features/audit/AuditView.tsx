@@ -42,6 +42,7 @@ import { useTimeWindow, type ShownWindow } from '../../kernel/time/useTimeWindow
 import { carryWindow, type TimeWindow } from '../../kernel/time/window.ts';
 import { useFilterShortcut } from '../../kernel/keyboard/filterShortcut.ts';
 import { formatNumber } from '../../ui/number.ts';
+import { withHeld } from '../../ui/selectData.ts';
 
 const PAGE_SIZE = 100;
 
@@ -133,7 +134,10 @@ function AuditFilters({
           searchable
           value={search.user ?? null}
           onChange={(v) => setParam({ user: v || undefined })}
-          data={(users.data ?? []).map((u) => u.username)}
+          data={withHeld(
+            (users.data ?? []).map((u) => ({ value: u.username, label: u.username })),
+            search.user,
+          )}
         />
       ) : (
         <TextInput
@@ -154,7 +158,7 @@ function AuditFilters({
         clearable
         value={search.action ?? null}
         onChange={(v) => setParam({ action: v || undefined })}
-        data={ACTIONS}
+        data={withHeld(ACTIONS, search.action)}
       />
       <Select
         label="Outcome"
@@ -498,6 +502,22 @@ export function AuditView() {
             columns={columns}
             data={rows}
             rowKey={auditKey}
+            paged={total > rows.length}
+            cellFilters={{
+              user: ({ username }) =>
+                username && username !== search.user
+                  ? {
+                      label: username,
+                      apply: () => void setParam({ user: username }).then(() => setFilterEpoch((n) => n + 1)),
+                    }
+                  : undefined,
+              action: ({ action }) =>
+                action === search.action ? undefined : { label: action, apply: () => void setParam({ action }) },
+              outcome: ({ outcome: how }) =>
+                how === search.outcome
+                  ? undefined
+                  : { label: outcome(how).word, apply: () => void setParam({ outcome: how }) },
+            }}
             loading={query.isPending}
             error={query.isError ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : undefined}
             onRowClick={(e) => void setOpen(e.id)}

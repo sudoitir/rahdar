@@ -17,6 +17,10 @@ export interface TableState {
   shown: string[];
   /** Column ids in the order the viewer wants; ids it does not list follow in their own order. */
   order: string[];
+  /** Columns that stay in view beside the first one. Absent when there are none, as in a state stored before there were any. */
+  pinned?: string[];
+  /** The column whose equal values stand together. */
+  group?: string;
 }
 
 export const EMPTY_TABLE_STATE: TableState = { v: 1, widths: {}, hidden: [], shown: [], order: [] };
@@ -38,7 +42,7 @@ export function parseTableState(raw: string | null): TableState {
   try {
     const value: unknown = JSON.parse(raw ?? 'null');
     if (!value || typeof value !== 'object' || (value as { v?: unknown }).v !== 1) return EMPTY_TABLE_STATE;
-    const { widths, hidden, shown, order } = value as Record<string, unknown>;
+    const { widths, hidden, shown, order, pinned, group } = value as Record<string, unknown>;
     const sane: Record<string, number> = {};
     if (widths && typeof widths === 'object') {
       for (const [id, width] of Object.entries(widths)) {
@@ -52,7 +56,16 @@ export function parseTableState(raw: string | null): TableState {
         }
       }
     }
-    return { v: 1, widths: sane, hidden: idList(hidden), shown: idList(shown), order: idList(order) };
+    const pins = idList(pinned);
+    return {
+      v: 1,
+      widths: sane,
+      hidden: idList(hidden),
+      shown: idList(shown),
+      order: idList(order),
+      ...(pins.length > 0 ? { pinned: pins } : {}),
+      ...(typeof group === 'string' && group ? { group } : {}),
+    };
   } catch {
     return EMPTY_TABLE_STATE;
   }
@@ -99,7 +112,33 @@ export function withVisibility(state: TableState, id: string, visible: boolean):
   const others = (ids: string[]) => ids.filter((other) => other !== id);
   return visible
     ? { ...state, hidden: others(state.hidden), shown: [...others(state.shown), id] }
-    : { ...state, shown: others(state.shown), hidden: [...others(state.hidden), id] };
+    : { ...withPins(state, id, false), shown: others(state.shown), hidden: [...others(state.hidden), id] };
+}
+
+/** The state without a `pinned` list when nothing is pinned, so it equals one stored before columns could be. */
+function withPins({ pinned = [], ...state }: TableState, id: string, on: boolean): TableState {
+  const others = pinned.filter((other) => other !== id);
+  const next = on ? [...others, id] : others;
+  return next.length > 0 ? { ...state, pinned: next } : state;
+}
+
+/** The state with `id` kept in view beside the first column, or not. A pinned column is shown. */
+export function withPinned(state: TableState, id: string, on: boolean): TableState {
+  const next = withPins(state, id, on);
+  return on ? { ...next, hidden: next.hidden.filter((other) => other !== id) } : next;
+}
+
+/** The state with rows grouped by `id`, or by nothing. */
+export function withGroup({ group: _, ...state }: TableState, id: string | undefined): TableState {
+  return id ? { ...state, group: id } : state;
+}
+
+/** The columns with the pinned ones right after the first, each part in the order it had. */
+export function pinColumns<C extends { id: string }>(columns: C[], pinned: string[] = []): C[] {
+  const [first, ...rest] = columns;
+  if (pinned.length === 0 || !first) return columns;
+  const isPinned = (column: C) => pinned.includes(column.id);
+  return [first, ...rest.filter(isPinned), ...rest.filter((column) => !isPinned(column))];
 }
 
 /**

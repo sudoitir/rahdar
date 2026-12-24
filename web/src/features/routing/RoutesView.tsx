@@ -181,6 +181,7 @@ function RoutesListing({ clusterId, hasBuilder }: Readonly<{ clusterId: string; 
       <DataTable
         label="Routes"
         storageKey="routing.routes"
+        paged={total > (query.data?.data.length ?? 0)}
         height="fill"
         columns={columns}
         data={query.data?.data ?? NO_ROWS}

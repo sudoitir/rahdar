@@ -29,6 +29,7 @@ export function estateSubscriptionColumns(
   return [
     {
       id: 'cluster',
+      groupable: true,
       header: 'Cluster',
       accessor: (r) => r.cluster.name,
       cell: (r) => clusterLink(r.cluster.id, r.cluster.name),
@@ -57,6 +58,7 @@ export function estateSubscriptionColumns(
     { ...kindColumn<EstateSubscription>((r) => r.subscription.kindLabel), min: 12 },
     {
       id: 'destination',
+      groupable: true,
       header: 'Destination',
       accessor: (r) => nameOf(r.subscription.destination),
       kind: 'identifier',

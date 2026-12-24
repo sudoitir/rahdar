@@ -235,7 +235,7 @@
     calc(var(--edge-pad) * -1 - var(--as-scrollbar, 0rem) * var(--as-grid-bleed, 0));
 }
 
-.scroll .row > :first-child:not(.selectCell) {
+.scroll .row > :is(:first-child:not(.selectCell, .part), .part + :not(.selectCell)) {
   padding-inline-start: var(--edge-pad);
 }
 
@@ -280,16 +280,31 @@
   background: linear-gradient(var(--row-tint), var(--row-tint)) 0 100% / 100% var(--as-row-h) no-repeat;
 }
 
-.bodyRow[data-divider]::before {
-  content: attr(data-divider);
+.part {
   position: absolute;
   inset-block-start: 0;
   inset-inline: var(--line-start, var(--edge-pad)) var(--edge-pad);
+  block-size: var(--as-row-h);
   border-block-end: var(--as-border-w) solid var(--as-border-strong);
+}
+
+/* The words stay in view when the table is scrolled sideways. */
+.part::before {
+  content: attr(data-words);
+  position: sticky;
+  inset-inline-start: var(--line-start, var(--edge-pad));
+  display: inline-block;
   color: var(--as-text-dimmed);
   font-size: var(--as-font-size-xs);
   font-weight: var(--as-font-weight-medium);
   line-height: calc(var(--as-row-h) - var(--as-border-w));
+}
+
+/* The name of a group is what its rows have in common, so it is read before them. */
+.scroll[data-grouped] .part::before {
+  color: var(--as-text);
+  font-size: inherit;
+  font-weight: var(--as-font-weight-strong);
 }
 
 /* The row open in the pane beside the list: a step darker than a hovered one, and marked on the edge that faces the pane. */
@@ -529,7 +544,7 @@
 }
 
 .scroll[data-overflow] .stickyFirst {
-  inset-inline-start: var(--as-sticky-first);
+  inset-inline-start: var(--as-sticky-at, var(--as-sticky-first));
 }
 
 .scroll[data-overflow] .stickyEnd {
@@ -539,7 +554,7 @@
 
 /* The edge shadows show only while there is more to scroll to: `data-scrolled` and `data-more` are
    set by an IntersectionObserver over two sentinels, not by a scroll handler. */
-.scroll[data-scrolled] .stickyFirst {
+.scroll[data-scrolled] .stickyFirst[data-pin-edge] {
   box-shadow: var(--as-sticky-shadow);
 }
 
@@ -889,6 +904,18 @@
   --ai-hover-color: var(--as-text);
 }
 
+/* Mantine sets the colours of a hover and of a disabled control on the element itself. */
+.iconButton.iconButton:is(:disabled, [data-disabled]) {
+  background: none;
+  opacity: 0.4;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .iconButton.iconButton:hover:not(:disabled, [data-disabled]) {
+    background: var(--as-row-hover);
+  }
+}
+
 /* The full value of a clipped cell: a readable measure, not the width of the cell. */
 .tooltip {
   inline-size: 20rem;
@@ -906,4 +933,14 @@
   .body:has([data-selected]) .selectCell > * {
     opacity: 1;
   }
+}
+
+/* A choice cannot be wrong here, so the field keeps no line for a message. */
+.groupBy {
+  margin-block-end: calc(var(--as-field-message-h) * -1);
+}
+
+/* A long value in "Show only" wraps rather than widening the menu. */
+.showOnly {
+  overflow-wrap: anywhere;
 }

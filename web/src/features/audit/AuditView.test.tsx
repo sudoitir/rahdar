@@ -345,6 +345,23 @@ describe('AuditView filters', () => {
     expect(nextSearch({ page: 4 })).toEqual({ page: undefined, user: 'ann' });
   });
 
+  it('narrows the log to the value of a cell, and shows one the filter does not offer', async () => {
+    search = { action: 'ACCESS_REFUSED', page: 2 };
+    server.use(
+      http.get('*/api/v1/clusters/c1/audit', () =>
+        HttpResponse.json({ data: [row({ action: 'ACCESS_REFUSED' })], count: 1, page: 1, pageSize: 100 }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<AuditView />);
+    expect(await screen.findByRole('combobox', { name: 'Action' })).toHaveValue('ACCESS_REFUSED');
+
+    await user.pointer({ keys: '[MouseRight]', target: await screen.findByRole('gridcell', { name: 'failure' }) });
+    await user.click(await screen.findByRole('menuitem', { name: 'Show only failure' }));
+    const update = navigate.mock.calls[0][0].search as (prev: object) => object;
+    expect(update(search)).toEqual({ action: 'ACCESS_REFUSED', outcome: 'FAILURE', page: undefined });
+  });
+
   it('offers the known users instead of a text box to someone who administers users', async () => {
     server.use(
       grants(['user:admin']),

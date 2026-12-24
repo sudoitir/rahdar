@@ -46,14 +46,22 @@ const COLUMNS: Column<RequestView>[] = [
     kind: 'identifier',
     priority: 'essential',
   },
-  { id: 'wants', header: 'Request', accessor: wantsOf, kind: 'status', priority: 'essential' },
-  { id: 'kind', header: 'Kind', accessor: (r) => r.kindLabel, kind: 'status', priority: 'high' },
-  { id: 'cluster', header: 'Cluster', accessor: (r) => r.cluster.name, kind: 'identifier', priority: 'essential' },
+  { id: 'wants', groupable: true, header: 'Request', accessor: wantsOf, kind: 'status', priority: 'essential' },
+  { id: 'kind', groupable: true, header: 'Kind', accessor: (r) => r.kindLabel, kind: 'status', priority: 'high' },
+  {
+    id: 'cluster',
+    groupable: true,
+    header: 'Cluster',
+    accessor: (r) => r.cluster.name,
+    kind: 'identifier',
+    priority: 'essential',
+  },
   { id: 'reason', header: 'What it is for', accessor: (r) => r.reason, kind: 'text', priority: 'high' },
   { id: 'by', header: 'Asked by', accessor: (r) => (r.mine ? 'You' : r.requestedBy), kind: 'text', priority: 'high' },
   { id: 'at', header: 'Asked', accessor: (r) => absoluteLabel(r.requestedAt), kind: 'time', priority: 'high' },
   {
     id: 'state',
+    groupable: true,
     header: 'State',
     accessor: (r) => stateOf(r).words,
     cell: (r) => <StatusBadge tone={stateOf(r).tone}>{stateOf(r).words}</StatusBadge>,
@@ -131,6 +139,7 @@ export function RequestsPage() {
             onRowClick={(r) => show(r.id)}
             onFollow={(r) => show(r.id, true)}
             storageKey="requests"
+            paged={(query.data?.count ?? 0) > rows.length}
             height="fill"
             columns={COLUMNS}
             data={rows}

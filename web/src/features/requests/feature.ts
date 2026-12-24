@@ -18,5 +18,7 @@ export const requestsFeature = defineFeature({
   contract: CONTRACT,
   id: 'requests',
   routes: { root: [requestsRoute] },
-  estateNav: [{ group: 'activity', order: 30, label: 'Requests', icon: IconMessagePlus, path: 'requests' }],
+  estateNav: [
+    { group: 'activity', order: 30, label: 'Requests', icon: IconMessagePlus, path: 'requests', keeps: ['closed'] },
+  ],
 });
