@@ -386,7 +386,7 @@ const STATES: Record<string, State> = {
     [
       ...['never', 'started', 'unchecked', 'first', 'verified', 'compared', 'incomplete', 'broken', 'cut', 'rewritten'],
       ...['earlier', 'running', 'comparing', 'unfinished', 'off', 'behind', 'failing', 'waiting', 'forever'],
-      ...['auditor', 'forbidden', 'loading'],
+      ...['auditor', 'forbidden', 'loading', 'kept'],
     ].map((name) => [`i-${name}`, integrity(name)]),
   ),
   'i-error': integrity('error', (page) => page.getByRole('alert').first().waitFor()),

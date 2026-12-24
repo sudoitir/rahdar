@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Anchor, Button, Group, Progress, Text } from '@mantine/core';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 
+import { branding } from '../../branding.ts';
 import { problemSlug } from '../../kernel/approvals/api.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { Ago } from '../../kernel/time/Ago.tsx';
@@ -18,10 +19,12 @@ import { Section } from '../../ui/Section.tsx';
 import { HOLD, useActiveHolds, useAuditRetention } from '../auditfeed/index.ts';
 import {
   CHAIN,
+  HANDED_OVER,
   useCancelCheck,
   useChain,
   useChecks,
   useEntryTimes,
+  useKeepers,
   usePendingStop,
   useStartCheck,
   useTurnOn,
@@ -354,6 +357,34 @@ function Standing({ chain, checks }: Readonly<{ chain: Chain; checks: readonly C
 }
 
 /** Administration, Audit trail, Integrity: whether the trail is as it was written, since when and up to where. */
+/** A plugin that keeps the trail as well. Its hand-over is with the plugin, where it is disabled. */
+function Keepers() {
+  const { can, loading } = useCan();
+  const { data } = useKeepers(!loading && HANDED_OVER.every((permission) => can(permission)));
+  return data?.map(({ pluginId, startedAt, outlook }) => (
+    <Notice
+      key={pluginId}
+      tone="neutral"
+      title={`${pluginId} keeps an audit chain too`}
+      action={
+        <Button
+          component={Link}
+          to="/admin"
+          search={{ tab: 'plugins', plugin: pluginId } as never}
+          size="xs"
+          variant="default"
+        >
+          Open the plugin
+        </Button>
+      }
+    >
+      {startedAt && outlook
+        ? `${formatNumber(outlook.copied)} of ${formatNumber(outlook.chainEntries)} entries are copied here.`
+        : `${branding.productName} can go on with it.`}
+    </Notice>
+  ));
+}
+
 export function IntegrityPanel() {
   useDisplayZone();
   const navigate = useNavigate();
@@ -410,6 +441,7 @@ export function IntegrityPanel() {
       {mayRead && !error && (!chain.data || (checks.isPending && !never)) ? (
         <LoadingState label="Loading the audit chain" blockSize="24rem" />
       ) : null}
+      <Keepers />
       {never ? <Offer /> : null}
       {chain.data && !never && checks.data ? <Standing chain={chain.data} checks={checks.data} /> : null}
       <CompareDialog opened={comparing} onClose={() => setComparing(false)} onStarted={showLatest} />
