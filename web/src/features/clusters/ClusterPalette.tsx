@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import type { SpotlightActionGroupData } from '@mantine/spotlight';
 import { useLocation, useNavigate } from '@tanstack/react-router';
 
@@ -14,6 +14,11 @@ export function ClusterPalette({ report }: { report: (groups: SpotlightActionGro
   const navigate = useNavigate();
   const view = useCurrentView();
   const { search } = useLocation();
+  // Read when a cluster is chosen: the list does not depend on it, and reporting it again draws the palette again.
+  const latest = useRef(search);
+  useEffect(() => {
+    latest.current = search;
+  });
 
   useEffect(() => {
     report([
@@ -21,8 +26,7 @@ export function ClusterPalette({ report }: { report: (groups: SpotlightActionGro
         group: 'Clusters',
         actions: (clusters.data ?? []).map((c) => {
           const nodes = `${c.nodeCount} node${c.nodeCount === 1 ? '' : 's'}`;
-          const place = sameViewOn(c.id, view, search, c.features);
-          const keepsView = place.to !== `/clusters/${c.id}`;
+          const keepsView = sameViewOn(c.id, view, {}, c.features).to !== `/clusters/${c.id}`;
           return {
             id: `cluster-${c.id}`,
             label: c.name,
@@ -30,12 +34,15 @@ export function ClusterPalette({ report }: { report: (groups: SpotlightActionGro
               view?.item && keepsView && view.clusterId !== c.id
                 ? `${view.item.label} on this cluster · ${nodes}`
                 : nodes,
-            onClick: () => navigate({ to: place.to, search: place.search as never }),
+            onClick: () => {
+              const place = sameViewOn(c.id, view, latest.current, c.features);
+              void navigate({ to: place.to, search: place.search as never });
+            },
           };
         }),
       },
     ]);
-  }, [clusters.data, navigate, report, view, search]);
+  }, [clusters.data, navigate, report, view]);
 
   return null;
 }
