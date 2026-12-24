@@ -55834,6 +55834,11 @@
             "format" : "int64",
             "description" : "A re-drive only: records with no origin, never sent."
           },
+          "headersOnly" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "A re-drive only: dead letters that hold only headers, not the original record, never sent."
+          },
           "estimate" : {
             "type" : [ "integer", "null" ],
             "format" : "int64",
@@ -55927,7 +55932,7 @@
             "type" : "boolean"
           }
         },
-        "required" : [ "copied", "createdAt", "engine", "expiresAt", "findings", "id", "inDoubt", "missing", "partitionRule", "partitionRuleWords", "planHash", "progress", "purpose", "resumable", "returnable", "returnableReason", "source", "spans", "stale", "state", "target", "targets", "unresolved", "username" ]
+        "required" : [ "copied", "createdAt", "engine", "expiresAt", "findings", "headersOnly", "id", "inDoubt", "missing", "partitionRule", "partitionRuleWords", "planHash", "progress", "purpose", "resumable", "returnable", "returnableReason", "source", "spans", "stale", "state", "target", "targets", "unresolved", "username" ]
       },
       "TransferEnd" : {
         "type" : "object",

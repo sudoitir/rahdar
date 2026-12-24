@@ -6,6 +6,7 @@ import type {
   TransferRunView,
   TransferState,
 } from './api.ts';
+import type { DescriptionItem } from '../../ui/DescriptionList.tsx';
 import { formatNumber, formatTenths } from '../../ui/number.ts';
 
 export type Tone = 'warning' | 'danger' | undefined;
@@ -20,6 +21,26 @@ export const RESOLUTION_BASIS = {
 } as const;
 
 export type Resolution = keyof typeof RESOLUTION_BASIS;
+
+/** The records a re-drive leaves out, as one row for each reason. */
+export function notSent(run: LogTransferRunView): DescriptionItem[] {
+  const rows: DescriptionItem[] = [];
+  if (run.unresolved > 0) {
+    rows.push({
+      term: 'Not sent',
+      value: plural(run.unresolved, 'record'),
+      hint: 'Their origin topic could not be resolved, so they stay where they are',
+    });
+  }
+  if (run.headersOnly > 0) {
+    rows.push({
+      term: 'Not sent · headers only',
+      value: plural(run.headersOnly, 'record'),
+      hint: 'They do not hold the original record, so there is nothing to send',
+    });
+  }
+  return rows;
+}
 
 export const MODE: Record<TransferMode, { verb: string; gerund: string; past: string }> = {
   MOVE: { verb: 'Move', gerund: 'moving', past: 'moved' },
@@ -67,7 +88,7 @@ export function stateWords(state: TransferState): { text: string; tone: Tone } {
   }
 }
 
-/** A log run's state in words: its records are copied, and a partial run is one whose records were gone before they were read. */
+/** A log run's state in words: a partial run left records out, because they were gone before they were read or could not be sent. */
 export function logStateWords(state: LogState): { text: string; tone: Tone } {
   switch (state) {
     case 'PREVIEWED':
@@ -75,7 +96,7 @@ export function logStateWords(state: LogState): { text: string; tone: Tone } {
     case 'RUNNING':
       return { text: 'Running', tone: undefined };
     case 'PARTIAL':
-      return { text: 'Partial: some selected records were gone before they were read', tone: 'warning' };
+      return { text: 'Partial: some selected records were not copied', tone: 'warning' };
     case 'INTERRUPTED':
       return { text: 'Interrupted: a broker or Rahdar stopped while it ran', tone: 'danger' };
     case 'STOPPED':

@@ -7,6 +7,7 @@ src/public/img/
 src/public/brand/
 src/public/favicon.svg
 src/public/releases.json
+src/public/charts/
 src/public/build.json
 .asset-history/
 src/.vitepress/theme/releases.generated.json

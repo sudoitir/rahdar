@@ -267,6 +267,7 @@ Rel(RahdarApplication.RahdarApplication.Eventstream, RahdarApplication.RahdarApp
 Rel(RahdarApplication.RahdarApplication.Flow, RahdarApplication.RahdarApplication.Brokerconnectivity, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Flow, RahdarApplication.RahdarApplication.Clusters, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Flow, RahdarApplication.RahdarApplication.Core, "uses", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Flow, RahdarApplication.RahdarApplication.Datalifecycle, "depends on", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Flow, RahdarApplication.RahdarApplication.Eventstream, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Flow, RahdarApplication.RahdarApplication.Plugincontract, "depends on", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Flow, RahdarApplication.RahdarApplication.Scheduledjobs, "uses", $techn="", $tags="", $link="")

@@ -24,7 +24,7 @@ type Props = Readonly<{ destination: Destination; opened: boolean; onClose: () =
 const SECOND = 'A second person must approve it first.';
 
 /** What every one of these dialogs says below its consequence. */
-function More({ second, error }: Readonly<{ second: boolean; error: ApiError | null }>) {
+export function More({ second, error }: Readonly<{ second: boolean; error: ApiError | null }>) {
   return (
     <>
       {second ? <Text size="sm">{SECOND}</Text> : null}
@@ -34,7 +34,7 @@ function More({ second, error }: Readonly<{ second: boolean; error: ApiError | n
 }
 
 /** Says how it ended: done, or sent for approval. Anything else stays in the dialog. */
-function outcome(action: ActionVerb, subject: string, close: () => void, after?: () => void) {
+export function outcome(action: ActionVerb, subject: string, close: () => void, after?: () => void) {
   return {
     onSuccess: () => {
       notify.succeeded({ action, subject });

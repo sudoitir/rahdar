@@ -28,11 +28,22 @@ class DatabaseConfig {
     /** The bean name Liquibase is made to depend on. */
     static final String PREFLIGHT = "databasePreflight";
 
-    /** The session settings of the migration connection. */
+    /**
+     * The session settings of the migration connection. The last ones have PostgreSQL notice within seconds that a
+     * replica was killed or lost its power, so its index build stops and its migration lock is free. A server on Windows
+     * refuses the first of them, and does without it.
+     */
     static final String MIGRATION_INIT_SQL = """
             SET statement_timeout = 0;
             SET lock_timeout = '5s';
-            SET idle_in_transaction_session_timeout = '60s'""";
+            SET idle_in_transaction_session_timeout = '60s';
+            SET tcp_keepalives_idle = 30;
+            SET tcp_keepalives_interval = 10;
+            SET tcp_keepalives_count = 3;
+            DO $$ BEGIN
+                PERFORM set_config('client_connection_check_interval', '5s', false);
+            EXCEPTION WHEN invalid_parameter_value THEN NULL;
+            END $$""";
 
     /**
      * Makes every {@code SpringLiquibase} wait for {@link DatabasePreflight}, so a database Rahdar
@@ -49,6 +60,11 @@ class DatabaseConfig {
                 definition.setDependsOn(extended);
             }
         };
+    }
+
+    @Bean
+    static OneMigrationAtATime oneMigrationAtATime() {
+        return new OneMigrationAtATime();
     }
 
     @Bean(PREFLIGHT)
@@ -74,7 +90,8 @@ class DatabaseConfig {
             throw new IllegalStateException("The primary datasource is not a Hikari pool", e);
         }
         config.setPoolName("rahdar-migration");
-        config.setMaximumPoolSize(2);
+        // Liquibase's own, and the one that holds the lock of OneMigrationAtATime meanwhile.
+        config.setMaximumPoolSize(3);
         config.setMinimumIdle(0);
         config.setIdleTimeout(Duration.ofSeconds(10).toMillis());
         config.setLeakDetectionThreshold(0);

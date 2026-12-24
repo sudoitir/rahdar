@@ -31,7 +31,7 @@ import {
   type LogSelection,
   type LogTransferRunView,
 } from './api.ts';
-import { bytes, plural, PURPOSE, RESOLUTION_BASIS, type Resolution } from './words.ts';
+import { bytes, notSent, plural, PURPOSE, RESOLUTION_BASIS, type Resolution } from './words.ts';
 import { formatNumber } from '../../ui/number.ts';
 
 /** A selection by id takes at most this many records; a range has no such limit. */
@@ -260,15 +260,7 @@ function PreviewPanel({
               hint: guessed ? 'Sent only once you acknowledge the warning below' : undefined,
             };
           }),
-          ...(run.unresolved > 0
-            ? [
-                {
-                  term: 'Not sent',
-                  value: plural(run.unresolved, 'record'),
-                  hint: 'Their origin topic could not be resolved, so they stay where they are',
-                },
-              ]
-            : []),
+          ...notSent(run),
           { term: 'Partitions', value: run.partitionRuleWords },
         ]}
       />

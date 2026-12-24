@@ -247,6 +247,7 @@ class LogCopyRunExecutionTest {
                 whole,
                 Map.of(),
                 null,
+                null,
                 null);
         run = TransferRunEntity.builder()
                 .mode(TransferMode.COPY)
@@ -321,6 +322,34 @@ class LogCopyRunExecutionTest {
         verify(audit).failPartial(eq(sourceEvent), eq(2L), any());
         // Not writing partition: a re-drive goes by key.
         verify(link, times(2)).write(any(), eq(0), any());
+    }
+
+    @Test
+    void aRedriveLeavesOutTheDeadLettersThatHoldOnlyHeadersAndMarksTheWholeRange() {
+        List<Message> mixed = List.of(record(0, "payments"), record(1, "payments"), record(2, "payments"));
+        when(origins.headersOnly(mixed.get(1))).thenReturn(true);
+        log.put(0, mixed);
+        planned(LogPurpose.REDRIVE, target, true, List.of(new LogSpan(0, 0, 3)));
+
+        runIt();
+
+        assertThat(run.getState()).isEqualTo(TransferState.PARTIAL);
+        assertThat(written).containsExactly("kafka.topic/payments@0", "kafka.topic/payments@2");
+        assertThat(cursors.rows.get(0).missing()).isEqualTo(1);
+        verify(mappings).redriven(source, TOPIC, Map.of(0, 3L));
+    }
+
+    @Test
+    void aCopyKeepsTheDeadLettersThatHoldOnlyHeaders() {
+        List<Message> notes = records(2, "payments");
+        when(origins.headersOnly(any())).thenReturn(true);
+        log.put(0, notes);
+        planned(LogPurpose.COPY, target, false, List.of(new LogSpan(0, 0, 2)));
+
+        runIt();
+
+        assertThat(run.getState()).isEqualTo(TransferState.DONE);
+        assertThat(written).hasSize(2);
     }
 
     @Test

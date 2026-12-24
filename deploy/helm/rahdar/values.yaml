@@ -1,0 +1,127 @@
+# Rahdar on Kubernetes. The guide is https://rahdar.dev/guide/kubernetes.
+# Two things are required, and neither is made here: a PostgreSQL 18 or later, and the key that seals stored secrets.
+
+# Replicas share the work, and a rolling update needs no downtime. One is enough to try it.
+replicaCount: 2
+
+image:
+  repository: docker.io/sudoit1/rahdar
+  # The chart's own version of Rahdar when empty.
+  tag: ""
+  # sha256:... pins the exact image and wins over the tag.
+  digest: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+nameOverride: ""
+fullnameOverride: ""
+
+database:
+  # Required, e.g. jdbc:postgresql://postgres.data.svc:5432/rahdar
+  url: ""
+  # Required: a Secret with the user and the password.
+  existingSecret: ""
+  userKey: username
+  passwordKey: password
+  # Connections each replica keeps open. All replicas together must stay under max_connections.
+  poolSize: 16
+
+secretKey:
+  # Where the key that seals stored secrets comes from:
+  #   file        existingSecret, mounted; its keys are kek-1, kek-2, ... (base64 of 32 bytes each)
+  #   kubernetes  the same Secret, read through the API server; adds a Role that may get it, and mounts a token
+  #   vault       set RAHDAR_SECRETS_VAULT_* in extraEnv
+  # Back this key up apart from the database. Without it no stored secret can be read again.
+  provider: file
+  existingSecret: ""
+
+# The address people open Rahdar at. Links in alerts and passkeys need it.
+publicUrl: ""
+
+# More environment variables, as in a pod spec. https://rahdar.dev/guide/configuration
+extraEnv: []
+extraEnvFrom: []
+# Mounted into the pod, e.g. a truststore with your certificate authority.
+extraVolumes: []
+extraVolumeMounts: []
+
+javaOpts: "-XX:MaxRAMPercentage=50 -XX:MaxMetaspaceSize=384m"
+
+resources:
+  requests:
+    cpu: 500m
+    memory: 2Gi
+  limits:
+    memory: 2Gi
+
+service:
+  type: ClusterIP
+  port: 80
+  annotations: {}
+
+ingress:
+  enabled: false
+  className: ""
+  # The proxy must not buffer /api/v1/stream, and must pass %2F in a path unchanged.
+  annotations: {}
+  hosts:
+    - host: rahdar.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+# The Gateway API instead of an Ingress.
+httpRoute:
+  enabled: false
+  annotations: {}
+  parentRefs: []
+  hostnames: []
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+podDisruptionBudget:
+  enabled: true
+  maxUnavailable: 1
+
+networkPolicy:
+  # Lets in only port 8080. What Rahdar may reach is left open: it is your brokers.
+  enabled: false
+  # Who may reach it, as NetworkPolicy peers. Empty is anyone.
+  from: []
+
+# Time to drain: ownership moves, streams reconnect, running operations get 20 s. Keep it above 45.
+terminationGracePeriodSeconds: 60
+startupProbe:
+  # The first start runs the migrations. 10 s x 60 is ten minutes.
+  periodSeconds: 10
+  failureThreshold: 60
+
+podAnnotations: {}
+podLabels: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}
+# Spread over nodes when empty.
+topologySpreadConstraints: []
+priorityClassName: ""
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]
+
+# Unpacked plugins and uploads. It is a cache: what must last is in PostgreSQL.
+tmp:
+  sizeLimit: 2Gi

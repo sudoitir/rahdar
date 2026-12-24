@@ -70,7 +70,7 @@ What Rahdar runs on today. Replace a part when a clearly better one exists, and 
   appear, in `system.kafka`; Jolokia, ActiveMQ and JMS types appear nowhere (`BoundaryRulesTest`). The
   Artemis driver uses Jolokia for management and Core for messages and notifications. No JMX.
 - **Realtime**: SSE only. `GET /api/v1/stream`. Commands are ordinary POSTs.
-- **Packaging**: one container image, run with the Compose files in `deploy/compose/`. Helm in v1.0.
+- **Packaging**: one container image, run with the Compose files in `deploy/compose/` or the Helm chart in `deploy/helm/rahdar`, which `.github/ci/chart-e2e.sh` tests on kind.
 
 ## Defaults
 
