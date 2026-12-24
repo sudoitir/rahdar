@@ -1,13 +1,3 @@
-/* The way back to the list, before a destination's name. */
-.parent {
-  color: var(--as-text-dimmed);
-  text-decoration: none;
-}
-
-.parent:hover {
-  color: var(--as-text);
-}
-
 .lead {
   margin: 0;
   max-inline-size: 70ch;
@@ -161,7 +151,6 @@
   grid-template-columns: auto minmax(0, 1fr);
   gap: var(--mantine-spacing-md);
   align-items: start;
-  max-inline-size: 52rem;
 }
 
 .said {
@@ -209,25 +198,11 @@
   margin: 0;
 }
 
-/* The form, with what the other side needs beside it; below it where the two would squeeze each other. */
-.writing {
-  display: grid;
-  grid-template-columns: minmax(0, 40rem) minmax(18rem, 28rem);
-  gap: var(--mantine-spacing-xxl);
-  align-items: start;
-}
-
 .fields {
   display: flex;
   flex-direction: column;
   gap: var(--mantine-spacing-xl);
   min-inline-size: 0;
-}
-
-.group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mantine-spacing-md);
 }
 
 /* The key with its buttons: the room for its message stands between them, and as much again under them, as under a field. */
@@ -238,14 +213,6 @@
 .pem textarea {
   font-family: var(--mantine-font-family-monospace);
   font-size: var(--mantine-font-size-xs);
-}
-
-.other {
-  min-inline-size: 0;
-  padding: var(--mantine-spacing-lg);
-  border: var(--as-border-w) solid var(--as-border);
-  border-radius: var(--as-radius-surface);
-  background: var(--as-surface-raised);
 }
 
 .steps {
@@ -272,10 +239,4 @@
 
 .steps > li > * + * {
   margin-block-start: var(--mantine-spacing-xs);
-}
-
-@container page (max-width: 60rem) {
-  .writing {
-    grid-template-columns: minmax(0, 40rem);
-  }
 }
