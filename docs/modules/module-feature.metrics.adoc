@@ -6,10 +6,12 @@
 |_Controllers_
 
 * `i.g.s.r.f.m.web.MetricsController`
+* `i.g.s.r.f.m.web.SeriesQueryController`
 
 _Services_
 
 * `i.g.s.r.f.m.MetricQueryService`
+* `i.g.s.r.f.m.SeriesQueryService`
 
 _Others_
 
@@ -21,5 +23,8 @@ _Others_
 * `i.g.s.r.k.s.ClusterAccessGuard` (in Security)
 * `i.g.s.r.p.c.ClusterDirectory` (in Clusters)
 * `i.g.s.r.p.s.PluginMetrics` (in Scraping)
+* `i.g.s.r.p.c.ClusterKinds` (in Clusters)
+* `i.g.s.r.k.s.PermissionResolver` (in Security)
+* `i.g.s.r.p.s.SubscriptionSeries` (in Scraping)
 * `i.g.s.r.p.m.McpResources` (in MCP server)
 |===

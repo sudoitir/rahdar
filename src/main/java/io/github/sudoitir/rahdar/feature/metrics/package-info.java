@@ -4,6 +4,7 @@
 @ApplicationModule(
         displayName = "Metrics",
         allowedDependencies = {
+            "kernel.core",
             "kernel.lifecycle",
             "kernel.plugin",
             "kernel.plugin :: descriptor",

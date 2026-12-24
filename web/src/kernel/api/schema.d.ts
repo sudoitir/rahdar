@@ -3780,6 +3780,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/metrics/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One metric over chosen clusters and subscriptions, split, ranked and compared */
+        get: operations["seriesQueryQuery"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/stream": {
         parameters: {
             query?: never;
@@ -12125,6 +12142,61 @@ export interface components {
             /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
             gaps?: components["schemas"]["ListGap"][];
         };
+        MetricPoint: {
+            /** Format: date-time */
+            ts: string;
+            /** Format: double */
+            value: number;
+            /** Format: double */
+            peak?: number | null;
+        };
+        QueriedSeries: {
+            /** @description Null for all clusters together. */
+            cluster?: components["schemas"]["SeriesCluster"] | null;
+            /** @description The subscription, when the split is by subscription. */
+            subscription?: string | null;
+            /** @description True when the caller may read only some of the subscriptions behind it. */
+            partial: boolean;
+            points: components["schemas"]["MetricPoint"][];
+            /** @description The window before, at this window's times; null when it was not asked for. */
+            before?: components["schemas"]["MetricPoint"][] | null;
+        };
+        SeriesCluster: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description The name of the system the cluster runs. */
+            system: string;
+        };
+        SeriesQueryResponse: {
+            metric: string;
+            /** @enum {string} */
+            kind: "GAUGE" | "RATE";
+            unit: string;
+            /** @enum {string} */
+            splitBy: "TOTAL" | "CLUSTER" | "SUBSCRIPTION";
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            step: string;
+            /** @description True when the window or the step is not what was asked for. */
+            truncated: boolean;
+            /** @description The largest first, by their mean. */
+            series: components["schemas"]["QueriedSeries"][];
+            /**
+             * Format: int32
+             * @description How many more matched than the list holds.
+             */
+            more: number;
+            /** @description Clusters whose system does not report the metric. */
+            notReported: components["schemas"]["SeriesCluster"][];
+            /**
+             * Format: int32
+             * @description How many of the clusters asked for do not exist, or not for the caller.
+             */
+            unknownClusters: number;
+        };
         PreferencesView: {
             /**
              * Format: uuid
@@ -14493,14 +14565,6 @@ export interface components {
             nodeName: string;
             sampled: boolean;
             series: components["schemas"]["MetricSeries"][];
-        };
-        MetricPoint: {
-            /** Format: date-time */
-            ts: string;
-            /** Format: double */
-            value: number;
-            /** Format: double */
-            peak?: number | null;
         };
         MetricSeries: {
             metric: string;
@@ -36992,6 +37056,74 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PagedViewOperationTypeView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    seriesQueryQuery: {
+        parameters: {
+            query: {
+                metric: string;
+                /** @description Every cluster the caller sees when left out. */
+                cluster?: string[];
+                /** @description A part of a subscription's name, or a pattern when it holds a *. */
+                name?: string;
+                splitBy?: "TOTAL" | "CLUSTER" | "SUBSCRIPTION";
+                top?: number;
+                from?: string;
+                to?: string;
+                step?: string;
+                /** @description Adds the window before to every series. */
+                compare?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SeriesQueryResponse"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */

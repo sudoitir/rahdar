@@ -83,7 +83,7 @@ public class MetricSamples {
             """;
 
     /** {@link #SAMPLES} for a read that begins at {@code :lookbackFrom}. */
-    private static final String SAMPLES_LOOKING_BACK = """
+    static final String SAMPLES_LOOKING_BACK = """
                 (
                     SELECT ts, value, subject_kind, subject_path, metric, cluster_id, node_id FROM metric_sample
                     UNION ALL
@@ -831,7 +831,7 @@ public class MetricSamples {
                 .addValue("lookbackFrom", Timestamp.from(from.minus(lookback())));
     }
 
-    private Duration lookback() {
+    Duration lookback() {
         return settings.duration(ScrapeSettings.TIER_C).multipliedBy(2);
     }
 

@@ -36,7 +36,7 @@ public class MetricsController {
             @RequestParam(required = false) String splitBy) {
         Instant effectiveTo = to != null ? to : Instant.now();
         Instant effectiveFrom = from != null ? from : effectiveTo.minus(Duration.ofHours(1));
-        Duration requestedStep = step != null ? Duration.parse(step) : null;
+        Duration requestedStep = step != null ? MetricSteps.parse(step) : null;
         return metricQuery.query(
                 clusterId,
                 new MetricQuery(metric, subscriptionOf(resource), effectiveFrom, effectiveTo, requestedStep, splitBy));
@@ -63,6 +63,6 @@ public class MetricsController {
         Instant effectiveTo = to != null ? to : Instant.now();
         Instant effectiveFrom = from != null ? from : effectiveTo.minus(Duration.ofHours(1));
         return metricQuery.pluginQuery(
-                clusterId, metric, subject, effectiveFrom, effectiveTo, step != null ? Duration.parse(step) : null);
+                clusterId, metric, subject, effectiveFrom, effectiveTo, step != null ? MetricSteps.parse(step) : null);
     }
 }
