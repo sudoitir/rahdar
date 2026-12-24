@@ -183,24 +183,22 @@ class KafkaGatedOperationsTest {
     }
 
     @Test
-    void anApproverReadsATopicSettingChangeWithItsValuesMasked() {
+    void anApproverReadsATopicSettingWithItsValueNowAndAfter() {
         KafkaTopicConfigChanges configChanges = mock(KafkaTopicConfigChanges.class);
         ConfigChangeParams change =
                 new ConfigChangeParams(CLUSTER, "orders", Map.of("retention.ms", "60000"), List.of("segment.ms"), "e");
-        ConfigChangeParams setOnly = new ConfigChangeParams(CLUSTER, "orders", Map.of(), List.of(), "e");
-        when(configChanges.shown(change)).thenReturn("{retention.ms=60000}");
+        when(configChanges.rows(change))
+                .thenReturn(List.of(new DisplayRow("retention.ms", "604800000 (7 days)", "60000 (1 minute)")));
 
         GatedOperation<ConfigChangeParams> config = beans.topicConfigChange(configChanges, clusters);
         config.replay(change);
 
         assertThat(config.summary(change)).isEqualTo("Change settings of topic orders on prod-eu");
         assertThat(config.display(change))
-                .extracting(DisplayRow::label, DisplayRow::to)
-                .contains(
-                        tuple("Topic", "orders"),
-                        tuple("Set", "{retention.ms=60000}"),
-                        tuple("Remove overrides", "[segment.ms]"));
-        assertThat(config.display(setOnly)).extracting(DisplayRow::to).contains("none");
+                .containsExactly(
+                        DisplayRow.of("Cluster", "prod-eu"),
+                        DisplayRow.of("Topic", "orders"),
+                        new DisplayRow("retention.ms", "604800000 (7 days)", "60000 (1 minute)"));
         verify(configChanges).replay(change);
     }
 

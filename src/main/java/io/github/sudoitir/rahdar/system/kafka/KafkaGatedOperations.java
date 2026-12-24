@@ -94,15 +94,7 @@ class KafkaGatedOperations {
                 ConfigChangeParams.class,
                 ConfigChangeParams::clusterId,
                 p -> "Change settings of topic " + p.topic() + " on " + clusters.labelOf(p.clusterId()),
-                p -> List.of(
-                        DisplayRow.of(CLUSTER, clusters.labelOf(p.clusterId())),
-                        DisplayRow.of(TOPIC, p.topic()),
-                        DisplayRow.of("Set", changes.shown(p)),
-                        DisplayRow.of(
-                                "Remove overrides",
-                                p.remove() == null || p.remove().isEmpty()
-                                        ? "none"
-                                        : p.remove().toString())),
+                p -> settingRows(clusters.labelOf(p.clusterId()), DisplayRow.of(TOPIC, p.topic()), changes.rows(p)),
                 changes::estimate,
                 changes::replay,
                 clusters,
@@ -117,19 +109,17 @@ class KafkaGatedOperations {
                 BrokerConfigParams.class,
                 BrokerConfigParams::clusterId,
                 p -> "Change settings of " + broker(p) + " on " + clusters.labelOf(p.clusterId()),
-                p -> List.of(
-                        DisplayRow.of(CLUSTER, clusters.labelOf(p.clusterId())),
-                        DisplayRow.of("Broker", broker(p)),
-                        DisplayRow.of("Set", changes.shown(p)),
-                        DisplayRow.of(
-                                "Remove overrides",
-                                p.remove() == null || p.remove().isEmpty()
-                                        ? "none"
-                                        : p.remove().toString())),
+                p -> settingRows(clusters.labelOf(p.clusterId()), DisplayRow.of("Broker", broker(p)), changes.rows(p)),
                 changes::estimate,
                 changes::replay,
                 clusters,
                 Set.of("/set"));
+    }
+
+    private static List<DisplayRow> settingRows(String cluster, DisplayRow target, List<DisplayRow> settings) {
+        List<DisplayRow> rows = new ArrayList<>(List.of(DisplayRow.of(CLUSTER, cluster), target));
+        rows.addAll(settings);
+        return rows;
     }
 
     private static String broker(BrokerConfigParams p) {

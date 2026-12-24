@@ -5,6 +5,7 @@ import io.github.sudoitir.openbroker.operation.Operation.Update;
 import io.github.sudoitir.openbroker.operation.Precondition;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
 import io.github.sudoitir.rahdar.kernel.gate.Operation;
@@ -49,9 +50,10 @@ public class KafkaBrokerConfigChanges {
         return new Effect(preview.changes().size(), "settings", preview.etag(), null);
     }
 
-    /** The settings an approver is shown: each name and its value. */
-    String shown(BrokerConfigParams p) {
-        return p.set() == null || p.set().isEmpty() ? "none" : p.set().toString();
+    /** The settings an approver is shown, with their values now and after. */
+    List<DisplayRow> rows(BrokerConfigParams p) {
+        ConfigChangeRequest request = request(p);
+        return KafkaConfigRows.of(request, () -> configs.preview(p.clusterId(), p.broker(), request));
     }
 
     public void replay(BrokerConfigParams p) {

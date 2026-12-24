@@ -189,18 +189,6 @@ public class KafkaTopicConfigs {
         return new Restore(set, remove, hidden);
     }
 
-    /** The values a change would set as an approver may read them: a sensitive setting's is masked. */
-    Map<String, String> shownValues(UUID clusterId, String topic, Map<String, String> set) {
-        Map<String, Setting> current = new TreeMap<>();
-        admin.settings(clusterId, topic).forEach(s -> current.put(s.name(), s));
-        Map<String, String> shown = new TreeMap<>();
-        set.forEach((name, value) -> {
-            Setting known = current.get(name);
-            shown.put(name, known != null && known.sensitive() ? MASKED : value);
-        });
-        return shown;
-    }
-
     private boolean overrides(
             UUID clusterId,
             String topic,
