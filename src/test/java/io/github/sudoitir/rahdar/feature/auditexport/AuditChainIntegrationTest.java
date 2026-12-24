@@ -690,7 +690,7 @@ class AuditChainIntegrationTest extends PostgresIntegrationTest {
     }
 
     /**
-     * A trail of a page and one record, chained, whose oldest record was then deleted, with a purge record made up to
+     * A trail of two pages and one record, chained, whose oldest record was then deleted, with a purge record made up to
      * explain it: with this id, and at a place that is chained already, so it never gets an entry.
      */
     private VerificationProgress deletedAndExplainedByAPurgeWithTheId(LongUnaryOperator idByOldest) {
@@ -700,7 +700,7 @@ class AuditChainIntegrationTest extends PostgresIntegrationTest {
                 "INSERT INTO audit_event (action, target_type, outcome) SELECT ?, 'TEST', 'SUCCESS'"
                         + " FROM generate_series(1, ?)",
                 ACTION,
-                Verifier.PAGE);
+                2 * Verifier.PAGE);
         chainTheWholeTrail();
         AuditPosition taken = positionOf(oldest);
         assertThat(jdbc.update("DELETE FROM audit_event WHERE id = ?", oldest)).isEqualTo(1);
@@ -747,7 +747,9 @@ class AuditChainIntegrationTest extends PostgresIntegrationTest {
 
     @Test
     void aMadeUpPurgeWithTheIdOfTheLastRecordOfAPageExplainsNothingAndIsFound() {
-        assertThat(deletedAndExplainedByAPurgeWithTheId(oldest -> oldest + Verifier.PAGE)
+        // The second page: the first one ends earlier in the trail than in the chain, because the oldest record is
+        // gone.
+        assertThat(deletedAndExplainedByAPurgeWithTheId(oldest -> oldest + 2 * Verifier.PAGE - 1)
                         .findings())
                 .isEqualTo(2);
     }
