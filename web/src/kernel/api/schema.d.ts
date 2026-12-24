@@ -5524,6 +5524,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/alerts/week": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["alertSummaryWeek"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/alerts/firing": {
         parameters: {
             query?: never;
@@ -12759,6 +12775,12 @@ export interface components {
              */
             truncated: number;
         };
+        DatabaseOutlook: {
+            /** Format: date-time */
+            by: string;
+            /** Format: int32 */
+            usedPercent: number;
+        };
         OutlookItem: {
             /** @enum {string} */
             kind: "LOST" | "EXPIRING" | "STORAGE";
@@ -12788,6 +12810,7 @@ export interface components {
             /** Format: int32 */
             clustersNotChecked: number;
             readersNotSeen: boolean;
+            database?: components["schemas"]["DatabaseOutlook"] | null;
         };
         FindItem: {
             /** @enum {string} */
@@ -15829,6 +15852,39 @@ export interface components {
             hasNext: boolean;
             /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
             gaps?: components["schemas"]["ListGap"][];
+        };
+        AlertWeekRow: {
+            /**
+             * Format: uuid
+             * @description Null for an installation-scoped rule
+             */
+            clusterId?: string | null;
+            /** Format: uuid */
+            ruleId: string;
+            ruleName: string;
+            subjectKey: string;
+            severity: string;
+            /** Format: int64 */
+            firings: number;
+            /** Format: int64 */
+            firingsBefore?: number | null;
+            /** Format: int64 */
+            seconds: number;
+            /** Format: int64 */
+            secondsBefore?: number | null;
+            /** Format: int64 */
+            openSeq?: number | null;
+            /** @enum {string} */
+            change: "NEW" | "WORSE" | "SAME" | "NOT_KNOWN" | "BETTER" | "GONE";
+        };
+        AlertWeekView: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            comparable: boolean;
+            more: boolean;
+            rows: components["schemas"]["AlertWeekRow"][];
         };
         ClusterFiringCountView: {
             /**
@@ -42986,6 +43042,61 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["AlertDetailView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    alertSummaryWeek: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AlertWeekView"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */

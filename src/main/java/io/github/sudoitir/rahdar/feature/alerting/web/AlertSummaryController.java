@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.feature.alerting.web;
 
 import io.github.sudoitir.rahdar.feature.alerting.AlertService;
 import io.github.sudoitir.rahdar.feature.alerting.web.AlertViews.AlertFiringView;
+import io.github.sudoitir.rahdar.feature.alerting.web.AlertViews.AlertWeekView;
 import io.github.sudoitir.rahdar.feature.alerting.web.AlertViews.ClusterFiringCountView;
 import io.github.sudoitir.rahdar.kernel.core.PagedView;
 import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
@@ -26,6 +27,12 @@ public class AlertSummaryController {
             @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size) {
         return ResourceQuery.ofPage(page, size).paginate(alerts.firingAcrossClusters(cluster), null);
+    }
+
+    /** The last seven days of alerts beside the seven before. */
+    @GetMapping("/week")
+    public AlertWeekView week() {
+        return alerts.week();
     }
 
     @GetMapping("/firing/counts")

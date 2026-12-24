@@ -7,6 +7,8 @@ import { useCan } from '../../kernel/auth/useCan.ts';
 type Schemas = components['schemas'];
 
 export type AlertFiringView = Schemas['AlertFiringView'];
+export type AlertWeekView = Schemas['AlertWeekView'];
+export type AlertWeekRow = Schemas['AlertWeekRow'];
 export type AlertDetailView = Schemas['AlertDetailView'];
 export type AuditEventView = Schemas['AuditEventView'];
 export type BrokerEventView = Schemas['BrokerEventView'];
@@ -236,6 +238,16 @@ export function useFiringAcross(
     queryFn: () => request<HistoryPage<AlertFiringView>>(`/alerts/firing?${params.toString()}`),
     refetchInterval: 30_000,
     placeholderData: (prev) => prev,
+  });
+}
+
+/** The last seven days of alerts beside the seven before, over every cluster the caller may read alerts on. */
+export function useAlertWeek(): UseQueryResult<AlertWeekView, ApiError> {
+  return useQuery({
+    queryKey: ['alerts', 'week'],
+    queryFn: () => request<AlertWeekView>('/alerts/week'),
+    staleTime: 5 * 60_000,
+    refetchInterval: 5 * 60_000,
   });
 }
 
