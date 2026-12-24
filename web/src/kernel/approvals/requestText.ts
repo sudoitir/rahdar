@@ -25,9 +25,16 @@ export function says(text: string, value: string): boolean {
 }
 
 /** From the first quotation mark to the last: names that people chose, which may read like anything else on the page. */
-const QUOTED = /["“].*["”]/gs;
+function quoted(text: string): string {
+  const from = text.search(/["“]/);
+  const to = Math.max(text.lastIndexOf('"'), text.lastIndexOf('”'));
+  return from >= 0 && to > from ? text.slice(from, to + 1) : '';
+}
 
-const unquoted = (text: string) => text.replace(QUOTED, ' ');
+const unquoted = (text: string) => {
+  const names = quoted(text);
+  return names ? text.replace(names, () => ' ') : text;
+};
 
 /** Whether a sentence says that something is at the place `name`, and not that something else is called so. */
 export const saysPlace = (text: string, name: string) =>
@@ -53,7 +60,9 @@ const saysTarget = (title: string, label: string, to: string) =>
 function saysRow(summary: string, sentences: string, { label, to }: HeldDisplayRow): boolean {
   if (to == null) return false;
   const title = unquoted(summary);
-  const names = (summary.match(QUOTED)?.[0] ?? '').split(/["“”]/).filter((name) => name.trim() !== '');
+  const names = quoted(summary)
+    .split(/["“”]/)
+    .filter((name) => name.trim() !== '');
   if (saysLabelled(title, label, to) || saysTarget(title, label, to)) return true;
   if (names.includes(to) && (label === 'Name' || says(title, label))) return true;
   const own = names.reduce((text, name) => text.replaceAll(name, ' '), sentences);

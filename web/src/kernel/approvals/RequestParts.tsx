@@ -74,8 +74,8 @@ function places(detail: HeldOperationDetail): DescriptionItem[] {
 
 /** Names with a hyphen stay on one line, unless one is too long for that. */
 function Unbroken({ text }: Readonly<{ text: string }>) {
-  return text.split(/(\S+-\S+)/).map((part, i) =>
-    i % 2 === 1 && part.length <= 32 ? (
+  return text.split(/(\s)/).map((part, i) =>
+    part.length <= 32 && /\S-\S/.test(part) ? (
       <span key={i} className={classes.name}>
         {part}
       </span>
