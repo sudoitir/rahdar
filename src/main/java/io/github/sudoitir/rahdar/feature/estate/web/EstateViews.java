@@ -761,6 +761,7 @@ public final class EstateViews {
      * @param clustersNotChecked clusters whose subscriptions have not been gone through yet
      * @param readersNotSeen whether a cluster may have readers that are no subscription, as Kafka Streams applications of
      *     the classic protocol are, of which it is not known whether they lose messages
+     * @param database null unless its limit is near and the caller may read it
      */
     public record OutlookView(
             @Schema(requiredMode = REQUIRED) Instant at,
@@ -769,5 +770,16 @@ public final class EstateViews {
             @Schema(requiredMode = REQUIRED) int storageNotReported,
             @Schema(requiredMode = REQUIRED) int notChecked,
             @Schema(requiredMode = REQUIRED) int clustersNotChecked,
-            @Schema(requiredMode = REQUIRED) boolean readersNotSeen) {}
+            @Schema(requiredMode = REQUIRED) boolean readersNotSeen,
+            @Schema(nullable = true) DatabaseOutlook database) {}
+
+    /**
+     * Rahdar's own database, which removes its oldest history when it reaches its limit.
+     *
+     * @param by when it reaches the limit at the rate it grew in the last week
+     * @param usedPercent how much of the limit is used
+     */
+    public record DatabaseOutlook(
+            @Schema(requiredMode = REQUIRED) Instant by,
+            @Schema(requiredMode = REQUIRED) int usedPercent) {}
 }

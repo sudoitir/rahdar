@@ -1,7 +1,7 @@
 /**
  * Preset relative metric windows, shared by every view that charts history (metrics, and the
  * Flow pane that shows its panels). Kept out of `router.tsx` so importing it (a
- * component like `RangePicker` needs the runtime array, not just the type)
+ * component like `TimeControl` needs the runtime array, not just the type)
  * never has to evaluate the whole route tree — that module calls
  * `createRootRoute`/`createRoute` at import time, which only a real router
  * context (or a full mock of it) can satisfy.

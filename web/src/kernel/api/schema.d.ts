@@ -2852,6 +2852,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/audit-destinations/{id}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["auditDestinationPreviewResend"];
+        put?: never;
+        post: operations["auditDestinationResend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/audit-chain/verifications": {
         parameters: {
             query?: never;
@@ -5516,6 +5532,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["alertAnswersDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/alerts/week": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["alertSummaryWeek"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10353,6 +10385,13 @@ export interface components {
              */
             entry: number;
         };
+        AuditDestinationResendRequest: {
+            /**
+             * Format: date-time
+             * @description Everything written at this time or later is sent again.
+             */
+            from: string;
+        };
         AuditChainHead: {
             /**
              * Format: int64
@@ -12759,6 +12798,12 @@ export interface components {
              */
             truncated: number;
         };
+        DatabaseOutlook: {
+            /** Format: date-time */
+            by: string;
+            /** Format: int32 */
+            usedPercent: number;
+        };
         OutlookItem: {
             /** @enum {string} */
             kind: "LOST" | "EXPIRING" | "STORAGE";
@@ -12788,6 +12833,7 @@ export interface components {
             /** Format: int32 */
             clustersNotChecked: number;
             readersNotSeen: boolean;
+            database?: components["schemas"]["DatabaseOutlook"] | null;
         };
         FindItem: {
             /** @enum {string} */
@@ -15732,6 +15778,25 @@ export interface components {
             /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
             gaps?: components["schemas"]["ListGap"][];
         };
+        AuditDestinationResendView: {
+            /**
+             * Format: int64
+             * @description The number of the first entry that is sent again.
+             */
+            firstEntry: number;
+            /**
+             * Format: date-time
+             * @description When that audit record was written.
+             */
+            firstAt: string;
+            /**
+             * Format: int64
+             * @description How many entries those are, up to the newest that the destination has: ones it gets a second time, and any from before it was added.
+             */
+            entries: number;
+            /** @description False when the audit chain may not have all that was recorded since then: retention removed it, or the chain began later. */
+            complete: boolean;
+        };
         CursorPageAuditChainVerificationView: {
             data: components["schemas"]["AuditChainVerificationView"][];
             /** Format: int32 */
@@ -15829,6 +15894,39 @@ export interface components {
             hasNext: boolean;
             /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
             gaps?: components["schemas"]["ListGap"][];
+        };
+        AlertWeekRow: {
+            /**
+             * Format: uuid
+             * @description Null for an installation-scoped rule
+             */
+            clusterId?: string | null;
+            /** Format: uuid */
+            ruleId: string;
+            ruleName: string;
+            subjectKey: string;
+            severity: string;
+            /** Format: int64 */
+            firings: number;
+            /** Format: int64 */
+            firingsBefore?: number | null;
+            /** Format: int64 */
+            seconds: number;
+            /** Format: int64 */
+            secondsBefore?: number | null;
+            /** Format: int64 */
+            openSeq?: number | null;
+            /** @enum {string} */
+            change: "NEW" | "WORSE" | "SAME" | "NOT_KNOWN" | "BETTER" | "GONE";
+        };
+        AlertWeekView: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            comparable: boolean;
+            more: boolean;
+            rows: components["schemas"]["AlertWeekRow"][];
         };
         ClusterFiringCountView: {
             /**
@@ -31963,6 +32061,140 @@ export interface operations {
             };
         };
     };
+    auditDestinationPreviewResend: {
+        parameters: {
+            query: {
+                from: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AuditDestinationResendView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    auditDestinationResend: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuditDestinationResendRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AuditDestinationView"];
+                };
+            };
+            /** @description Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request. */
+            202: {
+                headers: {
+                    /** @description The held operation's id, when the operation was held. */
+                    "X-Rahdar-Held-Operation"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldOutcome"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     auditChainVerifications: {
         parameters: {
             query?: {
@@ -42113,6 +42345,8 @@ export interface operations {
             query?: {
                 page?: number;
                 size?: number;
+                from?: string;
+                to?: string;
                 cursor?: string;
             };
             header?: never;
@@ -42986,6 +43220,61 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["AlertDetailView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    alertSummaryWeek: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AlertWeekView"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */

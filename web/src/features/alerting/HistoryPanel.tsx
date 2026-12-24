@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 
+import { TimeControl } from '../../kernel/time/TimeControl.tsx';
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
+import { useTimeWindow } from '../../kernel/time/useTimeWindow.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { Pager } from '../../ui/Pager.tsx';
@@ -20,7 +22,12 @@ export function HistoryPanel({ clusterId }: Readonly<{ clusterId: string }>) {
   const zone = useDisplayZone();
   const columns = useMemo(() => historyColumns(zone), [zone]);
   const [page, setPage] = useState(1);
-  const history = useAlertHistory(clusterId, page, PAGE_SIZE);
+  const time = useTimeWindow();
+  const history = useAlertHistory(clusterId, page, PAGE_SIZE, { from: time.from, to: time.live ? undefined : time.to });
+  const choose: typeof time.choose = (next) => {
+    setPage(1);
+    time.choose(next);
+  };
 
   return (
     <>
@@ -37,6 +44,7 @@ export function HistoryPanel({ clusterId }: Readonly<{ clusterId: string }>) {
           history.isError ? <ErrorState error={history.error} onRetry={() => void history.refetch()} /> : undefined
         }
         toolbar={{
+          start: <TimeControl shown={{ ...time, choose }} anyTime />,
           end: history.data ? (
             <Pager
               page={page}
@@ -48,11 +56,20 @@ export function HistoryPanel({ clusterId }: Readonly<{ clusterId: string }>) {
           ) : undefined,
         }}
         empty={
-          <EmptyState
-            kind="empty"
-            title="No firings recorded yet"
-            description="A firing is recorded here when a rule on this cluster fires, and when it resolves."
-          />
+          time.window ? (
+            <EmptyState
+              kind="filtered"
+              title="Nothing was firing then"
+              description="Look at another time, or at any."
+              onClearFilters={() => choose(undefined)}
+            />
+          ) : (
+            <EmptyState
+              kind="empty"
+              title="No firings recorded yet"
+              description="A firing is recorded here when a rule on this cluster fires, and when it resolves."
+            />
+          )
         }
       />
     </>

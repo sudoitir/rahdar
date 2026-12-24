@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { METRIC_RANGES, type MetricRange } from '../../kernel/time/ranges.ts';
 import type { EstateSeries } from './api.ts';
-import { parseDashboardSearch, validateEstateSearch } from './search.ts';
+import { validateEstateSearch } from './search.ts';
 
 describe('the estate subscriptions search', () => {
   it('keeps a name filter, a cluster and a sort', () => {
@@ -28,20 +28,7 @@ describe('the estate subscriptions search', () => {
   });
 });
 
-describe('the Dashboard search', () => {
-  it('defaults to one hour and keeps nothing it does not use', () => {
-    expect(parseDashboardSearch({})).toEqual({ range: '1h' });
-    expect(parseDashboardSearch({ range: '6h', view: 'table', split: 'cluster' })).toEqual({ range: '6h' });
-  });
-
-  it.each(METRIC_RANGES)('accepts the range %s', (range) => {
-    expect(parseDashboardSearch({ range }).range).toBe(range);
-  });
-
-  it('ignores a value it does not know instead of failing', () => {
-    expect(parseDashboardSearch({ range: '3d' })).toEqual({ range: '1h' });
-  });
-
+describe('the Dashboard ranges', () => {
   it('reads the same ranges as the generated EstateRange enum of the series endpoint', () => {
     // A compile-time check against the generated schema: a range one side adds and the other lacks fails the typecheck.
     type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;

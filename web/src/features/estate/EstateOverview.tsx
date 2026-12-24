@@ -2,6 +2,8 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Button } from '@mantine/core';
 import { Link } from '@tanstack/react-router';
 
+import { NotRefreshed } from '../../kernel/api/NotRefreshed.tsx';
+import { unreadable } from '../../kernel/api/unreadable.ts';
 import { useFiringNames } from '../../kernel/lanes/api.ts';
 import { Calm, Cause, Gaps } from '../../kernel/lanes/Cause.tsx';
 import { happeningsOf } from '../../kernel/lanes/happenings.ts';
@@ -37,10 +39,11 @@ import {
   type Trouble,
 } from '../../kernel/lanes/trouble.ts';
 import { formatCount } from '../../kernel/metrics/axis.ts';
-import { RangePicker } from '../../kernel/metrics/RangePicker.tsx';
 import { TimeChart } from '../../kernel/metrics/TimeChart.tsx';
 import { clockLabel, serverNow } from '../../kernel/time/time.ts';
+import { TimeControl } from '../../kernel/time/TimeControl.tsx';
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
+import { useTimeWindow, type ShownWindow } from '../../kernel/time/useTimeWindow.ts';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { WideLane } from '../../ui/lane/Lane.tsx';
 import { MiddleTruncate } from '../../ui/table/index.ts';
@@ -57,7 +60,6 @@ import { gapsOf, placedOf, troubledOf, uncovered, type Placed } from './estateTr
 import { OverviewSkeleton } from './OverviewSkeleton.tsx';
 import { Reasoned } from './Reasoned.tsx';
 import { ACKED, ADDED, BACKLOG, find, gridRows, includedClusters, leftOutWords, seriesGrid } from './trendData.ts';
-import { useDashboardSearch } from './useDashboardSearch.ts';
 
 const systemWord = (name: string) => name.replace(/^Apache /, '');
 
@@ -274,10 +276,12 @@ function Resting({ overview }: Readonly<{ overview: Overview }>) {
 const HEIGHT = 176;
 
 function Charts({
+  time,
   history,
   overview,
   silent,
 }: Readonly<{
+  time: ShownWindow;
   history: ReturnType<typeof useEstateSeries>;
   overview: Overview;
   silent: Trouble | undefined;
@@ -289,7 +293,8 @@ function Charts({
   const waiting = series && find(series, BACKLOG);
   const unlike = waiting && leftOutWords(waiting);
   // A chart that could not be read says so in its own place, under its own name, and the rest of the page stays.
-  const instead = history.isError ? (
+  const failed = unreadable(history);
+  const instead = failed ? (
     <ErrorState error={history.error} onRetry={() => void history.refetch()} blockSize={`${HEIGHT}px`} />
   ) : (
     <div style={{ blockSize: HEIGHT }} aria-busy />
@@ -305,7 +310,7 @@ function Charts({
             </span>
           ) : null}
         </div>
-        {series && !history.isError ? <RateChart series={series} overview={overview} silent={silent} /> : instead}
+        {series && !failed ? <RateChart series={series} overview={overview} silent={silent} /> : instead}
       </section>
       <section aria-labelledby="dash-waiting">
         <div className={classes.chartHead}>
@@ -324,17 +329,18 @@ function Charts({
             </span>
           ) : null}
           <span className={classes.range}>
-            <RangePicker />
+            <TimeControl shown={time} exact={false} />
           </span>
         </div>
-        {series && !history.isError ? (
+        {series && !failed ? (
           <WaitingChart series={series} overview={overview} silent={silent} />
-        ) : history.isError ? (
+        ) : failed ? (
           <p className={classes.dim}>The history could not be read.</p>
         ) : (
           instead
         )}
       </section>
+      <NotRefreshed query={history} />
       {series?.adjustedReason ? <p className={classes.dim}>{series.adjustedReason}</p> : null}
     </div>
   );
@@ -493,8 +499,8 @@ function Backlogs({ overview, troubles }: Readonly<{ overview: Overview; trouble
  */
 export function EstateOverview() {
   const query = useEstateOverview();
-  const { range } = useDashboardSearch();
-  const history = useEstateSeries(range);
+  const time = useTimeWindow('1h');
+  const history = useEstateSeries(time.window?.range ?? '1h');
   const overview = query.data;
   const firing = useFiringNames(overview?.alertingEnabled ?? true);
   useDisplayZone();
@@ -571,7 +577,7 @@ export function EstateOverview() {
         </div>
       ) : null}
       <Clusters overview={overview} clusters={clusters} troubles={troubles} />
-      <Charts history={history} overview={overview} silent={troubles.find((t) => t.silent)} />
+      <Charts time={time} history={history} overview={overview} silent={troubles.find((t) => t.silent)} />
       <div className={classes.charts}>
         <Backlogs overview={overview} troubles={troubles} />
         <section aria-labelledby="dash-happened">

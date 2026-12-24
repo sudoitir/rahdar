@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.kernel.lifecycle.web;
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
 import io.github.sudoitir.rahdar.kernel.auditfeed.HeldRecords;
+import io.github.sudoitir.rahdar.kernel.lifecycle.DatabaseForecast;
 import io.github.sudoitir.rahdar.kernel.lifecycle.DatabaseLimit;
 import io.github.sudoitir.rahdar.kernel.lifecycle.LifecycleService.Preview;
 import io.github.sudoitir.rahdar.kernel.lifecycle.LifecycleService.StoreState;
@@ -18,7 +19,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Objects;
 
 /** The Data page's API. Durations are in the settings' own syntax ({@code 7d}, {@code 72h}, {@code forever}). */
 public final class DataViews {
@@ -234,16 +234,8 @@ public final class DataViews {
             Long daysToLimit) {
 
         static DatabaseView of(DatabaseLimit.Size size, List<StorageHealthService.TableHealth> tables) {
-            List<Long> grown = tables.stream()
-                    .map(StorageHealthService.TableHealth::growthBytes)
-                    .filter(Objects::nonNull)
-                    .toList();
-            Long growth = grown.isEmpty()
-                    ? null
-                    : grown.stream().mapToLong(Long::longValue).sum();
-            Long days = size.limitBytes() == null || growth == null || growth <= 0
-                    ? null
-                    : Math.max(0, (long) ((size.limitBytes() - size.bytes()) * 7.0 / growth));
+            Long growth = DatabaseForecast.growth(tables);
+            Long days = DatabaseForecast.daysToLimit(size, growth);
             return new DatabaseView(size.bytes(), size.limitBytes(), size.usedPercent(), growth, days);
         }
     }

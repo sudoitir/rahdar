@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -10,9 +10,13 @@ import type { AlertFiringView } from './api.ts';
 import { HistoryPanel } from './HistoryPanel.tsx';
 import type { PagedView } from '../../kernel/api/paging.ts';
 
+let search: Record<string, unknown> = {};
+const navigate = vi.fn();
 // The names lead to an alert's page; where they lead is all these tests need of the router.
 vi.mock('@tanstack/react-router', async (original) => ({
   ...(await original<object>()),
+  useSearch: () => search,
+  useNavigate: () => navigate,
   Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
 }));
 
@@ -42,6 +46,30 @@ function serve(pages: Record<string, PagedView<AlertFiringView>>) {
 }
 
 describe('HistoryPanel', () => {
+  beforeEach(() => {
+    search = {};
+    navigate.mockClear();
+  });
+
+  it('asks for the time in the address, and says that nothing was firing then', async () => {
+    const from = '2026-09-11T10:00:00.000Z';
+    const to = '2026-09-11T10:20:00.000Z';
+    search = { from, to };
+    let asked: URLSearchParams | undefined;
+    server.use(
+      http.get('*/api/v1/clusters/c-1/alerts/history', ({ request }) => {
+        asked = new URL(request.url).searchParams;
+        return HttpResponse.json({ data: [], page: 1, pageSize: 50, count: 0, hasNext: false });
+      }),
+    );
+    renderWithProviders(<HistoryPanel clusterId="c-1" />);
+
+    expect(await screen.findByText('Nothing was firing then')).toBeInTheDocument();
+    expect([asked?.get('from'), asked?.get('to')]).toEqual([from, to]);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(navigate.mock.lastCall![0].search({ tab: 'history', from, to })).toEqual({ tab: 'history' });
+  });
+
   it('teaches what an empty history means', async () => {
     serve({ '1': { data: [], page: 1, pageSize: 50, count: 0, hasNext: false } });
     renderWithProviders(<HistoryPanel clusterId="c-1" />);

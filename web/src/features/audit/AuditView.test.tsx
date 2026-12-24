@@ -388,18 +388,27 @@ describe('AuditView filters', () => {
     expect(nextSearch()).toEqual({ outcome: 'SUCCESS', page: undefined });
   });
 
-  it('narrows to a time range from a preset, by the instant it starts', async () => {
-    server.use(grants([]), page([row()]));
+  it('narrows to a range, and asks for it from the instant it starts, with no end', async () => {
+    search = { range: '24h' };
+    const asked: URLSearchParams[] = [];
+    server.use(
+      grants([]),
+      http.get('*/api/v1/clusters/c1/audit', ({ request }) => {
+        asked.push(new URL(request.url).searchParams);
+        return HttpResponse.json({ data: [row()], count: 1, page: 1, pageSize: 100 });
+      }),
+    );
     const user = userEvent.setup();
     renderWithProviders(<AuditView />);
 
-    await user.click(await screen.findByPlaceholderText('Any time'));
-    const before = Date.now();
-    await user.click(await screen.findByRole('option', { name: 'Last 24 hours' }));
-    const next = nextSearch() as { from: string; to: undefined };
-    expect(next.to).toBeUndefined();
-    expect(before - Date.parse(next.from)).toBeGreaterThan(24 * 3_600_000 - 60_000);
-    expect(before - Date.parse(next.from)).toBeLessThan(24 * 3_600_000 + 60_000);
+    await waitFor(() => expect(asked.length).toBeGreaterThan(0));
+    const age = Date.now() - Date.parse(asked[0].get('from')!);
+    expect(Math.abs(age - 24 * 3_600_000)).toBeLessThan(20 * 60_000);
+    expect(asked[0].has('to')).toBe(false);
+
+    await user.click(screen.getByRole('button', { name: 'Last 24 hours' }));
+    await user.click(await screen.findByRole('button', { name: 'Last 7 days' }));
+    expect(nextSearch()).toMatchObject({ range: '7d', from: undefined, to: undefined });
   });
 
   it('names a range from a shared link as it is, and sends it with the query', async () => {
@@ -414,8 +423,7 @@ describe('AuditView filters', () => {
     );
     renderWithProviders(<AuditView />);
 
-    const time = (await screen.findByPlaceholderText('Any time')) as HTMLInputElement;
-    expect(time.value).toMatch(/^Since 2026-0[89]-/);
+    expect(await screen.findByRole('button', { name: /^Since 2026-0[89]-/ })).toBeInTheDocument();
     await waitFor(() => expect(asked).toContain('2026-09-01T00:00:00Z'));
   });
 });

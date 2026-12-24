@@ -201,6 +201,7 @@ const ADMIN_TABS: { tab: string; data: DataCall[] }[] = [
       { path: '/audit-chain/verifications', empty: { data: [], pageSize: 100, hasNext: false, next: null } },
     ],
   },
+  { tab: 'destinations', data: [paged('/audit-destinations')] },
   { tab: 'environments', data: [paged('/environments')] },
   { tab: 'group-mappings', data: [paged('/identity/providers/*/group-mappings')] },
   { tab: 'data', data: [{ path: '/data/stores', empty: { stores: [] } }, { path: '/data/health' }] },

@@ -26,7 +26,10 @@ import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import { Toolbar } from '../../ui/Toolbar.tsx';
 import styles from './EventsView.module.css';
 import { eventColumns, occurredAt, subjectOf, summaryOf } from './columns.ts';
+import { TimeControl } from '../../kernel/time/TimeControl.tsx';
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
+import { useTimeWindow } from '../../kernel/time/useTimeWindow.ts';
+import { carryWindow, type TimeWindow } from '../../kernel/time/window.ts';
 import { useFilterShortcut } from '../../kernel/keyboard/filterShortcut.ts';
 import { formatNumber } from '../../ui/number.ts';
 
@@ -64,7 +67,7 @@ function CopyEventLink({ clusterId, seq }: Readonly<{ clusterId: string; seq: nu
   );
 }
 
-type EventsSearch = {
+type EventsSearch = TimeWindow & {
   type?: string;
   destination?: string;
   event?: number;
@@ -203,8 +206,11 @@ export function EventsView() {
   const [debouncedDestination] = useDebouncedValue(destination, 250);
   const page = search.page ?? 1;
 
+  const time = useTimeWindow();
+  // A window that has ended takes no new events.
+  const ended = !time.live && time.to !== undefined;
   const [live, setLive] = useState(true);
-  const buffer = useLiveEvents(clusterId, live);
+  const buffer = useLiveEvents(clusterId, live && !ended);
 
   const setParam = (patch: Record<string, unknown>) =>
     navigate({
@@ -215,6 +221,8 @@ export function EventsView() {
   const query = useEvents(clusterId, {
     type: search.type,
     destination: debouncedDestination || undefined,
+    from: time.from,
+    to: time.live ? undefined : time.to,
     page,
     size: PAGE_SIZE,
   });
@@ -239,13 +247,13 @@ export function EventsView() {
   // On page 1 with no filter, merge the live buffer over the fetched history.
   const historyData = query.data?.data;
   const rows = useMemo(
-    () => mergeLive(historyData ?? [], buffer, page === 1 && !search.type && !debouncedDestination),
-    [buffer, historyData, page, search.type, debouncedDestination],
+    () => mergeLive(historyData ?? [], buffer, page === 1 && !search.type && !debouncedDestination && !ended),
+    [buffer, historyData, page, search.type, debouncedDestination, ended],
   );
 
   // A live feed prepends rows, which moves the content under a reader who has scrolled away from the
   // top. Until they return, the grid keeps the rows it had; a new filter or page starts afresh.
-  const holdKey = `${page}|${search.type ?? ''}|${debouncedDestination}`;
+  const holdKey = [page, search.type, debouncedDestination, search.range, search.from, search.to].join('|');
   const [held, setHeld] = useState<{ key: string; rows: BrokerEventView[] } | null>(null);
   const shown = held?.key === holdKey ? held.rows : rows;
   const remote = shown.some((e) => e.remoteAddress);
@@ -261,10 +269,11 @@ export function EventsView() {
     .flatMap((n) => n.endpoints)
     .filter((e) => e.lastError)
     .map((e) => e.name);
-  const filtered = Boolean(search.type || debouncedDestination);
+  const filtered = Boolean(search.type || debouncedDestination || time.window);
   const clearFilters = () => {
     setDestination('');
-    void setParam({ type: undefined, destination: undefined });
+    carryWindow(undefined);
+    void setParam({ type: undefined, destination: undefined, range: undefined, from: undefined, to: undefined });
   };
 
   const onPage = rows.find((e) => e.seq === search.event);
@@ -276,7 +285,9 @@ export function EventsView() {
       <PageHeader
         title="Events"
         description="Broker notifications, newest first, kept for a limited time."
-        actions={<Switch label="Live" checked={live} onChange={(e) => setLive(e.currentTarget.checked)} />}
+        actions={
+          ended ? null : <Switch label="Live" checked={live} onChange={(e) => setLive(e.currentTarget.checked)} />
+        }
       />
 
       <Toolbar
@@ -304,6 +315,7 @@ export function EventsView() {
               size="xs"
               w="13.75rem"
             />
+            <TimeControl shown={time} anyTime label="Time" />
           </>
         }
       />

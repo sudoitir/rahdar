@@ -1,0 +1,91 @@
+.step {
+  padding-inline: var(--as-space-control);
+}
+
+/* The words give the group its baseline, not the arrow before them, so it lines up with the filters beside it. */
+.trigger {
+  align-self: last baseline;
+  min-inline-size: 9.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.trigger :global(.mantine-Button-inner) {
+  justify-content: space-between;
+}
+
+.chevron {
+  color: var(--as-text-dimmed);
+}
+
+/* Two columns, the ranges and the exact times; capped to the window, so at 200% zoom it scrolls. */
+.panel {
+  display: flex;
+  flex-wrap: wrap;
+  max-inline-size: calc(100vw - 2rem);
+  max-block-size: calc(100dvh - 8rem);
+  padding: 0;
+  overflow-y: auto;
+}
+
+.ranges {
+  display: flex;
+  flex: 1 0 11rem;
+  flex-direction: column;
+  padding: var(--as-space-control);
+}
+
+.range {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--as-space-title);
+  min-block-size: 1.875rem;
+  padding-inline: var(--as-space-control);
+  border: 0;
+  border-radius: var(--as-radius-control);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--mantine-font-size-sm);
+  text-align: start;
+  cursor: pointer;
+}
+
+.range[aria-current='true'] {
+  font-weight: var(--as-font-weight-strong);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .range:hover {
+    background: var(--as-row-hover);
+  }
+}
+
+.check {
+  visibility: hidden;
+}
+
+.range[aria-current='true'] .check {
+  visibility: visible;
+}
+
+.between {
+  display: flex;
+  flex: 1 0 15rem;
+  flex-direction: column;
+  gap: var(--as-space-controls);
+  padding: var(--as-space-title);
+  border-inline-start: var(--as-border-w) solid var(--as-border);
+}
+
+.apply {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--as-space-controls);
+}
+
+.zone {
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+}

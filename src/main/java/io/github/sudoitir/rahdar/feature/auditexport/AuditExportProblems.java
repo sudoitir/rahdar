@@ -73,5 +73,11 @@ public final class AuditExportProblems {
             "Only the entry that a destination refuses now, sent alone, can be left out. Read the destination again: it may have accepted the entry since, or be unreachable, which leaving out an entry does not help.",
             CONFLICT);
 
+    public static final ProblemType AUDIT_DESTINATION_NOTHING_TO_RESEND = ProblemType.define(
+            "audit-destination-nothing-to-resend",
+            "There is nothing to send again",
+            "The audit chain has no entry from that time on which the destination has received. Choose an earlier time; what it has not received yet is sent anyway.",
+            CONFLICT);
+
     private AuditExportProblems() {}
 }
