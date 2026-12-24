@@ -20,6 +20,7 @@ import { IconDots } from '@tabler/icons-react';
 import { defaultRangeExtractor, useVirtualizer, type Range } from '@tanstack/react-virtual';
 
 import { AnchoredMenu } from '../AnchoredMenu.tsx';
+import { useShortcuts, type Shortcut } from '../shortcuts.ts';
 import type { Column } from './columns.ts';
 import type { TableModel } from './DataTable.tsx';
 import { stepMatch } from './gridFind.ts';
@@ -435,7 +436,7 @@ export interface GridOnlyProps<T> {
    * the address rather than add to it, so Back leaves the list instead of walking back through every row.
    */
   onFollow?: (row: T) => void;
-  /** A per-row action menu, opened by right-click, by the row's Actions control, or by Shift+F10. */
+  /** A per-row action menu, opened by right-click, by the row's Actions control, or by `.` or Shift+F10. */
   rowMenu?: RowMenu<T>;
   /** Opt-in leading checkbox column. Selection state is owned by the caller. */
   selectable?: boolean;
@@ -467,6 +468,28 @@ function scrollStyle<T>(model: TableModel<T>, selectable: boolean, hasMenu: bool
 /** The data columns with the selection column in front and the row-menu column behind, when there are any. */
 function withEdgeColumns(ids: readonly string[], selectable: boolean, hasMenu: boolean): string[] {
   return [...(selectable ? [SELECT_ID] : []), ...ids, ...(hasMenu ? [ACTIONS_ID] : [])];
+}
+
+/** The keys a grid answers, by what its rows can do. */
+function gridShortcuts(opens: boolean, selectable: boolean, hasMenu: boolean): Shortcut[] {
+  const openKeys = selectable ? [['Enter']] : [['Enter'], ['Space']];
+  return [
+    { what: 'Next or previous row', keys: [['j'], ['k']] },
+    { what: 'Move between cells', keys: [['↑'], ['↓'], ['←'], ['→']] },
+    { what: 'First or last cell of the row', keys: [['Home'], ['End']] },
+    {
+      what: 'First or last row',
+      keys: [
+        ['Ctrl', 'Home'],
+        ['Ctrl', 'End'],
+      ],
+    },
+    ...(opens ? [{ what: 'Open the row', keys: openKeys }] : []),
+    ...(selectable ? [{ what: 'Select the row', keys: [['Space']] }] : []),
+    ...(hasMenu ? [{ what: "Open the row's actions", keys: [['.'], ['Shift', 'F10']] }] : []),
+    { what: 'Find in the list', keys: [['mod', 'F']] },
+    { what: "Copy the cell's full value", keys: [['mod', 'C']] },
+  ];
 }
 
 /** No rows and nothing on the way: the grid is only its header. */
@@ -517,6 +540,11 @@ export function GridTable<T>({
   // column that is hidden leaves focus on its neighbour.
   const firstDataCol = selectable ? 1 : 0;
   const hasMenu = rowMenu !== undefined;
+  useShortcuts({
+    title: 'In a list',
+    order: 20,
+    shortcuts: gridShortcuts(onRowClick !== undefined, selectable, hasMenu),
+  });
   const colIds = useMemo(
     () =>
       withEdgeColumns(

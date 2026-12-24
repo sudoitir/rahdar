@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button, Drawer, Kbd, Menu } from '@mantine/core';
-import { useDebouncedValue, useHotkeys, useMediaQuery } from '@mantine/hooks';
+import { useDebouncedValue, useMediaQuery } from '@mantine/hooks';
 import { useQueryClient } from '@tanstack/react-query';
 import { IconBookmarks, IconDownload, IconPencil } from '@tabler/icons-react';
 
@@ -16,6 +16,7 @@ import { FocusableScroll } from '../../ui/FocusableScroll.tsx';
 import { ICON } from '../../ui/icons.ts';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
+import { useShortcuts } from '../../ui/shortcuts.ts';
 import { Notice } from '../../ui/Notice.tsx';
 import linkClasses from '../../ui/InlineLink.module.css';
 import { Page } from '../../ui/Page.tsx';
@@ -296,13 +297,21 @@ function Workspace({
     setInstant(byKey);
     setQueriesOpen(true);
   };
-  useHotkeys([
-    ['e', unfold],
-    ['o', () => openQueries(true)],
-    ['mod+Enter', () => execute('RUN')],
-    ['mod+shift+Enter', () => execute('TAIL')],
-    ['mod+.', stop],
-  ]);
+  useShortcuts({
+    title: 'Message search',
+    order: 10,
+    shortcuts: [
+      { what: 'Expand the editor and focus it', keys: [['e']], run: unfold, palette: true },
+      { what: 'Open the Queries drawer', keys: [['o']], run: () => openQueries(true), palette: true },
+      { what: 'Run', keys: [['mod', 'Enter']], run: () => execute('RUN'), palette: true },
+      { what: 'Tail', keys: [['mod', 'Shift', 'Enter']], run: () => execute('TAIL'), palette: true },
+      { what: 'Stop, keeping the rows', keys: [['mod', '.']], run: stop, palette: true },
+      { what: 'Next or previous message', keys: [['j'], ['k']] },
+      { what: 'Complete a name', keys: [['Ctrl', 'Space']] },
+      { what: 'Go to the next problem', keys: [['F8']] },
+      { what: 'Close completion, then the inspector, then the editor', keys: [['Escape']] },
+    ],
+  });
 
   const rows = stream.rows;
   const shown = useMemo(() => (filter ? rows.filter((r) => r.clusterId === filter) : rows), [rows, filter]);

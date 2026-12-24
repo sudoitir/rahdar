@@ -9,13 +9,19 @@ import { featureStatus, supportedFeaturesLink, type ClusterFeatures } from '../s
 import { notify } from '../../ui/notify.ts';
 import { useClusterKinds } from '../shell/useClusterSystem.ts';
 import { focusFilter } from './filterShortcut.ts';
-import { ignoredForShortcuts, latinKey } from './keys.ts';
+import { activeShortcuts, useShortcuts, type Shortcut } from '../../ui/shortcuts.ts';
+import { belongsElsewhere, ignoredForShortcuts, latinKey } from './keys.ts';
 import { setShortcutsHelpOpen, singleKeyShortcutsEnabled } from './shortcuts.ts';
 
 /** How long after `g` the view letter is waited for. */
 const SEQUENCE_MS = 1200;
 
-const LIST_KEYS: Readonly<Partial<Record<string, string>>> = { j: 'ArrowDown', k: 'ArrowUp' };
+/** Single keys a list answers under another name: `j` and `k` are its arrows, `.` its menu key. */
+const LIST_KEYS: Readonly<Partial<Record<string, KeyboardEventInit>>> = {
+  j: { key: 'ArrowDown' },
+  k: { key: 'ArrowUp' },
+  '.': { key: 'F10', shiftKey: true },
+};
 
 const BUILT_IN = new Set<string>(FEATURE_IDS);
 
@@ -89,14 +95,45 @@ function sequenceTarget(
   return page ? `/${page.path}` : undefined;
 }
 
+/** Whether the event is this combination, whose first key is `mod`. */
+function isModified(event: KeyboardEvent, combo: string[] | undefined): boolean {
+  if (combo?.[0] !== 'mod' || event.altKey) return false;
+  const key = combo[combo.length - 1];
+  return event.shiftKey === combo.includes('Shift') && latinKey(event).toLowerCase() === key.toLowerCase();
+}
+
+/** Runs the shortcut a part on screen registered for the key, and keeps the key from the browser if it did something. */
+function answer(event: KeyboardEvent, matches: (shortcut: Shortcut) => boolean) {
+  const shortcut = activeShortcuts()
+    .flatMap((group) => group.shortcuts)
+    .find((s) => s.run && matches(s));
+  if (shortcut && shortcut.run?.() !== false) event.preventDefault();
+}
+
+/** The shortcuts that work on every page. ⌘K is the palette's own. */
+function useShellShortcuts(toggleNav: () => void) {
+  useShortcuts({
+    title: 'Everywhere',
+    order: 0,
+    shortcuts: [
+      { what: 'Search, jump, or act', keys: [['mod', 'K']] },
+      { what: 'Collapse or expand the sidebar', keys: [['mod', 'B']], run: toggleNav },
+      { what: 'Go to the estate', keys: [['g', ESTATE_KEY]] },
+      { what: 'Go to Message search', keys: [['g', SEARCH_KEY]] },
+      { what: 'Show this list', keys: [['?']], run: () => setShortcutsHelpOpen(true) },
+      // Only when the view has a filter: elsewhere `/` stays the browser's (Firefox's quick find).
+      { what: "Focus the view's filter", keys: [['/']], run: focusFilter },
+    ],
+  });
+}
+
 /**
- * The single-key shortcuts (ADR-0109, ADR-0235), as one document listener mounted by the shell:
- * `g` then a view's letter goes to that view of the open cluster, `g e` to the estate from anywhere, `g w` to Message search from anywhere, `g` and an
- * estate entry's letter to that page on an estate page, `?` opens the list of shortcuts,
- * `j` and `k` go down and up the list that has the focus, and `/` focuses the view's filter when it has one. All of them are off when the operator turned
- * single-key shortcuts off, and ignored while typing, with a modifier, and inside dialogs and menus.
+ * The console's one key listener (ADR-0109, ADR-0235), on the document and mounted by the shell. It answers `g` then a
+ * view's letter, a list's `j`, `k` and `.`, and every shortcut a part on screen registered with `useShortcuts`. Single
+ * keys are off when the operator turned them off; every key is left alone while typing and inside dialogs and menus.
  */
-export function useKeySequences() {
+export function useKeySequences(toggleNav: () => void) {
+  useShellShortcuts(toggleNav);
   const navigate = useNavigate();
   const { clusterId } = useParams({ strict: false }) as { clusterId?: string };
   const features = useFeatures();
@@ -109,6 +146,10 @@ export function useKeySequences() {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey) {
+        if (!belongsElsewhere(event)) answer(event, (shortcut) => isModified(event, shortcut.keys[0]));
+        return;
+      }
       if (!singleKeyShortcutsEnabled() || ignoredForShortcuts(event)) return;
       const key = latinKey(event);
       const { navigate: go, clusterId: cluster, hotkeys, estate: estateKeys, ledger: features } = state.current;
@@ -126,22 +167,14 @@ export function useKeySequences() {
         pendingUntil.current = performance.now() + SEQUENCE_MS;
         return;
       }
-      if (key === '?') {
+      // In a list, j, k and . are its own keys by another name: the list answers them as it answers those.
+      const inList = LIST_KEYS[key];
+      if (inList && event.target instanceof Element && event.target.closest('[role="grid"]')) {
         event.preventDefault();
-        setShortcutsHelpOpen(true);
+        event.target.dispatchEvent(new KeyboardEvent('keydown', { ...inList, bubbles: true, cancelable: true }));
         return;
       }
-      // Down and up a list, as the arrows do; the list answers the arrow, whatever moving means to it.
-      const arrow = LIST_KEYS[key];
-      if (arrow && event.target instanceof Element && event.target.closest('[role="grid"]')) {
-        event.preventDefault();
-        event.target.dispatchEvent(new KeyboardEvent('keydown', { key: arrow, bubbles: true, cancelable: true }));
-        return;
-      }
-      // Only when the view has a filter: elsewhere `/` stays the browser's (Firefox's quick find).
-      if (key === '/' && focusFilter()) {
-        event.preventDefault();
-      }
+      answer(event, (shortcut) => shortcut.keys[0]?.length === 1 && shortcut.keys[0][0] === key);
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
