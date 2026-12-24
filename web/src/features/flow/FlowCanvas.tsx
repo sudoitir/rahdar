@@ -125,7 +125,8 @@ function FlowMiniMap({ needed }: Readonly<{ needed: boolean }>) {
 
 /**
  * Fit on the first layout, and again only when the operator asks for a different view (the focus, the
- * bound, the ranking or the layers) and its graph has been laid out. A client joining or leaving changes
+ * bound, the ranking or the layers) and its graph has been laid out, or when the first sample brings the
+ * clients to a graph that opened without them and that the operator has not moved. A client joining or leaving changes
  * the layout but keeps the operator's pan and zoom. A graph too large to fit legibly opens at a readable
  * zoom, from its first row, rather than shrunk to specks; it says so through `onFit`, and the minimap and
  * panning reach the rest. `onFitted` follows once the view has moved.
@@ -133,11 +134,17 @@ function FlowMiniMap({ needed }: Readonly<{ needed: boolean }>) {
 function RefitOnLayout({
   signature,
   viewKey,
+  sampled,
+  moved,
   onFit,
   onFitted,
 }: Readonly<{
   signature: string | null;
   viewKey: string;
+  /** Whether the clients have been read at least once. */
+  sampled: boolean;
+  /** Whether the operator has panned or zoomed since the last fit. */
+  moved: RefObject<boolean>;
   onFit: (overflowing: boolean) => void;
   onFitted: () => void;
 }>) {
@@ -145,25 +152,32 @@ function RefitOnLayout({
   const { viewportStore } = useReactFlowStoreApi();
   const latestKey = useRef(viewKey);
   const fittedKey = useRef<string | null>(null);
+  const fittedSampled = useRef(false);
   useLayoutEffect(() => {
     latestKey.current = viewKey;
   });
   useEffect(() => {
-    if (!signature || fittedKey.current === latestKey.current) return;
+    if (!signature) return;
+    if (fittedKey.current === latestKey.current && (fittedSampled.current || !sampled || moved.current)) {
+      fittedSampled.current ||= sampled;
+      return;
+    }
     const frame = requestAnimationFrame(() => {
       const { width, height } = viewportStore.getState();
       if (width === 0 || height === 0) return;
       fittedKey.current = latestKey.current;
+      fittedSampled.current = sampled;
+      moved.current = false;
       const bounds = flow.getNodesBounds(flow.getNodes());
       const fit = Math.min(width / (bounds.width + 2 * MARGIN), height / (bounds.height + 2 * MARGIN));
       onFit(fit < OPEN_ZOOM);
       const zoom = Math.min(1, Math.max(OPEN_ZOOM, width / (bounds.width + 2 * MARGIN)));
       const x = Math.max(MARGIN, (width - bounds.width * zoom) / 2) - bounds.x * zoom;
-      const moved = fit >= OPEN_ZOOM ? flow.fitView(FIT) : flow.setViewport({ x, y: MARGIN - bounds.y * zoom, zoom });
-      void moved.then(onFitted);
+      const fitting = fit >= OPEN_ZOOM ? flow.fitView(FIT) : flow.setViewport({ x, y: MARGIN - bounds.y * zoom, zoom });
+      void fitting.then(onFitted);
     });
     return () => cancelAnimationFrame(frame);
-  }, [flow, viewportStore, signature, onFit, onFitted]);
+  }, [flow, viewportStore, signature, sampled, moved, onFit, onFitted]);
   return null;
 }
 
@@ -286,6 +300,7 @@ export function FlowCanvas({
   useEffect(() => () => clearTimeout(clearEmphasis.current), []);
   // Dots hold still while the operator pans or zooms, which would otherwise redraw every one each frame.
   const userMoving = useRef(false);
+  const userMoved = useRef(false);
   const menuNode = menu ? (graph.nodes ?? []).find((n) => n.id === menu.id) : undefined;
 
   useEffect(() => {
@@ -401,6 +416,7 @@ export function FlowCanvas({
                 // The menu is anchored to a point on screen; panning moves the node away from it.
                 setMenu(null);
                 userMoving.current = true;
+                userMoved.current = true;
                 animate(false);
               }}
               onMoveEnd={() => {
@@ -416,6 +432,8 @@ export function FlowCanvas({
               <RefitOnLayout
                 signature={layout.pending ? null : layoutSignature(graph)}
                 viewKey={viewKey}
+                sampled={!graph.measuring}
+                moved={userMoved}
                 onFit={setOverflowing}
                 onFitted={fitted}
               />

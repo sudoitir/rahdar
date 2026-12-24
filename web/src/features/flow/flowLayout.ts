@@ -66,6 +66,8 @@ export interface FlowNodeData extends Record<string, unknown> {
   /** 0–1: this subscription's backlog against the deepest shown subscription; 0 for other kinds. */
   depth: number;
   dimmed: boolean;
+  /** Whether anything leaves this node in the graph. */
+  leads: boolean;
 }
 
 export interface FlowEdgeData extends Record<string, unknown> {
@@ -177,6 +179,7 @@ export function toReactFlow(
 ): { nodes: Node[]; edges: Edge[] } {
   const placed = (graph.nodes ?? []).filter((n) => positions[n.id!]);
   const deepest = Math.max(1, ...placed.map((n) => n.messageCount ?? 0));
+  const leading = new Set((graph.edges ?? []).map((e) => e.source));
   const nodes: Node[] = placed.map((n) => ({
     id: n.id!,
     type: {
@@ -195,6 +198,7 @@ export function toReactFlow(
       view: n,
       depth: column(n) === 'SUBSCRIPTION' ? Math.min(1, (n.messageCount ?? 0) / deepest) : 0,
       dimmed: emphasis !== null && !emphasis.has(n.id!),
+      leads: leading.has(n.id),
     } satisfies FlowNodeData,
   }));
 

@@ -32,6 +32,7 @@ class KafkaFlowSamplerTest {
     private static final UUID CLUSTER = UUID.randomUUID();
 
     private final Resources resources = mock(Resources.class);
+    private final KafkaConnectWriters connectWriters = mock(KafkaConnectWriters.class);
     private final KafkaFlowSampler sampler;
 
     KafkaFlowSamplerTest() {
@@ -39,7 +40,7 @@ class KafkaFlowSamplerTest {
         ClusterConnection connection = mock(ClusterConnection.class);
         when(gateway.cluster(CLUSTER)).thenReturn(connection);
         when(connection.resources()).thenReturn(resources);
-        sampler = new KafkaFlowSampler(gateway);
+        sampler = new KafkaFlowSampler(gateway, connectWriters);
     }
 
     private static Resource subscription(String group, String topic, long consumers) {

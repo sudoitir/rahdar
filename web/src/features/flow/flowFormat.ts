@@ -3,7 +3,7 @@ import { formatCompact, formatTenths } from '../../ui/number.ts';
 
 /** A message rate for display. Never renders an unknown rate as zero (flow-visualization spec). */
 export function rateLabel(edge: Pick<FlowEdgeView, 'rate' | 'rateSource' | 'kind'>): string {
-  if (edge.rateSource === 'NONE') return 'not counted by broker';
+  if (edge.rateSource === 'NONE') return 'not counted';
   if (edge.rate === null || edge.rate === undefined) return 'measuring…';
   return `${formatRate(edge.rate)} msg/s`;
 }

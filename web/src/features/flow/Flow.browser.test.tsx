@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import {
   createMemoryHistory,
   createRootRoute,
@@ -166,5 +166,61 @@ describe.each(LAYOUTS)('Flow, $name', ({ tab, search }) => {
         expect(getComputedStyle(canvas).backgroundColor).toBe('rgba(0, 0, 0, 0)');
       }
     });
+  });
+});
+
+describe('Flow on a cluster nobody was watching', () => {
+  it('fits the view again when the first sample brings the clients', async () => {
+    const base = graph(false);
+    const full = {
+      ...base,
+      nodes: [...base.nodes, { id: 'consumer:billing', kind: 'CONSUMER', label: 'billing', members: 1, faults: [] }],
+      edges: [
+        ...base.edges,
+        {
+          id: 'consume:billing->orders',
+          kind: 'CONSUME',
+          source: 'subscription:ORDERS.inbound',
+          target: 'consumer:billing',
+          rateSource: 'SAMPLER',
+          stale: false,
+          members: 1,
+          faults: [],
+        },
+      ],
+    };
+    const client = seeded(undefined);
+    const key = ['clusters', 'c1', 'flow', flowQueryString({ tab: undefined })];
+    client.setQueryData(key, { ...full, nodes: [base.nodes[0]], edges: [], measuring: true, sampledAt: null });
+    renderThemed(
+      <QueryClientProvider client={client}>
+        <FeatureProvider features={[]}>
+          <Frame width={contentWidth(1280)} height={2400}>
+            <RouterProvider router={page('')} />
+          </Frame>
+        </FeatureProvider>
+      </QueryClientProvider>,
+      'light',
+    );
+    const transform = () => document.querySelector<HTMLElement>('.react-flow__viewport')?.style.transform;
+    await expect.poll(transform, { timeout: 10_000 }).toMatch(/^translate\((?!0px)/);
+    act(() => {
+      client.setQueryData(key, full);
+    });
+    await expect
+      .poll(() => document.querySelectorAll('.react-flow__node').length, { timeout: 10_000 })
+      .toBeGreaterThan(7);
+    await expect
+      .poll(
+        () => {
+          const canvas = document.querySelector('.react-flow')!.getBoundingClientRect();
+          return [...document.querySelectorAll('.react-flow__node')].every((n) => {
+            const box = n.getBoundingClientRect();
+            return box.left >= canvas.left && box.right <= canvas.right;
+          });
+        },
+        { timeout: 10_000 },
+      )
+      .toBe(true);
   });
 });

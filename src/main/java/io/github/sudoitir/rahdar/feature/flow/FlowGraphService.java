@@ -54,6 +54,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -83,8 +84,11 @@ import org.springframework.stereotype.Service;
 public class FlowGraphService {
 
     static final String WILDCARD_ASSUMPTION = "Wildcard matches assume the broker's default syntax: words separated"
-            + " by '.', '*' matching one word and '#' any number. A broker.xml that redefines these is not"
-            + " readable over management.";
+            + " by '.', '*' matching one word and '#' (ActiveMQ Classic: '>') any number. A broker configured"
+            + " otherwise does not say so.";
+
+    /** Begins the target of a consumer that reads an address with no subscription of its own; see destinationId. */
+    private static final String DIRECT = "destination:";
 
     private static final String UNIDENTIFIED = "unidentified client";
 
@@ -126,12 +130,20 @@ public class FlowGraphService {
         List<StoredRoute> routes = store.routes(clusterId);
         Set<String> temporaryQueues = temporaryQueues(routes);
 
+        List<StoredEdge> clients = store.edges(clusterId);
         Map<String, String> boundExchanges = boundExchanges(routes);
+        // Where a writer sends to a queue itself (ActiveMQ Classic), the queue is reached through its own name.
+        clients.stream()
+                .map(StoredEdge::edge)
+                .filter(e -> e.kind() == Kind.PRODUCE
+                        && !e.destination().isEmpty()
+                        && e.destination().equals(e.subscription()))
+                .forEach(e -> boundExchanges.putIfAbsent(e.subscription(), e.destination()));
         Map<String, QueueAgg> queues =
                 queueAggregates(clusterId, names.byId(), temporaryQueues, boundExchanges, capture, readable);
         Rates rates = rates(clusterId, query.byNode(), now.minus(tierC.multipliedBy(3)), now);
         Picture picture = new Picture(queues, new TreeMap<>(), new TreeMap<>(), rates.added(), rates.acked());
-        addClients(clusterId, query, names.byId(), temporaryQueues, boundExchanges, picture, readable);
+        addClients(clients, query, names.byId(), temporaryQueues, boundExchanges, picture, readable);
         judge(clusterId, queues.values());
 
         Routing routing = new Routing();
@@ -140,7 +152,7 @@ public class FlowGraphService {
                 .forEach(stored -> routing.add(stored, names.byId().get(stored.nodeId()), layers, capture));
         routing.foldHopsInto(queues);
 
-        List<Path> all = paths(queues, picture.producers());
+        List<Path> all = paths(queues, picture.producers(), picture.consumers());
         Comparator<Path> ranking = Comparator.comparingInt((Path p) -> bucket(score(p, query, picture)))
                 .reversed()
                 .thenComparing(Path::key);
@@ -149,7 +161,7 @@ public class FlowGraphService {
         List<Path> chosen = selection.chosen();
 
         int sampledNodes = samples.size();
-        Freshness fresh = new Freshness(now, sampleInterval, tierC);
+        Freshness fresh = new Freshness(now, sampleInterval, tierC, sampler == null || sampler.memberCounters());
         Drawing drawing = new Drawing();
         draw(chosen, picture, queueFilters(routes, boundExchanges), fresh, drawing);
         drawDiverts(routing.diverts.values(), sampledNodes, drawing, queues);
@@ -240,7 +252,8 @@ public class FlowGraphService {
     private record Readable(ResourceFilter queues, ResourceFilter addresses) {
 
         boolean sees(Edge edge) {
-            return edge.kind() == Kind.PRODUCE
+            // A client that names a queue is read by the queue, also one that writes to it directly.
+            return edge.subscription().isEmpty() && !edge.destination().isEmpty()
                     ? addresses.readable(edge.destination())
                     : queues.readable(edge.subscription());
         }
@@ -371,8 +384,8 @@ public class FlowGraphService {
                 Map.of());
     }
 
-    private void addClients(
-            UUID clusterId,
+    private static void addClients(
+            List<StoredEdge> clients,
             FlowQuery query,
             Map<UUID, String> nodeNames,
             Set<String> temporaryQueues,
@@ -380,7 +393,7 @@ public class FlowGraphService {
             Picture picture,
             Readable readable) {
         boolean capture = query.layers().contains(Layer.CAPTURE);
-        for (StoredEdge stored : store.edges(clusterId)) {
+        for (StoredEdge stored : clients) {
             Edge e = stored.edge();
             boolean hidden = !readable.sees(e)
                     || internal(e.destination())
@@ -415,7 +428,10 @@ public class FlowGraphService {
                 picture.consumers().computeIfAbsent(label, ClientAgg::new).add(stored, nodeName, collapsed);
             }
         } else {
-            picture.consumers().computeIfAbsent(label, ClientAgg::new).add(stored, nodeName, e.subscription());
+            boolean direct = e.subscription().isEmpty() && !e.destination().isEmpty();
+            picture.consumers()
+                    .computeIfAbsent(label, ClientAgg::new)
+                    .add(stored, nodeName, direct ? destinationId(e.destination()) : e.subscription());
             if (!e.subscription().isEmpty()) {
                 // A queue can be consumed before the slow queue sweep has seen it.
                 picture.queues()
@@ -451,7 +467,8 @@ public class FlowGraphService {
         return knownAddresses;
     }
 
-    private static List<Path> paths(Map<String, QueueAgg> queues, Map<String, ClientAgg> producers) {
+    private static List<Path> paths(
+            Map<String, QueueAgg> queues, Map<String, ClientAgg> producers, Map<String, ClientAgg> consumers) {
         Set<Path> paths = new LinkedHashSet<>();
         Set<String> routed = new TreeSet<>();
         for (QueueAgg q : queues.values()) {
@@ -467,6 +484,12 @@ public class FlowGraphService {
                 }
             }
         }
+        consumers.values().stream()
+                .flatMap(c -> c.targets.keySet().stream())
+                .filter(FlowGraphService::isDirect)
+                .map(key -> key.substring(DIRECT.length()))
+                .filter(address -> !routed.contains(address))
+                .forEach(address -> paths.add(new Path(address, null)));
         return List.copyOf(paths);
     }
 
@@ -549,7 +572,10 @@ public class FlowGraphService {
                 .filter(c -> c.targets.keySet().stream().anyMatch(addresses::contains))
                 .forEach(clients::add);
         consumers.values().stream()
-                .filter(c -> c.targets.keySet().stream().anyMatch(queueNames::contains))
+                .filter(c -> c.targets.keySet().stream()
+                        .anyMatch(key -> isDirect(key)
+                                ? addresses.contains(key.substring(DIRECT.length()))
+                                : queueNames.contains(key)))
                 .forEach(clients::add);
         Set<Path> next = new LinkedHashSet<>(reach);
         for (Path p : all) {
@@ -565,9 +591,14 @@ public class FlowGraphService {
         return next;
     }
 
+    private static boolean isDirect(String target) {
+        return target.startsWith(DIRECT);
+    }
+
     private static boolean touches(ClientAgg producer, ClientAgg consumer, Path p) {
         return (producer != null && p.address() != null && producer.targets.containsKey(p.address()))
-                || (consumer != null && p.queue() != null && consumer.targets.containsKey(p.queue()));
+                || (consumer != null && p.queue() != null && consumer.targets.containsKey(p.queue()))
+                || (consumer != null && p.address() != null && consumer.targets.containsKey(DIRECT + p.address()));
     }
 
     // ---- drawing ----------------------------------------------------------------------------------
@@ -622,7 +653,9 @@ public class FlowGraphService {
         }
 
         drawClients(picture.producers(), drawing.addresses, NodeKind.PRODUCER, fresh, drawing);
-        drawClients(picture.consumers(), drawing.queues, NodeKind.CONSUMER, fresh, drawing);
+        Set<String> readFrom = new HashSet<>(drawing.queues);
+        drawing.addresses.forEach(address -> readFrom.add(DIRECT + address));
+        drawClients(picture.consumers(), readFrom, NodeKind.CONSUMER, fresh, drawing);
     }
 
     private static void drawQueue(
@@ -749,14 +782,19 @@ public class FlowGraphService {
 
     private static FlowEdgeView clientEdge(
             ClientAgg c, String clientId, boolean producing, String key, TargetAgg agg, Fresh fresh) {
-        String target = producing ? destinationId(key) : subscriptionId(key);
+        String target;
+        if (producing) {
+            target = destinationId(key);
+        } else {
+            target = isDirect(key) ? key : subscriptionId(key);
+        }
         return new FlowEdgeView(
                 (producing ? "produce:" : "consume:") + c.label + "->" + key,
                 producing ? EdgeKind.PRODUCE : EdgeKind.CONSUME,
                 producing ? clientId : target,
                 producing ? target : clientId,
                 agg.rate,
-                RateSource.SAMPLER,
+                fresh.clientsCounted() ? RateSource.SAMPLER : RateSource.NONE,
                 agg.asOf,
                 null,
                 agg.asOf != null && fresh.olderThan(agg.asOf, fresh.sampleInterval()),
@@ -1643,10 +1681,14 @@ public class FlowGraphService {
 
         Duration tierC();
 
+        /** Whether the broker counts what each client sent or took, so that a client's rate can be measured. */
+        boolean clientsCounted();
+
         boolean olderThan(Instant asOf, Duration interval);
     }
 
-    private record Freshness(Instant now, Duration sampleInterval, Duration tierC) implements Fresh {
+    private record Freshness(Instant now, Duration sampleInterval, Duration tierC, boolean clientsCounted)
+            implements Fresh {
         @Override
         public boolean olderThan(Instant asOf, Duration interval) {
             return Duration.between(asOf, now).compareTo(interval.multipliedBy(3)) > 0;
