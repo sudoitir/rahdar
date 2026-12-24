@@ -3,6 +3,8 @@ import { Button, Group, Text } from '@mantine/core';
 import { Link, useParams } from '@tanstack/react-router';
 
 import type { ApiError } from '../../kernel/api/request.ts';
+import { NotRefreshed } from '../../kernel/api/NotRefreshed.tsx';
+import { unreadable } from '../../kernel/api/unreadable.ts';
 import { problemSlug } from '../../kernel/approvals/api.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { Ago } from '../../kernel/time/Ago.tsx';
@@ -46,6 +48,7 @@ import {
   useSendTest,
   type Destination,
 } from './destinationsApi.ts';
+import { ResendDialog } from './ResendDialog.tsx';
 import { AllDestinations, ChangeError, ChangesWait, NotAllowed, StateMark, TimeLeft } from './destinationParts.tsx';
 
 const RESUME: ActionVerb = { verb: 'Resume', past: 'Resumed', progressive: 'Resuming' };
@@ -217,9 +220,12 @@ function connection(destination: Destination): DescriptionItem[] {
   ];
 }
 
-type Open = 'pause' | 'delete' | { leaveOut: number };
+type Open = 'pause' | 'delete' | 'resend' | { leaveOut: number };
 
-function Standing({ destination, stale }: Readonly<{ destination: Destination; stale?: () => void }>) {
+function Standing({
+  destination,
+  query,
+}: Readonly<{ destination: Destination; query: ReturnType<typeof useDestination> }>) {
   const now = useServerNow(5_000);
   const pending = usePendingChanges();
   const test = useSendTest();
@@ -273,19 +279,7 @@ function Standing({ destination, stale }: Readonly<{ destination: Destination; s
           </Group>
         }
       />
-      {stale ? (
-        <Notice
-          tone="warning"
-          title="This destination could not be refreshed"
-          action={
-            <Button variant="default" size="xs" onClick={stale}>
-              Retry
-            </Button>
-          }
-        >
-          What you see may be out of date.
-        </Notice>
-      ) : null}
+      <NotRefreshed query={query} />
       {pending.isError ? <Text size="sm">Whether a change waits for a second person could not be read.</Text> : null}
       <ChangesWait changes={waits} now={now} />
       {change.error && !heldOf(change.error) ? <ChangeError error={change.error} /> : null}
@@ -305,7 +299,17 @@ function Standing({ destination, stale }: Readonly<{ destination: Destination; s
           )}
         </div>
       </div>
-      <Section title="Delivery">
+      <Section
+        title="Delivery"
+        actionsBeside
+        actions={
+          delivery.deliveredAt ? (
+            <Button variant="default" size="xs" onClick={() => setOpen('resend')}>
+              Send again from a date…
+            </Button>
+          ) : undefined
+        }
+      >
         <DescriptionList
           aligned
           items={[
@@ -334,6 +338,7 @@ function Standing({ destination, stale }: Readonly<{ destination: Destination; s
       </Section>
       <PauseDialog destination={destination} opened={open === 'pause'} onClose={close} />
       <DeleteDialog destination={destination} opened={open === 'delete'} onClose={close} />
+      {open === 'resend' ? <ResendDialog destination={destination} onClose={close} /> : null}
       {typeof open === 'object' ? (
         <LeaveOutDialog destination={destination} entry={open.leaveOut} opened onClose={close} />
       ) : null}
@@ -348,9 +353,7 @@ export function DestinationPage() {
   const { can, loading } = useCan();
   const allowed = !loading && can(FORWARD);
   const query = useDestination(destinationId, allowed);
-  if (query.data) {
-    return <Standing destination={query.data} stale={query.isError ? () => void query.refetch() : undefined} />;
-  }
+  if (query.data && !unreadable(query)) return <Standing destination={query.data} query={query} />;
   return (
     <Page>
       <PageHeader title="Audit destination" parent={<AllDestinations />} />

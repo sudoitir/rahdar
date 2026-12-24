@@ -1,14 +1,15 @@
 import { Anchor, Button, Text } from '@mantine/core';
 import { Link } from '@tanstack/react-router';
 
+import { NotRefreshed } from '../../kernel/api/NotRefreshed.tsx';
+import { unreadable } from '../../kernel/api/unreadable.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { Ago } from '../../kernel/time/Ago.tsx';
-import { absoluteLabel, useServerNow } from '../../kernel/time/time.ts';
+import { useServerNow } from '../../kernel/time/time.ts';
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
-import { Notice } from '../../ui/Notice.tsx';
 import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import { permissionGate, type GateVerdict } from '../../ui/permissionGate.ts';
 import { Section } from '../../ui/Section.tsx';
@@ -117,7 +118,8 @@ export function DestinationsPanel() {
   const mayRead = !loading && allowed;
   const query = useDestinations(mayRead);
   const pending = usePendingChanges(mayRead);
-  const destinations = query.data;
+  const unread = unreadable(query);
+  const destinations = unread ? undefined : query.data;
 
   let verdict: GateVerdict = permissionGate(allowed, FORWARD, { loading, scope: 'installation' });
   if (destinations && destinations.length >= MOST) {
@@ -141,20 +143,8 @@ export function DestinationsPanel() {
     <Section title="Destinations" actions={add} description="The security tools that receive the audit trail.">
       {allowed ? null : <NotAllowed />}
       {mayRead && query.isPending ? <LoadingState label="Loading destinations" blockSize="16rem" /> : null}
-      {query.isError && !destinations ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : null}
-      {query.isError && destinations ? (
-        <Notice
-          tone="warning"
-          title="The destinations could not be refreshed"
-          action={
-            <Button variant="default" size="xs" onClick={() => void query.refetch()}>
-              Retry
-            </Button>
-          }
-        >
-          This is how they stood {absoluteLabel(query.dataUpdatedAt)}.
-        </Notice>
-      ) : null}
+      {unread && query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : null}
+      {unread ? null : <NotRefreshed query={query} />}
       {pending.isError ? (
         <Text size="sm">Whether a change waits for a second person could not be read.</Text>
       ) : (
