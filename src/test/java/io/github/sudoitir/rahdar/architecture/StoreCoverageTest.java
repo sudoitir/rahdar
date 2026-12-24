@@ -61,6 +61,9 @@ class StoreCoverageTest extends PostgresIntegrationTest {
                     "subscription_use",
                     "current state: one row per subscription and node, removed with its cluster or 40 days after its last read"),
             Map.entry(
+                    "node_capacity_day",
+                    "at most three rows per node and day, removed with the node or after 400 days"),
+            Map.entry(
                     "log_end",
                     "current state: one row per topic of the cluster, rewritten each hour and removed with its cluster or a week after its topic"),
             Map.entry(
