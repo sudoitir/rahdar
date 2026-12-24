@@ -24,7 +24,7 @@ const SEND: ActionVerb = { verb: 'Send', past: 'Sending', progressive: 'Sending'
 function Counted({ preview: { entries: count, firstEntry, firstAt, complete } }: Readonly<{ preview: ResendPreview }>) {
   return (
     <>
-      <Text size="sm" fw={500}>
+      <Text size="sm" fw="medium">
         {entries(count)}. The first is {firstEntry}, written {absoluteLabel(firstAt)}.
       </Text>
       {complete ? null : <Text size="sm">There may have been more: nothing older is kept to send.</Text>}
