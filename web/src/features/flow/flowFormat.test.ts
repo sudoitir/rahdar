@@ -8,7 +8,7 @@ describe('flow formatting', () => {
   it('never shows an unknown rate as zero', () => {
     expect(rateLabel({ rate: undefined, rateSource: 'SAMPLER', kind: 'CONSUME' })).toBe('measuring…');
     expect(rateLabel({ rate: 0, rateSource: 'SAMPLER', kind: 'CONSUME' })).toBe('0 msg/s');
-    expect(rateLabel({ rate: undefined, rateSource: 'NONE', kind: 'ROUTE' })).toBe('not counted by broker');
+    expect(rateLabel({ rate: undefined, rateSource: 'NONE', kind: 'ROUTE' })).toBe('not counted');
     expect(totalRateLabel(null)).toBe('measuring…');
   });
 
@@ -42,7 +42,7 @@ describe('routing edge text', () => {
         presentOf: 2,
         faults: ['PARTIAL_PRESENCE'],
       }),
-    ).toBe('reroutes · filtered · not counted by broker · on 1 of 2 nodes');
+    ).toBe('reroutes · filtered · not counted · on 1 of 2 nodes');
   });
 
   it('names a bridge that is down, a bypassed route and a wildcard match in words', () => {

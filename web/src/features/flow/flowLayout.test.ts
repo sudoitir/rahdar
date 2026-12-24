@@ -75,6 +75,15 @@ describe('flow layout', () => {
     expect(layoutSignature(grown)).not.toBe(layoutSignature(graph()));
   });
 
+  it('knows which destinations lead somewhere, so only the others say that nothing is bound', () => {
+    const g = graph();
+    g.nodes!.push(node('destination:LONELY', 'DESTINATION', 'LONELY') as never);
+    const positions = Object.fromEntries(g.nodes!.map((n) => [n.id!, { x: 0, y: 0 }]));
+    const { nodes } = toReactFlow(g, positions, new Map(), null);
+    expect(nodes.find((n) => n.id === 'destination:ORDERS')?.data.leads).toBe(true);
+    expect(nodes.find((n) => n.id === 'destination:LONELY')?.data.leads).toBe(false);
+  });
+
   it('emphasises the whole path through a node and dims the rest', async () => {
     const g = graph();
     const positions = await runLayout(toElkGraph(g));

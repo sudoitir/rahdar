@@ -24,7 +24,9 @@ import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
 import io.github.sudoitir.rahdar.platform.clusters.RegisteredCluster;
+import java.time.Instant;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -302,7 +304,9 @@ public class DependencyService {
                 return false;
             }
             List<KnownRoute> routes = readableRoutes(clusterId, links.routes(clusterId));
-            read.put(clusterId, new Known(clusterId, clients, routes, wildcards(clusterId, clients, routes)));
+            read.put(
+                    clusterId,
+                    new Known(clusterId, clients, routes, lastRead(clusterId), wildcards(clusterId, clients, routes)));
             return true;
         }
 
@@ -323,9 +327,18 @@ public class DependencyService {
             return found;
         }
 
+        /** The time of the last good read. A cluster with links to others answers as one, whichever node is asked. */
+        private Instant lastRead(UUID clusterId) {
+            return links.reads(clusterId).stream()
+                    .filter(r -> r.errorKind() == null)
+                    .map(Read::at)
+                    .max(Comparator.naturalOrder())
+                    .orElse(null);
+        }
+
         private LinkMap map() {
             Map<UUID, Known> all = new LinkedHashMap<>();
-            between.forEach((id, routes) -> all.put(id, new Known(id, List.of(), routes, List.of())));
+            between.forEach((id, routes) -> all.put(id, new Known(id, List.of(), routes, lastRead(id), List.of())));
             all.putAll(read);
             return LinkMap.of(
                     all.values(),

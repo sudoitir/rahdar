@@ -70,6 +70,10 @@ public class ApplicationSearch {
             List<UseOn> page = links.usesBy(text, visible.keySet(), PAGE, offset);
             for (UseOn use : page) {
                 UUID clusterId = use.clusterId();
+                if (LinkMap.federated(use.client().subscription()).isPresent()) {
+                    // The broker's own reader of the queue it set up for a federated exchange.
+                    continue;
+                }
                 if (readable.computeIfAbsent(clusterId, id -> ReadableClients.on(id, permissions))
                         .read(use.client())
                         .isPresent()) {

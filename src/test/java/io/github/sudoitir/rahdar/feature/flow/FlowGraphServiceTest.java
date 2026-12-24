@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.feature.flow;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -24,6 +25,7 @@ import io.github.sudoitir.rahdar.feature.flow.web.FlowViews.NodeKind;
 import io.github.sudoitir.rahdar.feature.flow.web.FlowViews.NodeRole;
 import io.github.sudoitir.rahdar.feature.flow.web.FlowViews.NodeSampleState;
 import io.github.sudoitir.rahdar.feature.flow.web.FlowViews.RateSource;
+import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.kernel.security.ResourceFilter;
@@ -76,6 +78,8 @@ class FlowGraphServiceTest {
 
     private final FlowSampler sampler = mock(FlowSampler.class);
     private final ClusterKinds kinds = mock(ClusterKinds.class);
+    private final ResourceFilter everything = mock(ResourceFilter.class);
+    private final PermissionResolver permissions = mock(PermissionResolver.class);
     private FlowGraphService service;
 
     @BeforeEach
@@ -94,14 +98,13 @@ class FlowGraphServiceTest {
                 .thenReturn(added);
         when(metrics.latestRateWithTimeBySubject(eq(clusterId), eq("openbroker.acknowledged"), any(), any()))
                 .thenReturn(acked);
-        ResourceFilter everything = mock(ResourceFilter.class);
         when(everything.everything()).thenReturn(true);
         when(everything.readable(any())).thenReturn(true);
-        PermissionResolver permissions = mock(PermissionResolver.class);
         when(permissions.filter(eq(clusterId), any())).thenReturn(everything);
         SystemExtensions extensions = mock(SystemExtensions.class);
         when(extensions.forCluster(clusterId, FlowSampler.class)).thenReturn(java.util.Optional.of(sampler));
         when(sampler.wildcardAddresses()).thenReturn(true);
+        when(sampler.memberCounters()).thenReturn(true);
         service = new FlowGraphService(
                 store,
                 snapshots,
@@ -478,6 +481,49 @@ class FlowGraphServiceTest {
         assertThat(wildcard.source()).isEqualTo("destination:orders.eu");
         assertThat(wildcard.target()).isEqualTo("destination:orders.#");
         assertThat(graph.assumptions()).containsExactly(FlowGraphService.WILDCARD_ASSUMPTION);
+    }
+
+    @Test
+    void aWriterThatSendsToAQueueItselfIsJoinedToThatQueue() {
+        when(sampler.memberCounters()).thenReturn(false);
+        queue("orders", null, null, 3, 1);
+        edge(Kind.PRODUCE, "shop", "orders", "orders", null, 1, false);
+        edge(Kind.CONSUME, "billing", "", "orders", null, 1, false);
+        samples.add(sample(null, 1, 1));
+
+        FlowGraphView graph = service.graph(clusterId, query(null, 40));
+
+        assertThat(edge(graph, EdgeKind.ROUTE).source()).isEqualTo("destination:orders");
+        assertThat(edge(graph, EdgeKind.ROUTE).target()).isEqualTo("subscription:orders");
+        assertThat(edge(graph, EdgeKind.PRODUCE).rateSource()).isEqualTo(RateSource.NONE);
+        assertThat(edge(graph, EdgeKind.CONSUME).rateSource()).isEqualTo(RateSource.NONE);
+    }
+
+    @Test
+    void aReaderWithNoSubscriptionOfItsOwnIsDrawnFromTheTopic() {
+        edge(Kind.PRODUCE, "shop", "events", "", null, 1, false);
+        edge(Kind.CONSUME, "screen", "events", "", null, 10, false);
+        edge(Kind.CONSUME, "alone", "news", "", null, 1, false);
+        samples.add(sample(null, 1, 2));
+
+        FlowGraphView graph = service.graph(clusterId, query(null, 40));
+
+        assertThat(graph.edges().stream().filter(e -> e.kind() == EdgeKind.CONSUME))
+                .extracting(FlowEdgeView::source, FlowEdgeView::target)
+                .containsExactlyInAnyOrder(
+                        tuple("destination:events", "consumer:screen"), tuple("destination:news", "consumer:alone"));
+    }
+
+    @Test
+    void aWriterToAQueueIsShownOnlyToWhoMayReadTheQueue() {
+        when(everything.everything()).thenReturn(false);
+        when(everything.readable("payroll")).thenReturn(true);
+        ResourceFilter none = mock(ResourceFilter.class);
+        when(permissions.filter(clusterId, ResourceType.SUBSCRIPTION)).thenReturn(none);
+        edge(Kind.PRODUCE, "hr", "payroll", "payroll", null, 1, false);
+        samples.add(sample(null, 1, 0));
+
+        assertThat(service.graph(clusterId, query(null, 40)).nodes()).isEmpty();
     }
 
     @Test

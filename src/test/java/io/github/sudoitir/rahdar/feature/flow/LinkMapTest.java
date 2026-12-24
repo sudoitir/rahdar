@@ -11,6 +11,7 @@ import io.github.sudoitir.rahdar.feature.flow.KnownLinks.Client;
 import io.github.sudoitir.rahdar.feature.flow.KnownLinks.KnownClient;
 import io.github.sudoitir.rahdar.feature.flow.KnownLinks.KnownRoute;
 import io.github.sudoitir.rahdar.feature.flow.LinkMap.Known;
+import io.github.sudoitir.rahdar.feature.flow.LinkMap.Link;
 import io.github.sudoitir.rahdar.feature.flow.LinkMap.Node;
 import io.github.sudoitir.rahdar.feature.flow.LinkMap.Type;
 import java.time.Duration;
@@ -165,7 +166,12 @@ class LinkMapTest {
     void aConsumerOnAWildcardGetsWhatIsSentToTheAddressesItCovers() {
         List<KnownClient> clients = List.of(produces("shop", "orders.eu"), consumes("audit", "orders.#", null));
 
-        assertThat(map(new Known(EU, clients, List.of(), LinkMap.wildcards(EU, clients, List.of(), 10, () -> true)))
+        assertThat(map(new Known(
+                                EU,
+                                clients,
+                                List.of(),
+                                null,
+                                LinkMap.wildcards(EU, clients, List.of(), 10, () -> true)))
                         .after(List.of(app("shop"))))
                 .containsExactly(destination(EU, "orders.eu"), destination(EU, "orders.#"), app("audit"));
         assertThat(map(known(EU, clients, List.of())).after(List.of(app("shop"))))
@@ -236,12 +242,103 @@ class LinkMapTest {
                 .contains(subscription(US, "v/orders"), destination(US, "v/orders"), subscription(US, "v/copy"));
     }
 
+    /** As a broker lists a running link: an exchange and a queue of its own beside the exchange, and a consumer. */
+    @Test
+    void whatFederationSetsUpForItselfIsNotOnTheMap() {
+        String own = "%2F/federation%3A%20stock%20-%3E%20rabbit%40eu";
+        String consumer = "Federation link (upstream: us, policy: stock-from-us)";
+        Known upstream = known(
+                US,
+                List.of(consumes(consumer, null, own), consumes("shop", null, "%2F/stock.us")),
+                List.of(
+                        route(RouteKind.BINDING, "%2F/stock", "%2F/stock.us"),
+                        route(RouteKind.EXCHANGE_BINDING, "%2F/stock", own + "%20B"),
+                        route(RouteKind.BINDING, own + "%20B", own)));
+        KnownRoute link = route(RouteKind.FEDERATION, "amqp://rabbit-us.example:5672 stock", "%2F/stock");
+
+        assertThat(map(upstream, known(EU, List.of(), List.of(link))).after(List.of(destination(US, "%2F/stock"))))
+                .containsExactlyInAnyOrder(subscription(US, "%2F/stock.us"), destination(EU, "%2F/stock"), app("shop"));
+        // Without the link, nothing else tells that a broker elsewhere takes the messages.
+        assertThat(map(upstream).after(List.of(destination(US, "%2F/stock")))).contains(app(consumer));
+    }
+
+    /** Several brokers' readers can have one name, so to hide them could hide the one nobody knows of. */
+    @Test
+    void aLinksOwnReaderOfAQueueStaysOnTheMap() {
+        String reader = "Federation link (upstream: us, policy: p)";
+        LinkMap map = map(
+                known(US, List.of(consumes(reader, null, "v/jobs")), List.of()),
+                known(
+                        EU,
+                        List.of(),
+                        List.of(route(RouteKind.FEDERATION, "amqp://rabbit-us.example:5672/v jobs", "v/jobs"))));
+
+        assertThat(map.after(List.of(subscription(US, "v/jobs"))))
+                .containsExactlyInAnyOrder(destination(EU, "v/jobs"), app(reader));
+    }
+
+    @Test
+    void aFederatedExchangesOwnQueuesStayWhereOneOfThemIsForABrokerNobodyKnows() {
+        String known = "v/federation%3A%20orders%20-%3E%20rabbit%40eu";
+        String unknown = "v/federation%3A%20orders%20-%3E%20rabbit%40far";
+        // A queue has the exchange's name, and the upstream was renamed: still one cluster that takes the messages.
+        Known upstream = known(
+                US,
+                List.of(
+                        consumes("eu", null, known),
+                        consumes("far", null, unknown),
+                        consumes("shop", null, "v/orders")),
+                List.of(route(RouteKind.BINDING, "v/orders", "v/orders")));
+        KnownRoute link = route(RouteKind.FEDERATION, "amqp://rabbit-us.example:5672/v orders", "v/orders");
+        KnownRoute renamed = new KnownRoute(
+                US, RouteKind.FEDERATION, "old", link.source(), link.target(), true, Instant.EPOCH, Instant.EPOCH);
+
+        assertThat(map(upstream, known(EU, List.of(), List.of(link, renamed))).has(subscription(US, unknown)))
+                .isTrue();
+    }
+
+    @Test
+    void aLinkThatIsGoneExplainsNoQueue() {
+        String own = "v/federation%3A%20orders%20-%3E%20rabbit%40far";
+        Known upstream = known(
+                US, List.of(consumes("far", null, own)), List.of(route(RouteKind.EXCHANGE_BINDING, "v/orders", "v/b")));
+        KnownRoute link = route(RouteKind.FEDERATION, "amqp://rabbit-us.example:5672/v orders", "v/orders");
+
+        assertThat(map(upstream, new Known(EU, List.of(), List.of(link), Instant.EPOCH, List.of()))
+                        .has(subscription(US, own)))
+                .isFalse();
+        assertThat(map(upstream, new Known(EU, List.of(), List.of(link), Instant.EPOCH.plusSeconds(60), List.of()))
+                        .has(subscription(US, own)))
+                .isTrue();
+    }
+
+    @Test
+    void aReaderOfAQueueWildcardGetsWhatIsSentToEachQueueItCovers() {
+        List<KnownClient> clients =
+                List.of(client(Kind.PRODUCE, "shop", "orders.eu", "orders.eu"), consumes("audit", null, "orders.>"));
+
+        assertThat(LinkMap.wildcards(EU, clients, List.of(), 10, () -> true))
+                .containsExactly(
+                        new Link(subscription(EU, "orders.eu"), subscription(EU, "orders.>"), LinkMap.WILDCARD));
+    }
+
+    @Test
+    void aWriterThatSendsToAQueueItselfIsLinkedToTheQueue() {
+        LinkMap map = map(known(
+                EU,
+                List.of(client(Kind.PRODUCE, "shop", "orders", "orders"), consumes("billing", null, "orders")),
+                List.of()));
+
+        assertThat(map.after(List.of(app("shop")))).containsExactly(subscription(EU, "orders"), app("billing"));
+        assertThat(map.before(List.of(app("billing")))).containsExactly(subscription(EU, "orders"), app("shop"));
+    }
+
     private static LinkMap map(Known... clusters) {
         return LinkMap.of(List.of(clusters), ENDS, (type, cluster, name) -> true);
     }
 
     private static Known known(UUID cluster, List<KnownClient> clients, List<KnownRoute> routes) {
-        return new Known(cluster, clients, routes, List.of());
+        return new Known(cluster, clients, routes, null, List.of());
     }
 
     private static Node app(String name) {
