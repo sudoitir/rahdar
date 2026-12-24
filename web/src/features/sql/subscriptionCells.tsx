@@ -25,7 +25,7 @@ function captureStateWords(node: CaptureNode): string {
 /** How many messages a degraded node missed, when that can be said. */
 function missedNote(node: CaptureNode, filterString: string | null | undefined): string {
   if (node.state === 'DEGRADED' && filterString) {
-    return " · how many were missed is unavailable — a capture filter makes the broker's routed count incomparable with what was stored";
+    return " · how many were missed is unavailable: with a capture filter, the broker's routed count cannot be compared with what was stored";
   }
   return node.droppedEstimate ? ` · about ${formatNumber(node.droppedEstimate)} missed` : '';
 }
@@ -37,7 +37,7 @@ function CaptureNodes({ subscription }: Readonly<{ subscription: SqlIndexSubscri
   if (nodes.length === 0) {
     return (
       <Text size="xs" c="dimmed">
-        No node has been reached yet. Capture is asserted on the next reconcile pass.
+        No node has been reached yet. Capture starts on the next update.
       </Text>
     );
   }
@@ -47,7 +47,7 @@ function CaptureNodes({ subscription }: Readonly<{ subscription: SqlIndexSubscri
         <Text key={node.nodeId} size="xs" c={node.state === 'ACTIVE' ? undefined : 'var(--as-warning)'}>
           {node.nodeName ?? node.nodeId}: {captureStateWords(node)}
           {missedNote(node, subscription.filterString)}
-          {node.detail ? ` — ${node.detail}` : ''}
+          {node.detail ? ` · ${node.detail}` : ''}
         </Text>
       ))}
     </Stack>
@@ -60,13 +60,12 @@ function SubscriptionNotes({ subscription }: Readonly<{ subscription: SqlIndexSu
     <>
       {subscription.notCapturing ? (
         <Text size="xs" c="var(--as-warning)">
-          Recording nothing — {subscription.notCapturing}
+          Recording nothing: {subscription.notCapturing}
         </Text>
       ) : null}
       {subscription.backlogInProgress ? (
         <Text size="xs" c="dimmed">
-          Still indexing the messages that were already on these subscriptions, a few pages per poll; until that
-          finishes the index is not up to date.
+          Still indexing the messages already on these subscriptions. Until that finishes, the index is not up to date.
         </Text>
       ) : null}
       {subscription.mode !== 'CAPTURE' ? (
@@ -185,10 +184,9 @@ export function DeleteCell({
         consequence={
           <Stack gap="xs">
             <Text size="sm">
-              This deletes the subscription and the {heldWords} it holds. They cannot be recovered — a consumed message
-              cannot be observed a second time.
+              This deletes the subscription and the {heldWords} it holds. They cannot be recovered.
               {subscription.mode === 'CAPTURE'
-                ? ' It also removes the divert, the capture subscription, the address setting and the security setting from every node that answers now; a node that is unreachable is cleaned on its next reconcile pass. Nothing else removes them.'
+                ? ' It also removes what capture added from every node that answers now. An unreachable node is cleaned on its next update.'
                 : ''}
             </Text>
             {remove.isError && !heldOf(remove.error) ? <ErrorState variant="inline" error={remove.error} /> : null}
@@ -202,7 +200,7 @@ export function DeleteCell({
             onSuccess: (result) => {
               notify.succeeded({
                 action: DELETE,
-                subject: `index subscription ${pattern} — ${formatNumber(result.messagesDestroyed)} captured messages destroyed`,
+                subject: `index subscription ${pattern}, ${formatNumber(result.messagesDestroyed)} captured messages destroyed`,
               });
               setConfirming(false);
             },

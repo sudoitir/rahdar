@@ -168,6 +168,6 @@ describe('SubscriptionDetailDrawer', () => {
     renderWithProviders(<SubscriptionDetailDrawer subscription={null} missing="orders.in" onClose={() => {}} />);
 
     expect(await screen.findByText('Subscription not found')).toBeInTheDocument();
-    expect(screen.getByText(/your access to it may have been removed/)).toBeInTheDocument();
+    expect(screen.getByText(/may have been deleted, or your access removed/)).toBeInTheDocument();
   });
 });

@@ -175,7 +175,7 @@ function PauseSubscriptionDialog({
           <Text size="sm">
             {paused
               ? 'Resuming restarts delivery to this subscription’s consumers on every live node.'
-              : 'Pausing stops delivery to this subscription’s consumers on every live node. Messages keep arriving and wait; nothing is lost. Resume to deliver them.'}
+              : 'Pausing stops delivery to this subscription’s consumers on every live node. Messages keep arriving and wait until you resume.'}
           </Text>
           <div aria-live="polite">
             {setPaused.isPending ? <Text size="sm">{paused ? 'Resuming' : 'Pausing'} on every live node…</Text> : null}
@@ -363,7 +363,7 @@ export function ConsumerOpenSubscription({ clusterId, target }: Readonly<ActionP
   );
 }
 
-/** The subscriptions bound to an destination, from any row that names one. */
+/** The subscriptions bound to a destination, from any row that names one. */
 function OpenSubscriptionsOn({
   clusterId,
   destination,

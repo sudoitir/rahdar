@@ -206,8 +206,7 @@ export function RecordPane({
       {queue ? <Facts facts={envelopeOf(r)} /> : null}
       {gone ? (
         <p className={classes.dim} role="status">
-          Its properties could not be read: it was consumed, or it moved to an earlier page. Refresh the list to find
-          it.
+          Its properties could not be read: it was consumed, or it moved to an earlier page. Refresh the list.
         </p>
       ) : wanted && read.isError ? (
         <ErrorState variant="inline" error={read.error} onRetry={() => void read.refetch()} />

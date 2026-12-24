@@ -75,7 +75,7 @@ describe('MetricsView', () => {
       expect(value.closest('dd')).toHaveAccessibleDescription('Not sampled recently enough to state a value.');
     }
     // The figures carry the Overview's names for the same quantities.
-    for (const name of ['Messages waiting', 'Messages added', 'Messages acknowledged', 'Consumers']) {
+    for (const name of ['Messages waiting', 'Messages in', 'Messages out', 'Consumers']) {
       expect(within(current).getByText(name)).toBeInTheDocument();
     }
   });

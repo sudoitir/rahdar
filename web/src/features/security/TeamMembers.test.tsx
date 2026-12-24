@@ -185,7 +185,9 @@ describe('TeamMembers as a team admin', () => {
     expect(screen.getByRole('combobox', { name: 'Role of alice' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Remove alice' })).toBeEnabled();
     expect(screen.getByRole('radio', { name: 'Directory group' })).toBeDisabled();
-    expect(screen.getAllByText(/because a group can admit users to Rahdar/).length).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText(/directory group needs the user:admin permission\. Ask a user administrator/).length,
+    ).toBeGreaterThan(0);
   });
 
   it('lets a team admin find a user by name and add them, though they may not list every user', async () => {

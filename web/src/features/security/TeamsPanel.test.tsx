@@ -231,7 +231,9 @@ describe('the Teams tab', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'New team' })).toBeDisabled());
     expect(screen.getByRole('button', { name: 'Rename Orders' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Delete Orders' })).toBeDisabled();
-    expect(screen.getByText(/You see the teams you administer/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/You see only the teams you administer.*Anything else needs the user:admin permission/),
+    ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Why creating a team is unavailable' })).toBeInTheDocument();
   });
 });

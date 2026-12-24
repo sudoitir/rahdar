@@ -39,7 +39,7 @@ function FiringError({
     <EmptyState
       kind="filtered"
       title={`You may not read alerts on ${refusedOn}`}
-      description="Reading a cluster's alerts needs the alert:read permission on it. Clear the filter to see the clusters whose alerts you may read."
+      description="This needs the alert:read permission on the cluster. Clear the filter to see the alerts you may read."
       onClearFilters={onClearFilter}
     />
   );
@@ -105,12 +105,12 @@ export function EstateAlertsView() {
   const forbidden = refused && !search.cluster;
 
   return (
-    <Page fill>
+    <Page fill={!forbidden}>
       <PageHeader title="Alerts" description="On every cluster you may read alerts on." />
       {forbidden ? (
         <ErrorState
           error={firing.error}
-          next="Reading alerts needs the alert:read permission, on Rahdar or on a cluster. Ask an administrator to grant it."
+          next="Ask an administrator for the alert:read permission, on a cluster or on all of them."
         />
       ) : (
         <Tabs

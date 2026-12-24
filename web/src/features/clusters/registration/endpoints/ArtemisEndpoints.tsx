@@ -141,7 +141,7 @@ export function AdoptionChoice({
     <Stack gap="xs">
       <Switch
         label="Adopt what the brokers run as the cluster's first configuration"
-        description={`Declares ${adoptionCountsWords(adoption.counts)} as revision 1, so the cluster starts in sync and every later change shows as a difference from it. Nothing is written to a broker.`}
+        description={`Declares ${adoptionCountsWords(adoption.counts)} as revision 1. Later changes show as differences from it. Nothing is written to a broker.`}
         checked={adopt}
         onChange={(event) => onChange(event.currentTarget.checked)}
       />

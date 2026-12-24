@@ -119,9 +119,8 @@ function DeadLettersEmpty({
         title="Dead-letter configuration unavailable"
         description={
           <>
-            Rahdar could not read this broker's destination settings, so it will not guess which subscriptions are
-            dead-letter subscriptions from their names. Grant the connection management-read access, or check{' '}
-            <code>getDestinationSettingsAsJSON</code> is permitted, then reload.
+            This broker's destination settings could not be read. Grant the connection management-read access, or permit{' '}
+            <code>getDestinationSettingsAsJSON</code>, then reload.
           </>
         }
       />

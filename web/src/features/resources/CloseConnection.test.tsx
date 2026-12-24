@@ -127,7 +127,7 @@ describe('closing a connection from a row', () => {
 
     const dialog = await screen.findByRole('dialog');
     await within(dialog).findByText(/41 in-flight messages will return to their subscription/i);
-    await within(dialog).findByText(/increased delivery count/i);
+    await within(dialog).findByText(/higher delivery count/i);
     // The scale of the disconnect, not just the one connection.
     expect(within(dialog).getByText('Channels closed with it')).toBeInTheDocument();
     expect(within(dialog).getByText('Consumers closed with it')).toBeInTheDocument();
@@ -248,7 +248,7 @@ describe('a target that could not be read', () => {
   });
 });
 
-describe('closing every consumer on an destination', () => {
+describe('closing every consumer on a destination', () => {
   function destinationHandler(replyFor: (dryRun: boolean) => object) {
     return http.post('*/api/v1/clusters/c1/resources/artemis.address/orders:close', ({ request }) =>
       HttpResponse.json(replyFor(new URL(request.url).searchParams.get('dryRun') === 'true')),

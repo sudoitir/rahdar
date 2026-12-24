@@ -134,7 +134,7 @@ function OverviewTab({ plugin, info }: Readonly<{ plugin: PluginView; info: Plug
       <Group gap="xs">
         <Text size="sm">
           <b>{STATUS[plugin.status] ?? plugin.status}</b>
-          {plugin.failure ? ` — ${plugin.failure}` : ''}
+          {plugin.failure ? `: ${plugin.failure}` : ''}
         </Text>
         {plugin.verified ? null : <UnverifiedBadge />}
       </Group>
@@ -159,13 +159,13 @@ function ContributionsTab({ plugin, info }: Readonly<{ plugin: PluginView; info:
       {info.contributions.permissions.map((p) => (
         <List.Item key={p.action}>
           Permission <Code>{p.action}</Code>
-          {p.description ? ` — ${p.description}` : ''}
+          {p.description ? `: ${p.description}` : ''}
         </List.Item>
       ))}
       {info.contributions.mcpTools.map((t) => (
         <List.Item key={t.name}>
           Assistant tool <Code>{t.name}</Code> ({t.posture === 'read' ? 'reads' : 'changes things'})
-          {t.description ? ` — ${t.description}` : ''}
+          {t.description ? `: ${t.description}` : ''}
         </List.Item>
       ))}
       {info.contributions.settingKeys.map((k) => (
@@ -180,7 +180,7 @@ function ContributionsTab({ plugin, info }: Readonly<{ plugin: PluginView; info:
       ))}
       {info.contributions.identityProviders.map((i) => (
         <List.Item key={i.id}>
-          Sign-in <Code>{i.id}</Code> — {i.label}; receives the passwords typed for it
+          Sign-in <Code>{i.id}</Code> ({i.label}): receives the passwords typed for it
         </List.Item>
       ))}
       {info.requires.length > 0 ? <List.Item>Requires {info.requires.join(', ')}</List.Item> : null}

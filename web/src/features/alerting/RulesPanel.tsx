@@ -244,9 +244,8 @@ export function RulesPanel({ clusterId }: Readonly<{ clusterId: string }>) {
         consequence={
           deleting ? (
             <>
-              <strong>{deleting.name}</strong> stops being evaluated, so it no longer fires or notifies{' '}
-              {channelsPhrase(deleting.channelIds.length)}. What it has firing ends; its history stays. This cannot be
-              undone.
+              <strong>{deleting.name}</strong> no longer fires or notifies {channelsPhrase(deleting.channelIds.length)}.
+              Its firing alerts end and its history stays. This cannot be undone.
             </>
           ) : null
         }

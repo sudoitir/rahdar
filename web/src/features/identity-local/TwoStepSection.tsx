@@ -593,7 +593,7 @@ function removalConsequence(lost: string, factors: number, status: MfaStatusView
   if (factors > 1) return `${lost} Your other methods and your recovery codes keep working.`;
   return status.required
     ? `${lost} It is your only method.`
-    : `${lost} It is your only method, so two-step verification turns off: your recovery codes are deleted and every trusted device is revoked.`;
+    : `${lost} It is your only method, so two-step verification turns off. Your recovery codes are deleted and every trusted device is revoked.`;
 }
 
 /** The server refuses to remove the last factor of a user whose role requires one; say so before the click. */

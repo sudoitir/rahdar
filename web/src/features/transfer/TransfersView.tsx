@@ -86,12 +86,12 @@ function Orphans({ clusterId }: Readonly<{ clusterId: string }>) {
   return (
     <Section
       title="Staging subscriptions with no run"
-      description="These hold messages a transfer took off a subscription before Rahdar lost the run. Nothing is lost: return each one to the subscription the messages came from, and Rahdar removes the staging subscription afterwards."
+      description="These hold messages from a transfer whose run was lost. Nothing is lost: return them to the subscription they came from."
     >
       {query.data.map((orphan) => (
         <Group key={`${orphan.nodeId}:${orphan.stagingQueue}`} gap="sm">
           <Text size="sm" className={classes.figures}>
-            {orphan.stagingQueue} on {orphan.nodeName} —{' '}
+            {orphan.stagingQueue} on {orphan.nodeName}:{' '}
             {orphan.depth == null ? 'depth unknown' : plural(orphan.depth, 'message')}
           </Text>
           <PermissionGate verdict={gate} what="returning these messages">
@@ -130,8 +130,8 @@ function Orphans({ clusterId }: Readonly<{ clusterId: string }>) {
         {chosen ? (
           <Stack gap="sm">
             <Text size="sm">
-              Every message in {chosen.stagingQueue} on {chosen.nodeName} moves to the subscription you name, on that
-              same node, and the staging subscription is then removed.
+              Moves every message in {chosen.stagingQueue} to the subscription you name on {chosen.nodeName}, then
+              removes the staging subscription.
             </Text>
             <DestinationPicker
               clusterId={clusterId}

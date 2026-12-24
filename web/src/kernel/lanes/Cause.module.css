@@ -66,6 +66,7 @@
 .beside {
   color: var(--as-text-dimmed);
   font-size: var(--as-font-size-md);
+  line-height: var(--mantine-line-height-lg);
 }
 
 .gaps {

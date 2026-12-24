@@ -425,7 +425,7 @@ describe('TransferRunView commands', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Return to source…' }));
     const dialog = await screen.findByRole('dialog', { name: 'Return the held messages to the source?' });
-    expect(dialog).toHaveTextContent('Every message held in staging, 1 message now, goes back on orders on node-a');
+    expect(dialog).toHaveTextContent('Returns every held message, 1 message now, to orders on node-a');
     expect(dialog).toHaveTextContent('Messages already delivered to orders stay there.');
     await holdButton(within(dialog).getByRole('button', { name: 'Return 1 message' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

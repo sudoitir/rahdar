@@ -179,8 +179,8 @@ export function MetricsView() {
 
   const figures: CurrentValue[] = [
     { label: 'Messages waiting', unit: 'messages', value: latest(depth), since: earliest(depth), format: formatCount },
-    { label: 'Messages added', unit: 'msg/s', value: latest(added), since: earliest(added), format: formatRate },
-    { label: 'Messages acknowledged', unit: 'msg/s', value: latest(acked), since: earliest(acked), format: formatRate },
+    { label: 'Messages in', unit: 'msg/s', value: latest(added), since: earliest(added), format: formatRate },
+    { label: 'Messages out', unit: 'msg/s', value: latest(acked), since: earliest(acked), format: formatRate },
     {
       label: 'Consumers',
       unit: 'connected',
@@ -196,8 +196,8 @@ export function MetricsView() {
   const windowMetrics = useMemo(
     () => [
       { name: 'depth', label: 'Depth', series: depth },
-      { name: 'added', label: 'Added (msg/s)', series: added },
-      { name: 'acked', label: 'Acked (msg/s)', series: acked },
+      { name: 'added', label: 'In (msg/s)', series: added },
+      { name: 'acked', label: 'Out (msg/s)', series: acked },
       { name: 'consumers', label: 'Consumers', series: consumers },
     ],
     [depth, added, acked, consumers],
@@ -241,7 +241,7 @@ export function MetricsView() {
           isPending={isPending}
           error={error}
           isEmpty={empty(depth)}
-          emptyLabel={`No depth samples for ${scope} in this window. Depth is recorded on the subscription sweep, so a cluster registered within the last few minutes has none yet.`}
+          emptyLabel={`No depth samples for ${scope} in this window. A new cluster has none for its first few minutes.`}
         >
           <DepthChart series={depth} total={!subject} {...time} />
         </ChartPanel>
@@ -253,7 +253,7 @@ export function MetricsView() {
           isPending={isPending}
           error={error}
           isEmpty={empty(added) && empty(acked)}
-          emptyLabel={`No throughput samples for ${scope} in this window. A rate needs two samples in the window to exist at all, so a very narrow range on a newly registered cluster is empty rather than zero.`}
+          emptyLabel={`No throughput samples for ${scope} in this window. A rate needs two samples, so try a longer range.`}
         >
           <ThroughputChart added={added} acked={acked} {...time} />
         </ChartPanel>

@@ -270,9 +270,9 @@ export function ExpectationsView({ clusterId }: Readonly<{ clusterId: string }>)
         consequence={
           removing ? (
             <>
-              Rahdar stops reconstructing request-reply flows for <strong>{removing.requestDestination}</strong>. Its
-              settings (reply destinations, deadline, sample rate and payload capture) are deleted and cannot be
-              restored. Flows already recorded stay.
+              Request-reply flows for <strong>{removing.requestDestination}</strong> are no longer traced. Its settings
+              (reply destinations, deadline, sample rate and payload capture) are deleted and cannot be restored.
+              Recorded flows stay.
             </>
           ) : null
         }

@@ -34,9 +34,9 @@ function verdictFor(o: ConfigApplyOutcomeView): { text: string; tone?: 'warning'
     case 'APPLIED':
       return { text: `Applied to all ${targets.length} live node${plural(targets.length)}${suffix}` };
     case 'HALTED':
-      return { text: 'Halted — applied to some nodes and not others', tone: 'warning' };
+      return { text: 'Halted: applied to some nodes and not others', tone: 'warning' };
     case 'FAILED':
-      return { text: 'Failed — nothing was applied', tone: 'danger' };
+      return { text: 'Failed: nothing was applied', tone: 'danger' };
     default:
       return { text: o.outcome };
   }
@@ -66,7 +66,7 @@ function nodeRow(node: ConfigNodeApplyView): OutcomeRow {
     return {
       key: node.nodeId,
       name: node.nodeName,
-      status: 'skipped — not live',
+      status: 'skipped, not live',
       tone: 'warning',
       detail: node.unavailableReason,
     };
@@ -92,7 +92,7 @@ function nodeRow(node: ConfigNodeApplyView): OutcomeRow {
     };
   }
   if (mismatch > 0)
-    return { key: node.nodeId, name, status: 'applied — read back differs', tone: 'danger', detail: node.note };
+    return { key: node.nodeId, name, status: 'applied, read back differs', tone: 'danger', detail: node.note };
   if (notAttempted > 0 && applied === 0)
     return { key: node.nodeId, name, status: 'not attempted', tone: 'warning', detail: node.note };
   if (notAttempted > 0)
@@ -220,7 +220,7 @@ export function ApplyResult({
                 <Accordion.Control>
                   <Text size="sm" fw="strong" component="span">
                     {node.nodeName}
-                    {node.canary ? ' — canary' : ''}
+                    {node.canary ? ', canary' : ''}
                   </Text>{' '}
                   <Text size="sm" c="dimmed" component="span">
                     {shown.length === node.steps.length
@@ -246,11 +246,10 @@ export function ApplyResult({
       </Accordion>
       {clusterId && outcome.auditEventId != null && !outcome.dryRun ? (
         <Text size="sm" c="dimmed">
-          Recorded as audit event {outcome.auditEventId} —{' '}
+          Recorded as audit event {outcome.auditEventId}.{' '}
           <Link to={`/clusters/${clusterId}/audit?action=APPLY_BROKER_CONFIG`} className={linkClasses.link}>
-            open the audit log
+            Open the audit log
           </Link>
-          .
         </Text>
       ) : null}
     </Stack>

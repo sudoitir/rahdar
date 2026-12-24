@@ -256,7 +256,9 @@ describe('DeadLettersView', () => {
     renderWithProviders(<DeadLettersView />);
 
     expect(await screen.findByText('Dead-letter configuration unavailable')).toBeInTheDocument();
-    expect(screen.getByText(/will not guess which subscriptions are dead-letter/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/destination settings could not be read\. Grant the connection management-read access/),
+    ).toBeInTheDocument();
   });
 
   it('teaches what is empty when nothing is dead-lettered, naming the dead-letter destination', async () => {

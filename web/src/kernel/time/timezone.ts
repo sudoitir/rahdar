@@ -137,8 +137,8 @@ export function zoneOptions(): { group: string; items: { value: string; label: s
       items: [
         // Auto names the zone it currently resolves to, so the operator can see
         // what "automatic" actually means for them without selecting it first.
-        { value: AUTO, label: `Automatic \u2014 ${local}` },
-        { value: 'UTC', label: 'UTC \u2014 matches container and broker logs' },
+        { value: AUTO, label: `Automatic (${local})` },
+        { value: 'UTC', label: 'UTC (matches container and broker logs)' },
       ],
     },
     {

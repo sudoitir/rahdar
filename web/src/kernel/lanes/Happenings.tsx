@@ -68,8 +68,13 @@ export function Happenings({
           <span className={classes.what}>
             <Link to={h.to} search={h.search as never} className={classes.link}>
               {h.subject}
-            </Link>{' '}
-            <span data-tone={h.kind === 'change' || h.kind === 'event' ? undefined : h.tone}>{h.what}</span>
+            </Link>
+            {h.what ? (
+              <>
+                {' '}
+                <span data-tone={h.kind === 'change' || h.kind === 'event' ? undefined : h.tone}>{h.what}</span>
+              </>
+            ) : null}
             {h.outcome ? <span data-tone={h.tone}>, {h.outcome}</span> : null}
           </span>
           <span className={classes.end}>{h.actor ?? h.clusterName}</span>

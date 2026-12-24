@@ -217,8 +217,8 @@ function AuditEventDetail({
       return (
         <EmptyState
           kind="empty"
-          title="This audit event no longer exists"
-          description="No audit event with this id exists on this cluster. Check the link, or ask whoever shared it to copy it again."
+          title="Audit event not found"
+          description="No audit event with this id is on this cluster. Check the link."
         />
       );
     }

@@ -26,8 +26,8 @@ function ProtocolNote({ protocol }: Readonly<{ protocol: SecurityProtocol }>) {
   if (protocol === 'SASL_PLAINTEXT') {
     return (
       <Notice title="The credentials travel unencrypted" tone="warning">
-        SASL over plaintext sends the username and password, or the token, in the clear. You can still register the
-        cluster; choose SASL over TLS if the brokers offer it.
+        SASL over plaintext sends the username and password, or the token, in the clear. Use SASL over TLS if the
+        brokers offer it.
       </Notice>
     );
   }

@@ -178,7 +178,7 @@ function DeleteChannel({
             <Text component="p" size="sm" mb="xs">
               {bound === 0
                 ? 'No rule routes to this channel, so no alert stops being delivered.'
-                : `${bound} ${routes} to this channel and will stop delivering to it. Their other channels are unaffected; a rule left with none still fires and records history.`}
+                : `${bound} ${routes} to this channel and will stop delivering to it. A rule left with no channel still fires and records history.`}
             </Text>
             <Text component="p" size="sm">
               Its delivery log is deleted with it. This cannot be undone.

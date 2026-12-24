@@ -89,7 +89,7 @@ export function nodeStateWords(state: ConfigNodeStateView['state']): {
     case 'NOT_EVALUATED':
       return { text: 'not evaluated' };
     case 'UNREACHABLE':
-      return { text: 'unreachable — not evaluated', tone: 'warning' };
+      return { text: 'unreachable, not evaluated', tone: 'warning' };
     default:
       return { text: state };
   }
@@ -112,7 +112,7 @@ export function findingKindWords(kind: string): string {
     case 'UNVERIFIABLE':
       return 'Cannot be verified';
     case 'NOT_CONNECTED':
-      return 'Not forwarding — a fault, not drift';
+      return 'Not forwarding (a fault, not drift)';
     default:
       return kind.replaceAll('_', ' ').toLowerCase();
   }
@@ -237,13 +237,13 @@ export function appliedWords(declaration: ConfigDeclarationView): { text: string
   if (!declaration.declared) return { text: 'Nothing is declared for this cluster yet' };
   if (live.length === 0) {
     return {
-      text: `Revision ${declaration.revision} — no node is live, so nothing could be applied or compared`,
+      text: `Revision ${declaration.revision}: no node is live, so nothing could be applied or compared`,
       tone: 'warning',
     };
   }
   const applied = live.filter((n) => n.state === 'IN_SYNC' && n.verifiedRevision === declaration.revision).length;
   return {
-    text: `Revision ${declaration.revision} — applied to ${applied} of ${live.length} live node${live.length === 1 ? '' : 's'}`,
+    text: `Revision ${declaration.revision}: applied to ${applied} of ${live.length} live node${live.length === 1 ? '' : 's'}`,
     tone: applied === live.length ? undefined : 'warning',
   };
 }
@@ -262,8 +262,8 @@ export function hazardClassWords(hazardClass: ConfigHazardView['hazardClass']): 
 }
 
 function appliedStepWords(verified: ConfigStepApplyView['verified']): { text: string; tone?: 'danger' } {
-  if (verified === 'MISMATCH') return { text: 'applied — read back differs', tone: 'danger' };
-  if (verified === 'UNVERIFIABLE') return { text: 'applied — cannot be verified' };
+  if (verified === 'MISMATCH') return { text: 'applied, read back differs', tone: 'danger' };
+  if (verified === 'UNVERIFIABLE') return { text: 'applied, cannot be verified' };
   return { text: 'applied and verified' };
 }
 
@@ -283,7 +283,7 @@ export function stepStatusWords(step: ConfigStepApplyView): {
     case 'NOT_ATTEMPTED':
       return { text: 'not attempted', tone: 'warning' };
     case 'SKIPPED_NOT_LIVE':
-      return { text: 'skipped — not live', tone: 'warning' };
+      return { text: 'skipped, not live', tone: 'warning' };
     default:
       return { text: step.status };
   }

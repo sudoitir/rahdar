@@ -220,11 +220,9 @@ describe('RoutingTab', () => {
     });
     renderWithProviders(<Harness declaration={d} />);
 
-    expect(await screen.findByText(/160 elements, more than the 150 this canvas draws at once/)).toBeInTheDocument();
+    expect(await screen.findByText(/Showing 1 of 160 elements/)).toBeInTheDocument();
     expect(screen.getByText(/159 elements are not drawn/)).toBeInTheDocument();
-    expect(
-      screen.getByText(/Every one of them is on the Configuration screen's declaration sections/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Choose another address in the toolbar to see them/)).toBeInTheDocument();
     // The operator chooses what the region is anchored on.
     expect(screen.getByRole('combobox', { name: 'Draw the region around' })).toBeInTheDocument();
   });

@@ -306,10 +306,7 @@ function Matches({ preview }: Readonly<{ preview: PolicyPreview }>) {
   const won = preview.matches.filter((m) => m.shadowedBy).length;
   return (
     <Stack gap="sm">
-      <Text size="sm">
-        Matched as Rahdar matches names: a Java regular expression over the names, which can differ from the broker's
-        own matching at the edges.
-      </Text>
+      <Text size="sm">Matched as Java regular expressions. The broker's own matching can differ in edge cases.</Text>
       {won > 0 ? (
         <Notice tone="warning" title={`${won} won by a policy of higher priority`}>
           The policy does not apply to these; the one named in the table wins.

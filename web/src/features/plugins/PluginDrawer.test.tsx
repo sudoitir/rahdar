@@ -236,7 +236,7 @@ describe('PluginDrawer: overview', () => {
     );
 
     expect(await screen.findByText('Failed')).toBeInTheDocument();
-    expect(screen.getByText(/— The jar no longer verifies\./)).toBeInTheDocument();
+    expect(screen.getByText(/: The jar no longer verifies\./)).toBeInTheDocument();
     expect(screen.getByText('javascript:alert(1)')).toBeInTheDocument();
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
     expect(screen.getByText('2026.01.0 to 2026.06.0')).toBeInTheDocument();
@@ -280,12 +280,12 @@ describe('PluginDrawer: contributions', () => {
 
     expect(screen.getByText('Screens in Rahdar')).toBeInTheDocument();
     expect(screen.getByText('acme-notes:write').closest('li')).toHaveTextContent(
-      'Permission acme-notes:write — Write notes',
+      'Permission acme-notes:write: Write notes',
     );
     expect(screen.getByText('acme-notes:read').closest('li')).toHaveTextContent('Permission acme-notes:read');
-    expect(screen.getByText('acme-notes:read').closest('li')).not.toHaveTextContent('—');
+    expect(screen.getByText('acme-notes:read').closest('li')).not.toHaveTextContent('read:');
     expect(screen.getByText('notes_search').closest('li')).toHaveTextContent(
-      'Assistant tool notes_search (reads) — Search notes',
+      'Assistant tool notes_search (reads): Search notes',
     );
     expect(screen.getByText('notes_edit').closest('li')).toHaveTextContent(
       'Assistant tool notes_edit (changes things)',
@@ -293,7 +293,7 @@ describe('PluginDrawer: contributions', () => {
     expect(screen.getByText('notes.limit').closest('li')).toHaveTextContent('Setting notes.limit');
     expect(screen.getByText('notes.changed').closest('li')).toHaveTextContent('Live topic notes.changed');
     expect(screen.getByText('acme-notes:corp').closest('li')).toHaveTextContent(
-      'Sign-in acme-notes:corp — Corporate directory; receives the passwords typed for it',
+      'Sign-in acme-notes:corp (Corporate directory): receives the passwords typed for it',
     );
     expect(screen.getByText('Requires acme-core')).toBeInTheDocument();
     expect(screen.getByText('Required by acme-extras, acme-more')).toBeInTheDocument();

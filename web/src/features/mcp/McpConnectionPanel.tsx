@@ -2,7 +2,6 @@ import { Button, Code, CopyButton, Stack, Text, TextInput } from '@mantine/core'
 import { CodeHighlight } from '@mantine/code-highlight';
 import { IconCopy } from '@tabler/icons-react';
 
-import { branding } from '../../branding.ts';
 import { FieldRow } from '../../ui/FieldRow.tsx';
 import { notify } from '../../ui/notify.ts';
 import { Section } from '../../ui/Section.tsx';
@@ -39,8 +38,8 @@ export function McpConnectionPanel() {
   return (
     <Stack gap="md">
       <Text size="sm" c="dimmed">
-        {branding.productName} speaks the Model Context Protocol, so an assistant can read your clusters and run the
-        same guarded operations you can — never more than the key's permissions allow.
+        Let an assistant read your clusters and run guarded operations over the Model Context Protocol, within the
+        key&apos;s permissions.
       </Text>
 
       <FieldRow>
@@ -66,9 +65,8 @@ export function McpConnectionPanel() {
       </Section>
 
       <Text size="xs" c="dimmed">
-        Create a key above, choose the permissions it should carry, and paste its value in place of{' '}
-        <Code>&lt;your-api-key&gt;</Code>. Mutations dry-run by default and destructive ones need an explicit
-        confirmation.
+        Replace <Code>&lt;your-api-key&gt;</Code> with a key created above. Changes are dry runs by default, and
+        destructive ones need an explicit confirmation.
       </Text>
     </Stack>
   );

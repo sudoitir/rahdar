@@ -151,8 +151,8 @@ export function UpdatesPanel() {
         ) : null}
         {checking && failure ? (
           <Notice title="Could not check" tone="neutral">
-            {failure.cause}. Being offline is normal for an installation behind a firewall; nothing else is affected,
-            and the next look happens within a day.
+            {failure.cause}. Being offline is normal behind a firewall, and nothing else is affected. The next check is
+            within a day.
           </Notice>
         ) : null}
         {checking ? (

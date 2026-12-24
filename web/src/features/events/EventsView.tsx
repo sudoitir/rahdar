@@ -146,7 +146,7 @@ function EventDetail({
         <EmptyState
           kind="empty"
           title="This event no longer exists"
-          description="Broker events are kept for a limited time, so retention may have removed it, or the link names an event of another cluster."
+          description="Retention may have removed it, or the link names an event of another cluster."
         />
       );
     }

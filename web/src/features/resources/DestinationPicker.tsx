@@ -210,7 +210,7 @@ export function DestinationPicker({
       return (
         <Combobox.Empty className={styles.notice}>
           Could not read this cluster&rsquo;s subscriptions: {subscriptions.error.message} You can still type{' '}
-          {pick === 'subscription' ? 'a name' : 'an destination by hand'}.
+          {pick === 'subscription' ? 'a name' : 'a destination by hand'}.
         </Combobox.Empty>
       );
     }
@@ -230,8 +230,8 @@ export function DestinationPicker({
       return (
         <Combobox.Empty className={styles.notice}>
           {types.length > 0
-            ? 'No destination here matches that name and routing type. Clear the type filter, or type the name in full to use it anyway.'
-            : 'No destination on this cluster matches that name. Type it in full to use it anyway — Rahdar will start tracing once it appears.'}
+            ? 'No match for that name and routing type. Clear the type filter, or type the full name to use it anyway.'
+            : 'No destination on this cluster matches. Type the full name to use it anyway. Tracing starts once it appears.'}
         </Combobox.Empty>
       );
     }

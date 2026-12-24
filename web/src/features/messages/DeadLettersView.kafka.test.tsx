@@ -255,9 +255,7 @@ describe('what the grid says when it has no rows', () => {
     render();
 
     expect(await screen.findByText('No dead-letter topic found')).toBeInTheDocument();
-    expect(
-      screen.getByText(/matches one of the 11 enabled naming rules, such as orders.dlq or orders-dlt/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/one of the 11 enabled naming rules matches, or you add them/)).toBeInTheDocument();
     const toggle = within(screen.getByRole('heading', { level: 2, name: 'Naming rules' })).getByRole('button');
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await user.click(screen.getByRole('button', { name: 'Review naming rules' }));
@@ -284,7 +282,7 @@ describe('what the grid says when it has no rows', () => {
     render();
 
     expect(await screen.findByText('Unavailable')).toBeInTheDocument();
-    expect(screen.getByText(/nothing is shown rather than a guess/)).toBeInTheDocument();
+    expect(screen.getByText(/dead-letter topics and topic list have not been read yet/)).toBeInTheDocument();
     expect(screen.queryByText('No dead-letter topic found')).toBeNull();
   });
 
@@ -451,7 +449,7 @@ describe('the Excluded topics disclosure', () => {
     const include = await within(table).findByRole('button', { name: 'Include lonely_dlq again' });
     await waitFor(() => expect(include).toBeDisabled());
     // One notice for the page says why, instead of a "Why?" beside each control.
-    expect(include).toHaveAccessibleDescription(/need Manage dead letters on this cluster/);
+    expect(include).toHaveAccessibleDescription(/ask an administrator for Manage dead letters on this cluster/);
   });
 });
 
@@ -478,7 +476,7 @@ describe('a topic mapped as an operator', () => {
     await user.click(await screen.findByRole('menuitem', { name: /^Remove mapping/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Remove this mapping?' });
     expect(
-      within(dialog).getByText(/It stays listed if the broker declares it or a naming rule matches it/),
+      within(dialog).getByText(/It stays listed only if the broker declares it or a naming rule matches it/),
     ).toBeInTheDocument();
     expect(deletes).toHaveLength(0);
     await user.click(within(dialog).getByRole('button', { name: 'Remove mapping' }));
@@ -531,7 +529,7 @@ describe('without the permission to manage dead letters', () => {
     // Offered while the grants load; disabled once they say no, and described by the page's one notice.
     await waitFor(() => expect(within(f).getByRole('button', { name: 'Add dead-letter topic' })).toBeDisabled());
     expect(within(f).getByRole('button', { name: 'Add dead-letter topic' })).toHaveAccessibleDescription(
-      /need Manage dead letters on this cluster/,
+      /ask an administrator for Manage dead letters on this cluster/,
     );
     expect(screen.queryByRole('button', { name: /^Why .* is unavailable$/ })).toBeNull();
 

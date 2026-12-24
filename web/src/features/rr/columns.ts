@@ -146,7 +146,7 @@ export function diagnosticsColumns(now: number): Column<ExpectationDiagnosticsVi
     },
     {
       id: 'lastTick',
-      header: 'Last tick',
+      header: 'Last update',
       accessor: (e) => statusText(e, now),
       cell: (e) => createElement(ExpectationStatus, { status: e, now }),
       kind: 'text',

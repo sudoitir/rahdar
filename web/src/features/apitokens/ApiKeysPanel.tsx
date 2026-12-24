@@ -165,8 +165,8 @@ function RotateModal({
       ) : (
         <Stack gap="sm">
           <Text size="sm">
-            A new secret replaces this key&apos;s current one. The current secret keeps working for the rotation
-            overlap, so you can update whatever uses it. The key keeps its permissions and its expiry.
+            The key gets a new secret. The current one keeps working for the rotation overlap, so replace it everywhere
+            before that ends. Permissions and expiry stay.
           </Text>
           <DialogActions>
             <Button variant="default" disabled={rotate.isPending} onClick={close}>

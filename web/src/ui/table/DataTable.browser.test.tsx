@@ -354,6 +354,19 @@ describe('DataTable column widths in a real browser', () => {
       expect(getComputedStyle(count!).textAlign).toBe('end');
     });
 
+    it('keeps its header above its rows when it scrolls sideways under a page header', async () => {
+      renderThemed(
+        <div style={{ '--app-shell-header-offset': '3rem' } as CSSProperties}>{staticTable(120)}</div>,
+        'light',
+      );
+      const table = await screen.findByRole('table');
+      await settle(() => [...table.querySelectorAll('th')].map((th) => th.getBoundingClientRect().width).join(','));
+      const frame = table.parentElement!;
+      expect(frame.scrollWidth).toBeGreaterThan(frame.clientWidth);
+      const head = table.querySelector('thead')!.getBoundingClientRect();
+      expect(head.bottom).toBeLessThanOrEqual(table.querySelector('tbody')!.getBoundingClientRect().top + 1);
+    });
+
     it('is not a stop of its own when it fits', async () => {
       renderThemed(staticTable(960), 'light');
       const table = await screen.findByRole('table');

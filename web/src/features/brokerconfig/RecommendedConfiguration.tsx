@@ -105,8 +105,8 @@ export function RecommendedConfiguration({
             recommendations.seededFrom
               ? `Each write replaces the whole entry: what ${recommendations.seededFrom} runs today, with the` +
                 ' recommended keys changed.'
-              : 'No node could be read, so these entries carry only the recommended keys. Applying one would' +
-                ' replace whatever else the match holds — read a node first if you can.'
+              : 'No node could be read. Applying one of these replaces everything its match holds with only the' +
+                ' recommended keys. Read a node first if you can.'
           }
         >
           <Checkbox.Group value={taken} onChange={setTaken}>
@@ -270,5 +270,5 @@ function rolesDescription(r: ConfigRecommendationView): string | undefined {
   const unread = `Rahdar's account roles could not be read: ${source.reason}.`;
   return source.kind === 'SECURITY_SETTINGS'
     ? `${unread} These are the roles the broker names for this address.`
-    : `${unread} The broker names no role for this address either, so there is nothing to copy. Name the one your account holds.`;
+    : `${unread} The broker names no role for this address either. Name the one your account holds.`;
 }

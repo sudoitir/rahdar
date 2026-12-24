@@ -11,6 +11,7 @@ import {
   type SqlIndexSubscriptionRequest,
 } from './api.ts';
 import classes from './IndexSubscriptions.module.css';
+import { branding } from '../../branding.ts';
 import { NotRefreshed } from '../../kernel/api/NotRefreshed.tsx';
 import { unreadable } from '../../kernel/api/unreadable.ts';
 import { nameOf } from '../../kernel/api/resourceId.ts';
@@ -41,18 +42,16 @@ function captureWords(system: CaptureSystem, target: string): { title: string; h
         title: 'This adds a stream and bindings to the cluster',
         how: (
           <>
-            Rahdar will create a <strong>stream</strong> in the queue&apos;s virtual host and a <strong>binding</strong>{' '}
-            from each exchange that routes to {target} to that stream, with the same routing key and arguments, so a
-            message published through an exchange reaches the stream as well as the queue. Nothing is taken from the
-            queue: the stream is read as a log from an offset Rahdar stores. A message published to the default exchange
-            straight to the queue passes no binding, so it is not captured.
+            A <strong>stream</strong> in the queue&apos;s virtual host gets a <strong>binding</strong> from each
+            exchange that routes to {target}. Nothing is taken from the queue. Messages sent straight to the queue
+            through the default exchange are not captured.
           </>
         ),
         stays: (
           <>
-            The stream and its bindings survive a broker restart. Removing this subscription is what removes them;
-            nothing else will. The preview below shows the permission change that keeps the stream readable by Rahdar
-            alone: a user&apos;s read permission must not match <Code>rahdar.capture.*</Code>.
+            The stream and its bindings stay until you remove this subscription, even across broker restarts. A
+            user&apos;s read permission must not match <Code>rahdar.capture.*</Code>, or they can read the copies. The
+            preview shows the permission change.
           </>
         ),
       };
@@ -61,18 +60,16 @@ function captureWords(system: CaptureSystem, target: string): { title: string; h
         title: 'This adds a mirror consumer queue on every live node',
         how: (
           <>
-            Rahdar will create a <strong>consumer queue</strong> on <Code>VirtualTopic.Mirror.&lt;queue&gt;</Code> for{' '}
-            {target}. The broker must run with <Code>useMirroredQueues</Code>: it then publishes every message sent to
-            the queue on that topic, and its virtual topic delivers a copy to Rahdar&apos;s queue. The application keeps
-            consuming the original undisturbed.
+            A <strong>consumer queue</strong> on <Code>VirtualTopic.Mirror.&lt;queue&gt;</Code> gets a copy of every
+            message sent to {target}. The broker must run with <Code>useMirroredQueues</Code>. The original queue is not
+            affected.
           </>
         ),
         stays: (
           <>
-            The consumer queue persists across a broker restart. ActiveMQ Classic cannot drop the oldest copy, so a
-            holding queue that passes its size bound is removed, and capture reports that it lost messages from then.
-            Removing this subscription is what removes the queue; nothing else will. The preview below shows the broker
-            configuration this relies on.
+            The queue stays until you remove this subscription, even across broker restarts. If it passes its size bound
+            it is removed, and messages from then on are reported as lost. The preview shows the broker configuration
+            this needs.
           </>
         ),
       };
@@ -81,22 +78,16 @@ function captureWords(system: CaptureSystem, target: string): { title: string; h
         title: 'This changes routing on every live node',
         how: (
           <>
-            On each live node Rahdar will create a <strong>non-exclusive divert</strong> from {target}, a{' '}
-            <strong>ring-bounded, non-durable subscription</strong> to hold the copies, an{' '}
-            <strong>address setting</strong> that stops the broker paging or blocking on Rahdar&apos;s account, and a{' '}
-            <strong>security setting</strong> restricting that subscription to Rahdar&apos;s own role. Production
-            routing is untouched — the divert copies, it does not take.
+            Each live node gets a <strong>non-exclusive divert</strong> from {target}, a{' '}
+            <strong>ring-bounded, non-durable subscription</strong> for the copies, an <strong>address setting</strong>,
+            and a <strong>security setting</strong> that restricts the copies to {branding.productName}&apos;s role.
+            Production routing is untouched.
           </>
         ),
         stays: (
           <>
-            None of those objects disappears when the broker restarts. Removing this subscription is what removes them;
-            nothing else will. The equivalent, for an estate that deploys from <Code>broker.xml</Code>, is a{' '}
-            <Code>divert</Code> onto <Code>rahdar.capture.…</Code> with{' '}
-            <Code>&lt;exclusive&gt;false&lt;/exclusive&gt;</Code>, plus an <Code>address-setting</Code> for{' '}
-            <Code>rahdar.capture.&lt;instance&gt;.#</Code> with <Code>DROP</Code>, a <Code>ring-size</Code>, a{' '}
-            <Code>max-size-bytes</Code> and an <Code>expiry-delay</Code>. The preview below shows the exact
-            configuration.
+            These objects stay until you remove this subscription, even across broker restarts. To deploy them from{' '}
+            <Code>broker.xml</Code>, use the configuration in the preview.
           </>
         ),
       };
@@ -164,10 +155,10 @@ function WhatThisDoes({
             {capture ? <Text size="sm">{words.how}</Text> : null}
             <Text size="sm">
               {capture
-                ? 'Capture records everything the destination routed, up to its bounds; anything past them is counted as missed, never silently dropped.'
-                : 'Sampling polls and records what it saw; a message consumed between two polls is never recorded.'}{' '}
-              Sensitive values are stored masked and credentials are never stored; the originals of other masked values
-              are sealed, and only users with <code>message:clear</code> can see them.
+                ? 'Capture records everything the destination routed, up to its bounds. Anything past them is counted as missed.'
+                : 'Sampling polls and records what it saw. A message consumed between two polls is never recorded.'}{' '}
+              Sensitive values are stored masked, and credentials are never stored. Other masked originals are sealed:
+              only users with <code>message:clear</code> can see them.
             </Text>
             {capture ? <Text size="sm">{words.stays}</Text> : null}
           </Stack>
@@ -183,20 +174,20 @@ const PATTERN_WORDS: Record<CaptureSystem, { description: string; placeholder: s
     description: 'Artemis wildcards: * is one level, # is many. ORDER.# captures every ORDER subscription.',
     placeholder: 'ORDER.IN',
     capture:
-      "Rahdar installs a divert-fed tap on every live node and records everything the destination routed, whether or not anything consumed it. It changes the broker's routing configuration.",
+      'Records everything the destination routed, consumed or not. Changes the routing configuration on every live node.',
   },
   activemq: {
     description: 'ActiveMQ wildcards: * is one segment, > is the rest. ORDER.> captures every ORDER queue.',
     placeholder: 'ORDER.IN',
     capture:
-      "Rahdar adds a consumer queue on the broker's mirror of each destination, on every live node, and records everything sent to it, whether or not anything consumed it. The broker must run with useMirroredQueues.",
+      'Records everything sent, consumed or not. Adds a consumer queue on every live node. The broker must run with useMirroredQueues.',
   },
   rabbitmq: {
     description:
       "RabbitMQ wildcards: * matches any characters, regex('…') a regular expression. A queue is vhost/name.",
     placeholder: '/orders',
     capture:
-      "Rahdar adds a stream beside each queue and binds it wherever the queue is bound, then records everything the exchanges route to the queue, whether or not anything consumed it. It changes the cluster's topology.",
+      'Records everything exchanges route to the queue, consumed or not. Adds a stream and bindings beside each queue.',
   },
 };
 
@@ -333,8 +324,7 @@ function CapturePreview({ preview }: Readonly<{ preview: SqlCapturePreviewView }
         <Stack gap="sm" pt="xs">
           <Text size="sm">
             Each capture subscription holds at most {formatNumber(preview.ringMessages ?? 0)} messages or{' '}
-            {bytes(preview.ringBytes ?? 0)}, whichever is reached first. Past that the broker drops the oldest copy and
-            Rahdar reports it as missed.
+            {bytes(preview.ringBytes ?? 0)}. Past either, the broker drops the oldest copy, which is reported as missed.
           </Text>
           <Text size="xs" fw="strong">
             Created on every listed node
@@ -520,7 +510,7 @@ function CreateSubscription({
         notify.succeeded({
           action: capture ? CAPTURE : SAMPLE,
           subject: capture
-            ? `${body.subscriptionPattern} — the tap is installed on the next pass`
+            ? `${body.subscriptionPattern}, installed on the next update`
             : `${body.subscriptionPattern}`,
         });
         setPattern('');

@@ -380,8 +380,7 @@ function RecommendedTab({
       <Stack gap="sm">
         <ErrorState error={query.error} onRetry={() => void query.refetch()} />
         <Text size="sm" c="dimmed">
-          Rahdar could not assess this cluster, so it has nothing to recommend — this is not the same as having nothing
-          to recommend.
+          This cluster could not be assessed. That does not mean there is nothing to recommend.
         </Text>
       </Stack>
     );

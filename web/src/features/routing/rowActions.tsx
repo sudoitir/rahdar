@@ -33,7 +33,7 @@ export function DeleteDivert({ clusterId, target, host }: Readonly<ActionProps<R
       ? ({
           kind: 'blocked',
           reason:
-            'This divert belongs to a message capture subscription. Delete the subscription in Settings → Message index; deleting the divert here would be undone on its next reconciliation.',
+            'This divert belongs to a message capture subscription and would come back if deleted here. Delete the subscription in Settings → Message index.',
         } as const)
       : gate;
   return (

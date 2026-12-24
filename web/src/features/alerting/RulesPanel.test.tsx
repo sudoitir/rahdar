@@ -87,7 +87,7 @@ describe('RulesPanel', () => {
     await user.click(screen.getByRole('combobox', { name: 'Metric' }));
     await user.click(await screen.findByText('acme-notes:edits (count, per note)'));
 
-    expect(screen.getByText(/Edits per note\. Published by the acme-notes plugin/)).toBeInTheDocument();
+    expect(screen.getByText(/Edits per note\. From the acme-notes plugin/)).toBeInTheDocument();
   });
 
   it('says when a rule watches a metric whose plugin is not running', async () => {
@@ -159,7 +159,7 @@ describe('RulesPanel', () => {
     await screen.findByText(/No rules yet/);
     await user.type(screen.getByLabelText('Name'), 'Deep queue');
     await user.click(screen.getByRole('combobox', { name: 'Metric' }));
-    await user.click(await screen.findByText('openbroker.backlog — messages waiting (gauge)'));
+    await user.click(await screen.findByText('openbroker.backlog: messages waiting (gauge)'));
     await user.clear(screen.getByLabelText('Threshold'));
     await user.type(screen.getByLabelText('Threshold'), '1000');
     await user.click(screen.getByRole('button', { name: 'Add rule' }));
@@ -390,7 +390,7 @@ describe('RulesPanel', () => {
     const trigger = await screen.findByRole('button', { name: 'Delete Deep queue' });
     await user.click(trigger);
     const dialog = await screen.findByRole('dialog', { name: 'Delete rule' });
-    expect(dialog).toHaveTextContent('stops being evaluated, so it no longer fires or notifies its 2 channels');
+    expect(dialog).toHaveTextContent('no longer fires or notifies its 2 channels');
 
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());

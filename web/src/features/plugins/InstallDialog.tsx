@@ -342,7 +342,7 @@ export function InstallDialog({
               <ActivationProgress plan={plan} startedAt={startedAt} onOutcome={onOutcome} />
               <DialogActions>
                 <Button variant={outcome === 'pending' ? 'default' : 'filled'} onClick={close}>
-                  {outcome === 'pending' ? 'Close — it carries on' : 'Done'}
+                  {outcome === 'pending' ? 'Close (it carries on)' : 'Done'}
                 </Button>
               </DialogActions>
             </Stack>

@@ -14,6 +14,7 @@ import { Pager } from '../../ui/Pager.tsx';
 import { Toolbar } from '../../ui/Toolbar.tsx';
 import type { ListGap } from '../../kernel/api/paging.ts';
 import { ClusterListGaps, ShortListEmpty, useCluster } from '../clusters/index.ts';
+import { useCan } from '../../kernel/auth/useCan.ts';
 import { routeColumns } from './columns.ts';
 import { CreateDivertAction } from './DivertActions.tsx';
 import { ResourceActions } from '../../kernel/actions/ResourceActions.tsx';
@@ -28,12 +29,11 @@ const routeKey = (r: RouteView) => r.id;
 
 /** What an empty list teaches: what a route is, and where one comes from on this cluster. */
 function routesIntro(hasBuilder: boolean, canCreate: boolean): string {
-  const what =
-    'A route copies, takes or carries the messages of one destination or subscription to another, without the producers knowing.';
+  const what = 'A route copies, takes or carries messages from one destination or subscription to another.';
   if (!canCreate) return what;
   return hasBuilder
-    ? `${what} Create a divert above, or declare a bridge on the Builder tab and apply it with the rest of the declaration; the plan names the hazard, because a bridge rewires how this cluster reaches other brokers.`
-    : `${what} Create a divert above; a bridge is declared in the cluster configuration, which is not enabled on this Rahdar.`;
+    ? 'Create a divert above or declare a bridge under Builder. Applying a bridge changes how this cluster reaches other brokers.'
+    : 'Create a divert above. Declaring a bridge needs the cluster configuration feature, which is not enabled here.';
 }
 
 /** Why the list has no rows: the filter, nodes that did not answer, or genuinely nothing yet. */
@@ -142,7 +142,9 @@ function RoutesListing({ clusterId, hasBuilder }: Readonly<{ clusterId: string; 
   }, [debounced, navigate, search.q]);
 
   const query = useRoutes(clusterId, { q: search.q, sort: search.sort, page, size: PAGE_SIZE });
-  const columns = useMemo(() => routeColumns(clusterId), [clusterId]);
+  const { can } = useCan();
+  const deleteBlocked = !can('route:write', clusterId);
+  const columns = useMemo(() => routeColumns(clusterId, deleteBlocked), [clusterId, deleteBlocked]);
 
   const setSearch = (patch: Record<string, unknown>) =>
     navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, ...patch }) });
