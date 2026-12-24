@@ -65,7 +65,7 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
     private static final String KEY =
             "-----BEGIN PRIVATE" + " KEY-----\nc2VjcmV0\n-----END PRIVATE" + " KEY-----\n"; // the word secret
 
-    private static final String CA = """
+    static final String CA = """
             -----BEGIN CERTIFICATE-----
             MIIBejCCASGgAwIBAgIUA30BWA6g+iavszT8XLr8GE7jpW4wCgYIKoZIzj0EAwIw
             EjEQMA4GA1UEAwwHdGVzdC1jYTAgFw0yNjEyMjQwNTI3MzNaGA8yMTI2MTEzMDA1

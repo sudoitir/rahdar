@@ -348,6 +348,7 @@ class AuditHandOverIntegrationTest extends PostgresIntegrationTest {
             assertThat(d.cursor()).isEqualTo(5);
             assertThat(d.settings().url()).isEqualTo("https://10.1.2.3:8088");
             assertThat(d.settings().sourceType()).as("what its searches go by").isEqualTo("custom:audit");
+            assertThat(d.settings().caPem()).as("nothing but the certificate").isEqualTo(KeeperFixture.CA.strip());
         });
         assertThat(destinations.secrets(on)).isEqualTo(Map.of("token", KeeperFixture.TOKEN, "urlPath", "/" + PATH));
         assertThat(destinations.find(local).orElseThrow().enabled()).isFalse();

@@ -30,6 +30,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 final class KeeperFixture implements AuditKeeper, AutoCloseable {
 
     static final String TOKEN = "keeper-token-that-nobody-sees";
+    static final String CA = AuditDestinationsIntegrationTest.CA;
 
     private final HikariDataSource pool;
     private final JdbcTemplate jdbc;
@@ -267,7 +268,7 @@ final class KeeperFixture implements AuditKeeper, AutoCloseable {
                         rs.getString(2),
                         DestinationKind.SPLUNK_HEC,
                         rs.getBoolean(4),
-                        Map.of("url", rs.getString(3), "sourceType", "custom:audit"),
+                        Map.of("url", rs.getString(3), "sourceType", "custom:audit", "caPem", "# made by alice\n" + CA),
                         rs.getLong(5),
                         AuditPosition.START,
                         Instant.EPOCH,

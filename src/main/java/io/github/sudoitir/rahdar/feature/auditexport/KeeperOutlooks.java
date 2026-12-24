@@ -290,7 +290,7 @@ class KeeperOutlooks {
                 s.get("sourceType"),
                 s.get("caPem"));
         settings.requireValid(AuditDestinationKind.valueOf(d.kind().name()));
-        return settings;
+        return settings.withCertificatesOnly();
     }
 
     private static Integer number(Map<String, String> settings, String field) {
