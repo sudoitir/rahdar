@@ -11,6 +11,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -96,6 +97,21 @@ class ChainStore {
                 limit);
     }
 
+    /**
+     * The entries after {@code seq}, in order, that are about a record behind {@code position} or about none. A destination
+     * starts at a place in the trail that the chain may not have reached yet.
+     */
+    List<ChainEntry> after(long seq, AuditPosition position, int limit) {
+        return jdbc.query(
+                "SELECT " + COLUMNS + " FROM audit_chain_entry"
+                        + " WHERE seq > ? AND (pos_txid IS NULL OR (pos_txid, pos_seq) > (?, ?)) ORDER BY seq LIMIT ?",
+                (rs, _) -> entry(rs),
+                seq,
+                position.txid(),
+                position.seq(),
+                limit);
+    }
+
     /** The entries before {@code seq}, the newest first. */
     List<ChainEntry> before(long seq, int limit) {
         return jdbc.query(
@@ -173,12 +189,17 @@ class ChainStore {
 
     /** The place in the trail up to which it is chained: every record at or before it had an entry. */
     AuditPosition newestPosition(ChainState state) {
+        return positionAt(state.headSeq(), state);
+    }
+
+    /** The same for the chain up to and with {@code seq}. */
+    AuditPosition positionAt(long seq, ChainState state) {
         return jdbc
                 .query(
                         "SELECT pos_txid, pos_seq FROM audit_chain_entry WHERE kind = 'EVENT' AND seq <= ?"
                                 + " ORDER BY seq DESC LIMIT 1",
                         (rs, _) -> new AuditPosition(rs.getLong(1), rs.getLong(2)),
-                        state.headSeq())
+                        seq)
                 .stream()
                 .findFirst()
                 .orElse(state.purgedPosition());
@@ -210,9 +231,12 @@ class ChainStore {
 
     /**
      * Removes the oldest entries that were written before {@code cutoff}, at most {@code limit}, and keeps the hash the
-     * oldest one left links to. The newest entry stays, because the next one links to it.
+     * oldest one left links to. The newest entry stays, because the next one links to it, and so does the first one that
+     * {@code waits} is true for, with all that follow it.
+     *
+     * @return what was removed, without the bodies
      */
-    long removeOldest(Instant cutoff, int limit, Instant now) {
+    List<ChainEntry> removeOldest(Instant cutoff, int limit, Instant now, Predicate<ChainEntry> waits) {
         ChainState state = lock();
         List<ChainEntry> old = jdbc
                 .query(
@@ -222,10 +246,10 @@ class ChainStore {
                         state.headSeq(),
                         limit)
                 .stream()
-                .takeWhile(e -> e.ts().isBefore(cutoff))
+                .takeWhile(e -> e.ts().isBefore(cutoff) && !waits.test(e))
                 .toList();
         if (old.isEmpty()) {
-            return 0;
+            return old;
         }
         AuditPosition purged = old.reversed().stream()
                 .map(ChainEntry::position)
@@ -240,15 +264,20 @@ class ChainStore {
                 purged.txid(),
                 purged.seq(),
                 Timestamp.from(now));
-        return jdbc.update("DELETE FROM audit_chain_entry WHERE seq <= ?", last.seq());
+        jdbc.update("DELETE FROM audit_chain_entry WHERE seq <= ?", last.seq());
+        return old;
     }
 
-    /** How many entries {@link #removeOldest} would remove in all. */
-    long countOldest(Instant cutoff) {
+    /**
+     * How many entries {@link #removeOldest} would remove in all, when those after {@code delivered} that were written at
+     * {@code waitsSince} or later wait.
+     */
+    long countOldest(Instant cutoff, long delivered, Instant waitsSince) {
         Long rows = jdbc.queryForObject("""
                 SELECT count(*) FROM audit_chain_entry
                 WHERE seq < least((SELECT head_seq FROM audit_chain),
-                    coalesce((SELECT seq FROM audit_chain_entry WHERE ts >= ? ORDER BY seq LIMIT 1), 9223372036854775807))""", Long.class, Timestamp.from(cutoff));
+                    coalesce((SELECT seq FROM audit_chain_entry WHERE ts >= ? OR (seq > ? AND ts >= ?) ORDER BY seq LIMIT 1),
+                        9223372036854775807))""", Long.class, Timestamp.from(cutoff), delivered, Timestamp.from(waitsSince));
         return rows == null ? 0 : rows;
     }
 
