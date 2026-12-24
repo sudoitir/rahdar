@@ -63,6 +63,7 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.context.ApplicationEventPublisher;
 
 /**
  * The HTTP commands and the MCP tools call the same lifecycle. A preview applies nothing, a read-only key is refused
@@ -100,7 +101,15 @@ class KafkaTopicLifecycleApiTest {
                 .when(gate)
                 .run(any(), any());
         KafkaTopicLifecycle lifecycle = new KafkaTopicLifecycle(
-                gateway, access, gate, audit, actors, settings, mock(ListGaps.class), CreationRulesFixture.none());
+                gateway,
+                access,
+                gate,
+                audit,
+                actors,
+                settings,
+                mock(ListGaps.class),
+                CreationRulesFixture.none(),
+                mock(ApplicationEventPublisher.class));
         http = new KafkaController(null, null, null, null, null, null, null, null, null, null, null, lifecycle);
         tools = new KafkaMcpActionTools(null, null, null, null, null, null, null, lifecycle, null, features, access);
     }

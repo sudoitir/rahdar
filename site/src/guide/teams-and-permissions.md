@@ -113,8 +113,9 @@ create it on the whole cluster is told instead. On RabbitMQ that is always the c
 needs the permission on the whole cluster.
 
 **Create it** opens the cluster's own form with the name filled in, and the resource is created with the rights of the
-person who does it, not of the one who asked. **Mark as created** then closes the request, and **Decline** needs a reason.
-Both tell the person who asked. A request grants nothing.
+person who does it, not of the one who asked. Creating it through Rahdar, there or anywhere else, closes every open request
+for that name. **Mark as created** closes one for a resource made outside Rahdar, and **Decline** needs a reason. The person
+who asked is told each time. A request grants nothing.
 
 Others do not see a request, though the audit trail shows who asked for which name. An API key can answer requests but
 not make them. A closed one is kept for a year, which **Settings → Data** changes.

@@ -50,6 +50,16 @@ class ResourceRequests {
                 .findFirst();
     }
 
+    /** Every open one for the name, oldest first. */
+    List<ResourceRequest> openFor(UUID clusterId, ResourceType type, String name) {
+        return jdbc.query(
+                SELECT + " WHERE cluster_id = ? AND resource_type = ? AND name = ? AND state = 'OPEN' ORDER BY id",
+                ResourceRequests::row,
+                clusterId,
+                type.name(),
+                name);
+    }
+
     /** The newest open or closed ones, whoever asked. */
     List<ResourceRequest> newest(boolean open, int limit) {
         return jdbc.query(

@@ -20,6 +20,7 @@ import io.github.sudoitir.rahdar.kernel.core.ListGap;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
+import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
@@ -30,6 +31,7 @@ import io.github.sudoitir.rahdar.platform.broker.BulkCapExceededException;
 import io.github.sudoitir.rahdar.platform.broker.ListVisibility;
 import io.github.sudoitir.rahdar.platform.clusters.CreationRules;
 import io.github.sudoitir.rahdar.platform.clusters.ListGaps;
+import io.github.sudoitir.rahdar.platform.clusters.ResourceCreated;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -39,6 +41,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 /**
@@ -75,6 +78,7 @@ public class KafkaTopicLifecycle {
     private final SettingsService settingsService;
     private final ListGaps gaps;
     private final CreationRules rules;
+    private final ApplicationEventPublisher events;
 
     @Schema(name = "KafkaTopicCreateRequest")
     public record CreateRequest(
@@ -288,6 +292,7 @@ public class KafkaTopicLifecycle {
                 .execute(topic(p.name()), new Operation.Create(attributes(request)), Scope.whole(), Precondition.none())
                 .orThrow());
         audit.finish(event, false, 1, null, Map.of(STATUS, APPLIED, SCOPE, WHOLE_CLUSTER));
+        events.publishEvent(new ResourceCreated(p.clusterId(), ResourceType.DESTINATION, p.name()));
         return applied();
     }
 
