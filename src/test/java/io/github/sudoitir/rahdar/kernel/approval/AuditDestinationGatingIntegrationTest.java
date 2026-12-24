@@ -12,6 +12,8 @@ import io.github.sudoitir.rahdar.kernel.gate.GateRequest;
 import io.github.sudoitir.rahdar.kernel.gate.HeldState;
 import io.github.sudoitir.rahdar.kernel.gate.Trait;
 import io.github.sudoitir.rahdar.support.AuditChainFixture;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 import net.javacrumbs.shedlock.core.LockProvider;
@@ -116,6 +118,27 @@ class AuditDestinationGatingIntegrationTest extends GatedAccessTestBase {
         awaitState(delete, HeldState.SUCCEEDED);
         signIn(alice);
         assertThat(destinations.list()).isEmpty();
+    }
+
+    @Test
+    void sendingAgainNeedsASecondPersonBecauseNewRecordsWaitForIt() {
+        UUID id = added();
+        jdbc.update(
+                "INSERT INTO audit_chain_entry (seq, kind, ts, prev_hash, hash, body)"
+                        + " SELECT n, 'ANCHOR', now(), '', '', '' FROM generate_series(1000001, 1000003) n");
+        jdbc.update("UPDATE audit_destination SET cursor_seq = 1000003 WHERE id = ?", id);
+        Instant from = jdbc.queryForObject("SELECT ts FROM audit_chain_entry WHERE seq = 1000001", Timestamp.class)
+                .toInstant();
+
+        UUID held = hold(alice, () -> destinations.resend(id, from));
+
+        assertTraits("audit-destination.resend", Trait.ACCESS_CONTROL, Trait.GATE_INTEGRITY);
+        assertThat(lastRequest("audit-destination.resend").effect().count()).isEqualTo(3);
+        assertThat(destinations.get(id).destination().cursor()).isEqualTo(1000003);
+        approve(bob, held);
+        awaitState(held, HeldState.SUCCEEDED);
+        signIn(alice);
+        assertThat(destinations.get(id).destination().cursor()).isEqualTo(1000000);
     }
 
     @Test

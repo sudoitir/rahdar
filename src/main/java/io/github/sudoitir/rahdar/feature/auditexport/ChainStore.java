@@ -10,6 +10,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
 import lombok.RequiredArgsConstructor;
@@ -119,6 +120,18 @@ class ChainStore {
                 (rs, _) -> entry(rs),
                 seq,
                 limit);
+    }
+
+    /** The oldest entry that was written at {@code from} or later: none before it was. Empty when all are older. */
+    Optional<ChainEntry> firstSince(Instant from) {
+        return jdbc
+                .query(
+                        "SELECT seq, kind, pos_txid, pos_seq, event_id, ts, prev_hash, hash, '' AS body FROM audit_chain_entry"
+                                + " WHERE ts >= ? ORDER BY seq LIMIT 1",
+                        (rs, _) -> entry(rs),
+                        Timestamp.from(from))
+                .stream()
+                .findFirst();
     }
 
     /** The ids of the records with an entry up to {@code through}, from {@code fromEventId} on. */

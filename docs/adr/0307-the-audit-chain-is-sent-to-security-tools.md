@@ -37,6 +37,14 @@ Event Collector and Elasticsearch.
   is refused arrive, and the refused one is known by its number.
 - **An entry that is always refused is left out only by hand:** `POST /audit-destinations/{id}/skip` with its number. It works only
   for the entry that was refused alone and is next, it is recorded, and the destination gets a GAP in its place. An outage never offers it.
+- **What was sent can be sent again from a time on,** by hand: `audit-destination.resend`. Nobody can see from here what a
+  receiver lost on its own side, above all over syslog.
+  - The destination moves back to the first entry of that time and goes on from there, with the same numbers and hashes. It
+    never moves forward: that would leave something out. A batch that is on its way then does not count.
+  - It reaches as far back as the chain does, and the preview says when that is not far enough. A receiver that does not look
+    at the numbers has the records twice.
+  - New records wait until the old ones have arrived, so it is `GATE_INTEGRITY`: asking for months of them delays what
+    happens next.
 - **Its place in the trail, its failures and the time of the next attempt are a row in `audit_receiver`,**
   `feature:auditexport:<id>`. So retention waits for it, the audit delivery alert fires for it under its name, and there is no
   second alert system. A paused destination is waited for and alerted on like one that is down.
@@ -66,7 +74,7 @@ Event Collector and Elasticsearch.
 ### Who may
 
 - **`audit:forward`,** a global permission in no built-in role: whoever has it can read every audit record at a place of their choice.
-- **Every change is a described operation.** Changing, pausing, deleting and leaving out an entry carry `GATE_INTEGRITY`: they can
+- **Every change is a described operation.** Changing, pausing, deleting, leaving out an entry and sending again carry `GATE_INTEGRITY`: they can
   hide what happens next, so a second person is asked under any approval policy. Adding one takes nothing away and is a
   change of access. A test is recorded and not held, because it goes where the records go already.
 
@@ -85,7 +93,6 @@ yet. These have to hold:
      enough to say so. When a direct connection works in a test, an administrator turns the destination on.
 - `DestinationAddresses.hindrance` answers this and neither creates nor connects anything.
 - A paused import counts as behind: retention waits and the alert fires.
-- "Send again from a date" is needed for what the old sender lost at the end, above all over syslog.
 
 ## Consequences
 

@@ -23,6 +23,7 @@ import io.github.sudoitir.rahdar.kernel.gate.SeenState;
 import io.github.sudoitir.rahdar.kernel.replica.ReplicaRegistry;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -55,6 +56,7 @@ public class AuditDestinations {
     static final String UPDATE = "audit-destination.update";
     static final String DELETE = "audit-destination.delete";
     static final String SKIP = "audit-destination.skip";
+    static final String RESEND = "audit-destination.resend";
 
     static final int MAX = 20;
 
@@ -112,6 +114,16 @@ public class AuditDestinations {
     /** @param reason null when it was sent */
     public record TestResult(boolean sent, String reason, String message) {}
 
+    /**
+     * What a destination would get again.
+     *
+     * @param firstEntry the first entry it gets
+     * @param firstAt when that was written
+     * @param entries how many it gets that it has already
+     * @param complete false when the chain has given up entries that may have been written at that time or later
+     */
+    public record Resend(long firstEntry, Instant firstAt, long entries, boolean complete) {}
+
     // ---- what the gate holds -------------------------------------------------------------------------
 
     /**
@@ -153,6 +165,14 @@ public class AuditDestinations {
 
     /** @param entry the number of the entry that is left out */
     record DestinationSkipParams(UUID id, String name, long entry) {}
+
+    /**
+     * @param from the time that was asked for
+     * @param entry the number of the first entry that is sent again
+     * @param entries how many the destination had of them when this was asked for
+     */
+    record DestinationResendParams(
+            UUID id, String name, Instant from, long entry, Instant entryAt, long entries, boolean complete) {}
 
     // ---- reading -------------------------------------------------------------------------------------
 
@@ -214,6 +234,44 @@ public class AuditDestinations {
         requireRefused(destination, entry);
         gatedSkip(new DestinationSkipParams(id, destination.name(), entry));
         return get(id);
+    }
+
+    /** What {@link #resend} would send. It changes nothing. */
+    @PreAuthorize(MAY)
+    public Resend previewResend(UUID id, Instant from) {
+        return planned(require(id), from);
+    }
+
+    /**
+     * Sends again what was written at {@code from} or later, and then goes on as before. What a receiver lost on its own side
+     * cannot be seen from here, so somebody has to ask for it.
+     */
+    @PreAuthorize(MAY)
+    public Status resend(UUID id, Instant from) {
+        AuditDestination destination = require(id);
+        Resend planned = planned(destination, from);
+        gatedResend(new DestinationResendParams(
+                id,
+                destination.name(),
+                from,
+                planned.firstEntry(),
+                planned.firstAt(),
+                planned.entries(),
+                planned.complete()));
+        return get(id);
+    }
+
+    private Resend planned(AuditDestination destination, Instant from) {
+        ChainEntry first = chainStore
+                .firstSince(from)
+                .filter(entry -> entry.seq() <= destination.cursor())
+                .orElseThrow(() -> new ConflictException(
+                        AuditExportProblems.AUDIT_DESTINATION_NOTHING_TO_RESEND,
+                        "The chain has no entry from then on that this destination has already, so there is nothing to"
+                                + " send again."));
+        long oldest = chainStore.state().firstSeq();
+        boolean complete = oldest == 1 || first.seq() > oldest;
+        return new Resend(first.seq(), first.ts(), destination.cursor() - first.seq() + 1, complete);
     }
 
     private DestinationCreateParams planCreate(Request request) {
@@ -305,6 +363,12 @@ public class AuditDestinations {
     }
 
     @PreAuthorize(MAY)
+    public String stateNow(DestinationResendParams p) {
+        requireBehind(require(p.id()), chainStore.state(), p.entry());
+        return Long.toString(p.entry());
+    }
+
+    @PreAuthorize(MAY)
     public void replay(DestinationCreateParams p) {
         gatedCreate(p);
     }
@@ -322,6 +386,11 @@ public class AuditDestinations {
     @PreAuthorize(MAY)
     public void replay(DestinationSkipParams p) {
         gatedSkip(p);
+    }
+
+    @PreAuthorize(MAY)
+    public void replay(DestinationResendParams p) {
+        gatedResend(p);
     }
 
     @Gated(CREATE)
@@ -405,6 +474,25 @@ public class AuditDestinations {
         });
     }
 
+    @Gated(RESEND)
+    private UUID gatedResend(DestinationResendParams p) {
+        return gate.run(Operation.of(p), () -> {
+            AuditEvent event = begin(
+                    "RESEND_AUDIT_ENTRIES",
+                    p.name(),
+                    Map.of("id", p.id().toString(), "from", p.from().toString(), "entry", p.entry()));
+            return run(event, () -> {
+                // The chain first, like a purge: what is sent again must not be removed in between.
+                ChainState state = chainStore.lock();
+                AuditDestination destination = store.lock(p.id()).orElseThrow(() -> missing(p.id()));
+                requireBehind(destination, state, p.entry());
+                store.moveBack(p.id(), p.entry() - 1);
+                followers.moveBack(follower(p.id()), chainStore.positionAt(p.entry() - 1, state));
+                return p.id();
+            });
+        });
+    }
+
     /** {@link AuditedChange#run}, with an answer for whoever meets a purge. */
     private UUID run(AuditEvent event, Supplier<UUID> change) {
         try {
@@ -475,6 +563,16 @@ public class AuditDestinations {
             throw new ConflictException(
                     AuditExportProblems.AUDIT_ENTRY_NOT_REFUSED,
                     "Entry " + entry + " is not the one this destination refuses now, so nothing was left out.");
+        }
+    }
+
+    /**
+     * It is only ever moved back. A place further on would leave out what it does not have yet, and what it was not told is
+     * missing.
+     */
+    private static void requireBehind(AuditDestination destination, ChainState state, long entry) {
+        if (entry < state.firstSeq() || entry > destination.cursor()) {
+            throw SeenState.stale();
         }
     }
 

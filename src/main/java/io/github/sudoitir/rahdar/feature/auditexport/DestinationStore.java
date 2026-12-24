@@ -195,6 +195,14 @@ class DestinationStore {
                 > 0;
     }
 
+    /**
+     * Moves it back, whoever sends to it. That one's batch then does not count, because it began elsewhere, so it is sent
+     * again.
+     */
+    void moveBack(UUID id, long to) {
+        jdbc.update("UPDATE audit_destination SET cursor_seq = ? WHERE id = ?", to, id);
+    }
+
     private static AuditDestination destination(ResultSet rs) throws SQLException {
         byte[] sealed = rs.getBytes("sealed");
         return new AuditDestination(

@@ -2,6 +2,8 @@ package io.github.sudoitir.rahdar.feature.auditexport.web;
 
 import io.github.sudoitir.rahdar.feature.auditexport.AuditDestinations;
 import io.github.sudoitir.rahdar.feature.auditexport.web.AuditDestinationViews.AuditDestinationRequest;
+import io.github.sudoitir.rahdar.feature.auditexport.web.AuditDestinationViews.AuditDestinationResendRequest;
+import io.github.sudoitir.rahdar.feature.auditexport.web.AuditDestinationViews.AuditDestinationResendView;
 import io.github.sudoitir.rahdar.feature.auditexport.web.AuditDestinationViews.AuditDestinationSkipRequest;
 import io.github.sudoitir.rahdar.feature.auditexport.web.AuditDestinationViews.AuditDestinationTestView;
 import io.github.sudoitir.rahdar.feature.auditexport.web.AuditDestinationViews.AuditDestinationView;
@@ -9,6 +11,7 @@ import io.github.sudoitir.rahdar.kernel.core.PagedView;
 import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
 import io.github.sudoitir.rahdar.kernel.gate.HeldResponse;
 import jakarta.validation.Valid;
+import java.time.Instant;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -83,5 +86,21 @@ public class AuditDestinationController {
     @PostMapping("/{id}/skip")
     public AuditDestinationView skip(@PathVariable UUID id, @Valid @RequestBody AuditDestinationSkipRequest request) {
         return AuditDestinationView.of(destinations.skip(id, request.entry()));
+    }
+
+    /** What sending again from a time on would send. It changes nothing. */
+    @GetMapping("/{id}/resend")
+    public AuditDestinationResendView previewResend(@PathVariable UUID id, @RequestParam Instant from) {
+        return AuditDestinationResendView.of(destinations.previewResend(id, from));
+    }
+
+    /**
+     * Sends again what was written at that time or later, as far back as the chain goes. New audit records wait until it has
+     * arrived. For what a receiver lost on its own side.
+     */
+    @HeldResponse
+    @PostMapping("/{id}/resend")
+    public AuditDestinationView resend(@PathVariable UUID id, @Valid @RequestBody AuditDestinationResendRequest request) {
+        return AuditDestinationView.of(destinations.resend(id, request.from()));
     }
 }

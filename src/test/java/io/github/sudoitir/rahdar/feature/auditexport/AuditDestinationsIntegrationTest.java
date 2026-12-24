@@ -260,6 +260,8 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
                 () -> destinations.update(id, splunk("other", "https://10.1.2.3", TOKEN)),
                 () -> destinations.delete(id),
                 () -> destinations.skip(id, 1),
+                () -> destinations.previewResend(id, Instant.EPOCH),
+                () -> destinations.resend(id, Instant.EPOCH),
                 () -> destinations.test(id))) {
             assertThatThrownBy(call).isInstanceOf(AccessDeniedException.class);
         }
@@ -479,6 +481,94 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
                 .isEqualTo(Long.toString(bad));
         assertThat(user.recorded()).contains("audit-destination.skip SUCCEEDED");
         assertProblem(() -> destinations.skip(id, bad), AuditExportProblems.AUDIT_ENTRY_NOT_REFUSED);
+    }
+
+    // ---- sending again ---------------------------------------------------------------------------------
+
+    /** Delivers {@code records} records that are one day apart, the last one today, and returns their numbers. */
+    private List<Long> delivered(UUID id, int records) throws InterruptedException {
+        List<Long> numbers = waiting(id, records);
+        run(id);
+        receiver.got.clear();
+        long last = numbers.getLast();
+        jdbc.update("UPDATE audit_chain_entry SET ts = now() - make_interval(days => (? - seq)::int)", last);
+        return numbers;
+    }
+
+    private static Instant daysAgo(int days) {
+        return Instant.now().minusSeconds(days * 86_400L + 3600);
+    }
+
+    @Test
+    void whatWasWrittenSinceATimeIsSentAgainWithItsNumbersAndThenItGoesOn() throws Exception {
+        UUID id = created();
+        List<Long> numbers = delivered(id, 5);
+        Instant deliveredAt = status(id).delivery().orElseThrow().deliveredAt();
+        AuditDestinations.Resend preview = destinations.previewResend(id, daysAgo(2));
+        assertThat(preview.firstEntry()).isEqualTo(numbers.get(2));
+        assertThat(preview.entries()).isEqualTo(3);
+        assertThat(preview.complete()).isTrue();
+        assertThat(destination(id).cursor()).as("a preview changes nothing").isEqualTo(numbers.getLast());
+
+        Status after = destinations.resend(id, daysAgo(2));
+
+        assertThat(after.destination().cursor()).isEqualTo(numbers.get(1));
+        assertThat(after.delivery()).hasValueSatisfying(d -> {
+            assertThat(d.deliveredAt()).as("nothing was delivered by that").isEqualTo(deliveredAt);
+            assertThat(d.waitingSince()).isNotNull();
+        });
+        List<Long> all = waiting(id, 1);
+        run(id);
+        assertThat(receiver.numbers()).containsExactlyElementsOf(all).startsWith(numbers.get(2), numbers.get(3));
+        assertThat(destination(id).cursor()).isEqualTo(chainStore.state().headSeq());
+        assertThat(user.recorded()).contains("audit-destination.resend SUCCEEDED");
+        assertThat(jdbc.queryForObject(
+                        "SELECT outcome || ' ' || (params ->> 'entry') FROM audit_event WHERE action = 'RESEND_AUDIT_ENTRIES'",
+                        String.class))
+                .isEqualTo("SUCCESS " + numbers.get(2));
+    }
+
+    @Test
+    void aBatchThatIsOnItsWayThenDoesNotMoveItOn() throws Exception {
+        UUID id = created();
+        List<Long> numbers = delivered(id, 4);
+        List<Long> next = waiting(id, 2);
+        receiver.refuses = e -> {
+            // The first time the batch arrives, somebody asks for older ones.
+            if (receiver.sizes.getLast() == next.size() && destination(id).cursor() == numbers.getLast()) {
+                destinations.resend(id, daysAgo(1));
+            }
+            return false;
+        };
+
+        run(id);
+        assertThat(destination(id).cursor()).isEqualTo(numbers.get(1));
+        receiver.got.clear();
+        receiver.refuses = _ -> false;
+        run(id);
+
+        assertThat(receiver.numbers()).contains(numbers.get(2), numbers.get(3)).containsAll(next);
+    }
+
+    @Test
+    void itOnlyGoesBackAndOnlyAsFarAsTheChain() throws Exception {
+        UUID id = created();
+        List<Long> numbers = delivered(id, 4);
+        assertProblem(
+                () -> destinations.resend(id, Instant.now().plusSeconds(3600)),
+                AuditExportProblems.AUDIT_DESTINATION_NOTHING_TO_RESEND);
+        jdbc.update("UPDATE audit_destination SET cursor_seq = ? WHERE id = ?", numbers.getFirst(), id);
+        assertProblem(
+                () -> destinations.resend(id, daysAgo(1)), AuditExportProblems.AUDIT_DESTINATION_NOTHING_TO_RESEND);
+        jdbc.update("UPDATE audit_destination SET cursor_seq = ? WHERE id = ?", numbers.getLast(), id);
+
+        jdbc.update("UPDATE audit_chain_entry SET ts = ts - interval '40 days' WHERE seq <= ?", numbers.get(1));
+        retention.purgeBatch(daysAgo(30), 10_000);
+        AuditDestinations.Resend preview = destinations.previewResend(id, daysAgo(60));
+
+        assertThat(preview.firstEntry()).isEqualTo(numbers.get(2));
+        assertThat(preview.complete()).as("older ones were removed").isFalse();
+        assertThat(destinations.previewResend(id, daysAgo(0)).complete()).isTrue();
     }
 
     @Test

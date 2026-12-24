@@ -6,6 +6,7 @@ import io.github.sudoitir.rahdar.feature.auditexport.AuditDestination;
 import io.github.sudoitir.rahdar.feature.auditexport.AuditDestinationKind;
 import io.github.sudoitir.rahdar.feature.auditexport.AuditDestinationSettings;
 import io.github.sudoitir.rahdar.feature.auditexport.AuditDestinations;
+import io.github.sudoitir.rahdar.feature.auditexport.AuditDestinations.Resend;
 import io.github.sudoitir.rahdar.feature.auditexport.AuditDestinations.Status;
 import io.github.sudoitir.rahdar.feature.auditexport.AuditDestinations.TestResult;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditFollowers.Delivery;
@@ -54,6 +55,31 @@ public final class AuditDestinationViews {
     public record AuditDestinationSkipRequest(
             @NotNull @Schema(requiredMode = REQUIRED, description = "The entry the destination refuses now: refusedEntry.")
             Long entry) {}
+
+    public record AuditDestinationResendRequest(
+            @NotNull
+            @Schema(requiredMode = REQUIRED, description = "Everything written at this time or later is sent again.")
+            Instant from) {}
+
+    public record AuditDestinationResendView(
+            @Schema(requiredMode = REQUIRED, description = "The number of the first entry that is sent again.")
+            long firstEntry,
+
+            @Schema(requiredMode = REQUIRED, description = "When that audit record was written.")
+            Instant firstAt,
+
+            @Schema(requiredMode = REQUIRED, description = "How many entries the destination gets again.") long entries,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "False when retention has removed entries that may be from that time on.")
+            boolean complete) {
+
+        static AuditDestinationResendView of(Resend resend) {
+            return new AuditDestinationResendView(
+                    resend.firstEntry(), resend.firstAt(), resend.entries(), resend.complete());
+        }
+    }
 
     public record AuditDestinationView(
             @Schema(requiredMode = REQUIRED) UUID id,

@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.feature.auditexport;
 import io.github.sudoitir.rahdar.feature.auditexport.AuditDestination.Facts;
 import io.github.sudoitir.rahdar.feature.auditexport.AuditDestinations.DestinationCreateParams;
 import io.github.sudoitir.rahdar.feature.auditexport.AuditDestinations.DestinationDeleteParams;
+import io.github.sudoitir.rahdar.feature.auditexport.AuditDestinations.DestinationResendParams;
 import io.github.sudoitir.rahdar.feature.auditexport.AuditDestinations.DestinationSkipParams;
 import io.github.sudoitir.rahdar.feature.auditexport.AuditDestinations.DestinationUpdateParams;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
@@ -20,7 +21,7 @@ import org.springframework.context.annotation.Configuration;
 
 /**
  * The changes to where the audit trail goes, for the gate. Pausing a destination, pointing it elsewhere, deleting it or
- * leaving an entry out can hide what happens next, approvals included. So these are {@code GATE_INTEGRITY}: a second person
+ * leaving an entry out can hide what happens next, approvals included, and so can sending a lot again, which comes first. So these are {@code GATE_INTEGRITY}: a second person
  * is asked as soon as there is any approval policy. Adding one takes no evidence away, but lets somebody else read the whole
  * trail, so it is a change of access.
  */
@@ -111,6 +112,28 @@ class AuditDestinationOperations {
                         destinations.stateNow(p),
                         "The destination never gets this audit record. It is told that one is missing. The record stays"
                                 + " in the audit trail."),
+                destinations::replay);
+    }
+
+    @Bean
+    GatedOperation<DestinationResendParams> auditDestinationResendOperation(AuditDestinations destinations) {
+        return new OperationDeclaration<>(
+                AuditDestinations.RESEND,
+                DestinationResendParams.class,
+                _ -> Set.of(Trait.ACCESS_CONTROL, Trait.GATE_INTEGRITY),
+                _ -> OperationScope.GLOBAL,
+                p -> "Send audit records since " + p.from() + " again to " + p.name(),
+                p -> List.of(
+                        DisplayRow.of("Destination", p.name()),
+                        DisplayRow.of("Since", p.from().toString()),
+                        DisplayRow.of("First entry", p.entry() + ", written at " + p.entryAt()),
+                        DisplayRow.of("Older entries", p.complete() ? "none are missing" : "removed by retention")),
+                p -> new Effect(
+                        p.entries(),
+                        "audit records",
+                        destinations.stateNow(p),
+                        "New audit records wait until these have arrived. A receiver that does not look at their numbers"
+                                + " has them twice. It may not have had those from before it was added."),
                 destinations::replay);
     }
 

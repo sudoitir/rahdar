@@ -15,6 +15,7 @@ import io.github.sudoitir.rahdar.feature.auditexport.AuditDestinationKind;
 import io.github.sudoitir.rahdar.feature.auditexport.AuditDestinationSettings;
 import io.github.sudoitir.rahdar.feature.auditexport.AuditDestinations;
 import io.github.sudoitir.rahdar.feature.auditexport.AuditDestinations.Request;
+import io.github.sudoitir.rahdar.feature.auditexport.AuditDestinations.Resend;
 import io.github.sudoitir.rahdar.feature.auditexport.AuditDestinations.Status;
 import io.github.sudoitir.rahdar.feature.auditexport.AuditDestinations.TestResult;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditFollowers.Delivery;
@@ -119,6 +120,27 @@ class AuditDestinationControllerTest {
         mvc.perform(post("/audit-destinations/" + ID + "/skip")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"entry\":8}"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void sendingAgainIsPreviewedAndNeedsATime() throws Exception {
+        Instant from = Instant.parse("2026-12-01T00:00:00Z");
+        when(destinations.previewResend(ID, from)).thenReturn(new Resend(5, from.plusSeconds(1), 3, false));
+        when(destinations.resend(ID, from)).thenReturn(syslog(0, null));
+
+        mvc.perform(get("/audit-destinations/" + ID + "/resend").param("from", from.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.firstEntry").value(5))
+                .andExpect(jsonPath("$.entries").value(3))
+                .andExpect(jsonPath("$.complete").value(false));
+        mvc.perform(post("/audit-destinations/" + ID + "/resend")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/audit-destinations/" + ID + "/resend")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"from\":\"" + from + "\"}"))
                 .andExpect(status().isOk());
     }
 

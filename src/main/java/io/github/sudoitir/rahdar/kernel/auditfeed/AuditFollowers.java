@@ -237,6 +237,15 @@ public class AuditFollowers {
                 WHERE plugin_id = ?""", Long.toString(to.txid()), to.seq(), PREFIX + featureId);
     }
 
+    /** Moves {@code featureId} back to {@code to}, so that it takes what follows again. Nothing was delivered by that. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void moveBack(String featureId, AuditPosition to) {
+        jdbc.update("""
+                UPDATE audit_receiver
+                SET pos_txid = ?::text::xid8, pos_seq = ?, next_attempt_at = now(), failures = 0, last_error = NULL
+                WHERE plugin_id = ?""", Long.toString(to.txid()), to.seq(), PREFIX + featureId);
+    }
+
     /** {@code featureId} could not go on. It is due again after 2 seconds, doubling up to 5 minutes. */
     public void failed(String featureId, String error) {
         jdbc.update(AuditDeliveryJob.FAILED, error, PREFIX + featureId);
