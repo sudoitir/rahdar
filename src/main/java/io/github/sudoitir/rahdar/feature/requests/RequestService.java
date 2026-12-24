@@ -34,18 +34,22 @@ import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.CreationRules;
 import io.github.sudoitir.rahdar.platform.clusters.RegisteredCluster;
+import io.github.sudoitir.rahdar.platform.clusters.ResourceCreated;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 
 /**
  * Requests for topics and queues. Anyone who sees a cluster may ask for a name on it; whoever may create that name
  * answers. An answer only records what was decided, so a request never lets anyone do what they otherwise could not.
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class RequestService {
@@ -148,6 +152,17 @@ public class RequestService {
             throw new IllegalArgumentException("note: say why it is declined.");
         }
         return close(request, answer.done() ? State.DONE : State.DECLINED, note);
+    }
+
+    /** Whoever creates the name has done what was asked. The resource is there already, so a failure is only logged. */
+    @EventListener
+    void onCreated(ResourceCreated created) {
+        try {
+            requests.openFor(created.clusterId(), created.type(), created.name())
+                    .forEach(r -> close(r, State.DONE, null));
+        } catch (RuntimeException e) {
+            log.warn("Could not close the requests for a name created on cluster {}", created.clusterId(), e);
+        }
     }
 
     /** Takes back one's own request. */

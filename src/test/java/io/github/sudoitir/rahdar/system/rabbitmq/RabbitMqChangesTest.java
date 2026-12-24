@@ -38,6 +38,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
 
 /** A change is previewed, refused when its etag moved, held by the gate, audited and run under the etag. */
 class RabbitMqChangesTest {
@@ -49,7 +50,8 @@ class RabbitMqChangesTest {
     private final AuditService audit = mock(AuditService.class);
     private final RabbitMqOps ops = mock(RabbitMqOps.class);
     private final OperationGate gate = mock(OperationGate.class);
-    private final RabbitMqChanges changes = new RabbitMqChanges(ops, gate, audit, mock(ActorResolver.class));
+    private final RabbitMqChanges changes =
+            new RabbitMqChanges(ops, gate, audit, mock(ActorResolver.class), mock(ApplicationEventPublisher.class));
 
     RabbitMqChangesTest() {
         when(audit.begin(any(), any(), any(), any(), any(), any(), any(), anyBoolean()))

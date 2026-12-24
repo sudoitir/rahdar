@@ -36,6 +36,7 @@ import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
+import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
 import io.github.sudoitir.rahdar.kernel.security.Actor;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
@@ -48,6 +49,7 @@ import io.github.sudoitir.rahdar.platform.clusters.CreationRefusedException;
 import io.github.sudoitir.rahdar.platform.clusters.CreationRules.Rules;
 import io.github.sudoitir.rahdar.platform.clusters.CreationRulesFixture;
 import io.github.sudoitir.rahdar.platform.clusters.ListGaps;
+import io.github.sudoitir.rahdar.platform.clusters.ResourceCreated;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTopicLifecycle.ClusterOutcome;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTopicLifecycle.CreateParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTopicLifecycle.CreateRequest;
@@ -64,6 +66,7 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.context.ApplicationEventPublisher;
 
 /** The topic and group commands share one preview, one refusal and one audit, and one cluster outcome. */
 class KafkaTopicLifecycleTest {
@@ -75,6 +78,7 @@ class KafkaTopicLifecycleTest {
     private final ClusterAccessGuard access = mock(ClusterAccessGuard.class);
     private final OperationGate gate = mock(OperationGate.class);
     private final AuditService audit = mock(AuditService.class);
+    private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final SettingsService settings = mock(SettingsService.class);
     private final ListGaps gaps = mock(ListGaps.class);
     private final BrokerGateway gateway = mock(BrokerGateway.class);
@@ -97,7 +101,7 @@ class KafkaTopicLifecycleTest {
                 .when(gate)
                 .run(any(), any());
         lifecycle = new KafkaTopicLifecycle(
-                gateway, access, gate, audit, actors, settings, gaps, CreationRulesFixture.none());
+                gateway, access, gate, audit, actors, settings, gaps, CreationRulesFixture.none(), events);
     }
 
     @BeforeEach
@@ -206,7 +210,8 @@ class KafkaTopicLifecycleTest {
                 mock(ActorResolver.class),
                 settings,
                 gaps,
-                CreationRulesFixture.of(new Rules(List.of("*.*"), false, 12, null, null), new KafkaCreationLimits()));
+                CreationRulesFixture.of(new Rules(List.of("*.*"), false, 12, null, null), new KafkaCreationLimits()),
+                events);
 
         assertThatThrownBy(() -> limited.previewCreate(CLUSTER, new CreateRequest("orders", 13, 3, null, null)))
                 .isInstanceOfSatisfying(
@@ -234,6 +239,7 @@ class KafkaTopicLifecycleTest {
                         any(Operation.Create.class),
                         eq(Scope.whole()),
                         any());
+        verify(events).publishEvent(new ResourceCreated(CLUSTER, ResourceType.DESTINATION, "orders"));
     }
 
     @Test
