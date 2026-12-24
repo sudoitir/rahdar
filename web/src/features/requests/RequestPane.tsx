@@ -20,7 +20,7 @@ import { stateOf } from './state.ts';
 
 const CLOSE: ActionVerb = { verb: 'Close', past: 'Closed', progressive: 'Closing' };
 const DECLINE: ActionVerb = { verb: 'Decline', past: 'Declined', progressive: 'Declining' };
-const GIVE: ActionVerb = { verb: 'Give', past: 'Given', progressive: 'Giving' };
+const GIVE: ActionVerb = { verb: 'Give', past: 'Gave', progressive: 'Giving' };
 const WITHDRAW: ActionVerb = { verb: 'Withdraw', past: 'Withdrawn', progressive: 'Withdrawing' };
 
 const failed = (action: ActionVerb, subject: string) => (error: ApiError) =>
