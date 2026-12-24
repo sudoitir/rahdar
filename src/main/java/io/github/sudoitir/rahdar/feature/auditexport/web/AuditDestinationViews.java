@@ -37,7 +37,8 @@ public final class AuditDestinationViews {
                     nullable = true,
                     description = "By name: signingKey for a webhook, token for Splunk, apiKey or password for"
                             + " Elasticsearch, none for syslog. One that is left out stays as it is, unless the host, the port"
-                            + " or the trusted certificates change: then it is needed again.")
+                            + " or the trusted certificates change or the address is given with a path: then it is needed"
+                            + " again.")
             Map<String, String> secrets) {
 
         AuditDestinations.Request toRequest() {

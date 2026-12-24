@@ -44,7 +44,8 @@ public record AuditDestinationSettings(
                 description = "Webhook: the https address. Splunk and Elasticsearch: the https address of the server,"
                         + " without the path of the API. A path or query is kept as a secret: it is never returned, and hasPath"
                         + " says that there is one. On a change, an address without a path keeps the stored one, and one"
-                        + " that ends with / after the host and port removes it. Another host or port needs it again.")
+                        + " that ends with / after the host and port removes it. Another host or port needs it again."
+                        + " Whoever enters a path, the stored one too, or removes it enters the other secrets again.")
         String url,
 
         @Schema(requiredMode = NOT_REQUIRED, description = "Elasticsearch: the index or data stream.")

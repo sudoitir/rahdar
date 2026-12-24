@@ -268,10 +268,12 @@ public class AuditDestinations {
         AuditDestinationSettings asked = settingsOf(request, before.kind());
         AuditDestinationSettings settings = asked.withoutPath().withSourceType(before.kind(), before.settings());
         Map<String, String> secrets = given(request, before.kind());
-        if (settings.isElsewhere(before.settings())) {
-            requireGivenAgain(before, secrets, asked.path());
+        // What takes away a path that is not there is no change of it.
+        String path = NO_PATH.equals(asked.path()) && !before.hasPath() ? null : asked.path();
+        if (path != null || settings.isElsewhere(before.settings())) {
+            requireGivenAgain(before, secrets, path);
         }
-        withPath(secrets, asked.path());
+        withPath(secrets, path);
         requireComplete(
                 before.kind(),
                 settings,
@@ -291,8 +293,8 @@ public class AuditDestinations {
     /** What was given for one address is not sent to another by somebody who may not know it. */
     private static void requireGivenAgain(AuditDestination before, Map<String, String> secrets, String path) {
         String why =
-                ", because the host, the port or the trusted certificates change and what is stored was given for the"
-                        + " address before";
+                ", because the host, the port, the path or the trusted certificates change and what is stored was given for"
+                        + " the address before";
         if (!before.credentialNames().isEmpty() && secrets.isEmpty()) {
             throw new IllegalArgumentException("secrets: enter them again" + why);
         }
@@ -587,7 +589,7 @@ public class AuditDestinations {
     }
 
     /**
-     * The secrets after a change. The ones that were given for another address stay behind, and of two ways to sign in the new
+     * The secrets after a change. The ones that were given for another address or path stay behind, and of two ways to sign in the new
      * one counts.
      */
     private static Map<String, String> combined(
@@ -595,7 +597,9 @@ public class AuditDestinations {
             AuditDestinationSettings settings,
             Map<String, String> stored,
             Map<String, String> given) {
-        Map<String, String> combined = new TreeMap<>(settings.isElsewhere(before.settings()) ? Map.of() : stored);
+        boolean elsewhere =
+                given.containsKey(AuditDestination.URL_PATH) || settings.isElsewhere(before.settings());
+        Map<String, String> combined = new TreeMap<>(elsewhere ? Map.of() : stored);
         if (given.containsKey(API_KEY)) {
             combined.remove(PASSWORD);
         }

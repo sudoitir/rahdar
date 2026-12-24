@@ -314,8 +314,8 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageStartingWith("secrets: ");
         }
-        destinations.update(id, splunk("renamed", "https://10.1.2.3:8088/collector", null));
-        assertThat(store.secrets(id)).containsEntry("token", TOKEN);
+        destinations.update(id, splunk("renamed", "https://10.1.2.3:8088/", null));
+        assertThat(store.secrets(id)).as("there was no path").isEqualTo(Map.of("token", TOKEN));
 
         destinations.update(id, splunk("renamed", "https://10.1.2.4:8088/", "another-token"));
         assertThat(store.secrets(id)).isEqualTo(Map.of("token", "another-token"));
@@ -350,8 +350,16 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
     void thePathOfAnAddressIsKeptReplacedRemovedAndGivenAgainLikeASecret() {
         UUID id = created();
         String at = "https://10.1.2.3:8088";
-        destinations.update(id, splunk("splunk", at + "/" + PATH, null));
+        assertThatThrownBy(() -> destinations.update(id, splunk("splunk", at + "/" + PATH, null)))
+                .as("another application can stand behind another path")
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageStartingWith("secrets: ")
+                .hasMessageNotContaining(PATH);
+        destinations.update(id, splunk("splunk", at + "/" + PATH, TOKEN));
         assertThat(store.secrets(id)).containsEntry("urlPath", "/" + PATH);
+        assertThatThrownBy(() -> destinations.update(id, splunk("splunk", at + "/" + PATH, null)))
+                .as("nobody learns that it is the stored one")
+                .hasMessageStartingWith("secrets: ");
 
         destinations.update(id, splunk("renamed", at, null));
         assertThat(store.secrets(id))
@@ -367,7 +375,9 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageStartingWith("secrets: ");
 
-        destinations.update(id, splunk("renamed", at + "/", null));
+        assertThatThrownBy(() -> destinations.update(id, splunk("renamed", at + "/", null)))
+                .hasMessageStartingWith("secrets: ");
+        destinations.update(id, splunk("renamed", at + "/", TOKEN));
         assertThat(destination(id).hasPath()).isFalse();
         assertThat(store.secrets(id)).isEqualTo(Map.of("token", TOKEN));
     }
@@ -666,7 +676,7 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
     @Test
     void aTestThatDoesNotArriveIsRecordedWithItsReasonAlone() {
         UUID id = created();
-        destinations.update(id, splunk("splunk", "https://10.1.2.3:8088/" + PATH, null));
+        destinations.update(id, splunk("splunk", "https://10.1.2.3:8088/" + PATH, TOKEN));
         // An address that was allowed when it was saved.
         jdbc.update("UPDATE audit_destination SET settings = jsonb_set(settings, '{url}', '\"https://127.0.0.1:1\"')");
 

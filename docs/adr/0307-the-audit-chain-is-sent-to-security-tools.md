@@ -105,8 +105,9 @@ Event Collector and Elasticsearch.
 - **The path and the query of an address are a secret too,** because for a webhook they often are the credential. Everybody, also
   who may change the destination, sees scheme, host and port, and whether there is a path. An address without a path keeps the
   stored one; one that ends with `/` after the host removes it.
-- **Another host, port or certificate authority needs them again.** Otherwise somebody who may not know a secret could have it
-  sent to a place of their own. Another path does not need the other secrets again.
+- **Another host, port, path or certificate authority needs them again.** Otherwise somebody who may not know a secret could have it
+  sent to a place of their own, and behind one gateway another path can be another application. An address without a path changes
+  nothing about it. Any path that is entered counts as another one, the stored one too, so nobody can find out what it is.
 
 ### Who may
 
