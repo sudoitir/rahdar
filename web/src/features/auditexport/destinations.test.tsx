@@ -119,6 +119,7 @@ function serve({
       change(request, () => new HttpResponse(null, { status: 204 })),
     ),
     http.post('*/api/v1/audit-destinations/:id/skip', ({ request }) => change(request, () => HttpResponse.json(one))),
+    http.post('*/api/v1/audit-destinations/:id/resend', ({ request }) => change(request, () => HttpResponse.json(one))),
     http.post('*/api/v1/audit-destinations/:id/test', () => {
       sent.tests = ((sent.tests as number | undefined) ?? 0) + 1;
       return HttpResponse.json(tested);
@@ -523,6 +524,123 @@ describe('one destination', () => {
     await holdButton(await screen.findByRole('button', { name: 'Leave entry 47881 out' }));
     expect(await screen.findByText('It no longer refuses this entry')).toBeInTheDocument();
   });
+
+  describe('sending again from a date', () => {
+    const PREVIEW = { firstEntry: 42_900, firstAt: '2026-12-15T00:00:12Z', entries: 5_312, complete: true };
+    const previews = (answer: () => Response) => {
+      const asked: (string | null)[] = [];
+      server.use(
+        http.get('*/api/v1/audit-destinations/:id/resend', ({ request }) => {
+          asked.push(new URL(request.url).searchParams.get('from'));
+          return answer();
+        }),
+        http.post('*/api/v1/audit-destinations/:id/resend', async ({ request }) => {
+          asked.push(JSON.stringify(await request.json()));
+          return HttpResponse.json(destination());
+        }),
+      );
+      return asked;
+    };
+    const open = async () => {
+      (await screen.findByRole('button', { name: 'Send again from a date…' })).focus();
+      await userEvent.keyboard('{Enter}');
+      return screen.findByRole('dialog', { name: 'Send records to splunk-security again?' });
+    };
+    const choose = async (dialog: HTMLElement) => {
+      within(dialog)
+        .getByRole('button', { name: /^Written from/ })
+        .focus();
+      await userEvent.keyboard('{Enter}');
+      (await screen.findByRole('button', { name: '15 December 2026' })).focus();
+      await userEvent.keyboard('{Enter}');
+      screen.getByRole('button', { name: 'Use this time' }).focus();
+      await userEvent.keyboard('{Enter}');
+    };
+
+    it('says how much that is before it can be sent, with the keyboard alone', async () => {
+      serve();
+      const asked = previews(() => HttpResponse.json(PREVIEW));
+      renderAppAt(ONE);
+      const dialog = await open();
+      expect(dialog).toHaveTextContent('Choose a time to see how many entries that is.');
+      expect(dialog).toHaveTextContent('New records wait until these have arrived.');
+      expect(dialog).toHaveTextContent('does not compare number and hash then has them twice');
+      expect(within(dialog).getByRole('button', { name: 'Send again' })).toBeDisabled();
+      expect(asked).toEqual([]);
+      await choose(dialog);
+      expect(await within(dialog).findByText(/^5,312 entries\. The first is 42900/)).toHaveTextContent(
+        '2026-12-15 00:00:12Z',
+      );
+      expect(dialog).not.toHaveTextContent('There may have been more');
+      expect(asked).toEqual(['2026-12-15T00:00:00.000Z']);
+      await holdByKeyboard(within(dialog).getByRole('button', { name: 'Send 5,312 entries again' }));
+      await waitFor(() => expect(asked.at(-1)).toBe('{"from":"2026-12-15T00:00:00.000Z"}'));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    });
+
+    it('says when there may have been older ones, whether retention removed them or the chain began later', async () => {
+      serve();
+      previews(() => HttpResponse.json({ ...PREVIEW, complete: false }));
+      renderAppAt(ONE);
+      const dialog = await open();
+      await choose(dialog);
+      expect(
+        await within(dialog).findByText('There may have been more: nothing older is kept to send.'),
+      ).toBeInTheDocument();
+    });
+
+    it('offers nothing when it has received nothing since then', async () => {
+      serve();
+      previews(() =>
+        HttpResponse.json(
+          { type: 'https://rahdar.dev/problems/audit-destination-nothing-to-resend', title: 'Nothing', status: 409 },
+          { status: 409 },
+        ),
+      );
+      renderAppAt(ONE);
+      const dialog = await open();
+      await choose(dialog);
+      expect(await within(dialog).findByText(/Choose an earlier time/)).toBeInTheDocument();
+      expect(within(dialog).getByRole('button', { name: 'Send again' })).toBeDisabled();
+    });
+
+    it('asks a second person when a policy is on', async () => {
+      const sent = serve({ held: true });
+      server.use(http.get('*/api/v1/audit-destinations/:id/resend', () => HttpResponse.json(PREVIEW)));
+      renderAppAt(ONE);
+      const dialog = await open();
+      expect(dialog).toHaveTextContent('A second person must approve it first.');
+      await choose(dialog);
+      await holdByKeyboard(await within(dialog).findByRole('button', { name: 'Ask to send 5,312 entries again' }));
+      await waitFor(() => expect(sent['POST /one/resend']).toEqual({ from: '2026-12-15T00:00:00.000Z' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    });
+
+    it('says that a paused one gets nothing yet, and is not there before anything arrived', async () => {
+      serve({ one: destination({ enabled: false }) });
+      const { unmount } = renderAppAt(ONE);
+      expect(await open()).toHaveTextContent('nothing is sent until you resume it');
+      unmount();
+      serve({ one: destination({ delivery: { deliveredAt: null } }) });
+      renderAppAt(ONE);
+      expect(await screen.findByRole('heading', { name: 'Ready for the first record' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Send again/ })).not.toBeInTheDocument();
+    });
+  });
+
+  it('keeps what was read when a refresh fails, and says so', async () => {
+    serve();
+    renderAppAt(ONE);
+    await screen.findByRole('heading', { name: 'Up to date' });
+    const failing = () => HttpResponse.json({ type: 'about:blank', title: 'Down', status: 503 }, { status: 503 });
+    server.use(
+      http.get('*/api/v1/audit-destinations/:id', failing),
+      http.post('*/api/v1/audit-destinations/:id/test', failing),
+    );
+    await press('Send a test');
+    expect(await screen.findByText('Not current', undefined, { timeout: 9_000 })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Up to date' })).toBeInTheDocument();
+  }, 15_000);
 
   it('is deleted by holding, with the keyboard alone, and says what is not sent', async () => {
     const sent = serve({ one: destination({ delivery: TROUBLE.unreachable }) });

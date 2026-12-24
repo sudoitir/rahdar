@@ -16,7 +16,7 @@ You find them under **Administration → Destinations**. There can be 20.
 Everything on this page needs `audit:forward` for the whole installation. No built-in role names it, so add it to a role under
 **Administration → Roles**. Give it with care: whoever has it can send every audit record to a place of their choice.
 
-With any [approval policy](./approvals.md), a second person has to approve a change, a pause, a deletion and an entry that is left out.
+With any [approval policy](./approvals.md), a second person has to approve a change, a pause, a deletion, an entry that is left out and sending again.
 
 ## Add one {#add}
 
@@ -148,6 +148,19 @@ everything after it arrives. The record stays in the audit trail here.
   Any path you enter counts as another one, also the stored one, and so does a `/` that removes it. Leave the path out to keep it.
 - **A paused destination** gets nothing and is waited for like one that is down. Records can be lost in the same way.
 - **A deleted one** gets no more records, not even those that wait. What it has stays there.
+
+## Send records again {#send-again}
+
+When a tool has lost records on its own side, for example after a restore, open the destination and choose **Send again from a date…** under
+**Delivery**. Enter the time from which on they are missing. Before you confirm, the dialog says how many entries that is and from when the first
+one is. Then hold the button.
+
+- **They arrive with the same numbers and hashes.** A tool that compares both keeps each once, as Elasticsearch does outside a rollover.
+  One that does not has them twice.
+- **New records wait until the old ones have arrived.** For a long time back that can take a while, and the alert **Audit delivery** can fire until then.
+- **It reaches as far back as the audit chain does.** The dialog says when there may have been older records: retention removed them from
+  the chain, or the chain began later than the time you chose. The audit trail itself can go back further.
+- **Only what it has received already is sent again.** What still waits arrives anyway.
 
 ## When something goes wrong {#when-something-goes-wrong}
 

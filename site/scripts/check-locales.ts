@@ -6,17 +6,20 @@
  *    result shows whole (titles about 60 characters, descriptions 50 to 170);
  *  - a translated page links the translated guide and blog, not the English ones;
  *  - a translated heading keeps the English anchor (`{#id}`), so a link with a fragment works in every language;
- *  - no em dash, en dash or middle dot in a translated page's prose or in any post (the house style).
+ *  - no em dash, en dash or middle dot in a translated page's prose or in any post (the house style);
+ *  - a post's date is a plain day, the same in every language, and it links to no post that comes out later (`schedule.ts`).
  */
 import { readFile, readdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readPosts } from './schedule-files.ts';
+import { scheduleProblems, todayFrom } from './schedule.ts';
 
 const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '../src');
 const LANGS = ['fa', 'zh'];
 const SECTIONS = ['guide', 'blog'];
-const problems: string[] = [];
+const problems: string[] = scheduleProblems(readPosts(SRC), todayFrom({}));
 
 const frontmatter = (text: string) => /^---\n([\s\S]*?)\n---\n/.exec(text)?.[1] ?? '';
 const field = (fm: string, key: string) =>

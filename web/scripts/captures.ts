@@ -104,6 +104,18 @@ const integrity = (name?: string, act?: State['act'], more?: State): State =>
 const comparing = (page: Page) => page.getByRole('button', { name: 'Compare with a saved head…' }).click();
 const turningOff = (page: Page) => page.getByRole('button', { name: 'Turn off…' }).click();
 
+/** Opens the dialog that sends again, and chooses a day there, as far as `until`. */
+const resending = (until: 'opened' | 'choosing' | 'chosen') => async (page: Page) => {
+  await page.getByRole('button', { name: 'Send again from a date…' }).click();
+  await page.getByRole('dialog').getByText('Choose a time to see how many entries that is.').waitFor();
+  if (until === 'opened') return;
+  await page.getByRole('button', { name: /^Written from/ }).click();
+  await page.getByRole('button', { name: '15 December 2026' }).click();
+  if (until === 'choosing') return;
+  await page.getByRole('button', { name: 'Use this time' }).click();
+  await page.getByText(/^5,312 entries\. The first|Choose an earlier time/).waitFor();
+};
+
 /** The tools that receive the audit trail, in a state of `destinations.ts`. */
 const destinations = (screens: readonly ScreenName[], name?: string, act?: State['act'], more?: State): State =>
   approvals({ screens, case: name, act, ...more });
@@ -498,6 +510,21 @@ const STATES: Record<string, State> = {
     await page.getByLabel('Token', { exact: true }).fill('0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0');
     await pressing('Add and send a test')(page);
     await page.getByText('The upgrade is not finished').waitFor();
+  }),
+  'd-resend': destinations(['destinations-one'], undefined, resending('opened')),
+  'd-resend-choosing': destinations(['destinations-one'], undefined, resending('choosing')),
+  'd-resend-counted': destinations(['destinations-one'], undefined, resending('chosen')),
+  'd-resend-incomplete': destinations(['destinations-one'], 'resend-incomplete', resending('chosen')),
+  'd-resend-nothing': destinations(['destinations-one'], 'resend-nothing', resending('chosen')),
+  'd-resend-paused': destinations(['destinations-one'], 'paused', resending('chosen')),
+  'd-resend-held': destinations(['destinations-one'], 'held', resending('chosen')),
+  'd-resend-zoomed': destinations(['destinations-one'], undefined, resending('chosen'), {
+    screens: ['destinations-one'],
+    ...ZOOMED,
+  }),
+  'd-not-current': destinations(['destinations-one'], 'not-current', async (page) => {
+    await page.getByRole('button', { name: 'Send a test' }).click();
+    await page.getByText('Not current').waitFor();
   }),
   'd-pause': destinations(['destinations-one'], undefined, pressing('Pause…')),
   'd-delete': destinations(['destinations-one'], 'failing', pressing('Delete…')),

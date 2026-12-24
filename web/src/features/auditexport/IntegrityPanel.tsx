@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Anchor, Button, Group, Progress, Text } from '@mantine/core';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 
+import { NotRefreshed } from '../../kernel/api/NotRefreshed.tsx';
 import { problemSlug } from '../../kernel/approvals/api.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { Ago } from '../../kernel/time/Ago.tsx';
@@ -403,8 +404,8 @@ export function IntegrityPanel() {
       )}
       {failed ? <ErrorState variant="inline" error={failed} /> : null}
       {error ? <ErrorState error={error} onRetry={() => void chain.refetch()} /> : null}
-      {chain.data && chain.isError ? <ErrorState variant="inline" error={chain.error} /> : null}
-      {checks.isError ? (
+      <NotRefreshed query={chain.isError ? chain : checks} />
+      {checks.isError && !checks.data ? (
         <ErrorState variant="inline" error={checks.error} onRetry={() => void checks.refetch()} />
       ) : null}
       {mayRead && !error && (!chain.data || (checks.isPending && !never)) ? (

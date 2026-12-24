@@ -18,6 +18,8 @@ public class FlowSettings implements SettingsContribution {
     public static final String MAX_ROWS_PER_NODE = "flow.max-rows-per-node";
     public static final String DEMAND_LEASE = "flow.demand-lease";
 
+    public static final String MAP_INTERVAL = "flow.map-interval";
+
     private final FlowProperties defaults;
 
     @Override
@@ -51,6 +53,14 @@ public class FlowSettings implements SettingsContribution {
                         "How long sampling continues after the last flow view on a cluster closes.",
                         Kind.DURATION,
                         () -> defaults.demandLease().toString(),
+                        null),
+                new SettingDef(
+                        MAP_INTERVAL,
+                        "Flow",
+                        "Estate map interval",
+                        "Time between reads of which applications use what, on every cluster. Never below 1m.",
+                        Kind.DURATION,
+                        () -> defaults.mapInterval().toString(),
                         null));
     }
 
@@ -60,5 +70,11 @@ public class FlowSettings implements SettingsContribution {
         return configured.compareTo(FlowProperties.MIN_SAMPLE_INTERVAL) < 0
                 ? FlowProperties.MIN_SAMPLE_INTERVAL
                 : configured;
+    }
+
+    /** The estate map's interval in effect, floored at {@link FlowProperties#MIN_MAP_INTERVAL}. */
+    static Duration mapInterval(SettingsService settings) {
+        Duration configured = settings.duration(MAP_INTERVAL);
+        return configured.compareTo(FlowProperties.MIN_MAP_INTERVAL) < 0 ? FlowProperties.MIN_MAP_INTERVAL : configured;
     }
 }
