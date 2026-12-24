@@ -36,6 +36,12 @@ class RequestApprovers {
             "This acts on more than one cluster, and you may not approve requests on all of them.";
     static final String PLACES_UNKNOWN =
             "Which clusters this acts on can no longer be told, so it cannot be approved. Reject it, and they can ask again.";
+    static final String NOBODY_NOW =
+            "Nobody else may approve this now, so it waits until it expires. Ask for a second person to be given the"
+                    + " approver permission on every cluster it acts on, or cancel it.";
+    static final String ACCESS_CHANGED =
+            "You, or somebody who could act for you with an API key, changed another user's access after asking, so"
+                    + " nobody may approve this any more. Cancel it and ask again.";
 
     /** Up to this many people are named. */
     private static final int NAMED = 10;
@@ -81,15 +87,20 @@ class RequestApprovers {
                 : Optional.of(NOT_EVERYWHERE);
     }
 
-    /** Whether nobody but the requester could approve an open request as things stand. */
-    boolean nobodyCan(HeldRow row, AttachedProvider provider) {
+    /** Why nobody could approve an open request as things stand, for its requester; empty when somebody could. */
+    Optional<String> nobodyCan(HeldRow row, AttachedProvider provider) {
+        if (rules.accessChangedSince(row.requesterId(), row.requestedAt())) {
+            return Optional.of(ACCESS_CHANGED);
+        }
         List<UUID> clusters = new ArrayList<>();
         clusters.add(row.clusterId());
         if (isBuiltIn(provider)) {
             others(row).ifPresent(clusters::addAll);
         }
         return rules.eligible(row.requesterId(), clusters, provider.approverPermission(), row.requestedAt(), 1)
-                .isEmpty();
+                        .isEmpty()
+                ? Optional.of(NOBODY_NOW)
+                : Optional.empty();
     }
 
     /** People by name, and whether there are more. */
@@ -100,6 +111,10 @@ class RequestApprovers {
      * own, and a request that acts on other clusters may no longer say which.
      */
     Optional<Named> named(HeldRow row, AttachedProvider provider) {
+        // This rule holds whatever provider is installed.
+        if (rules.accessChangedSince(row.requesterId(), row.requestedAt())) {
+            return Optional.of(new Named(List.of(), false));
+        }
         if (!isBuiltIn(provider)) {
             return Optional.empty();
         }

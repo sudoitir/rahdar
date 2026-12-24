@@ -39,7 +39,10 @@ import io.github.sudoitir.rahdar.kernel.gate.Vote;
 import io.github.sudoitir.rahdar.kernel.security.ApproverHeadcount;
 import io.github.sudoitir.rahdar.kernel.security.Grant;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
+import io.github.sudoitir.rahdar.kernel.security.ScopeIds;
 import io.github.sudoitir.rahdar.kernel.security.SecondFactors;
+import io.github.sudoitir.rahdar.kernel.security.TokenGrant;
+import io.github.sudoitir.rahdar.kernel.security.TokenPrincipal;
 import io.github.sudoitir.rahdar.kernel.security.internal.SessionService;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.AppUserEntity;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.RoleEntity;
@@ -52,6 +55,7 @@ import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -64,6 +68,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -321,6 +326,82 @@ class ApprovalPolicyIntegrationTest extends GatedAccessTestBase {
         assertThat(approvals.get(holdPurge()).hindsight())
                 .as("no change of a policy")
                 .isNull();
+    }
+
+    /** The examples lead to operations, so they follow the rule of those pages: a token owns what was done with it. */
+    @Test
+    void aTokenIsShownNoExampleOfWhatItsOwnerDidWithoutIt() {
+        turnOn(policy("Tokens", "test.token", 0, false));
+        Person dave = newUser(GateTestKit.SERVICE_PERMISSION, ApprovalPermissions.MANAGE);
+        UUID create = hold(dave, () -> policies.create(purges()));
+        service.purge(new PurgeParams("by-hand", null));
+        assertThat(approvals.get(create).hindsight().examples())
+                .extracting(Approvals.Example::summary)
+                .contains("Purge queue by-hand");
+
+        TokenPrincipal token = new TokenPrincipal(
+                dave.id(),
+                dave.username(),
+                Set.of(TokenGrant.of(Grant.ScopeType.GLOBAL, ScopeIds.GLOBAL, ApprovalPermissions.MANAGE)),
+                UUID.randomUUID(),
+                "ci",
+                Set.of());
+        SecurityContextHolder.getContext()
+                .setAuthentication(
+                        UsernamePasswordAuthenticationToken.authenticated(token, null, token.getAuthorities()));
+
+        assertThat(approvals.get(create).hindsight().examples()).isEmpty();
+    }
+
+    @Test
+    void aCopyWhoseTargetWasNotRecordedIsNotCountedAsOutsideAPolicyForTheTarget() {
+        UUID source = cluster("source-");
+        UUID target = cluster("target-");
+        try {
+            turnOn(policy("Tokens", "test.token", 0, false));
+            UUID create = hold(
+                    bob,
+                    () -> policies.create(new PolicyDraft(
+                            "Into it",
+                            List.of("test.copy"),
+                            List.of(),
+                            List.of(),
+                            List.of(target),
+                            0,
+                            3600,
+                            0,
+                            false)));
+            signIn(alice);
+            service.copy(new CopyParams(source, target));
+            signIn(bob);
+            Approvals.Hindsight told = approvals.get(create).hindsight();
+            assertThat(told.held()).isEqualTo(1);
+
+            jdbc.update("UPDATE operation_run SET also_cluster_ids = NULL WHERE user_id = ?", alice.id());
+
+            Approvals.Hindsight after = approvals.get(create).hindsight();
+            assertThat(after.held()).isZero();
+            assertThat(after.untold() - told.untold()).isEqualTo(1);
+            assertThat(told.changes() - after.changes()).isEqualTo(1);
+        } finally {
+            clusters.deleteById(source);
+            clusters.deleteById(target);
+        }
+    }
+
+    @Test
+    void nobodyIsNamedOnceTheRequesterChangedSomebodysAccess() {
+        turnOn(purges());
+        UUID id = holdPurge();
+        jdbc.update(
+                "INSERT INTO access_change_log (at, actor_id, subject_id) VALUES (now(), ?, ?)", alice.id(), bob.id());
+
+        signIn(alice);
+        assertThat(approvals.get(id).approvers()).isEqualTo(new Approvals.Approvers(List.of(), false));
+        assertThat(approvals.get(id).noApprover()).isEqualTo(RequestApprovers.ACCESS_CHANGED);
+        signIn(bob);
+        assertThat(approvals.get(id).canDecide()).as("it can be rejected").isTrue();
+        assertThat(approvals.get(id).approvers().usernames()).isEmpty();
     }
 
     private PolicyVersion approvedPolicy(PolicyDraft draft) {
@@ -941,7 +1022,7 @@ class ApprovalPolicyIntegrationTest extends GatedAccessTestBase {
             signIn(alice);
             assertThat(approvals.get(id).noApprover())
                     .as("the last one who could is gone")
-                    .isEqualTo(GateEngine.NOBODY_NOW);
+                    .isEqualTo(RequestApprovers.NOBODY_NOW);
         } finally {
             clusters.deleteById(source);
             clusters.deleteById(target);

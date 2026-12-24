@@ -94,9 +94,6 @@ class GateEngine implements OperationGate, PluginScopedBeans {
     static final String NO_APPROVER_EVERYWHERE =
             "This acts on more than one cluster, and no other user may approve requests on all of them, so it cannot be"
                     + " held. Grant the approver permission on each of these clusters to a second person.";
-    static final String NOBODY_NOW =
-            "Nobody else may approve this now, so it waits until it expires. Ask for a second person to be given the"
-                    + " approver permission on every cluster it acts on, or cancel it.";
 
     /** The keyed digest an audit row carries; rows of older releases hold the hash itself as "paramsHash". */
     private static final String REQUEST_DIGEST = "requestDigest";

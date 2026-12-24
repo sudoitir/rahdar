@@ -166,6 +166,14 @@ class ApproverRules {
         return actors.stream().anyMatch(actor -> accessChanges.changedOthersSince(actor, since));
     }
 
+    /** Whether a request can no longer be approved by anybody, because access was changed on its requester's side. */
+    boolean accessChangedSince(UUID requesterId, Instant requestedAt) {
+        return identities
+                .of(requesterId)
+                .filter(requester -> anyChangedAccess(requester, knowsTheSecretOf(requester), requestedAt))
+                .isPresent();
+    }
+
     List<String> usernames(List<UUID> userIds) {
         return identities.usernames(userIds);
     }

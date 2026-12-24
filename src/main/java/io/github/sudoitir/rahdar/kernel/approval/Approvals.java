@@ -147,7 +147,7 @@ public class Approvals {
      * @param since from when on changes were counted
      * @param heldBefore null for a new policy
      * @param held null for a policy that is deleted
-     * @param untold how many are left out of {@code changes}, because their kind or size was not recorded
+     * @param untold how many are left out of {@code changes}, as their kind, size or clusters were not recorded
      * @param examples some of those the change makes a difference to
      */
     public record Hindsight(
@@ -265,10 +265,9 @@ public class Approvals {
             refusal = "It is no longer waiting for a decision.";
         } else {
             Optional<AttachedProvider> deciding = decidingOn(row);
-            if (mine
-                    && deciding.filter(provider -> approvers.nobodyCan(row, provider))
-                            .isPresent()) {
-                noApprover = GateEngine.NOBODY_NOW;
+            if (mine) {
+                noApprover = deciding.flatMap(provider -> approvers.nobodyCan(row, provider))
+                        .orElse(null);
             }
             named = deciding.flatMap(provider -> approvers.named(row, provider))
                     .map(who -> new Approvers(who.usernames(), who.more()))
