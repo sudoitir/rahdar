@@ -24,6 +24,8 @@ import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.RabbitMqConn
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -39,6 +41,7 @@ final class ClusterDisplays {
     private static final String LABEL_ENVIRONMENT = "Environment";
     private static final String LABEL_CORE_ACCOUNT = "Core account";
     private static final String LABEL_ACCOUNT = "Account";
+    private static final String LABEL_EXTENSIONS = "OAuth extensions";
     private static final String LABEL_ACCOUNT_SECRET = "Account secret";
     private static final String LABEL_MANAGEMENT_ACCOUNT = "Management account";
     private static final String LABEL_TLS_BUNDLE = "Certificate";
@@ -91,6 +94,15 @@ final class ClusterDisplays {
         rows.add(DisplayRow.of("Adopt the running configuration", adopts ? "yes" : "no"));
     }
 
+    private static String extensions(Map<String, String> extensions) {
+        return extensions == null || extensions.isEmpty()
+                ? "none"
+                : new TreeMap<>(extensions)
+                        .entrySet().stream()
+                                .map(e -> e.getKey() + "=" + e.getValue())
+                                .collect(Collectors.joining(", "));
+    }
+
     private static void kafkaRows(List<DisplayRow> rows, KafkaConnection k) {
         rows.add(DisplayRow.of("Security protocol", k.securityProtocol()));
         if (k.saslMechanism() != null) {
@@ -105,6 +117,9 @@ final class ClusterDisplays {
             rows.add(DisplayRow.of("OAuth token endpoint", withoutSecrets(oauth.tokenUrl())));
             if (oauth.scope() != null) {
                 rows.add(DisplayRow.of("OAuth scope", oauth.scope()));
+            }
+            if (oauth.extensions() != null && !oauth.extensions().isEmpty()) {
+                rows.add(DisplayRow.of(LABEL_EXTENSIONS, extensions(oauth.extensions())));
             }
         }
         registryRows(rows, k.registryKind(), k.registryUrl(), k.registryCredentials() != null);
@@ -220,6 +235,10 @@ final class ClusterDisplays {
                 addIfSet(rows, LABEL_ACCOUNT, now.username(), oauth.clientId());
                 rows.add(address("OAuth token endpoint", now.oauthTokenUrl(), oauth.tokenUrl()));
                 addIfSet(rows, "OAuth scope", now.oauthScope(), oauth.scope());
+                if (!extensions(now.oauthExtensions()).equals(extensions(oauth.extensions()))) {
+                    rows.add(new DisplayRow(
+                            LABEL_EXTENSIONS, extensions(now.oauthExtensions()), extensions(oauth.extensions())));
+                }
             }
             rows.add(DisplayRow.of(LABEL_ACCOUNT_SECRET, REDACTED_PASSWORD));
         }

@@ -50,6 +50,7 @@ function connectionFacts(cluster: ClusterDetail, stored: KafkaConnection): Descr
   if (f.oauthTokenUrl) {
     items.push({ term: 'Token endpoint', value: f.oauthTokenUrl }, { term: 'OAuth client id', value: f.oauthClientId });
     if (f.oauthScope) items.push({ term: 'Scope', value: f.oauthScope });
+    if (f.oauthExtensions) items.push({ term: 'Extensions', value: f.oauthExtensions.replaceAll('\n', ', ') });
   }
   items.push({ term: 'Certificate', value: f.tlsBundle || 'The system default' });
   if (f.clientId) items.push({ term: 'Client id', value: f.clientId });

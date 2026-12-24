@@ -145,6 +145,9 @@ class KafkaRegistrar implements ClusterRegistrar {
     private final KafkaOAuthSecrets oauthSecrets;
     private final KafkaOAuthTokens tokens;
 
+    private static final Pattern EXTENSION_NAME = Pattern.compile("[A-Za-z]{1,64}");
+    private static final Pattern EXTENSION_VALUE = Pattern.compile("[\\x20-\\x7E]{0,255}[\\x21-\\x7E]");
+
     @Override
     public String system() {
         return KafkaModule.SYSTEM;
@@ -287,6 +290,7 @@ class KafkaRegistrar implements ClusterRegistrar {
             params.put("account", oauth.clientId());
             params.put("oauthTokenUrl", oauth.tokenUrl());
             params.put("oauthScope", oauth.scope());
+            params.put("oauthExtensions", oauth.extensions());
             return params;
         }
         params.put(
@@ -309,12 +313,13 @@ class KafkaRegistrar implements ClusterRegistrar {
         KafkaOAuth oauth = oauthOf(kafka);
         KafkaOAuthTokens.Client client = oauth == null ? null : client(oauth);
         UnaryOperator<KafkaConnectionEntity> withClient = row -> client == null
-                ? row.withOAuth(null, null, null, null)
+                ? row.withOAuth(null, null, null, null, null)
                 : row.withOAuth(
                         client.tokenUrl(),
                         client.clientId(),
                         oauthSecrets.seal(clusterId, client.clientSecret()),
-                        client.scope());
+                        client.scope(),
+                        client.extensions());
         connections
                 .findById(clusterId)
                 .ifPresentOrElse(
@@ -389,7 +394,8 @@ class KafkaRegistrar implements ClusterRegistrar {
                 stored.getConnectUrl(),
                 stored.getConnectSecret() != null,
                 client ? stored.getOauthTokenUrl() : null,
-                client ? stored.getOauthScope() : null);
+                client ? stored.getOauthScope() : null,
+                client ? stored.getOauthExtensions() : null);
     }
 
     @Override
@@ -557,7 +563,8 @@ class KafkaRegistrar implements ClusterRegistrar {
                     stored.tokenUrl(),
                     stored.clientId(),
                     stored.clientSecret(),
-                    given == null ? stored.scope() : given.scope());
+                    given == null ? stored.scope() : given.scope(),
+                    given == null ? stored.extensions() : given.extensions());
         }
         // The client replaces whatever account was stored.
         return new ResolvedAccount(
@@ -565,7 +572,12 @@ class KafkaRegistrar implements ClusterRegistrar {
                         null,
                         null,
                         null,
-                        new KafkaOAuth(client.tokenUrl(), client.clientId(), client.clientSecret(), client.scope())),
+                        new KafkaOAuth(
+                                client.tokenUrl(),
+                                client.clientId(),
+                                client.clientSecret(),
+                                client.scope(),
+                                client.extensions())),
                 new Account(null, null));
     }
 
@@ -1057,7 +1069,8 @@ class KafkaRegistrar implements ClusterRegistrar {
                 oauth.tokenUrl() == null ? null : oauth.tokenUrl().strip(),
                 oauth.clientId() == null ? null : oauth.clientId().strip(),
                 blankToNull(oauth.clientSecret()),
-                blankToNull(oauth.scope()));
+                blankToNull(oauth.scope()),
+                oauth.extensions());
     }
 
     private CredentialSource credentials(KafkaConnection kafka) {
@@ -1146,6 +1159,21 @@ class KafkaRegistrar implements ClusterRegistrar {
         }
         if (blankToNull(oauth.clientSecret()) == null) {
             throw new IllegalArgumentException("credentials.oauth.clientSecret is required.");
+        }
+        if (oauth.extensions() != null) {
+            oauth.extensions().forEach(KafkaRegistrar::requireExtension);
+        }
+    }
+
+    /** What RFC 7628 lets a client send beside its token. */
+    private static void requireExtension(String name, String value) {
+        if (!EXTENSION_NAME.matcher(name).matches() || "auth".equals(name)) {
+            throw new IllegalArgumentException(
+                    "credentials.oauth.extensions: a name has letters only and is not \"auth\".");
+        }
+        if (value == null || !EXTENSION_VALUE.matcher(value).matches()) {
+            throw new IllegalArgumentException(
+                    "credentials.oauth.extensions." + name + " needs a value of printable ASCII characters.");
         }
     }
 

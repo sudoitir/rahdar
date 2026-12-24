@@ -8413,6 +8413,10 @@ export interface components {
             clientSecret?: string | null;
             /** @description Omitted lets the endpoint decide. */
             scope?: string | null;
+            /** @description SASL extensions the brokers are sent beside the token, by name, such as the logical cluster of a hosted service. Not secret. */
+            extensions?: {
+                [key: string]: string;
+            } | null;
         };
         RabbitMqConnection: {
             /**
@@ -8729,6 +8733,10 @@ export interface components {
             /** @description Where the account signs in, when it is an OAuth client. */
             oauthTokenUrl?: string | null;
             oauthScope?: string | null;
+            /** @description What the brokers are sent beside an OAuth client's token, by name. */
+            oauthExtensions?: {
+                [key: string]: string;
+            } | null;
         };
         KindName: {
             /** @description The name of one, such as Queue. */
