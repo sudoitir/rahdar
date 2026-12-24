@@ -86,6 +86,7 @@ class DestinationDelivery {
      * @param gap what it was not told yet; null when there is nothing
      * @param missing whether the chain has given up entries it does not have. An instance of an older release also notes a gap
      *     for what it removed of the trail alone, and that is in the chain
+     * @param lost how many entries are gone without a note of it, which is what an older release leaves behind
      * @param to the last entry it has when this has arrived
      */
     private record Batch(
@@ -93,6 +94,7 @@ class DestinationDelivery {
             AuditPosition position,
             Untold gap,
             boolean missing,
+            long lost,
             List<ChainEntry> entries,
             long to) {
 
@@ -212,6 +214,12 @@ class DestinationDelivery {
                                 && !settingsOf.equals(batch.destination().updatedAt())) {
                     return; // off, deleted or changed since
                 }
+                if (batch.lost() > 0) {
+                    if (!noteLoss(batch, owner)) {
+                        return;
+                    }
+                    continue; // and now it is told
+                }
                 List<WireEvent> messages = batch.messages();
                 if (!messages.isEmpty()) {
                     if (sender == null) {
@@ -281,13 +289,14 @@ class DestinationDelivery {
             }
             Untold gap = followers.untold(follower).orElse(null);
             boolean missing = destination.cursor() + 1 < state.firstSeq();
+            long lost = missing && gap == null ? state.firstSeq() - 1 - destination.cursor() : 0;
             if (size == 1 && gap != null && missing) {
-                return new Batch(destination, position, gap, true, List.of(), destination.cursor());
+                return new Batch(destination, position, gap, true, 0, List.of(), state.firstSeq() - 1);
             }
             List<ChainEntry> entries = bounded(chain.after(destination.cursor(), position, size));
             // What is left out here was written before the destination was added.
             long to = entries.isEmpty() ? state.headSeq() : entries.getLast().seq();
-            return new Batch(destination, position, gap, missing, entries, to);
+            return new Batch(destination, position, gap, missing, lost, entries, to);
         });
     }
 
@@ -301,6 +310,28 @@ class DestinationDelivery {
             }
         }
         return entries;
+    }
+
+    /**
+     * Notes what is gone, as this release's own retention would have. So it is alerted on, an audit record says it, and the
+     * destination is sent a GAP before anything else. The time it is from is that of the last record the destination has, or
+     * of its own beginning when that record is gone too. False when this instance does not send to it any more.
+     */
+    private boolean noteLoss(Batch batch, String owner) {
+        AuditDestination destination = batch.destination();
+        String follower = AuditDestinations.follower(destination.id());
+        return Boolean.TRUE.equals(transactions.execute(_ -> {
+            if (!store.renew(destination.id(), owner)) {
+                return false;
+            }
+            Instant to = batch.entries().isEmpty()
+                    ? clock.instant()
+                    : batch.entries().getFirst().ts();
+            Instant from = followers.writtenAt(batch.position()).orElse(destination.createdAt());
+            followers.lost(follower, new AuditGap(batch.lost(), from.isBefore(to) ? from : to, to));
+            log.warn("audit-destination id={} lost entries={}: they were removed by an older release", destination.id(), batch.lost());
+            return true;
+        }));
     }
 
     /** Stores that the batch arrived. False when this instance does not send to the destination any more. */

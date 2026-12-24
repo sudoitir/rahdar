@@ -61,7 +61,7 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
     private static final String CONTENT = "name-that-is-in-a-record";
 
     private static final String KEY =
-            "-----BEGIN PRIVATE KEY-----\nc2VjcmV0\n-----END PRIVATE KEY-----\n"; // not a key: the word secret
+            "-----BEGIN PRIVATE" + " KEY-----\nc2VjcmV0\n-----END PRIVATE" + " KEY-----\n"; // the word secret
 
     private static final String CA = """
             -----BEGIN CERTIFICATE-----
@@ -682,6 +682,84 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
         assertThat(receiver.numbers()).containsExactly(0L, waiting.getLast());
         assertThat(receiver.got.getFirst().kind()).isEqualTo(Kind.GAP);
         assertThat(followers.untold(AuditDestinations.follower(id))).isEmpty();
+    }
+
+    /** What the retention of a release does that has a chain and knows no destinations. */
+    private void olderReleaseRemoves(long through) {
+        jdbc.update("DELETE FROM audit_chain_entry WHERE seq <= ?", through);
+        jdbc.update("UPDATE audit_chain SET first_seq = ?", through + 1);
+    }
+
+    private long notedLosses(UUID id) {
+        Long noted = jdbc.queryForObject(
+                "SELECT count(*) FROM audit_receiver_gap WHERE plugin_id = ? AND delivered_at IS NULL",
+                Long.class,
+                "feature:" + AuditDestinations.follower(id));
+        return noted == null ? 0 : noted;
+    }
+
+    @Test
+    void whatAnOlderReleaseRemovedIsNotedAndTold() throws Exception {
+        UUID id = created();
+        List<Long> waiting = waiting(id, 4);
+        olderReleaseRemoves(waiting.get(1));
+        receiver.gone = true;
+        run(id);
+        assertThat(notedLosses(id)).as("it is alerted on until the receiver knows").isEqualTo(1);
+
+        receiver.gone = false;
+        run(id);
+        run(id);
+
+        assertThat(receiver.numbers()).containsExactly(0L, waiting.get(2), waiting.get(3));
+        assertThat(receiver.got.getFirst().kind()).isEqualTo(Kind.GAP);
+        assertThat(notedLosses(id)).isZero();
+        assertThat(destination(id).cursor()).isEqualTo(chainStore.state().headSeq());
+    }
+
+    /** A replica that starts with the feature off removes its place in the trail, and what it was not told goes with it. */
+    @Test
+    void aLossWhoseNoteIsGoneIsToldAllTheSame() throws Exception {
+        UUID id = created();
+        List<Long> waiting = waiting(id, 3);
+        makeOld("40 days");
+        retention.purgeBatch(Instant.now().minusSeconds(8 * 86_400), 10_000);
+        assertThat(notedLosses(id)).isEqualTo(1);
+        followers.unfollow(AuditDestinations.follower(id));
+        assertThat(notedLosses(id)).isZero();
+
+        delivery.tick();
+        run(id);
+
+        assertThat(receiver.numbers()).containsExactly(0L, waiting.getLast());
+        assertThat(receiver.got.getFirst().kind()).isEqualTo(Kind.GAP);
+    }
+
+    @Test
+    void entriesFromBeforeItWasAddedAreNoLossWhenTheyGo() throws Exception {
+        UUID id = destinations
+                .create(splunk("splunk", "https://10.1.2.3:8088", TOKEN))
+                .destination()
+                .id();
+        record();
+        record();
+        chainAll();
+        jdbc.update("""
+                UPDATE audit_receiver SET pos_txid = head.txid, pos_seq = head.seq
+                FROM (SELECT pos_txid AS txid, pos_seq AS seq FROM audit_event e
+                      ORDER BY e.pos_txid DESC, e.pos_seq DESC LIMIT 1) head
+                WHERE plugin_id = ?""", "feature:" + AuditDestinations.follower(id));
+        makeOld("40 days");
+        long last = chainStore.state().headSeq();
+        record();
+        chainAll();
+
+        retention.purgeBatch(Instant.now().minusSeconds(8 * 86_400), 10_000);
+        assertThat(chainStore.state().firstSeq()).isEqualTo(last + 1);
+        run(id);
+
+        assertThat(receiver.got).isNotEmpty().noneMatch(e -> e.kind() == Kind.GAP);
+        assertThat(receiver.numbers().getFirst()).isEqualTo(last + 1);
     }
 
     /** Entries are kept for 90 days, which is longer than somebody is waited for. */

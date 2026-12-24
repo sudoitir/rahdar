@@ -139,7 +139,13 @@ yet. These have to hold:
 - **During a rolling upgrade, or when an older replica joins later,** an older replica keeps the new rows of `audit_receiver`, waits for them and alerts on them by their id
   instead of their name. It does not send. When it purges the trail past the limit it notes a gap for a destination, although
   the chain still has the entries. Then no GAP is sent, only the `AUDIT_GAP` record stays.
-- **After going back to an older release** nothing is sent. Retention waits up to the limit and the alert fires.
+- **After going back to an older release** nothing is sent. The trail waits up to the limit and the alert fires. **The chain does not
+  wait:** a release that has a chain and knows no destinations removes entries by age alone, and notes nothing. This release sees
+  it by the number. When the first entry left is not the one after the last delivered and no loss is noted, it notes one, with its
+  alert and its `AUDIT_GAP` record, and the destination gets a GAP before anything else. Its beginning is the time of the last record
+  the destination has, or when it was added if that record is gone too, so it can say more than is missing. The same holds when a
+  replica started with the feature off and removed the note. When a loss is noted and an older release then removes more, the GAP
+  names the first part only, and the numbers show the rest.
 - With a destination there is always a chain, with its cost (ADR-0306).
 - An installation that reaches its security tools only through a proxy cannot use this directly.
 

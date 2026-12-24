@@ -222,6 +222,11 @@ class DestinationStore {
                 > 0;
     }
 
+    /** Moves it past entries that are gone and were not for it. Nothing happens when it moved in the meantime. */
+    void pass(UUID id, long from, long to) {
+        jdbc.update("UPDATE audit_destination SET cursor_seq = ? WHERE id = ? AND cursor_seq = ?", to, id, from);
+    }
+
     private static AuditDestination destination(ResultSet rs) throws SQLException {
         byte[] sealed = rs.getBytes("sealed");
         return new AuditDestination(

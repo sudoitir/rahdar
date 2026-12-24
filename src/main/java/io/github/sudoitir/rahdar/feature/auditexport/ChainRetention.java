@@ -110,6 +110,11 @@ class ChainRetention implements ManagedStore, HousekeepingContributor {
                 .toList();
         if (!lost.isEmpty()) {
             followers.lost(follower, new AuditGap(lost.size(), lost.getFirst(), lost.getLast()));
+        } else if (!gone.isEmpty()
+                && gone.getFirst().seq() <= destination.cursor() + 1
+                && gone.getLast().seq() > destination.cursor()) {
+            // Written before it was added. Left as it is, it would look as if it had lost them.
+            destinations.pass(destination.id(), destination.cursor(), gone.getLast().seq());
         }
     }
 }
