@@ -179,4 +179,12 @@ class UnusedEvidenceTest {
                         .unused())
                 .hasSize(1);
     }
+
+    @Test
+    void aStreamOfWhichNothingIsSaidIsNotKnown() {
+        Use bare = new Use("a", null, ago(60), NOW, false, true);
+        assertThat(evidence(List.of(row("a", "a", null, 0)), List.of(bare, idle("b")))
+                        .queues(true))
+                .isEqualTo(new Result(List.of(), 1, 1));
+    }
 }

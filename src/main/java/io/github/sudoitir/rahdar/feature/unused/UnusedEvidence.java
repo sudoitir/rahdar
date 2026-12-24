@@ -62,8 +62,8 @@ record UnusedEvidence(
      */
     Result queues(boolean whole) {
         Map<String, Use> bySubject = uses.stream().collect(Collectors.toMap(Use::subscription, Function.identity()));
-        // A broker that counts for some and not for others has counted nothing for these: RabbitMQ says so by leaving
-        // it out.
+        // A broker that counts for some and only says how much waits in others has counted nothing for these: RabbitMQ
+        // leaves the counters out until there is something to count. Of a stream it may say nothing at all.
         boolean arrivalsGiven = uses.stream().anyMatch(Use::arrivalsCounted);
         // One name under two addresses shares its history, so what is attached to either counts for both.
         Map<String, List<Totals>> byName = subscriptions.stream().collect(Collectors.groupingBy(Totals::subscription));
@@ -80,7 +80,10 @@ record UnusedEvidence(
             long consumers = rows.stream().mapToLong(Totals::consumers).sum();
             Use use = bySubject.get(e.getKey());
             Judged of = UnusedRules.subscription(
-                    use, consumers, arrivalsGiven || use != null && use.arrivalsCounted(), now);
+                    use,
+                    consumers,
+                    use != null && use.arrivalsCounted() || arrivalsGiven && waiting(rows) != null,
+                    now);
             if (of.verdict() == Verdict.UNUSED && whole) {
                 unused.add(new Found(
                         id(rows.getFirst()), name.apply(rows.getFirst()), waiting(rows), of.since(), of.everUsed()));
