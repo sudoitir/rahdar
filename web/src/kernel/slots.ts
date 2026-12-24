@@ -52,10 +52,13 @@ export interface SlotProps {
    * happened, the others below it. `onClose` does nothing there.
    */
   'alert.subject.panels': { clusterId: string; subscription: ResourceRef; onClose: () => void };
-  /** The create-subscription dialog, for a system that has its own form: the Artemis one is shown otherwise. */
-  'subscriptions.create': { clusterId: string; opened: boolean; onClose: () => void };
-  /** The create-destination dialog, for a system that has its own form: the Artemis one is shown otherwise. */
-  'destinations.create': { clusterId: string; opened: boolean; onClose: () => void };
+  /**
+   * The create-subscription dialog, for a system that has its own form: the Artemis one is shown otherwise. `name` and
+   * `kind` are what to start with.
+   */
+  'subscriptions.create': { clusterId: string; opened: boolean; onClose: () => void; name?: string; kind?: string };
+  /** The create-destination dialog, for a system that has its own form, started with `name` as above. */
+  'destinations.create': { clusterId: string; opened: boolean; onClose: () => void; name?: string; kind?: string };
   /**
    * Beside the subscriptions screen's selection: what can be done to the selected subscriptions. `count` is how
    * many are selected, and may be zero: an action then stays visible and disabled. `clear` empties

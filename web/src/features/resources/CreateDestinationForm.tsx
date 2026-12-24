@@ -41,7 +41,8 @@ export function CreateDestinationForm({
   opened,
   onClose,
   routing,
-}: Readonly<{ clusterId: string; opened: boolean; onClose: () => void; routing: boolean }>) {
+  name: startName = '',
+}: Readonly<{ clusterId: string; opened: boolean; onClose: () => void; routing: boolean; name?: string }>) {
   const kinds = useCluster(clusterId).data?.kinds;
   const label = kinds?.find((k) => k.resourceClass === 'DESTINATION')?.label.singular;
   const noun = routing || !label ? 'destination' : label.toLowerCase();
@@ -51,7 +52,7 @@ export function CreateDestinationForm({
   const create = useCreateDestination(clusterId);
   const rules = useCreationRules(clusterId, opened);
   const form = useForm<FormState>({
-    initialValues: { name: '', routingTypes: ['ANYCAST'] },
+    initialValues: { name: startName, routingTypes: ['ANYCAST'] },
     validateInputOnBlur: true,
     validate: {
       name: (v) =>
