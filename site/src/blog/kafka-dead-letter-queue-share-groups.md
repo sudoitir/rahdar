@@ -182,6 +182,6 @@ I tested one broker with small text records. I did not test failover during a de
 
 ## Where Rahdar stands
 
-[Rahdar](https://github.com/sudoitir/rahdar) is an open-source console for Kafka, RabbitMQ, ActiveMQ Classic and Artemis. Its Dead letters screen lists the topic a share group names, and you can read the records with their headers there. It does not read `__dlq.errors.topic` as the origin yet, so do not use its re-drive for these records. Use the commands above. The [Kafka guide](/guide/kafka) says what else it does with topics and groups.
+[Rahdar](https://github.com/sudoitir/rahdar) is an open-source console for Kafka, RabbitMQ, ActiveMQ Classic and Artemis. Its Dead letters screen lists the topic a share group names, and you can read the records with their headers there. Since release 2026.12.34 it reads `__dlq.errors.topic` as the origin. A re-drive sends the records that carry their key and value back there after a preview, and it never sends the ones that hold only headers. For those, use the commands above. The [Kafka guide](/guide/kafka) says what else it does with topics and groups.
 
 <small>Apache Kafka, Apache ActiveMQ Artemis and RabbitMQ are trademarks of their respective owners. Rahdar is not affiliated with or endorsed by them.</small>

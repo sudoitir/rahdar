@@ -164,7 +164,7 @@ rabbitmqctl set_parameter shovel replay-orders '{
 
 图中有 9 条记录回到 `orders`，3 条留下。这个范围有一部分以前发送过，所以还要勾选那条警告。重投是复制，投递语义为至少一次：崩溃之后最多有一批（500 条记录或 8 MiB）状态不明，运行结果会说明是多少条。
 
-它读取 Spring Kafka 和 Kafka Connect 写入的 header，目前还不读取 share group 的 `__dlq.errors.topic`。所以要先把这样的 topic 映射到来源，并且只有在 group 复制了记录内容时才重投。
+它读取 Spring Kafka 和 Kafka Connect 写入的 header，从 2026.12.34 版本起也读取 share group 的 `__dlq.errors.topic`。如果 group 没有复制记录内容，死信就只有 header，这样的记录会在预览中计数，但不会发送。
 
 **Artemis 和 ActiveMQ Classic。** Dead letters 列出 broker 自己的死信队列。预览之后，可以把消息移到另一个队列，或者[移到另一个集群](/zh/guide/message-transfer)。
 
