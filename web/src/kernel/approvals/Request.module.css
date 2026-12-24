@@ -1,0 +1,251 @@
+/* What it does, in one sentence: the first thing an approver reads. */
+.lead {
+  margin: 0;
+  max-inline-size: 64ch;
+  font-size: var(--mantine-font-size-xl);
+  font-weight: var(--as-font-weight-medium);
+  line-height: var(--mantine-line-height-xs);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.name {
+  white-space: nowrap;
+}
+
+.text {
+  margin: 0;
+  max-inline-size: 72ch;
+  overflow-wrap: anywhere;
+}
+
+.change {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--mantine-spacing-md);
+}
+
+.change > dl {
+  inline-size: 100%;
+}
+
+/* The value there is, then the one that takes its place. */
+.turns {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mantine-spacing-xxs) var(--mantine-spacing-xs);
+  min-inline-size: 0;
+}
+
+.before,
+.gone {
+  color: var(--as-text-dimmed);
+}
+
+.before,
+.after {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.after {
+  font-weight: var(--as-font-weight-strong);
+}
+
+.arrow {
+  flex: none;
+  color: var(--as-text-dimmed);
+}
+
+.hindsight {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+  inline-size: 100%;
+  padding-block-start: var(--mantine-spacing-md);
+  border-block-start: var(--as-border-w) solid var(--as-border);
+}
+
+.hindsight p {
+  margin: 0;
+}
+
+.examples {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xxs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.examples li {
+  min-block-size: 1.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--mantine-spacing-sm);
+  overflow-wrap: anywhere;
+}
+
+/* From the request to its result, one step after the other on one line. */
+.progress {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xxs);
+  padding-block-start: 1.75rem;
+  padding-inline-end: var(--mantine-spacing-md);
+  font-size: var(--mantine-font-size-sm);
+}
+
+.step p {
+  margin: 0;
+  color: var(--as-text-dimmed);
+  overflow-wrap: anywhere;
+}
+
+.step::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 0.25rem;
+  inset-inline-start: 0;
+  box-sizing: border-box;
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
+  border: var(--as-border-w-strong) solid var(--as-border-strong);
+  border-radius: 50%;
+  background: var(--as-surface);
+}
+
+.step:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  inset-block-start: calc(0.6875rem - var(--as-border-w-strong) / 2);
+  inset-inline: 0.875rem 0;
+  block-size: var(--as-border-w-strong);
+  background: var(--as-border);
+}
+
+.step[data-at='done']::before {
+  border-color: var(--as-text);
+  background: var(--as-text);
+}
+
+.step[data-at='done']:not(:last-child)::after {
+  background: var(--as-text);
+}
+
+.step[data-at='now']::before {
+  border-color: var(--as-accent);
+  box-shadow: 0 0 0 0.25rem var(--as-selected);
+}
+
+/* What will not happen is not on the way any more. */
+.step:not([data-at='ahead'], [data-at='now']):has(+ .step[data-at='off'])::after {
+  background: var(--as-border);
+}
+
+.step[data-at='part']::before {
+  border-color: var(--as-warning);
+  background: var(--as-warning);
+}
+
+.step[data-at='bad']::before {
+  border-color: var(--as-danger);
+  background: var(--as-danger);
+}
+
+.stepName {
+  font-weight: var(--as-font-weight-strong);
+}
+
+.step:is([data-at='ahead'], [data-at='off']) .stepName {
+  color: var(--as-text-dimmed);
+  font-weight: var(--as-font-weight-medium);
+}
+
+/* Who asks and how long there is, over the decision itself. */
+.asks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xxs);
+}
+
+.asks p {
+  margin: 0;
+}
+
+.asker {
+  margin: 0;
+  font-size: var(--mantine-font-size-lg);
+  font-weight: var(--as-font-weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.quiet {
+  margin: 0;
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-sm);
+}
+
+/* The time left is a quiet fact until little of it is. */
+.left {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xxs);
+  font-size: var(--mantine-font-size-sm);
+}
+
+.left[data-near] {
+  color: var(--as-warning);
+  font-weight: var(--as-font-weight-strong);
+}
+
+.history {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.technical summary {
+  inline-size: fit-content;
+  cursor: pointer;
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-sm);
+}
+
+.technical[open] summary {
+  margin-block-end: var(--mantine-spacing-md);
+}
+
+@container page (max-width: 36rem) {
+  .progress {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--mantine-spacing-md);
+  }
+
+  .step {
+    padding-block-start: 0;
+    padding-inline-start: 1.75rem;
+  }
+
+  .step:not(:last-child)::after {
+    inset-block: 1.125rem calc(-1 * var(--mantine-spacing-md));
+    inset-inline: calc(0.4375rem - var(--as-border-w-strong) / 2) auto;
+    inline-size: var(--as-border-w-strong);
+    block-size: auto;
+  }
+}

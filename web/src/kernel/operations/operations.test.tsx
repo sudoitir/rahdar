@@ -11,7 +11,7 @@ import { detail, HELD_ID } from '../approvals/fixtures.ts';
 import type { Operation, OperationDetail, OperationPlan } from './api.ts';
 import { operation, OPERATION_ID, operationDetail } from './fixtures.ts';
 import { operationsSearch } from './search.ts';
-import { actionWords, tookLabel, whereFrom } from './words.ts';
+import { actionWords, affectedLabel, tookLabel, whereFrom } from './words.ts';
 
 beforeEach(() => mockKafkaCluster());
 
@@ -139,6 +139,20 @@ describe('an operation', () => {
     expect(screen.getByText(/The coordinator moved\. What was done stays done\./)).toBeInTheDocument();
   });
 
+  it('lists each cause of a partial result on a line of its own', async () => {
+    serveOne(
+      operationDetail(
+        {},
+        { state: 'PARTIAL', error: '2 of 4 queues succeeded.\nBroker b did not answer: q.1.\nRefused: q.2.' },
+      ),
+    );
+    renderAppAt(`/operations/${OPERATION_ID}`);
+
+    const causes = within(await screen.findByRole('list', { name: 'Causes' })).getAllByRole('listitem');
+    expect(causes.map((cause) => cause.textContent)).toEqual(['Broker b did not answer: q.1.', 'Refused: q.2.']);
+    expect(screen.getByText(/2 of 4 queues succeeded\. What was done stays done\./)).toBeInTheDocument();
+  });
+
   it('never shows an unknown count as zero', async () => {
     serveOne(operationDetail({}, { affected: null }));
     renderAppAt(`/operations/${OPERATION_ID}`);
@@ -155,14 +169,18 @@ describe('an operation', () => {
   });
 
   it('shows a held one as its request, and how the run ended once the request is done', async () => {
+    const { steps } = operationDetail();
     serveOne(
-      operationDetail({ mine: false }, { id: HELD_ID, held: true, state: 'PARTIAL', error: 'Two queues are gone.' }),
+      operationDetail(
+        { mine: false, steps: [...steps, { ...steps[0], id: 42, outcome: 'FAILURE' }] },
+        { id: HELD_ID, held: true, state: 'PARTIAL', error: 'Two queues are gone.' },
+      ),
     );
     server.use(http.get('*/api/v1/held-operations/:id', () => HttpResponse.json(detail({}, { state: 'SUCCEEDED' }))));
     renderAppAt(`/operations/${HELD_ID}`);
 
-    expect(await screen.findByRole('list', { name: 'Timeline' })).toBeInTheDocument();
-    expect(screen.getByText('Partly done')).toBeInTheDocument();
+    expect(await screen.findByRole('list', { name: 'Progress' })).toBeInTheDocument();
+    expect(screen.getAllByText('Partly done')).toHaveLength(2);
     expect(screen.getByText(/Two queues are gone\./)).toBeInTheDocument();
     expect(screen.getByRole('table', { name: 'Steps' })).toBeInTheDocument();
   });
@@ -246,6 +264,13 @@ describe('an operation', () => {
 });
 
 describe('the words of an operation', () => {
+  it('names what was counted where that is known', () => {
+    const step = (action: string) => [{ ...operationDetail().steps[0], action }];
+    expect(affectedLabel(58_771, 'bulk.execute', step('bulk.purge'))).toBe('58,771 messages deleted');
+    expect(affectedLabel(1, 'message.move', [])).toBe('1 message moved');
+    expect(affectedLabel(3, 'bulk.execute', step('bulk.pause'))).toBe('3 affected');
+  });
+
   it('reads its address, origin, action and duration', () => {
     expect(operationsSearch({ tab: 'x', show: 'nope' })).toEqual({});
     expect(operationsSearch({ tab: 'waiting', show: 'wrong' })).toEqual({ tab: 'waiting' });

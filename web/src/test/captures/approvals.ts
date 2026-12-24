@@ -5,6 +5,7 @@ import { pendingChange, plan, policy } from '../../features/approvals/fixtures.t
 import { accessFor } from '../accessSummary.ts';
 import { pluginsAnswer } from './plugins.ts';
 import { NEVER, Refusal } from './refusal.ts';
+import { operationIn, requestIn } from './requests.ts';
 import { CLUSTER_IDS, DECIDING_PLUGIN, POLICY, IMPORT_DELETES, WAITING_REQUEST } from './screens.ts';
 
 /**
@@ -111,6 +112,9 @@ const REQUEST = detail(
     },
     alsoActsOn: [{ clusterId: CLUSTER_IDS['us-east-kafka'], name: 'us-east-kafka' }],
     approverHint: 'Anyone who may approve on each of its clusters',
+    clusterName: 'eu-west-artemis',
+    environmentName: 'production',
+    approvers: { usernames: ['ines.moreau', 'nadia.rahimi'], more: false },
     events: [
       {
         seq: 1,
@@ -148,7 +152,7 @@ function request(state: string): S['HeldOperationDetailView'] {
   }
   if (state === 'factor') return { ...REQUEST, mfaVerified: false };
   // A plugin held it, so what it asks is not known here.
-  if (state === 'plugin') return { ...REQUEST, policyRule: null, alsoActsOn: [] };
+  if (state === 'plugin') return { ...REQUEST, policyRule: null, alsoActsOn: [], approvers: null };
   return REQUEST;
 }
 
@@ -319,9 +323,12 @@ export function approvalsAnswer(state: string, method: string, url: URL): unknow
         ]);
       return cursorPage(VERSIONS);
     case `/operations/${WAITING_REQUEST}`:
-      return operationDetail({ steps: [] }, { id: WAITING_REQUEST, held: true, state: 'HELD', endedAt: null });
+      return (
+        operationIn(state) ??
+        operationDetail({ steps: [] }, { id: WAITING_REQUEST, held: true, state: 'HELD', endedAt: null })
+      );
     case `/held-operations/${WAITING_REQUEST}`:
-      return request(state);
+      return requestIn(state) ?? request(state);
     default:
       // The plugin that decides has handed its policies over.
       return state === 'plugin' ? pluginsAnswer('takeover', method, url) : undefined;

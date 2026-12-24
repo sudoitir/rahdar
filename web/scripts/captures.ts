@@ -77,6 +77,30 @@ const rowNamed = (page: Page, n: number) => page.getByRole('grid').getByRole('ro
 /** A state of the approval screens: all of it, in the narrowest window they are made for. */
 const approvals = (state: State): State => ({ window: { width: 1280, height: 800 }, whole: true, ...state });
 
+/** A request for each kind of change and each way one ends, by its name in `requests.ts`, in both windows it is made for. */
+const REQUEST_STATES = Object.fromEntries(
+  [
+    'purge',
+    'setting',
+    'role',
+    'bulk',
+    'policy',
+    'near',
+    'mine',
+    'approved',
+    'rejected',
+    'expired',
+    'failed',
+    'partial',
+  ].flatMap((name) => {
+    const state: State = { screens: ['approvals-request'], case: name };
+    return [
+      [`r-${name}`, state],
+      [`r-${name}-narrow`, { ...state, window: { width: 1280, height: 800 } }],
+    ];
+  }),
+);
+
 /** A file of policies chosen on the import page; what the server says of it is the `name` in `approvals.ts`. */
 const importing = (name: string | undefined, more?: (page: Page) => Promise<unknown>, text?: string): State =>
   approvals({
@@ -341,6 +365,7 @@ const STATES: Record<string, State> = {
   deleted: approvals({ screens: ['approvals-policy'], case: 'deleted' }),
   nobody: approvals({ screens: ['approvals-request'], case: 'nobody' }),
   factor: approvals({ screens: ['approvals-request'], case: 'factor' }),
+  ...REQUEST_STATES,
   chosen: approvals({
     screens: ['approvals-new'],
     act: async (page) => {

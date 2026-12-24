@@ -6,32 +6,7 @@
   color: var(--as-text-dimmed);
 }
 
-/* The timeline: one entry per line, the time in a column of its own so the moments line up. */
-.timeline {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.event {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--mantine-spacing-xs) var(--mantine-spacing-md);
-  padding-block: var(--mantine-spacing-xs);
-  border-block-start: var(--as-border-w) solid var(--as-border);
-}
-
-.event:first-child {
-  border-block-start: 0;
-}
-
-.eventDetail {
-  grid-column: 1 / -1;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-
-/* What will happen, said once more in the confirmation: the operator approves what they read here. */
+/* What the request does, said once more in the confirmation: the operator approves what they read here. */
 .recap {
   padding: var(--as-space-controls) 1rem;
   border: var(--as-border-w) solid var(--as-border);
@@ -68,9 +43,4 @@
 .requestWords {
   min-inline-size: 0;
   overflow-wrap: anywhere;
-}
-
-/* A request page reads as one column, wide enough for a change table beside its values. */
-.column {
-  max-inline-size: 64rem;
 }

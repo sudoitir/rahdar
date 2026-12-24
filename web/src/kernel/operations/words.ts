@@ -1,3 +1,4 @@
+import { formatNumber } from '../../ui/number.ts';
 import type { Operation, OperationState, OperationStep } from './api.ts';
 
 type Tone = 'neutral' | 'info' | 'warning' | 'danger';
@@ -50,6 +51,25 @@ export function actionWords(action: string): string {
     .replaceAll(/[_.-]+/g, ' ')
     .trim();
   return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** What became of the messages that an operation of these types, or a step of a bulk run, counts. */
+const MESSAGES: Readonly<Record<string, string>> = {
+  'subscription.purge': 'deleted',
+  'subscription.delete': 'deleted',
+  'message.delete': 'deleted',
+  'message.expire': 'expired',
+  'message.move': 'moved',
+  'message.retry': 'retried',
+  'bulk.purge': 'deleted',
+  'bulk.delete': 'deleted',
+};
+
+/** "58,771 messages deleted", or "3 affected" where nothing says what was counted. */
+export function affectedLabel(count: number, type: string, steps: readonly OperationStep[]): string {
+  const done = MESSAGES[type] ?? MESSAGES[steps[0]?.action ?? ''];
+  if (!done) return `${formatNumber(count)} affected`;
+  return `${formatNumber(count)} ${count === 1 ? 'message' : 'messages'} ${done}`;
 }
 
 /** How long it took: `0.4 s`, `12 s`, `3m 05s`, `2h 10m`. */
