@@ -53,6 +53,7 @@ export const metricsFeature = defineFeature({
       label: 'Metrics',
       icon: IconChartLine,
       path: 'metrics',
+      keeps: ['range', 'from', 'to'],
       hotkey: 'm',
       permission: 'cluster:read',
     },

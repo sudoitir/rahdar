@@ -34,6 +34,7 @@ export const flowFeature = defineFeature({
       label: 'Flow',
       icon: IconChartSankey,
       path: 'flow',
+      keeps: ['tab', 'range', 'rank', 'limit', 'groupBy', 'layers', 'sort'],
       hotkey: 'f',
       permission: 'cluster:read',
     },

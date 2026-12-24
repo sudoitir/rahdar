@@ -52,6 +52,7 @@ export const routingFeature = defineFeature({
       label: 'Routes',
       icon: IconRoute,
       path: 'routes',
+      keeps: ['q', 'sort'],
       feature: FEATURE.routing,
       hotkey: 'o',
       permission: 'cluster:read',

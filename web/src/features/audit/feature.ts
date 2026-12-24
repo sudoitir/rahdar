@@ -38,6 +38,7 @@ export const auditFeature = defineFeature({
       label: 'Audit',
       icon: IconClipboardList,
       path: 'audit',
+      keeps: ['user', 'action', 'outcome', 'from', 'to'],
       hotkey: 'u',
       permission: 'cluster:read',
     },
