@@ -730,7 +730,9 @@ public final class EstateViews {
         /** Unread messages that are, or soon will be, older than the log keeps messages for. */
         EXPIRING,
         /** A node's storage. */
-        STORAGE
+        STORAGE,
+        /** Rahdar's own database, which then removes its oldest history. */
+        DATABASE
     }
 
     /**
@@ -745,7 +747,10 @@ public final class EstateViews {
      */
     public record OutlookItem(
             @Schema(requiredMode = REQUIRED) OutlookKind kind,
-            @Schema(requiredMode = REQUIRED) EstateClusterRef cluster,
+
+            @Schema(nullable = true, description = "Null for Rahdar's own database")
+            EstateClusterRef cluster,
+
             @Schema(requiredMode = REQUIRED) String subject,
             @Schema(nullable = true) String subjectId,
             @Schema(nullable = true) String destination,

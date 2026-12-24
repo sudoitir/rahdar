@@ -101,6 +101,15 @@ describe('the estate Outlook page', () => {
     expect(screen.queryByText('Nothing runs out')).not.toBeInTheDocument();
   });
 
+  it('lists the database of Rahdar itself, which is on no cluster', async () => {
+    answer({
+      items: [{ kind: 'DATABASE', cluster: null, subject: 'Rahdar database', by: at(24 * 12), usedPercent: 70 }],
+    });
+    expect(await screen.findByText('History runs out of room')).toBeInTheDocument();
+    expect(screen.getByText('In about 12 days')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Rahdar database' })).toHaveAttribute('href', '/admin?tab=data');
+  });
+
   it('keeps both rows of a group whose topics may not be named', async () => {
     const hidden = { kind: 'LOST', cluster, subject: 'billing', subjectId: null, destination: null, since: at(-2) };
     answer({

@@ -19,6 +19,7 @@ const STATE = {
   LOST: { word: 'Deleted unread', tone: 'danger' },
   EXPIRING: { word: 'May expire unread', tone: 'warning' },
   STORAGE: { word: 'Storage fills up', tone: 'warning' },
+  DATABASE: { word: 'History runs out of room', tone: 'warning' },
 } as const;
 
 /** A full disk is no forecast any more. */
@@ -30,7 +31,7 @@ function when(i: OutlookItem, now: number): string {
   if (i.since) return `Since ${elapsedLabel(now - Date.parse(i.since))} ago`;
   if (!i.by) return 'Now';
   const left = Date.parse(i.by) - now;
-  if (i.kind === 'STORAGE') {
+  if (i.kind === 'STORAGE' || i.kind === 'DATABASE') {
     const days = Math.max(0, Math.round(left / 86_400_000));
     return days < 1 ? 'Within a day' : `In about ${formatNumber(days)} day${days === 1 ? '' : 's'}`;
   }
@@ -38,13 +39,20 @@ function when(i: OutlookItem, now: number): string {
 }
 
 function howMuch(i: OutlookItem): string {
-  if (i.kind !== 'STORAGE') return `≈ ${formatNumber(i.messages ?? 0)} messages`;
+  if (i.kind === 'LOST' || i.kind === 'EXPIRING') return `≈ ${formatNumber(i.messages ?? 0)} messages`;
   return i.usedPercent == null ? 'Free space shrinks' : `${formatNumber(i.usedPercent)}% of its limit`;
 }
 
 function subject(i: OutlookItem) {
   const name = <MiddleTruncate text={i.subject} />;
-  if (i.kind === 'STORAGE' || !i.subjectId) return name;
+  if (i.kind === 'DATABASE') {
+    return (
+      <Link to="/admin" search={{ tab: 'data' } as never} className={linkClasses.link}>
+        {i.subject}
+      </Link>
+    );
+  }
+  if (!i.cluster || !i.subjectId) return name;
   return (
     <Link
       to={`/clusters/${i.cluster.id}/subscriptions`}
@@ -92,12 +100,13 @@ const columns = (now: number): Column<OutlookItem>[] => [
   {
     id: 'cluster',
     header: 'Cluster',
-    accessor: (i) => i.cluster.name,
-    cell: (i) => (
-      <Link to={`/clusters/${i.cluster.id}`} className={linkClasses.link}>
-        {i.cluster.name}
-      </Link>
-    ),
+    accessor: (i) => i.cluster?.name ?? '',
+    cell: (i) =>
+      i.cluster && (
+        <Link to={`/clusters/${i.cluster.id}`} className={linkClasses.link}>
+          {i.cluster.name}
+        </Link>
+      ),
     kind: 'identifier',
     priority: 'high',
   },
@@ -120,7 +129,7 @@ function unknowns(v: OutlookView): string[] {
 function keyed(items: OutlookItem[]): (OutlookItem & { key: string })[] {
   const seen = new Map<string, number>();
   return items.map((i) => {
-    const key = `${i.kind}:${i.cluster.id}:${i.subjectId ?? i.subject}`;
+    const key = `${i.kind}:${i.cluster?.id ?? ''}:${i.subjectId ?? i.subject}`;
     const nth = seen.get(key) ?? 0;
     seen.set(key, nth + 1);
     return { ...i, key: `${key}:${nth}` };

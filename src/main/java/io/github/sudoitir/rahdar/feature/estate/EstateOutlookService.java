@@ -5,6 +5,8 @@ import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.EstateClusterRef
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.OutlookItem;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.OutlookKind;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.OutlookView;
+import io.github.sudoitir.rahdar.kernel.lifecycle.DataPermissions;
+import io.github.sudoitir.rahdar.kernel.lifecycle.DatabaseForecast;
 import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
@@ -28,6 +30,7 @@ import io.github.sudoitir.rahdar.platform.scrape.UnreadLosses;
 import io.github.sudoitir.rahdar.platform.scrape.UnreadLosses.Loss;
 import io.github.sudoitir.rahdar.platform.scrape.UnreadLosses.Losses;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -49,12 +52,16 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class EstateOutlookService {
 
+    /** As far ahead as storage is told of. */
+    private static final int SOON_DAYS = 90;
+
     private final ClusterDirectory directory;
     private final ClusterKinds kinds;
     private final PermissionResolver permissions;
     private final NodeCapacity capacity;
     private final UnreadLosses losses;
     private final SystemExtensions extensions;
+    private final DatabaseForecast database;
     private final Clock clock;
 
     /** What is found, and what could not be told, while the clusters are gone through. */
@@ -83,6 +90,9 @@ public class EstateOutlookService {
             if (permissions.can(id, Permissions.CLUSTER_READ)) {
                 storage(ref, now, found);
             }
+        }
+        if (permissions.can(DataPermissions.DATA_READ)) {
+            database(now, found);
         }
         found.items.sort(Comparator.comparing(OutlookItem::kind)
                 .thenComparing(OutlookItem::by, Comparator.nullsFirst(Comparator.naturalOrder()))
@@ -156,6 +166,16 @@ public class EstateOutlookService {
                         OutlookKind.STORAGE, cluster, names.get(node), null, null, null, null, by, usedPercent(last)));
             }
         }));
+    }
+
+    /** Rahdar's own database, which removes the oldest history when it reaches its limit. */
+    private void database(Instant now, Found found) {
+        DatabaseForecast.Forecast forecast = database.forecast();
+        if (forecast.daysToLimit() != null && forecast.daysToLimit() <= SOON_DAYS) {
+            Instant by = now.plus(Duration.ofDays(forecast.daysToLimit()));
+            found.items.add(new OutlookItem(
+                    OutlookKind.DATABASE, null, "Rahdar database", null, null, null, null, by, forecast.usedPercent()));
+        }
     }
 
     private static double left(Day day, double value) {
