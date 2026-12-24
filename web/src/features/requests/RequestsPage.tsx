@@ -14,7 +14,7 @@ import { Pager } from '../../ui/Pager.tsx';
 import { Split } from '../../ui/Split.tsx';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import { Toolbar } from '../../ui/Toolbar.tsx';
-import { DataTable, MiddleTruncate, type Column } from '../../ui/table/index.ts';
+import { DataTable, focusList, MiddleTruncate, type Column } from '../../ui/table/index.ts';
 import { useClusters } from '../clusters/index.ts';
 import { useRequest, useRequests, type RequestView } from './api.ts';
 import { AskDialog } from './AskDialog.tsx';
@@ -23,6 +23,8 @@ import type { RequestsSearch } from './search.ts';
 import { stateOf } from './state.ts';
 
 const PAGE_SIZE = 50;
+
+const LIST = 'Requests';
 
 const COLUMNS: Column<RequestView>[] = [
   {
@@ -80,6 +82,12 @@ export function RequestsPage() {
   const write = (patch: RequestsSearch) =>
     void navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, ...patch }) });
   const rows = query.data?.data ?? [];
+  const show = (open: number | undefined, replace = false) =>
+    void navigate({ to: '.', replace, search: (prev: Record<string, unknown>) => ({ ...prev, open }) });
+  const close = () => {
+    focusList(LIST);
+    show(undefined);
+  };
   // The last one of a page was closed: the list starts over rather than claim that nothing waits.
   const past = page > 1 && !query.isPlaceholderData && rows.length === 0 && (query.data?.count ?? 0) > 0;
   useEffect(() => {
@@ -110,14 +118,14 @@ export function RequestsPage() {
       />
       <Split
         detailLabel="The open request"
-        detail={
-          search.open ? (
-            <OpenedRequest key={search.open} id={search.open} onClose={() => write({ open: undefined })} />
-          ) : null
-        }
+        onClose={close}
+        detail={search.open ? <OpenedRequest key={search.open} id={search.open} onClose={close} /> : null}
         list={
           <DataTable
-            label="Requests"
+            label={LIST}
+            openKey={search.open ? String(search.open) : undefined}
+            onRowClick={(r) => show(r.id)}
+            onFollow={(r) => show(r.id, true)}
             storageKey="requests"
             height="fill"
             columns={COLUMNS}
