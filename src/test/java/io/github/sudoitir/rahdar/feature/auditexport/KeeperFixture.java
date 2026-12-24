@@ -32,6 +32,9 @@ final class KeeperFixture implements AuditKeeper, AutoCloseable {
     static final String TOKEN = "keeper-token-that-nobody-sees";
     static final String CA = AuditDestinationsIntegrationTest.CA;
 
+    /** More at once would need as much disk again to sort out. */
+    private static final long FILLED_AT_ONCE = 10_000;
+
     private final HikariDataSource pool;
     private final JdbcTemplate jdbc;
     private final TransactionTemplate tx;
@@ -175,9 +178,11 @@ final class KeeperFixture implements AuditKeeper, AutoCloseable {
     /** Fills the chain in the database, which writes the hashes too. */
     void fill(int entries) {
         jdbc.execute("ALTER TABLE keeper_fixture.entry SET (autovacuum_enabled = false)");
-        jdbc.update("""
+        for (long from = 0; from < entries; from += FILLED_AT_ONCE) {
+            jdbc.update("""
                 WITH RECURSIVE chain AS (
-                    SELECT 0::bigint AS seq, repeat('0', 64) AS prev, repeat('0', 64) AS hash, ''::text AS body
+                    SELECT ?::bigint AS seq, repeat('0', 64) AS prev, coalesce(
+                        (SELECT hash FROM keeper_fixture.entry WHERE seq = ?), repeat('0', 64)) AS hash, ''::text AS body
                     UNION ALL
                     SELECT c.seq + 1, c.hash,
                         encode(sha256(convert_to(c.hash || chr(10) || b.body, 'UTF8')), 'hex'), b.body
@@ -185,7 +190,8 @@ final class KeeperFixture implements AuditKeeper, AutoCloseable {
                         || repeat('x', 500) || '"}' AS body) b
                     WHERE c.seq < ?)
                 INSERT INTO keeper_fixture.entry
-                SELECT seq, 'EVENT', 1, seq, -seq, now() - interval '30 days', prev, hash, body FROM chain WHERE seq > 0""", entries);
+                SELECT seq, 'EVENT', 1, seq, -seq, now() - interval '30 days', prev, hash, body FROM chain WHERE seq > ?""", from, from, Math.min(from + FILLED_AT_ONCE, entries), from);
+        }
         jdbc.update("""
                 UPDATE keeper_fixture.head SET seq = e.seq, hash = e.hash, purged_txid = 0, purged_pos = 0
                 FROM keeper_fixture.entry e WHERE e.seq = ?""", entries);
