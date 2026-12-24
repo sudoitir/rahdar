@@ -41,13 +41,24 @@ interface State {
   act?: (page: Page) => Promise<unknown>;
 }
 
-const EVERY = ['dashboard', 'overview', 'subscriptions', 'messages', 'queue', 'alert'] as const;
+const EVERY = [
+  'dashboard',
+  'overview',
+  'subscriptions',
+  'messages',
+  'queue',
+  'audit',
+  'events',
+  'dead-letters',
+  'alert',
+] as const;
 const APPROVALS = [
   ...(['approvals', 'approvals-new', 'approvals-policy', 'approvals-edit', 'approvals-request'] as const),
   ...(['approvals-import', 'approval-notices'] as const),
 ] as const;
 const HOLDS = ['holds', 'holds-released', 'holds-one', 'holds-new', 'holds-audit', 'holds-data'] as const;
 const LISTS = ['subscriptions', 'messages', 'queue'] as const;
+const PEEKED = ['audit', 'events', 'dead-letters'] as const;
 const rowNamed = (page: Page, n: number) => page.getByRole('grid').getByRole('row').nth(n);
 
 /** A state of the approval screens: all of it, in the narrowest window they are made for. */
@@ -155,6 +166,20 @@ const STATES: Record<string, State> = {
     },
   },
   row: { screens: LISTS, act: (page) => rowNamed(page, 8).getByRole('rowheader').click() },
+  // A row read beside the list, reached with the keyboard: opened, then the next one.
+  peek: {
+    screens: PEEKED,
+    act: async (page) => {
+      await rowNamed(page, 1).getByRole('rowheader').click();
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('ArrowUp');
+    },
+  },
+  peek1280: {
+    screens: PEEKED,
+    window: { width: 1280, height: 800 },
+    act: (page) => rowNamed(page, 1).getByRole('rowheader').click(),
+  },
   selected: {
     screens: LISTS,
     act: async (page) => {

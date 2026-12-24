@@ -1,6 +1,7 @@
 import { ARTEMIS_KINDS, destinationIdentity, subscriptionIdentity } from '../../test/wire.ts';
 import { ledger } from '../../test/features.ts';
-import { describe, expect, it, vi } from 'vitest';
+import { useSyncExternalStore } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -8,10 +9,24 @@ import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
 
+// The address, as the router keeps it: what the view writes is what it reads next.
+const address = {
+  search: {} as Record<string, unknown>,
+  heard: new Set<() => void>(),
+  go(next: { search: (prev: Record<string, unknown>) => Record<string, unknown> }) {
+    address.search = next.search(address.search);
+    address.heard.forEach((hear) => hear());
+  },
+  hear(listener: () => void) {
+    address.heard.add(listener);
+    return () => address.heard.delete(listener);
+  },
+};
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@tanstack/react-router')>()),
   useParams: () => ({ clusterId: 'c1' }),
-  useNavigate: () => () => {},
+  useNavigate: () => address.go,
+  useSearch: () => useSyncExternalStore(address.hear, () => address.search),
   Link: ({ children, to }: { children: React.ReactNode; to: string }) => <a href={to}>{children}</a>,
 }));
 
@@ -63,6 +78,10 @@ const QUEUE = {
 };
 
 describe('DeadLettersView', () => {
+  beforeEach(() => {
+    address.search = {};
+  });
+
   it('is one page named Dead letters, listing each subscription with its depth as a link to its messages', async () => {
     signedInWith(['*']);
     dlq({
@@ -93,8 +112,8 @@ describe('DeadLettersView', () => {
     await user.click(await screen.findByRole('button', { name: /^Actions for dead-letter subscription DLQ.orders/ }));
     await user.click(await screen.findByRole('menuitem', { name: 'Per-node breakdown' }));
 
-    const dialog = await screen.findByRole('dialog', { name: 'DLQ.orders by node' });
-    const list = within(dialog).getByRole('group', { name: 'Messages on each node' });
+    const pane = await screen.findByRole('region', { name: 'The open subscription' });
+    const list = within(pane).getByRole('group', { name: 'Messages on each node' });
     expect(within(list).getByText('primary')).toBeInTheDocument();
     expect(within(list).getByText('4 messages')).toBeInTheDocument();
     expect(within(list).getByText('3 messages')).toBeInTheDocument();
@@ -141,8 +160,54 @@ describe('DeadLettersView', () => {
 
     await user.click(await screen.findByRole('button', { name: /^Actions for dead-letter subscription DLQ.orders/ }));
     await user.click(await screen.findByRole('menuitem', { name: 'Per-node breakdown' }));
-    const dialog = await screen.findByRole('dialog', { name: 'DLQ.orders by node' });
-    expect(within(dialog).getAllByText('Unknown')).toHaveLength(2);
+    const pane = await screen.findByRole('region', { name: 'The open subscription' });
+    // Its total, and each of its two nodes.
+    expect(within(pane).getAllByText('Unknown')).toHaveLength(3);
+  });
+
+  it('reads one subscription after another from the keyboard, keeping the open one in the address', async () => {
+    signedInWith(['*']);
+    dlq({
+      settingsAvailable: true,
+      destinations: [
+        {
+          ...destinationIdentity('DLQ'),
+          purpose: 'dead-letter',
+          subscriptions: [QUEUE, { ...QUEUE, ...subscriptionIdentity('DLQ.refunds', 'DLQ') }],
+        },
+      ],
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<DeadLettersView />);
+
+    (await screen.findByRole('rowheader', { name: 'DLQ.orders' })).focus();
+    await user.keyboard(' ');
+    expect(address.search).toEqual({ open: 'DLQ/DLQ.orders' });
+    await user.keyboard('{ArrowDown}');
+    await waitFor(() => expect(address.search).toEqual({ open: 'DLQ/DLQ.refunds' }));
+    const pane = screen.getByRole('region', { name: 'The open subscription' });
+    expect(within(pane).getByRole('heading', { level: 2, name: 'DLQ.refunds' })).toBeInTheDocument();
+    expect(within(pane).getByRole('link', { name: 'Browse messages' })).toHaveAttribute(
+      'href',
+      '/clusters/c1/subscriptions/DLQ.refunds/messages',
+    );
+
+    await user.keyboard('{Escape}');
+    expect(address.search).toEqual({ open: undefined });
+    expect(screen.getByRole('grid', { name: 'Dead-letter subscriptions' })).toContainElement(
+      document.activeElement as HTMLElement,
+    );
+  });
+
+  it('says that a subscription a link names is not in the list now', async () => {
+    address.search = { open: 'DLQ/DLQ.gone' };
+    signedInWith(['*']);
+    dlq({
+      settingsAvailable: true,
+      destinations: [{ ...destinationIdentity('DLQ'), purpose: 'dead-letter', subscriptions: [QUEUE] }],
+    });
+    renderWithProviders(<DeadLettersView />);
+    expect(await screen.findByText('Not in this list now')).toBeInTheDocument();
   });
 
   it('offers Replay all through the shared preview, and explains why not to an operator who may not move messages', async () => {

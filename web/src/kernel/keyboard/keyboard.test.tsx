@@ -77,6 +77,28 @@ describe('single-key shortcuts (ADR-0109)', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
+  it('goes down and up a list with j and k, and never in the middle of g', async () => {
+    const user = userEvent.setup();
+    const pressed: string[] = [];
+    renderWithProviders(
+      <>
+        <Harness />
+        <div role="grid" tabIndex={0} aria-label="Queues" onKeyDown={(e) => pressed.push(e.key)} />
+      </>,
+    );
+    screen.getByRole('grid').focus();
+    await user.keyboard('jk');
+    expect(pressed.filter((key) => key.startsWith('Arrow'))).toEqual(['ArrowDown', 'ArrowUp']);
+
+    await user.keyboard('gk');
+    expect(pressed.filter((key) => key.startsWith('Arrow'))).toHaveLength(2);
+    expect(navigate).toHaveBeenCalledWith({ to: '/clusters/c1/artemis/configuration' });
+
+    setSingleKeyShortcuts(false);
+    await user.keyboard('j');
+    expect(pressed.filter((key) => key.startsWith('Arrow'))).toHaveLength(2);
+  });
+
   it('does nothing when turned off', async () => {
     const user = userEvent.setup();
     setSingleKeyShortcuts(false);

@@ -15,6 +15,8 @@ import { setShortcutsHelpOpen, singleKeyShortcutsEnabled } from './shortcuts.ts'
 /** How long after `g` the view letter is waited for. */
 const SEQUENCE_MS = 1200;
 
+const LIST_KEYS: Readonly<Partial<Record<string, string>>> = { j: 'ArrowDown', k: 'ArrowUp' };
+
 const BUILT_IN = new Set<string>(FEATURE_IDS);
 
 /**
@@ -91,7 +93,7 @@ function sequenceTarget(
  * The single-key shortcuts (ADR-0109, ADR-0235), as one document listener mounted by the shell:
  * `g` then a view's letter goes to that view of the open cluster, `g e` to the estate from anywhere, `g w` to Message search from anywhere, `g` and an
  * estate entry's letter to that page on an estate page, `?` opens the list of shortcuts,
- * and `/` focuses the view's filter when it has one. All of them are off when the operator turned
+ * `j` and `k` go down and up the list that has the focus, and `/` focuses the view's filter when it has one. All of them are off when the operator turned
  * single-key shortcuts off, and ignored while typing, with a modifier, and inside dialogs and menus.
  */
 export function useKeySequences() {
@@ -127,6 +129,13 @@ export function useKeySequences() {
       if (key === '?') {
         event.preventDefault();
         setShortcutsHelpOpen(true);
+        return;
+      }
+      // Down and up a list, as the arrows do; the list answers the arrow, whatever moving means to it.
+      const arrow = LIST_KEYS[key];
+      if (arrow && event.target instanceof Element && event.target.closest('[role="grid"]')) {
+        event.preventDefault();
+        event.target.dispatchEvent(new KeyboardEvent('keydown', { key: arrow, bubbles: true, cancelable: true }));
         return;
       }
       // Only when the view has a filter: elsewhere `/` stays the browser's (Firefox's quick find).

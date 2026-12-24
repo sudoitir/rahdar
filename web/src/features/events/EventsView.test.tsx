@@ -95,7 +95,7 @@ describe('EventsView', () => {
     const user = userEvent.setup();
     renderWithProviders(<EventsView />);
 
-    // The grid is virtualised, so the payload lives in a drawer rather than in a
+    // The grid is virtualised, so the payload lives beside the list rather than in a
     // row expanded underneath.
     await user.click(await screen.findByRole('gridcell', { name: 'openbroker.consumer.attached' }));
     const update = navigate.mock.calls[0][0].search as (prev: object) => object;
@@ -110,12 +110,15 @@ describe('EventsView', () => {
     );
     renderWithProviders(<EventsView />);
 
-    const dialog = await screen.findByRole('dialog', { name: 'openbroker.consumer.attached' });
+    const pane = await screen.findByRole('region', { name: 'The open event' });
+    expect(
+      await within(pane).findByRole('heading', { level: 2, name: 'openbroker.consumer.attached' }),
+    ).toBeInTheDocument();
     // What the event is about is stated as terms and values; its raw properties follow, in a region the keyboard can scroll.
-    expect(within(dialog).getByText('Subject')).toBeInTheDocument();
-    expect(within(dialog).getByText('c-42')).toBeInTheDocument();
-    expect(within(dialog).getByRole('heading', { level: 3, name: 'Properties' })).toBeInTheDocument();
-    expect(await within(dialog).findByRole('region', { name: 'Event properties' })).toHaveTextContent(/_AMQ_Address/);
+    expect(within(pane).getByText('Subject')).toBeInTheDocument();
+    expect(within(pane).getByText('c-42')).toBeInTheDocument();
+    expect(within(pane).getByRole('heading', { level: 3, name: 'Properties' })).toBeInTheDocument();
+    expect(await within(pane).findByRole('region', { name: 'Event properties' })).toHaveTextContent(/_AMQ_Address/);
   });
 
   it('opens an event that is not on the loaded page by asking for it', async () => {
@@ -131,7 +134,7 @@ describe('EventsView', () => {
     );
     renderWithProviders(<EventsView />);
 
-    expect(await screen.findByRole('dialog', { name: 'openbroker.channel.closed' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'openbroker.channel.closed' })).toBeInTheDocument();
     expect(await screen.findByText(/aged out/)).toBeInTheDocument();
   });
 

@@ -22,7 +22,7 @@ import { safeHref } from '../../ui/safeHref.ts';
 import { Split } from '../../ui/Split.tsx';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import { Toolbar } from '../../ui/Toolbar.tsx';
-import { DataTable, MiddleTruncate, type Column } from '../../ui/table/index.ts';
+import { DataTable, focusList, MiddleTruncate, type Column } from '../../ui/table/index.ts';
 import { NoClusters, RegisterCluster, ShortListEmpty, useClusters } from '../clusters/index.ts';
 import { useCatalog, type CatalogItem } from './api.ts';
 import classes from './Catalog.module.css';
@@ -30,6 +30,8 @@ import { DescribeDialog } from './DescribeDialog.tsx';
 import type { CatalogSearch } from './search.ts';
 
 const PAGE_SIZE = 50;
+
+const LIST = 'Catalog';
 
 const keyOf = (i: CatalogItem) => `${i.cluster.id}:${i.id}`;
 
@@ -215,8 +217,13 @@ function Catalog({ clusterNames }: Readonly<{ clusterNames: { value: string; lab
     setFilter('');
     write({ q: undefined, cluster: undefined, type: undefined, tag: undefined, owner: undefined });
   };
-  const show = (open: string | undefined) =>
-    void navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, open }) });
+  const show = (open: string | undefined, replace = false) =>
+    void navigate({ to: '.', replace, search: (prev: Record<string, unknown>) => ({ ...prev, open }) });
+
+  const close = () => {
+    focusList(LIST);
+    show(undefined);
+  };
 
   const rows = query.data?.items.data ?? [];
   const gaps = query.data?.items.gaps ?? [];
@@ -300,19 +307,18 @@ function Catalog({ clusterNames }: Readonly<{ clusterNames: { value: string; lab
       <ListGapNotice gaps={gaps} named open={query.isSuccess && rows.length === 0 && !filtered} />
       <Split
         detailLabel="The open resource"
+        onClose={close}
         detail={
           opened ? (
-            <CatalogPane
-              key={keyOf(opened)}
-              item={opened}
-              onDescribe={() => setDescribing(opened)}
-              onClose={() => show(undefined)}
-            />
+            <CatalogPane key={keyOf(opened)} item={opened} onDescribe={() => setDescribing(opened)} onClose={close} />
           ) : null
         }
         list={
           <DataTable
-            label="Catalog"
+            label={LIST}
+            openKey={opened && keyOf(opened)}
+            onRowClick={(i) => show(keyOf(i))}
+            onFollow={(i) => show(keyOf(i), true)}
             storageKey="estate.catalog"
             height="fill"
             columns={COLUMNS}

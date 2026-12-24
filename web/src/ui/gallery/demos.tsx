@@ -522,11 +522,12 @@ export const UI_DEMOS = {
     ),
   },
   split: {
-    closed: () => <Split list={grid({ variant: 'static' })} detail={null} detailLabel="Open queue" />,
+    closed: () => <Split list={grid({ variant: 'static' })} detail={null} detailLabel="Open queue" onClose={noop} />,
     open: () => (
       <Split
         list={grid({ variant: 'static' })}
         detailLabel="orders.v0"
+        onClose={noop}
         detail={
           <>
             <DetailHead
