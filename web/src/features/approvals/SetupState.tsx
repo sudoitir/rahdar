@@ -17,7 +17,9 @@ export function SetupState({ approvers }: Readonly<{ approvers?: number | null }
   const types = useGatedTypes();
   const starts = templates(places, types.data);
   // Access changes name no place and no type, so nothing but the installation itself can stand in the way.
-  const probe = usePolicyPreview({ kind: 'create', policy: starts.find((start) => start.id === 'access')!.draft });
+  // It needs a name like any other, or the server refuses that before it looks at the installation.
+  const { title, draft } = starts.find((start) => start.id === 'access')!;
+  const probe = usePolicyPreview({ kind: 'create', policy: { ...draft, name: title } });
 
   const people = approvers === 1 ? '1 person could approve.' : `${approvers} people could approve.`;
 
