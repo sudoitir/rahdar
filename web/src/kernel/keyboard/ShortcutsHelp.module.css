@@ -28,9 +28,3 @@
   gap: calc(var(--mantine-spacing-xs) / 4);
   white-space: nowrap;
 }
-
-.note {
-  margin-block-start: var(--mantine-spacing-xs);
-  color: var(--as-text-dimmed);
-  font-size: var(--mantine-font-size-xs);
-}

@@ -103,6 +103,22 @@ What exists already is left as it is. The rules do not cover what applications c
 address the broker creates when a message first reaches it, or what a
 [declared broker configuration](./broker-configuration.md) applies.
 
+## Requests
+
+Whoever may not create a topic or a queue can ask for it, with **Request** on the cluster's list or **New request** on the
+**Requests** page. The naming rules above are checked first.
+
+The members of the team that owns the name are told in their inbox. If no such member may create it, everyone who may
+create it on the whole cluster is told instead. On RabbitMQ that is always the case, because creating a queue or an exchange
+needs the permission on the whole cluster.
+
+**Create it** opens the cluster's own form with the name filled in, and the resource is created with the rights of the
+person who does it, not of the one who asked. **Mark as created** then closes the request, and **Decline** needs a reason.
+Both tell the person who asked. A request grants nothing.
+
+Others do not see a request, though the audit trail shows who asked for which name. An API key can answer requests but
+not make them. A closed one is kept for a year, which **Settings → Data** changes.
+
 ## Explaining access
 
 **Access check** (on a user, under Users) answers, for a cluster and optionally one subscription or

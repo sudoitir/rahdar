@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent } from 'react';
 import { AppShell, Kbd, Tooltip, UnstyledButton } from '@mantine/core';
 import { spotlight } from '@mantine/spotlight';
 import { IconSearch } from '@tabler/icons-react';
-import { useDocumentTitle, useHotkeys } from '@mantine/hooks';
+import { useDocumentTitle } from '@mantine/hooks';
 import { Link, Outlet, useLocation, useNavigate, useParams } from '@tanstack/react-router';
 
 import styles from './RootLayout.module.css';
@@ -163,8 +163,7 @@ export function RootLayout() {
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [placeCluster, placeName, placeLabel, location.pathname]);
 
-  useHotkeys([['mod+B', toggle]]);
-  useKeySequences();
+  useKeySequences(toggle);
   usePluginsChanged();
 
   // Every hook above runs unconditionally on every render; only the JSX branches.
@@ -275,7 +274,10 @@ export function RootLayout() {
         </PageTrail>
       </AppShell.Main>
 
-      <CommandPalette />
+      {/* Its own host: an action started here opens its dialog whatever page the palette was opened over. */}
+      <ActionHostProvider>
+        <CommandPalette />
+      </ActionHostProvider>
     </AppShell>
   );
 }

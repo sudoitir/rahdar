@@ -39,7 +39,8 @@ export function CreateExchangeForm({
   clusterId,
   opened,
   onClose,
-}: Readonly<{ clusterId: string; opened: boolean; onClose: () => void }>) {
+  name = '',
+}: Readonly<{ clusterId: string; opened: boolean; onClose: () => void; name?: string }>) {
   const vhosts = useVhosts(clusterId);
   const names = vhosts.data?.pages.flatMap((p) => p.data.map((v) => v.name)) ?? [];
   const [formOpen, setFormOpen] = useState(true);
@@ -47,7 +48,7 @@ export function CreateExchangeForm({
   const form = useForm<ExchangeForm>({
     initialValues: {
       vhost: '',
-      name: '',
+      name,
       type: 'direct',
       durable: true,
       autoDelete: false,

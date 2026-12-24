@@ -67,10 +67,12 @@ export function CreateSubscriptionForm({
   clusterId,
   opened,
   onClose,
+  name = '',
 }: Readonly<{
   clusterId: string;
   opened: boolean;
   onClose: () => void;
+  name?: string;
 }>) {
   const [preview, setPreview] = useState<LifecycleOutcomeView | null>(null);
   const [result, setResult] = useState<LifecycleOutcomeView | null>(null);
@@ -88,7 +90,7 @@ export function CreateSubscriptionForm({
   const subscriptionRule = useCreateRule(clusterId, 'subscription');
   const destinationRule = useCreateRule(clusterId, 'destination');
   const form = useForm<FormState>({
-    initialValues: EMPTY,
+    initialValues: { ...EMPTY, name },
     validateInputOnBlur: true,
     // The names are checked against the patterns the caller may create under as they are typed.
     validateInputOnChange: ['destination', 'name'],

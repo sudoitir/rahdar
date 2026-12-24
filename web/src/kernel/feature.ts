@@ -43,6 +43,7 @@ export const FEATURE_IDS = [
   'transfer',
   'setupreview',
   'unused',
+  'requests',
   'kafka',
   'diagnostics',
   'auditexport',
@@ -147,8 +148,16 @@ export type PaletteSource = ComponentType<{
   clusterId?: string;
   query: string;
   opened: boolean;
-  report: (groups: SpotlightActionGroupData[]) => void;
+  report: (groups: PaletteGroup[]) => void;
 }>;
+
+/** A group of the command palette. */
+export type PaletteGroup = SpotlightActionGroupData & {
+  /** About what the page shows: listed right after Recent before anything is typed, and found by its rows' own words. */
+  here?: boolean;
+  /** Offers that take whatever is typed, such as a search for it: listed after everything that was found. */
+  fallback?: boolean;
+};
 
 /** Handles one frame of a stream topic the feature owns (ADR-0070). */
 export type TopicHandler = (frame: {

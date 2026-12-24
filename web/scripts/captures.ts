@@ -58,6 +58,15 @@ const APPROVALS = [
 ] as const;
 const HOLDS = ['holds', 'holds-released', 'holds-one', 'holds-new', 'holds-audit', 'holds-data'] as const;
 const LISTS = ['subscriptions', 'messages', 'queue'] as const;
+/** The command palette with this typed. */
+const palette =
+  (typed: string, waitFor: RegExp) =>
+  async (page: Page): Promise<unknown> => {
+    await page.keyboard.press('Control+k');
+    await page.getByRole('textbox', { name: /Search views/ }).waitFor();
+    if (typed) await page.keyboard.type(typed);
+    return page.getByRole('button', { name: waitFor }).first().waitFor();
+  };
 const PEEKED = ['audit', 'events', 'dead-letters'] as const;
 const rowNamed = (page: Page, n: number) => page.getByRole('grid').getByRole('row').nth(n);
 
@@ -166,6 +175,24 @@ const STATES: Record<string, State> = {
     },
   },
   row: { screens: LISTS, act: (page) => rowNamed(page, 8).getByRole('rowheader').click() },
+  // The command palette: what can be done to the open row, and an action typed with a name.
+  commands: {
+    screens: ['subscriptions'],
+    act: async (page) => {
+      await rowNamed(page, 8).getByRole('rowheader').click();
+      await palette('', /Pause/)(page);
+    },
+  },
+  verb: { screens: ['subscriptions', 'overview'], act: palette('purge ledger', /Purge/) },
+  keys: {
+    screens: ['subscriptions'],
+    act: async (page) => {
+      await rowNamed(page, 8).getByRole('rowheader').click();
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Shift+Slash');
+      await page.getByRole('dialog', { name: 'Keyboard shortcuts' }).waitFor();
+    },
+  },
   // A row read beside the list, reached with the keyboard: opened, then the next one.
   peek: {
     screens: PEEKED,
