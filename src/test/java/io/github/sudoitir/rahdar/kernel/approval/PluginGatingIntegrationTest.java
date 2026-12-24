@@ -235,6 +235,21 @@ class PluginGatingIntegrationTest extends GatedAccessTestBase {
         assertTraits("plugin.disable", Trait.ACCESS_CONTROL, Trait.GATE_INTEGRITY);
     }
 
+    /** Whoever may remove the audit trail's holds or its chain could hide what they do next. */
+    @Test
+    void endingWhatAPluginKeepsOfTheAuditTrailCarriesGateIntegrity() {
+        setUp();
+        String keeper = installedPlugin();
+        jdbc.update(
+                "UPDATE plugin_install SET status = 'failed',"
+                        + " descriptor = jsonb_set(descriptor, '{audit}', '{\"retentionHold\":true}') WHERE id = ?",
+                keeper);
+
+        hold(alice, () -> administration.uninstall(keeper, false, false, true));
+
+        assertTraits("plugin.uninstall", Trait.ACCESS_CONTROL, Trait.GATE_INTEGRITY);
+    }
+
     // ---- installers, trusted keys and the trust policy ------------------------------------------------------
 
     @Test

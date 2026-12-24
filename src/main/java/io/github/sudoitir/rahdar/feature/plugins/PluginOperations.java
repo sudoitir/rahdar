@@ -29,7 +29,8 @@ import org.springframework.context.annotation.Configuration;
 /**
  * The gated operations of {@link PluginAdministration}, which a replay reaches through a provider: the plugin runtime
  * collects every {@code @PluginApi} bean while it is being built, and the administration depends on that runtime. All are access control: they decide whose code runs in
- * Rahdar. They also carry {@code GATE_INTEGRITY} when they could remove or replace the approval provider, and
+ * Rahdar. They also carry {@code GATE_INTEGRITY} when they could remove or replace the approval provider or end what a
+ * plugin keeps of the audit trail, and
  * always for installers, trusted keys and the trust policy, which decide what a replacement provider may be.
  */
 @Configuration(proxyBeanMethods = false)
@@ -232,7 +233,7 @@ class PluginOperations {
         return new AccessOperation<>("plugin.disable", DisablePlugin.class) {
             @Override
             public Set<Trait> traits(DisablePlugin p) {
-                return access(removesProvider(p.id(), p.cascade()));
+                return access(removesProvider(p.id(), p.cascade()) || endsAuditKeeping(p.id(), p.cascade(), false));
             }
 
             @Override
@@ -273,7 +274,7 @@ class PluginOperations {
         return new AccessOperation<>("plugin.uninstall", UninstallPlugin.class) {
             @Override
             public Set<Trait> traits(UninstallPlugin p) {
-                return access(removesProvider(p.id(), p.cascade()));
+                return access(removesProvider(p.id(), p.cascade()) || endsAuditKeeping(p.id(), p.cascade(), true));
             }
 
             @Override
@@ -574,6 +575,15 @@ class PluginOperations {
         } catch (ApprovalUnavailableException _) {
             return true;
         }
+    }
+
+    /** Whether what the plugin keeps of the audit trail moves or ends for good: evidence, like the approvals themselves. */
+    private boolean endsAuditKeeping(String id, boolean cascade, boolean uninstall) {
+        AuditSwitch audits = auditSwitches.getIfAvailable();
+        return audits != null
+                && audits.outlook(host().leaving(id, cascade), uninstall)
+                        .filter(AuditOutlook::needsConfirmation)
+                        .isPresent();
     }
 
     // ---- when the approval provider stops -------------------------------------------------------------
