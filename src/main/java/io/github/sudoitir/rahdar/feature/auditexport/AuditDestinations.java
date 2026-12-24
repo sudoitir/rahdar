@@ -27,6 +27,7 @@ import io.github.sudoitir.rahdar.kernel.replica.ReplicaRegistry;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -38,6 +39,7 @@ import java.util.TreeSet;
 import java.util.UUID;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataAccessException;
@@ -112,6 +114,7 @@ public class AuditDestinations {
      * A destination and how far it is.
      *
      * @param head the newest entry of the chain
+     * @param waitingSince when the oldest of what it does not have was written; null when it has all
      * @param keptUntil when retention may remove the oldest entry it does not have; null when none waits or entries are kept
      *     for ever
      * @param refusedEntry the entry it refused when that was sent alone, which can be left out; null when there is none
@@ -120,6 +123,7 @@ public class AuditDestinations {
             AuditDestination destination,
             long head,
             Optional<Delivery> delivery,
+            Instant waitingSince,
             Instant keptUntil,
             Long refusedEntry) {}
 
@@ -183,12 +187,25 @@ public class AuditDestinations {
 
     private Status status(AuditDestination destination, long head) {
         Optional<Delivery> delivery = followers.delivery(follower(destination.id()));
+        Optional<ChainEntry> next = next(destination);
+        // The trail and the chain have a retention each, so either can still have what the other has not.
+        Optional<Instant> waitingSince = Stream.concat(
+                        next.map(ChainEntry::ts).stream(),
+                        delivery.map(Delivery::waitingSince).stream())
+                .min(Comparator.naturalOrder());
         return new Status(
                 destination,
                 head,
                 delivery,
-                delivery.map(Delivery::waitingSince).flatMap(this::keptUntil).orElse(null),
-                refused(destination, delivery).map(ChainEntry::seq).orElse(null));
+                waitingSince.orElse(null),
+                waitingSince.flatMap(this::keptUntil).orElse(null),
+                refused(next, delivery).map(ChainEntry::seq).orElse(null));
+    }
+
+    /** The first entry it does not have. */
+    private Optional<ChainEntry> next(AuditDestination destination) {
+        AuditPosition position = followers.position(follower(destination.id())).orElse(AuditPosition.START);
+        return chainStore.after(destination.cursor(), position, 1).stream().findFirst();
     }
 
     /** An entry goes when it is past the retention of the chain, and nobody is waited for any longer. */
@@ -498,7 +515,7 @@ public class AuditDestinations {
     }
 
     private void requireRefused(AuditDestination destination, long entry) {
-        Optional<ChainEntry> refused = refused(destination, followers.delivery(follower(destination.id())));
+        Optional<ChainEntry> refused = refused(next(destination), followers.delivery(follower(destination.id())));
         if (refused.isEmpty() || refused.get().seq() != entry) {
             throw new ConflictException(
                     AuditExportProblems.AUDIT_ENTRY_NOT_REFUSED,
@@ -507,15 +524,12 @@ public class AuditDestinations {
     }
 
     /** The entry that is next, when the receiver refused it alone and its answer blames what was sent. */
-    private Optional<ChainEntry> refused(AuditDestination destination, Optional<Delivery> delivery) {
+    private static Optional<ChainEntry> refused(Optional<ChainEntry> next, Optional<Delivery> delivery) {
         String error = delivery.map(Delivery::lastError).orElse(null);
         if (error == null || !error.startsWith(DestinationDelivery.REFUSED_ENTRY)) {
             return Optional.empty();
         }
-        AuditPosition position = followers.position(follower(destination.id())).orElse(AuditPosition.START);
-        return chainStore.after(destination.cursor(), position, 1).stream()
-                .findFirst()
-                .filter(next -> error.startsWith(DestinationDelivery.REFUSED_ENTRY + next.seq() + ":"));
+        return next.filter(entry -> error.startsWith(DestinationDelivery.REFUSED_ENTRY + entry.seq() + ":"));
     }
 
     private void requireRoomFor(String name) {

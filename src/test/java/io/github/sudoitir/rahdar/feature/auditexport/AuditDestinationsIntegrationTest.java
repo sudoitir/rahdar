@@ -774,6 +774,21 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
 
         Status status = status(id);
         Instant written = status.delivery().orElseThrow().waitingSince();
+        assertThat(status.waitingSince()).isEqualTo(written);
+        assertThat(status.keptUntil()).isEqualTo(written.plus(Duration.ofDays(90)));
+    }
+
+    /** The trail can have a shorter retention than the chain. */
+    @Test
+    void itSaysSoWhenTheTrailHasLostTheRecordAlready() {
+        UUID id = created();
+        waiting(id, 2);
+        Instant written = status(id).waitingSince();
+        jdbc.update("DELETE FROM audit_event WHERE action = ?", ACTION);
+
+        Status status = status(id);
+
+        assertThat(status.waitingSince()).isEqualTo(written);
         assertThat(status.keptUntil()).isEqualTo(written.plus(Duration.ofDays(90)));
     }
 

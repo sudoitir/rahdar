@@ -109,7 +109,7 @@ public final class AuditDestinationViews {
 
             @Schema(
                     nullable = true,
-                    description = "When the oldest audit record it does not have was written; null when there is none.")
+                    description = "When the oldest entry it does not have was written; null when there is none.")
             Instant waitingSince,
 
             @Schema(
@@ -145,7 +145,7 @@ public final class AuditDestinationViews {
                     d.kind() != AuditDestinationKind.SYSLOG,
                     d.cursor(),
                     Math.max(0, status.head() - d.cursor()),
-                    delivery.map(Delivery::waitingSince).orElse(null),
+                    status.waitingSince(),
                     status.keptUntil(),
                     delivery.map(Delivery::deliveredAt).orElse(null),
                     delivery.map(Delivery::failures).orElse(0),
