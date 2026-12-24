@@ -79,6 +79,20 @@ docker run -p 8080:8080 \
 
 </details>
 
+### On Kubernetes
+
+In production, install the Helm chart: two replicas that share the work, a pod that passes the `restricted` Pod Security
+Standard, and upgrades without downtime. You bring PostgreSQL 18 or later and two Secrets, which the
+[Kubernetes guide](https://rahdar.dev/guide/kubernetes) shows how to make.
+
+```bash
+helm repo add rahdar https://rahdar.dev/charts
+helm install rahdar rahdar/rahdar -n rahdar \
+  --set database.url=jdbc:postgresql://postgres.example.com:5432/rahdar \
+  --set database.existingSecret=rahdar-db \
+  --set secretKey.existingSecret=rahdar-keys
+```
+
 Rahdar runs on a managed or highly available PostgreSQL (18 or later) too, in a schema of your choosing and as a role that
 is not a superuser: see [Running Rahdar on an external PostgreSQL](docs/external-database.md).
 
@@ -353,7 +367,8 @@ Pin a version tag for an install that must not move. A release's breaking change
 
 Read the notes of every release you skip, back up the database, then start the new version: Rahdar upgrades its
 database in place, and an HA install replaces its replicas one at a time. The
-[upgrade guide](https://rahdar.dev/guide/upgrading) has the steps for compose, HA and the jar. Admins see a newer
+[upgrade guide](https://rahdar.dev/guide/upgrading) has the steps for compose, HA and the jar, and the
+[Kubernetes guide](https://rahdar.dev/guide/kubernetes#upgrade) those for the chart. Admins see a newer
 release in the console's top bar; their browser reads the site's release list once a day, and the server never does.
 
 ## Licence
