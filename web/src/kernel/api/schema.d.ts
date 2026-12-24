@@ -7173,7 +7173,7 @@ export interface components {
         HeldRecordsView: {
             /** Format: int64 */
             rows: number;
-            /** @description Counting stopped early, so there are at least this many. */
+            /** @description Not all could be counted, so there are at least this many. */
             atLeast: boolean;
         };
         LegalHoldView: {
@@ -7213,7 +7213,7 @@ export interface components {
         LegalHoldPreviewView: {
             /** Format: int64 */
             rows: number;
-            /** @description Counting stopped early, so there are at least this many, and months may be missing. */
+            /** @description Not all could be counted, so there are at least this many, and months may be missing. */
             atLeast: boolean;
             /** @description The months with a record, oldest first. */
             months: components["schemas"]["HeldMonthView"][];
@@ -7389,11 +7389,13 @@ export interface components {
             bytes: number;
             /**
              * Format: int64
-             * @description How many records are old enough and stay because a hold covers them; null when nothing can hold records of this store.
+             * @description How many records are old enough and stay because a hold covers them; null when nothing can hold records of this store, and without the permission audit:hold.
              */
             heldRows?: number | null;
-            /** @description Counting heldRows stopped early, so there are at least that many. */
+            /** @description Not all of heldRows could be counted, so there are at least that many. */
             heldRowsAtLeast: boolean;
+            /** @description Some records that are old enough stay, or may stay. It does not say why. */
+            keptLonger: boolean;
         };
         ActiveMqConnection: {
             /**
@@ -11295,7 +11297,7 @@ export interface components {
             retention: string;
             /**
              * Format: date-time
-             * @description Records older than this are past it; null when all are kept.
+             * @description Records older than this are past it: now, or in a release preview when the next purge runs. Null when all are kept.
              */
             cutoff?: string | null;
             /**
@@ -11312,7 +11314,7 @@ export interface components {
             retention: components["schemas"]["AuditRetentionView"];
             /** @description The months with a record, oldest first; empty when purgeRefused says why. */
             months: components["schemas"]["ReleasedMonthView"][];
-            /** @description Counting stopped early, so there are at least this many, and months may be missing. */
+            /** @description Not all could be counted, so there are at least this many, and months may be missing. */
             atLeast: boolean;
             /** @description Why no audit record can be deleted at the moment, so that what else holds them is not known. */
             purgeRefused?: string | null;
@@ -12039,10 +12041,10 @@ export interface components {
             bytes: number;
             /**
              * Format: int32
-             * @description How many active legal holds cover some of its time. Keep the table while there is one.
+             * @description How many active legal holds cover some of its time. Keep the table while there is one. Null without the permission audit:hold.
              */
-            legalHolds: number;
-            /** @description The SQL statement that removes it, for whoever knows that nobody needs it. Null while a legal hold covers some of its time, or a plugin is installed that may hold its records. */
+            legalHolds?: number | null;
+            /** @description The SQL statement that removes it, for whoever knows that nobody needs it. Null while a legal hold covers some of its time, or a plugin is installed that may hold its records, and without the permission audit:hold. */
             removeStatement?: string | null;
         };
         StoreView: {

@@ -49753,7 +49753,7 @@
           },
           "atLeast" : {
             "type" : "boolean",
-            "description" : "Counting stopped early, so there are at least this many."
+            "description" : "Not all could be counted, so there are at least this many."
           }
         },
         "required" : [ "atLeast", "rows" ]
@@ -49850,7 +49850,7 @@
           },
           "atLeast" : {
             "type" : "boolean",
-            "description" : "Counting stopped early, so there are at least this many, and months may be missing."
+            "description" : "Not all could be counted, so there are at least this many, and months may be missing."
           },
           "months" : {
             "type" : "array",
@@ -50256,14 +50256,18 @@
           "heldRows" : {
             "type" : [ "integer", "null" ],
             "format" : "int64",
-            "description" : "How many records are old enough and stay because a hold covers them; null when nothing can hold records of this store."
+            "description" : "How many records are old enough and stay because a hold covers them; null when nothing can hold records of this store, and without the permission audit:hold."
           },
           "heldRowsAtLeast" : {
             "type" : "boolean",
-            "description" : "Counting heldRows stopped early, so there are at least that many."
+            "description" : "Not all of heldRows could be counted, so there are at least that many."
+          },
+          "keptLonger" : {
+            "type" : "boolean",
+            "description" : "Some records that are old enough stay, or may stay. It does not say why."
           }
         },
-        "required" : [ "bytes", "heldRowsAtLeast", "rows" ]
+        "required" : [ "bytes", "heldRowsAtLeast", "keptLonger", "rows" ]
       },
       "ActiveMqConnection" : {
         "type" : "object",
@@ -59753,7 +59757,7 @@
           "cutoff" : {
             "type" : [ "string", "null" ],
             "format" : "date-time",
-            "description" : "Records older than this are past it; null when all are kept."
+            "description" : "Records older than this are past it: now, or in a release preview when the next purge runs. Null when all are kept."
           },
           "nextPurgeAt" : {
             "type" : [ "string", "null" ],
@@ -59786,7 +59790,7 @@
           },
           "atLeast" : {
             "type" : "boolean",
-            "description" : "Counting stopped early, so there are at least this many, and months may be missing."
+            "description" : "Not all could be counted, so there are at least this many, and months may be missing."
           },
           "purgeRefused" : {
             "type" : [ "string", "null" ],
@@ -61302,16 +61306,16 @@
             "description" : "Its size on disk, indexes included."
           },
           "legalHolds" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int32",
-            "description" : "How many active legal holds cover some of its time. Keep the table while there is one."
+            "description" : "How many active legal holds cover some of its time. Keep the table while there is one. Null without the permission audit:hold."
           },
           "removeStatement" : {
             "type" : [ "string", "null" ],
-            "description" : "The SQL statement that removes it, for whoever knows that nobody needs it. Null while a legal hold covers some of its time, or a plugin is installed that may hold its records."
+            "description" : "The SQL statement that removes it, for whoever knows that nobody needs it. Null while a legal hold covers some of its time, or a plugin is installed that may hold its records, and without the permission audit:hold."
           }
         },
-        "required" : [ "bytes", "legalHolds", "name" ]
+        "required" : [ "bytes", "name" ]
       },
       "StoreView" : {
         "type" : "object",

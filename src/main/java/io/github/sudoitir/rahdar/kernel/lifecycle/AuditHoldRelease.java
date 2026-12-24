@@ -34,7 +34,8 @@ public class AuditHoldRelease {
 
     /**
      * @param retention as an operator set it: {@code 90d}, {@code forever}
-     * @param cutoff records older than this are past it now; null when everything is kept
+     * @param cutoff records older than this are past it: now, or in a {@link Preview} when the next purge runs; null when
+     *     everything is kept
      * @param nextPurgeAt null when it is not known on this instance
      * @param lastPurge null before the first one
      */
@@ -65,37 +66,52 @@ public class AuditHoldRelease {
 
     @PreAuthorize(MAY_HOLD)
     public Retention retention() {
-        String store = AuditStore.ID;
-        Instant nextPurge = jobs.all().stream()
+        return retention(clock.instant(), nextPurge());
+    }
+
+    private Instant nextPurge() {
+        return jobs.all().stream()
                 .filter(job -> job.id().equals(LifecycleJobs.HOUSEKEEPING))
                 .map(JobStatus::nextRun)
                 .filter(Objects::nonNull)
                 .findFirst()
                 .orElse(null);
+    }
+
+    private Retention retention(Instant at, Instant nextPurge) {
+        String store = AuditStore.ID;
         return new Retention(
                 registry.retentionValue(store),
-                registry.retention(store)
-                        .map(kept -> clock.instant().minus(kept))
-                        .orElse(null),
+                registry.retention(store).map(at::minus).orElse(null),
                 nextPurge,
                 status.all().get(store));
     }
 
-    /** What releasing this hold would let the retention delete. It changes nothing. */
+    /**
+     * What releasing this hold would let the next purge delete, counted with the age that records have when it runs. It
+     * changes nothing.
+     */
     @PreAuthorize(MAY_HOLD)
     public Preview preview(UUID holdId) {
         LegalHold hold = holds.get(holdId);
         if (!hold.active()) {
             throw new ConflictException(AuditFeedProblems.LEGAL_HOLD_RELEASED, "This legal hold was released already.");
         }
-        Retention retention = retention();
+        Instant now = clock.instant();
+        Instant nextPurge = nextPurge();
+        Instant purge = nextPurge == null || nextPurge.isBefore(now) ? now : nextPurge;
+        Retention retention = retention(purge, nextPurge);
         Plan plan;
         try {
             plan = guard.plan();
         } catch (AuditPurgeRefused e) {
             return new Preview(retention, null, e.getMessage());
         }
-        Plan others = new Plan(plan.floor(), plan.maxAgeCutoff(), plan.pluginHolds(), without(plan, hold.records()));
+        Plan others = new Plan(
+                plan.floor(),
+                plan.maxAgeCutoff().plus(Duration.between(now, purge)),
+                plan.pluginHolds(),
+                without(plan, hold.records()));
         return new Preview(
                 retention,
                 heavy.run(

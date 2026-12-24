@@ -28,8 +28,10 @@ const keys = {
   released: ['legal-holds', 'released'] as const,
   one: (id: string) => ['legal-holds', 'one', id] as const,
   retention: ['legal-holds', 'retention'] as const,
-  /** Not under `all`: neither is counted again because something was placed or released. */
+  /** Not under `all`: what a hold covers does not depend on the other holds. */
   covers: (records: HoldRecords | null) => ['legal-hold-covers', records] as const,
+  /** Not under `all`: a hold that was just released has none. */
+  allFrees: ['legal-hold-frees'] as const,
   frees: (id: string) => ['legal-hold-frees', id] as const,
   plan: (id: string) => ['legal-hold-plan', id] as const,
   /** Under the held operations, so a request that is made or decided refreshes it. */
@@ -98,25 +100,34 @@ export function usePendingReleases(enabled = true) {
   });
 }
 
-/** How many records a hold would cover now, by month. */
+/** The server may still be at the count that was given up; it ends within this, nearly always. */
+const COUNT_AGAIN_MS = 5_000;
+
+/** How many records a hold would cover now, by month. A refusal because another count runs is tried once more. */
 export function useCovers(records: HoldRecords | null) {
   return useQuery<HoldPreview, ApiError>({
     queryKey: keys.covers(records),
-    queryFn: () => request('/legal-holds/preview', { method: 'POST', body: JSON.stringify(records) }),
+    queryFn: ({ signal }) => request('/legal-holds/preview', { method: 'POST', body: JSON.stringify(records), signal }),
     enabled: records !== null,
-    retry: false,
+    retry: (count, error) => error.status === 429 && count < 1,
+    retryDelay: COUNT_AGAIN_MS,
     staleTime: 60_000,
   });
 }
 
-/** What becomes of the records of a hold when it is released: which are deleted, and which stay. */
+/**
+ * What becomes of the records of a hold when it is released: which are deleted, and which stay. Never from memory: each
+ * place that asks counts anew, because other holds and the retention decide it too.
+ */
 export function useFrees(id: string, enabled = true) {
   return useQuery<ReleasePreview, ApiError>({
     queryKey: keys.frees(id),
     queryFn: () => request(`/legal-holds/${encodeURIComponent(id)}/release-preview`),
     enabled,
     retry: false,
-    staleTime: 60_000,
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
   });
 }
 
@@ -131,14 +142,18 @@ export function useReleasePlan(id: string, enabled: boolean) {
       }),
     enabled,
     retry: false,
+    staleTime: 0,
     gcTime: 0,
+    refetchOnWindowFocus: false,
   });
 }
 
 function useRefresh() {
   const qc = useQueryClient();
-  return () => {
+  return (released = false) => {
     for (const queryKey of [keys.all, heldOperationsKey]) void qc.invalidateQueries({ queryKey });
+    // The page of a released hold is still there for a moment, and has nothing left to count.
+    void qc.invalidateQueries({ queryKey: keys.allFrees, refetchType: released ? 'none' : 'active' });
   };
 }
 
@@ -146,7 +161,7 @@ export function usePlaceHold() {
   const refresh = useRefresh();
   return useMutation<Schemas['PlacedLegalHoldView'], ApiError, Schemas['LegalHoldRequest']>({
     mutationFn: (body) => request('/legal-holds', { method: 'POST', body: JSON.stringify(body) }),
-    onSettled: refresh,
+    onSettled: () => refresh(),
   });
 }
 
@@ -156,6 +171,6 @@ export function useReleaseHold(id: string) {
   return useMutation<Hold, ApiError, string>({
     mutationFn: (reason) =>
       request(`/legal-holds/${encodeURIComponent(id)}/release`, { method: 'POST', body: JSON.stringify({ reason }) }),
-    onSettled: refresh,
+    onSettled: (released) => refresh(released !== undefined),
   });
 }

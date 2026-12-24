@@ -94,7 +94,13 @@ describe('RetentionTable', () => {
       http.get('*/api/v1/data/stores', () => HttpResponse.json({ stores: [store()] })),
       http.post('*/api/v1/data/stores/broker-events/preview', async ({ request }) => {
         previewed = await request.json();
-        return HttpResponse.json({ rows: 9000, bytes: 2_000_000, heldRows: null, heldRowsAtLeast: false });
+        return HttpResponse.json({
+          rows: 9000,
+          bytes: 2_000_000,
+          heldRows: null,
+          heldRowsAtLeast: false,
+          keptLonger: false,
+        });
       }),
       http.put('*/api/v1/data/stores/broker-events', () =>
         HttpResponse.json(
@@ -125,7 +131,7 @@ describe('RetentionTable', () => {
       http.get('*/api/v1/data/stores', () => HttpResponse.json({ stores: [store()] })),
       http.get('*/api/v1/legal-holds', () => HttpResponse.json(holdPage([hold()]))),
       http.post('*/api/v1/data/stores/broker-events/preview', () =>
-        HttpResponse.json({ rows: 10, bytes: 1000, heldRows: 1204, heldRowsAtLeast: true }),
+        HttpResponse.json({ rows: 10, bytes: 1000, heldRows: 1204, heldRowsAtLeast: true, keptLonger: true }),
       ),
     );
     const user = userEvent.setup();
@@ -136,6 +142,23 @@ describe('RetentionTable', () => {
     await user.click(await screen.findByText('Broker events'));
     await user.click(await screen.findByRole('button', { name: 'Preview' }));
     expect(await screen.findByText(/At least 1,204 more are held and stay/)).toBeInTheDocument();
+  });
+
+  it('says that some stay, and nothing about holds, to who may not know of them', async () => {
+    server.use(
+      signedIn(['data:read', 'data:write']),
+      http.get('*/api/v1/data/stores', () => HttpResponse.json({ stores: [store()] })),
+      http.post('*/api/v1/data/stores/broker-events/preview', () =>
+        HttpResponse.json({ rows: 10, bytes: 1000, heldRows: null, heldRowsAtLeast: false, keptLonger: true }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<RetentionTable />);
+
+    await user.click(await screen.findByText('Broker events'));
+    await user.click(await screen.findByRole('button', { name: 'Preview' }));
+    const said = await screen.findByText(/Some records are kept longer\./);
+    expect(said).not.toHaveTextContent(/held|hold/);
   });
 
   it('rejects a retention without a unit on blur', async () => {

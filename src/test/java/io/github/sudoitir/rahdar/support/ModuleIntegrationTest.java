@@ -6,6 +6,8 @@ import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import io.github.sudoitir.rahdar.app.RahdarFeatures;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditRetentionGuard;
+import io.github.sudoitir.rahdar.kernel.auditfeed.HeldRecords;
+import io.github.sudoitir.rahdar.kernel.auditfeed.LegalHolds;
 import io.github.sudoitir.rahdar.kernel.core.PartitionProvisioner;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.lifecycle.partition.PartitionDrops;
@@ -92,6 +94,13 @@ public abstract class ModuleIntegrationTest {
     /** The data lifecycle, where a module depends on it, purges the audit trail through the audit delivery module. */
     @MockitoBean
     AuditRetentionGuard auditRetentionGuard;
+
+    /** ...and says what the release of a legal hold deletes from the holds and the records of that module. */
+    @MockitoBean
+    LegalHolds legalHolds;
+
+    @MockitoBean
+    HeldRecords heldRecords;
 
     /** ...and its audit store drops expired partitions through the lifecycle's partition package. */
     @MockitoBean

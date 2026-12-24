@@ -92,7 +92,7 @@ export function ActiveHolds({
   const axis = axisOf(holds, now, cutoff);
   return (
     <div className={classes.list}>
-      <Scale axis={axis} now={now} cutoff={cutoff} limit={retention && keptFor(retention.retention)} />
+      <Scale axis={axis} now={now} cutoff={cutoff} limit={retention && keptFor(retention)} />
       <ul className={classes.holds} aria-label="Active legal holds">
         {holds.map((hold) => {
           const waiting = pending.find((release) => release.holdId === hold.id);

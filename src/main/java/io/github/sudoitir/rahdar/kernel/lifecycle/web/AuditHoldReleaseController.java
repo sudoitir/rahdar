@@ -40,7 +40,10 @@ public class AuditHoldReleaseController {
             @Schema(requiredMode = REQUIRED, description = "How long audit records are kept: 90d, 72h or forever.")
             String retention,
 
-            @Schema(nullable = true, description = "Records older than this are past it; null when all are kept.")
+            @Schema(
+                    nullable = true,
+                    description =
+                            "Records older than this are past it: now, or in a release preview when the next purge runs. Null when all are kept.")
             Instant cutoff,
 
             @Schema(nullable = true, description = "When old records are deleted next; null when it is not known.")
@@ -93,7 +96,8 @@ public class AuditHoldReleaseController {
 
             @Schema(
                     requiredMode = REQUIRED,
-                    description = "Counting stopped early, so there are at least this many, and months may be missing.")
+                    description =
+                            "Not all could be counted, so there are at least this many, and months may be missing.")
             boolean atLeast,
 
             @Schema(

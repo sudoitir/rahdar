@@ -1,7 +1,7 @@
 import { absoluteLabel } from '../../kernel/time/time.ts';
 import { instantOfWallClock, wallClockOf } from '../../kernel/time/timezone.ts';
 import { formatNumber } from '../../ui/number.ts';
-import type { Hold, HoldRecords, ReleasePreview } from './api.ts';
+import type { AuditRetention, Hold, HoldRecords, ReleasePreview } from './api.ts';
 
 /** A moment to the nanosecond, as far as the server writes one: whole seconds, then the rest. */
 function moment(iso: string): [number, number] {
@@ -100,10 +100,14 @@ export function shortReason(reason: string, max = 90): string {
 
 const UNITS: Readonly<Record<string, string>> = { d: 'day', h: 'hour', m: 'minute' };
 
-/** `90d` as people say it; undefined when everything is kept for ever. */
-export function keptFor(retention: string): string | undefined {
-  const parts = /^(\d+)([dhm])$/.exec(retention);
-  if (!parts) return undefined;
+/**
+ * `90d` as people say it, and a duration written in another way as it is; undefined when everything is kept for ever,
+ * which only the missing cutoff says.
+ */
+export function keptFor({ retention, cutoff }: Pick<AuditRetention, 'retention' | 'cutoff'>): string | undefined {
+  if (cutoff == null) return undefined;
+  const parts = /^(\d+)([dhm])$/.exec(retention.trim());
+  if (!parts) return retention.trim();
   const [, count, unit] = parts;
   return `${count} ${UNITS[unit]}${count === '1' ? '' : 's'}`;
 }
@@ -169,6 +173,13 @@ export const records = (count: number, atLeast = false) =>
   `${atLeast ? 'at least ' : ''}${formatNumber(count)} ${count === 1 ? 'record' : 'records'}`;
 
 export const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/**
+ * Whether nobody can say how many records a release deletes: the purge cannot run, or counting stopped before it found
+ * one. A 0 is only certain when all were counted, or when everything is kept.
+ */
+export const lossUnknown = (preview: ReleasePreview) =>
+  Boolean(preview.purgeRefused) || (preview.atLeast && preview.retention.cutoff != null && totals(preview).due === 0);
 
 /** The records of every month together, by what becomes of them. */
 export function totals({ months }: ReleasePreview) {

@@ -29,13 +29,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Component
 public class HeldRecords {
 
-    /** @param atLeast whether counting stopped at a bound, so that there may be more */
+    /** @param atLeast whether counting stopped at a bound or could not see a month, so that there may be more */
     public record Count(long rows, boolean atLeast) {}
 
     /** @param month a month in UTC, as the trail is partitioned */
     public record Month(YearMonth month, long rows) {}
 
-    /** @param months those with a record, oldest first; when {@code total} stopped early some may be missing */
+    /** @param months those with a record, oldest first; when {@code total} is a lower bound some may be missing */
     public record ByMonth(Count total, List<Month> months) {}
 
     /**
@@ -49,7 +49,7 @@ public class HeldRecords {
      */
     public record Freed(YearMonth month, long due, long undelivered, long later, long kept) {}
 
-    /** @param atLeast whether counting stopped at a bound, so that there may be more of each */
+    /** @param atLeast whether counting stopped at a bound or could not see a month, so that there may be more of each */
     public record Release(List<Freed> months, boolean atLeast) {}
 
     static final int MAX = 1_000_000;
@@ -71,6 +71,10 @@ public class HeldRecords {
     private static final String FROM = " FROM audit_event e WHERE e.ts >= coalesce(?::timestamptz, '-infinity')"
             + " AND e.ts <= coalesce(?::timestamptz, 'infinity') AND e.ts < coalesce(?::timestamptz, 'infinity') AND "
             + AuditHoldSql.COVERED;
+
+    /** A month whose drop an earlier release did not finish: no query sees its records, and a purge may drop it. */
+    private static final String UNSEEN = "SELECT EXISTS (SELECT 1 FROM pg_inherits"
+            + " WHERE inhparent = to_regclass('audit_event') AND inhdetachpending)";
 
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
@@ -159,7 +163,7 @@ public class HeldRecords {
         return holds.isEmpty() ? new Count(0, false) : read("1", (_, first) -> first, holds, before, max, _ -> {});
     }
 
-    /** Reads {@code columns} of each record {@code holds} cover, until a bound is reached. */
+    /** Reads {@code columns} of each record {@code holds} cover, until a bound is reached. It is complete only when it saw all. */
     private Count read(
             String columns, Columns bound, List<AuditHold> holds, Instant before, int max, RowCallbackHandler row) {
         long started = System.nanoTime();
@@ -168,6 +172,7 @@ public class HeldRecords {
         try {
             complete = Boolean.TRUE.equals(transactions.execute(_ -> {
                 jdbc.execute(StatementTimeout.setLocal(TIME));
+                boolean unseen = Boolean.TRUE.equals(jdbc.queryForObject(UNSEEN, Boolean.class));
                 return jdbc.query(
                         connection -> {
                             PreparedStatement ps = connection.prepareStatement("SELECT " + columns + FROM);
@@ -187,7 +192,7 @@ public class HeldRecords {
                                 row.processRow(rs);
                                 rows[0]++;
                             }
-                            return true;
+                            return !unseen;
                         });
             }));
         } catch (QueryTimeoutException _) {

@@ -170,7 +170,7 @@ describe('releasing', () => {
       }),
     );
     const dialog = await open();
-    expect(await within(dialog).findByText('12,480 records are deleted at 2026-12-19 03:30:00Z.')).toBeInTheDocument();
+    expect(await within(dialog).findByText('12,480 records are deleted by 2026-12-19 03:30:00Z.')).toBeInTheDocument();
     expect(dialog).toHaveTextContent('312 records stay: another hold covers them.');
     const button = await within(dialog).findByRole('button', { name: /^Release and delete 12,480 records/ });
     expect(button).toBeDisabled();
@@ -221,6 +221,7 @@ describe('releasing', () => {
     );
     const dialog = await open();
     expect(await within(dialog).findByText(/A second person must approve it first/)).toBeInTheDocument();
+    expect(dialog).toHaveTextContent('12,480 records are deleted at the first clean-up after approval.');
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Why it is released' }), 'Case closed');
     serve({ outcome: 'HOLD', pending: [pendingRelease()] });
     server.use(
@@ -241,11 +242,12 @@ describe('releasing', () => {
       preview: frees({
         retention: retention({ retention: 'forever', cutoff: null }),
         months: [{ month: '2026-06', due: 0, undelivered: 0, later: 40, kept: 0 }],
+        atLeast: true,
       }),
     });
     const dialog = await open();
     expect(await within(dialog).findByText('No record is deleted now.')).toBeInTheDocument();
-    expect(dialog).toHaveTextContent('40 records stay: audit records are kept for ever.');
+    expect(dialog).toHaveTextContent('At least 40 records stay: audit records are kept for ever.');
     expect(within(dialog).getByRole('button', { name: /^Release the hold/ })).toBeInTheDocument();
   });
 
@@ -258,6 +260,100 @@ describe('releasing', () => {
     expect(within(dialog).queryByText('No record is deleted now.')).not.toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: /^Release an unknown number of records/ })).toBeInTheDocument();
   });
+});
+
+describe('what a count cannot say', () => {
+  const open = async () => {
+    await userEvent.click(await screen.findByRole('button', { name: 'Release…' }));
+    return screen.findByRole('dialog', { name: 'Release this legal hold?' });
+  };
+
+  it('never reads a count that ran out of time as none', async () => {
+    serve({ preview: frees({ months: [], atLeast: true }) });
+    renderAppAt(ONE);
+    expect(await screen.findByText('How many records it keeps is not known.')).toBeInTheDocument();
+    expect(screen.queryByText(/No record matches/)).not.toBeInTheDocument();
+    const dialog = await open();
+    expect(
+      await within(dialog).findByText('How many records are deleted by 2026-12-19 03:30:00Z is not known.'),
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByText('No record is deleted now.')).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: /^Release an unknown number of records/ })).toBeInTheDocument();
+  });
+
+  it('says so too beside a hold that is being written', async () => {
+    server.use(
+      http.post('*/api/v1/legal-holds/preview', () => HttpResponse.json({ rows: 0, atLeast: true, months: [] })),
+    );
+    renderAppAt('/admin/legal-holds/new?user=alice');
+    expect(await screen.findByText('Number not known', undefined, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.queryByText('No record yet')).not.toBeInTheDocument();
+  });
+
+  it('counts again each time it opens, and cannot be confirmed on the count before', async () => {
+    renderAppAt(ONE);
+    expect(await screen.findByText(/12,792 records/)).toBeInTheDocument();
+    let answer: (() => void) | undefined;
+    server.use(
+      http.get('*/api/v1/legal-holds/:id/release-preview', async () => {
+        await new Promise<void>((resolve) => {
+          answer = resolve;
+        });
+        return HttpResponse.json(frees({ months: [{ month: '2026-06', due: 7, undelivered: 0, later: 0, kept: 0 }] }));
+      }),
+    );
+    const dialog = await open();
+    expect(await within(dialog).findByText('Counting what would be deleted…')).toBeInTheDocument();
+    expect(within(dialog).queryByText(/12,480/)).not.toBeInTheDocument();
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Why it is released' }), 'Case closed');
+    expect(within(dialog).getByRole('button', { name: /^Release the hold/ })).toBeDisabled();
+
+    await waitFor(() => expect(answer).toBeDefined());
+    answer?.();
+    expect(await within(dialog).findByRole('button', { name: /^Release and delete 7 records/ })).toBeEnabled();
+  });
+
+  it('shows no count from before when the new one failed', async () => {
+    renderAppAt(ONE);
+    expect(await screen.findByText(/12,792 records/)).toBeInTheDocument();
+    server.use(
+      http.get('*/api/v1/legal-holds/:id/release-preview', () => problem('internal', 500, 'The database is busy.')),
+    );
+    const dialog = await open();
+    expect(await within(dialog).findByText('The database is busy.')).toBeInTheDocument();
+    expect(within(dialog).queryByText(/12,480/)).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: /^Release an unknown number of records/ })).toBeInTheDocument();
+  });
+
+  it.each(['P90D', '7776000s', '90 d'])('shows the retention %s as it is, never as for ever', async (written) => {
+    const kept = retention({ retention: written });
+    serve({
+      kept,
+      preview: frees({
+        retention: kept,
+        months: [{ month: '2026-06', due: 0, undelivered: 0, later: 40, kept: 0 }],
+      }),
+    });
+    renderAppAt(ONE);
+    const dialog = await open();
+    expect(await within(dialog).findByText(`40 records go on reaching ${written}.`)).toBeInTheDocument();
+    expect(dialog).not.toHaveTextContent('for ever');
+  });
+
+  it('asks once more, quietly, when another count still runs', async () => {
+    let asked = 0;
+    server.use(
+      http.post('*/api/v1/legal-holds/preview', () => {
+        asked += 1;
+        return asked === 1
+          ? problem('heavy-limit', 429, 'You already have 1 legal hold previews running.')
+          : HttpResponse.json({ rows: 3, atLeast: false, months: [{ month: '2026-06', rows: 3 }] });
+      }),
+    );
+    renderAppAt('/admin/legal-holds/new?user=alice');
+    expect(await screen.findByText('3 records', undefined, { timeout: 9000 })).toBeInTheDocument();
+    expect(asked).toBe(2);
+  }, 12_000);
 });
 
 describe('placing', () => {

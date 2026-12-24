@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Text } from '@mantine/core';
+import { Button, Group, Text } from '@mantine/core';
 import { useParams } from '@tanstack/react-router';
 
 import { useCan } from '../../kernel/auth/useCan.ts';
@@ -17,7 +17,17 @@ import { Section } from '../../ui/Section.tsx';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import { HOLD, useFrees, useHold, usePendingReleases, type Hold } from './api.ts';
 import classes from './Holds.module.css';
-import { exactText, keptFor, records, sentence, shortReason, totals, whatText, whenText } from './holds.ts';
+import {
+  exactText,
+  keptFor,
+  lossUnknown,
+  records,
+  sentence,
+  shortReason,
+  totals,
+  whatText,
+  whenText,
+} from './holds.ts';
 import { MonthBars } from './MonthBars.tsx';
 import { AllHolds, NotAllowed, ReleaseWaits } from './parts.tsx';
 import { ReleaseHold } from './ReleaseHold.tsx';
@@ -37,17 +47,29 @@ function Keeps({ hold }: Readonly<{ hold: Hold }>) {
   }
   const { due, undelivered, later, kept } = totals(frees.data);
   const all = due + undelivered + later + kept;
-  const limit = keptFor(retention.retention);
+  const limit = keptFor(retention);
+  let lead = `${sentence(records(all, atLeast))}.`;
+  if (all === 0) lead = atLeast ? 'How many records it keeps is not known.' : 'No record matches it now.';
   return (
     <>
       <p className={classes.lead}>
-        {all === 0 ? 'No record matches it now.' : `${sentence(records(all, atLeast))}.`}{' '}
+        {lead}{' '}
         {due > 0 && limit ? (
           <span className={classes.leadMore}>
             Without it, {records(due, atLeast)} past {limit} would be deleted.
           </span>
         ) : null}
+        {all > 0 && lossUnknown(frees.data) ? (
+          <span className={classes.leadMore}>How many would be deleted without it is not known.</span>
+        ) : null}
       </p>
+      {all === 0 && atLeast ? (
+        <Group>
+          <Button variant="default" size="xs" loading={frees.isFetching} onClick={() => void frees.refetch()}>
+            Count again
+          </Button>
+        </Group>
+      ) : null}
       <MonthBars
         label="Records it keeps by month"
         months={months.map((month) => ({

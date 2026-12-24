@@ -303,6 +303,18 @@ const STATES: Record<string, State> = {
   'h-refused': holds(['holds-one'], 'refused'),
   'h-nobody': holds(['holds-new'], 'nobody'),
   'h-invalid': holds(['holds-new'], undefined, (page) => page.getByRole('button', { name: 'Place hold' }).click()),
+  'h-unknown': holds(['holds-one', 'holds-new'], 'unknown', (page) =>
+    page
+      .getByText(/not known/)
+      .first()
+      .waitFor(),
+  ),
+  'h-reader': holds(['holds-data'], 'reader', async (page) => {
+    await page.getByRole('grid').getByText('Audit trail').click();
+    await page.getByRole('button', { name: 'Preview' }).click();
+    await page.getByText(/kept longer/).waitFor();
+  }),
+  'h-release-unknown': holds(['holds-one'], 'unknown', releasing),
   'h-release': holds(['holds-one'], undefined, releasing),
   'h-release-mixed': holds(['holds-one'], 'mixed', releasing),
   'h-release-forever': holds(['holds-one'], 'forever', releasing),

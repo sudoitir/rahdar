@@ -169,7 +169,8 @@ public final class LegalHoldViews {
 
             @Schema(
                     requiredMode = REQUIRED,
-                    description = "Counting stopped early, so there are at least this many, and months may be missing.")
+                    description =
+                            "Not all could be counted, so there are at least this many, and months may be missing.")
             boolean atLeast,
 
             @Schema(requiredMode = REQUIRED, description = "The months with a record, oldest first.")
@@ -219,7 +220,7 @@ public final class LegalHoldViews {
     public record HeldRecordsView(
             @Schema(requiredMode = REQUIRED) long rows,
 
-            @Schema(requiredMode = REQUIRED, description = "Counting stopped early, so there are at least this many.")
+            @Schema(requiredMode = REQUIRED, description = "Not all could be counted, so there are at least this many.")
             boolean atLeast) {
 
         static HeldRecordsView of(HeldRecords.Count count) {

@@ -69,11 +69,15 @@ function recordsOf(values: Values): HoldRecords {
 const nothingSet = (values: Values) => Object.keys(recordsOf(values)).length === 0;
 const backwards = ({ from, to }: Values) => from !== null && to !== null && to < from;
 
+/** Counting is dear for the server, and one person has one count at a time, so it waits for a pause in the typing. */
+const SETTLE_MS = 800;
+
 /** How many records the hold keeps as it is written, and of which months. */
 function Covers({ values }: Readonly<{ values: Values }>) {
   const asked = nothingSet(values) || backwards(values) ? '' : JSON.stringify(recordsOf(values));
-  const [settled] = useDebouncedValue(asked, 400);
-  const found = useCovers(settled ? (JSON.parse(settled) as HoldRecords) : null);
+  const [settled] = useDebouncedValue(asked, SETTLE_MS);
+  // Typing on gives up the count that runs: nobody waits for it.
+  const found = useCovers(settled && settled === asked ? (JSON.parse(settled) as HoldRecords) : null);
   if (asked === '') {
     return (
       <Text size="sm">
@@ -102,11 +106,21 @@ function Covers({ values }: Readonly<{ values: Values }>) {
     );
   }
   const { rows, atLeast, months } = found.data;
+  if (rows === 0 && atLeast) {
+    return (
+      <>
+        <Text className={classes.count}>Number not known</Text>
+        <Text size="sm">They could not be counted in time. The hold can be placed all the same.</Text>
+        {upcoming}
+        {range}
+      </>
+    );
+  }
   return (
     <>
       <Text className={classes.count}>{rows === 0 ? 'No record yet' : sentence(records(rows, atLeast))}</Text>
       {rows === 0 ? <Text size="sm">Names must be exactly as the audit log writes them.</Text> : null}
-      {atLeast ? <Text size="sm">Counting stopped early, so there may be more.</Text> : null}
+      {atLeast ? <Text size="sm">Not every record could be counted, so there may be more.</Text> : null}
       <MonthBars label="Records it would keep by month" months={months} />
       {upcoming}
       {range}

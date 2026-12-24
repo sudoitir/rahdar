@@ -32,7 +32,7 @@ import { NotAllowed } from './parts.tsx';
 const MANY = 8;
 
 function leadText(active: number, retention: AuditRetention | undefined): string {
-  const limit = retention && keptFor(retention.retention);
+  const limit = retention && keptFor(retention);
   const holds = `${formatNumber(active)} legal ${active === 1 ? 'hold keeps' : 'holds keep'} audit records`;
   if (!retention) return `${active === 0 ? 'No legal hold keeps audit records' : holds}.`;
   if (!limit) return active === 0 ? 'Every audit record is kept.' : `${holds}, and nothing is deleted now anyway.`;

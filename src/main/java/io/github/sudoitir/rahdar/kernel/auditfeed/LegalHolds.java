@@ -62,8 +62,9 @@ public class LegalHolds {
     private static final String MAY_HOLD =
             "@perm.can(T(io.github.sudoitir.rahdar.kernel.auditfeed.AuditFeedPermissions).HOLD)";
 
+    /** A console asks while somebody types, so each has one. It may count twice: for the name, then for the hold. */
     private static final HeavyRequests.Endpoint PREVIEW =
-            new HeavyRequests.Endpoint("legal hold previews", 2, HeldRecords.TIME.multipliedBy(2), HeldRecords.MAX);
+            new HeavyRequests.Endpoint("legal hold previews", 1, HeldRecords.TIME.multipliedBy(4), HeldRecords.MAX);
 
     private final LegalHoldStore store;
     private final HoldlessReplicas older;
@@ -125,8 +126,8 @@ public class LegalHolds {
     /** How many records a hold like this would cover now, and of which months. */
     @PreAuthorize(MAY_HOLD)
     public HeldRecords.ByMonth preview(AuditHold covers) {
-        AuditHold asked = checked(covers);
-        return heavy.run(PREVIEW, actors.resolve().displayName(), _ -> records.byMonth(asked));
+        // Looking up how a user is spelled in the records may count too.
+        return heavy.run(PREVIEW, actors.resolve().displayName(), _ -> records.byMonth(checked(covers)));
     }
 
     /** The releases that wait for a second person, newest first. */

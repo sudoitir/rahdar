@@ -85,8 +85,13 @@ Under **Administration → Audit trail**. The heading is for what concerns the t
 installation. The audit log stays with each cluster. It names the holds on a record only to holders of `audit:hold`, and
 the console works that out from the holds, so the answer for a cluster's readers says nothing about them.
 
-What a release deletes is counted before it, by UTC month, as the retention would: the records of the hold that are past the
-retention and that nothing else keeps.
+What a release deletes is counted before it, by UTC month, as the next purge would: the records of the hold that are past the
+retention when it runs and that nothing else keeps. A count that could not see everything is a lower bound, and a lower bound
+of 0 is said to be unknown.
+
+In the data settings, a reader without `audit:hold` gets neither the number of held records nor of holds, nor the statement
+that removes a detached month, because a hold is why it can be missing. A preview says at most that some records are kept
+longer.
 
 ## Consequences
 

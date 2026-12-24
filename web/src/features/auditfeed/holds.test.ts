@@ -92,9 +92,10 @@ it('shortens a reason at a word and leaves a short one alone', () => {
 });
 
 it('reads a retention', () => {
-  expect(keptFor('90d')).toBe('90 days');
-  expect(keptFor('1d')).toBe('1 day');
-  expect(keptFor('forever')).toBeUndefined();
+  expect(keptFor({ retention: '90d', cutoff: 'x' })).toBe('90 days');
+  expect(keptFor({ retention: '1d', cutoff: 'x' })).toBe('1 day');
+  expect(keptFor({ retention: 'P90D', cutoff: 'x' })).toBe('P90D');
+  expect(keptFor({ retention: 'forever', cutoff: null })).toBeUndefined();
 });
 
 it('fills the months between the first and the last', () => {

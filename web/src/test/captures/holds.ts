@@ -97,6 +97,8 @@ function freed(state: string): S['ReleasePreviewView'] {
         ],
         atLeast: true,
       });
+    case 'unknown':
+      return frees({ months: [], atLeast: true });
     case 'refused':
       return frees({
         months: [],
@@ -160,9 +162,22 @@ export function holdsAnswer(state: string, method: string, url: URL): unknown {
   if (path === '/me/access' && state === 'forbidden') {
     return only('user:admin', 'cluster:read', 'environment:read', 'audit:read', 'data:read');
   }
+  if (path === '/me/access' && state === 'reader') {
+    return only('user:admin', 'cluster:read', 'environment:read', 'data:read', 'data:write');
+  }
   if (method === 'POST') {
+    if (path === '/data/stores/audit/preview') {
+      return {
+        rows: 3120,
+        bytes: 2_408_448,
+        heldRows: null,
+        heldRowsAtLeast: false,
+        keptLonger: true,
+      } satisfies S['PreviewResponse'];
+    }
     if (path === '/legal-holds/preview') {
       if (state === 'error') return refuse('internal', 500, 'The records could not be counted.');
+      if (state === 'unknown') return { rows: 0, atLeast: true, months: [] };
       if (state === 'nobody') return { rows: 0, atLeast: false, months: [] };
       const months = frees().months.map(({ month, due, kept }) => ({ month, rows: due + kept }));
       return {

@@ -47,19 +47,19 @@ is the retention: what lies before it would be gone without the hold.
 Holds also appear where they matter, for people with `audit:hold`:
 
 - in a cluster's audit log, a held record says **Held**, and its details link to the hold;
-- under **Administration → Data**, next to the retention. The preview of a shorter retention says how many records holds keep.
+- under **Administration → Data**, next to the retention. The preview of a shorter retention says how many records holds keep. Without `audit:hold` it says at most that some records are kept longer.
 
 ## Release a hold {#release}
 
 Releasing lets the retention delete what only this hold kept. That cannot be undone.
 
 1. Open the hold and choose **Release…**.
-2. Read what is deleted and when. The rest is listed with its reason: another hold keeps it, it is not old enough yet, or a
-   receiver of the audit trail does not have it yet.
+2. Read what is deleted and when. It is counted anew each time, for the next clean-up. The rest is listed with its reason: another hold keeps it, it is not old enough yet, or a
+   receiver of the audit trail does not have it yet. Such records go once it has them, or when they are too old to wait for.
 3. Say why, then press and hold the button.
 
 With any [approval policy](./approvals.md), a second person has to approve the release. Until then the hold keeps its records, and its
-page says who asked.
+page says who asked. Records are then deleted at the first clean-up after the approval.
 
 A released hold stays in the list under **Released**, with who released it and why.
 
@@ -71,10 +71,10 @@ instance is upgraded.
 **Old records are being deleted.** Placing and releasing wait a few seconds for a running clean-up, then change nothing. Try
 again.
 
-**The number of records is not known.** Counting failed, or a plugin that may also hold records does not answer. While such a
+**The number of records is not known.** Counting failed or found none in the time it has, or a plugin that may also hold records does not answer. While such a
 plugin does not answer, no audit record is deleted.
 
-**"At least".** Counting stops after a few seconds, so there may be more records. A hold always covers all of them.
+**"At least".** Counting stops after a few seconds, and does not see a month whose clean-up was interrupted, so there may be more records. A hold always covers all of them.
 
 **You go back to an older release.** Held records stay safe: the database refuses to delete audit records while a hold is active. Old
 records pile up until you upgrade again or release the holds.

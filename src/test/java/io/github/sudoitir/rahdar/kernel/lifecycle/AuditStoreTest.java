@@ -1026,6 +1026,22 @@ class AuditStoreTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void aCountIsALowerBoundWhileAMonthIsOutOfEveryQuery() throws SQLException {
+        String month = ancient();
+        interruptTheDetachOf(month);
+        settings.put(RETENTION, "30d");
+        LegalHold hold = holds.place("Case 7", holdOn(ANCIENT));
+
+        assertThat(holds.preview(holdOn(ANCIENT)).total()).isEqualTo(new HeldRecords.Count(0, true));
+        assertThat(release.preview(hold.id()).release().atLeast()).isTrue();
+
+        purgeAll();
+        assertThat(stateOf(month)).isEqualTo("attached");
+        assertThat(holds.preview(holdOn(ANCIENT)).total()).isEqualTo(new HeldRecords.Count(1, false));
+        assertThat(release.preview(hold.id()).release().atLeast()).isFalse();
+    }
+
+    @Test
     void withoutARetentionAReleaseLetsNothingBeDeleted() {
         LegalHold hold = holds.place("Case 7", holdOn(OLD));
 
