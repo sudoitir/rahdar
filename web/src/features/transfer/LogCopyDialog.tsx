@@ -140,8 +140,8 @@ function DestinationForm({
       <Stack gap="sm">
         {purpose === 'REDRIVE' ? (
           <Text size="sm">
-            Each record goes back to the topic it came from, on this cluster: the one its origin header names, else the
-            single origin you mapped, else, once you acknowledge it, the one the topic's name gives.
+            Each record goes back, on this cluster, to the topic its origin header names, else to the single origin you
+            mapped. An origin taken from the topic's name needs your acknowledgement.
           </Text>
         ) : (
           <>
@@ -413,8 +413,7 @@ export function LogCopyDialog({
   let blockedReason: string | null = null;
   if (sourceGate.kind === 'blocked') blockedReason = sourceGate.reason;
   else if (selection.filter) {
-    blockedReason =
-      'Copying the records that match a filter is not offered yet. Select the records, or copy a range of the topic.';
+    blockedReason = 'Records that match a filter cannot be copied. Select the records, or copy a range of the topic.';
   } else if (tooMany) {
     blockedReason = `A selection by record takes at most ${formatNumber(MAX_RECORD_IDS)} records. Copy a range of the topic instead.`;
   }

@@ -291,9 +291,10 @@ function TruncationNotice({ m }: Readonly<{ m: MessageDetailView }>) {
     <Notice tone="warning" title="This message is truncated">
       <Stack gap="xs">
         <Text size="sm">
-          The broker clipped this message's body and property values at {m.observedLimitBytes ?? 'its'} bytes (
-          <code>management-message-attribute-size-limit</code>). To see the whole message, raise the limit in{' '}
-          <code>broker.xml</code> and re-browse, or connect the Core client so Rahdar can read it faithfully:
+          The broker clipped the body and property values at{' '}
+          {m.observedLimitBytes == null ? 'its limit' : `${m.observedLimitBytes} bytes`} (
+          <code>management-message-attribute-size-limit</code>). To see the whole message, connect the Core client, or
+          raise the limit in <code>broker.xml</code> and browse again:
         </Text>
         <CodeHighlight code={RAISE_LIMIT_SNIPPET} language="xml" />
       </Stack>

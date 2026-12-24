@@ -20,7 +20,7 @@ describe('ApplyTimeline', () => {
   it('says it is waiting, in a polite live region, before any node has reported', () => {
     renderWithProviders(<ApplyTimeline progress={[]} />);
 
-    expect(screen.getByRole('status')).toHaveTextContent('Applying — waiting for the first node to report…');
+    expect(screen.getByRole('status')).toHaveTextContent('Applying. Waiting for the first node to report…');
   });
 
   it('states every node’s phase in words, with how far it has got, so colour carries nothing alone', () => {

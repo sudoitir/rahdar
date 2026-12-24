@@ -39,8 +39,7 @@ const MANAGEMENT_NAME = /^[^\s,=:*?"\\]*$/;
 /** `ComponentConfigurationRoutingType` as a bridge accepts it; the broker's default is PASS. */
 const ROUTING_TYPES = ['STRIP', 'PASS', 'ANYCAST', 'MULTICAST', 'OFFSET'];
 
-const BOTH_ROUTES =
-  'A bridge uses either static connectors or a discovery group, never both; the broker accepts only one. Remove one of them.';
+const BOTH_ROUTES = 'Use either static connectors or a discovery group, not both. Remove one of them.';
 const NO_ROUTE = 'A bridge needs somewhere to connect: name at least one static connector, or a discovery group.';
 
 /** A number field as the form holds it: a number, or the text of one still being typed; empty is "not declared". */
@@ -180,7 +179,7 @@ export function BridgeEditor({
         }
         return MANAGEMENT_NAME.test(n)
           ? null
-          : String.raw`A bridge’s name cannot contain whitespace or any of , = : * ? " \ — the broker puts it in an object name.`;
+          : String.raw`A bridge name cannot contain whitespace or any of \ , = : * ? "`;
       },
       queueName: (v) => (v.trim() ? null : 'A bridge needs the queue it reads from.'),
       forwardingAddress: (v) => (v.trim() ? null : 'A bridge needs the address it forwards to.'),
@@ -281,10 +280,10 @@ export function BridgeEditor({
   const remove = () => save(removeItem(declaration.document, 'bridges', item!.name), `Removed bridge ${item!.name}`);
 
   const credentialOptions = [
-    { value: '', label: 'none — the target broker does not require a login' },
+    { value: '', label: 'none (the target broker needs no login)' },
     ...(credentials.data ?? []).map((c) => ({
       value: c.ref,
-      label: c.username ? `${c.ref} — as ${c.username}` : c.ref,
+      label: c.username ? `${c.ref} (as ${c.username})` : c.ref,
     })),
   ];
 
@@ -318,7 +317,7 @@ export function BridgeEditor({
       />
       <TextInput
         label="To address"
-        description="The address on the other broker. Rahdar does not read that broker from here, so it cannot check the address exists."
+        description="The address on the other broker. Whether it exists there is not checked."
         {...form.getInputProps('forwardingAddress')}
         required
       />
@@ -334,9 +333,8 @@ export function BridgeEditor({
       />
       {item ? (
         <Text size="xs" c="dimmed">
-          The broker cannot change a bridge in place, so a changed bridge is applied as a removal and a creation, in
-          that order. Nothing is forwarded between the two and {queueName || 'its source queue'} accumulates. The plan
-          lists it as a High hazard.
+          A changed bridge is removed and created again. Nothing is forwarded in between, and{' '}
+          {queueName || 'its source queue'} accumulates. The plan lists this as a High hazard.
         </Text>
       ) : null}
 
@@ -371,7 +369,7 @@ export function BridgeEditor({
 
             <Select
               label="Credential"
-              description="Held in Rahdar's vault. The declaration carries only this reference — never a password, here, in a revision, in a difference between revisions, in an audit record or in exported XML."
+              description="The password stays in the vault. The declaration, its history, the audit log and exported XML hold only this reference."
               data={credentialOptions}
               {...form.getInputProps('credentialRef')}
               allowDeselect={false}
@@ -474,10 +472,9 @@ export function BridgeEditor({
               <TextInput label="Client id" {...form.getInputProps('clientId')} />
             </FieldRow>
             <Text size="xs" c="dimmed">
-              The broker reports back only thirteen of a bridge’s fields, so an apply verifies those and says nothing
-              about the rest. The window sizes, the large-message size, the check period, the connection TTL, the
-              routing type, the concurrency, the client id, the initial connect attempts and the credential are not
-              among them (ADR-0091).
+              An apply cannot verify these, because the broker does not report them: window sizes, large-message size,
+              check period, connection TTL, routing type, concurrency, client id, initial connect attempts and the
+              credential.
             </Text>
           </Stack>
         </Collapse>

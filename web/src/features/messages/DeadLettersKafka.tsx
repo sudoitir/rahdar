@@ -26,7 +26,6 @@ import {
 import { DisclosureSection } from './DisclosureSection.tsx';
 import { ExcludedTopics } from './ExcludedTopics.tsx';
 import { kafkaDeadLetterColumns } from './kafkaDeadLetterColumns.tsx';
-import { originWords } from './kafkaDeadLetterWords.ts';
 import { MapDeadLetter, type MappingPreset } from './MapDeadLetter.tsx';
 import { ManageNoticeContext } from './manageNotice.ts';
 import { NamingRules } from './NamingRules.tsx';
@@ -60,9 +59,8 @@ function NoDeadLetters({
       title="No dead-letter topic found"
       description={
         <>
-          Kafka does not mark a topic as a dead-letter topic. Rahdar lists one when a share group declares it, when its
-          name matches one of the {enabledRules ?? 'enabled'} enabled naming rules, such as orders.dlq or orders-dlt, or
-          when you add it.
+          Topics are listed when a share group declares them, one of the {enabledRules ?? 'enabled'} enabled naming
+          rules matches, or you add them.
           {excluded > 0
             ? ` ${excluded === 1 ? 'One topic a rule matches is' : `${formatNumber(excluded)} topics rules match are`} excluded: see Excluded topics below.`
             : ''}
@@ -182,16 +180,15 @@ export function DeadLettersKafka({ clusterId }: Readonly<{ clusterId: string }>)
   if (unavailable) {
     notice = (
       <Notice tone="warning" title="Unavailable">
-        Rahdar has not yet read this cluster's dead-letter topics or listed its topics, so nothing is shown rather than
-        a guess. It tries again every minute.
+        This cluster's dead-letter topics and topic list have not been read yet. The next try is within a minute.
       </Notice>
     );
   } else if (naming && !naming.topicNamesListed) {
     notice = (
       <Notice tone="neutral" title="Not checked yet">
-        Rahdar has not listed this cluster's topics yet
-        {naming.topicNamesFailure ? `, because: ${naming.topicNamesFailure}` : ''}, so topics named like dead-letter
-        topics are not shown. They appear once it has.
+        This cluster's topics have not been listed yet
+        {naming.topicNamesFailure ? `, because: ${naming.topicNamesFailure}` : ''}. Topics named like dead-letter topics
+        are not shown until then.
       </Notice>
     );
   }
@@ -316,7 +313,7 @@ export function DeadLettersKafka({ clusterId }: Readonly<{ clusterId: string }>)
           open={addOpen}
           onOpenChange={setAddOpen}
           sectionRef={addSection}
-          description="Origins are optional: without them, a re-drive sends each record to the topic its headers name and leaves a record without one where it is."
+          description="Origins are optional. Without them, a re-drive uses the topic in each record's headers and leaves records without one in place."
         >
           <MapDeadLetter clusterId={clusterId} preset={preset} />
           {mappings.isError ? (
@@ -337,8 +334,8 @@ export function DeadLettersKafka({ clusterId }: Readonly<{ clusterId: string }>)
         {readOnly ? (
           <div id={noticeId}>
             <Notice tone="neutral" title="View only">
-              You can see these topics and rules. Adding, mapping or excluding a topic and changing a naming rule need
-              Manage dead letters on this cluster; ask an administrator for it.
+              To add, map or exclude topics or change naming rules, ask an administrator for Manage dead letters on this
+              cluster.
             </Notice>
           </div>
         ) : null}
@@ -350,9 +347,8 @@ export function DeadLettersKafka({ clusterId }: Readonly<{ clusterId: string }>)
           consequence={
             removing ? (
               <>
-                {removing.name} stops being listed as a dead-letter topic for {originWords(removing)}. It stays listed
-                if the broker declares it or a naming rule matches it. The topic and its records are not touched, and
-                you can map it again.
+                {removing.name} loses its mapping. It stays listed only if the broker declares it or a naming rule
+                matches it. The topic and its records are not touched.
               </>
             ) : null
           }
@@ -368,9 +364,8 @@ export function DeadLettersKafka({ clusterId }: Readonly<{ clusterId: string }>)
           consequence={
             excluding ? (
               <>
-                {excluding.name} stops being listed here, and Rahdar stops reading its newest records to check their
-                headers. The topic and its records are not touched. A naming rule that matches it later does not bring
-                it back; Include again under Excluded topics does.
+                {excluding.name} stops being listed here, even if a naming rule matches it later. The topic and its
+                records are not touched. To undo this, use Include again under Excluded topics.
                 {excluding.source === 'broker' ? ' The broker still declares it; this only hides it here.' : ''}
               </>
             ) : null

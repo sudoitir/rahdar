@@ -26,16 +26,16 @@ export function metricKind(metric: string): 'gauge' | 'rate' | 'derived' {
 }
 
 const METRIC_LABELS: Record<string, string> = {
-  'openbroker.backlog': 'openbroker.backlog — messages waiting',
-  'openbroker.consumer.count': 'openbroker.consumer.count — consumers attached',
-  'openbroker.in_flight': 'openbroker.in_flight — delivered, not yet acknowledged',
-  'openbroker.scheduled': 'openbroker.scheduled — held for later delivery',
-  'openbroker.enqueued': 'openbroker.enqueued — messages in per second',
-  'openbroker.acknowledged': 'openbroker.acknowledged — messages acknowledged per second',
-  'openbroker.expired': 'openbroker.expired — messages expired per second',
-  oldestWaiting: 'oldestWaiting — seconds the oldest message has waited',
-  ackRatePerConsumer: 'ackRatePerConsumer — slow consumers',
-  consumerHealth: 'consumerHealth — consumer health verdict',
+  'openbroker.backlog': 'openbroker.backlog: messages waiting',
+  'openbroker.consumer.count': 'openbroker.consumer.count: consumers attached',
+  'openbroker.in_flight': 'openbroker.in_flight: delivered, not yet acknowledged',
+  'openbroker.scheduled': 'openbroker.scheduled: held for later delivery',
+  'openbroker.enqueued': 'openbroker.enqueued: messages in per second',
+  'openbroker.acknowledged': 'openbroker.acknowledged: messages acknowledged per second',
+  'openbroker.expired': 'openbroker.expired: messages expired per second',
+  oldestWaiting: 'oldestWaiting: seconds the oldest message has waited',
+  ackRatePerConsumer: 'ackRatePerConsumer: slow consumers',
+  consumerHealth: 'consumerHealth: consumer health verdict',
 };
 
 /**
@@ -66,11 +66,11 @@ export function metricLabel(metric: string): string {
  */
 export const METRIC_NOTES: Record<string, string> = {
   oldestWaiting:
-    'In seconds: 600 is ten minutes. Worked out from the count of arrivals, for subscriptions read in order. On a topic with several partitions it is the least it can be.',
+    'In seconds. Estimated from arrival counts, for subscriptions read in order. With several partitions, the real age may be higher.',
   consumerHealth:
-    'Fires on the same verdict the Consumer health screen shows, so an alert and the screen can never disagree. A subscription whose verdict cannot be computed yet — too few samples — is excluded entirely, so it neither fires nor resolves a firing that is still true. A paused subscription, and dead letters or expired messages at rest, rank below every threshold offered here and never page.',
+    'With too few samples, nothing fires or resolves. Paused subscriptions, and dead letters or expired messages at rest, never fire.',
   ackRatePerConsumer:
-    "Only subscriptions with consumers attached, a non-zero backlog, and not paused are evaluated — an idle or paused subscription is not a slow consumer. Rahdar resolves this to a subscription on a node; naming the individual consumer needs the broker's own slow-consumer detection.",
+    "Covers unpaused subscriptions with consumers and a backlog. Names the subscription and node. Only the broker's slow-consumer detection names the consumer.",
 };
 
 /**
@@ -194,7 +194,7 @@ export function unavailableOn(system: string | undefined, conditionOrMetric: str
 export function artemisOnlyNote(system: string): string {
   const name = systemName(system);
   const slow = system === 'kafka' ? ' For slow consumers, watch consumer health.' : '';
-  return `Split-brain, node down, replication behind, clock skew and configuration drift read what only Artemis reports, so they are unavailable on ${name}. Watch cluster degraded, which ${name}'s own health answers, or a backlog metric.${slow}`;
+  return `Choices marked Artemis only are unavailable on ${name}. Watch cluster degraded or a backlog metric instead.${slow}`;
 }
 
 /** The cluster's own health, the state rule every system answers. */

@@ -412,7 +412,7 @@ describe('TransferDialog what may not be done', () => {
     open();
 
     const notice = await screen.findByRole('region', { name: 'No source node to read from' });
-    expect(notice).toHaveTextContent('No node of this cluster is live and managed by Rahdar now');
+    expect(notice).toHaveTextContent('No node of this cluster is live and managed now');
     const dialog = screen.getByRole('dialog');
     expect(previewButton(dialog)).toBeDisabled();
     expect(within(dialog).getByRole('combobox', { name: 'Target node' })).toBeInTheDocument();
@@ -450,7 +450,9 @@ describe('TransferDialog what may not be done', () => {
     server.use(meHandler(), ...clusterHandlers(undefined, { 'messages.move': 'UNKNOWN' }));
     open();
 
-    expect(await screen.findByText(/has not been established yet\. The preview is offered anyway/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/is not known yet\. The preview states what it could not check/),
+    ).toBeInTheDocument();
     await waitFor(() => expect(previewButton(screen.getByRole('dialog'))).toBeEnabled());
   });
 });

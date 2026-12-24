@@ -298,7 +298,7 @@ export function SetupReviewView() {
           <DescriptionList
             label="Rule groups not assessed"
             items={v.notAssessed.map((n) => ({
-              term: `${n.subjectLabel} — ${n.code === '*' ? 'all rules' : n.code}`,
+              term: `${n.subjectLabel}: ${n.code === '*' ? 'all rules' : n.code}`,
               value: n.reason ?? 'no reason recorded',
             }))}
           />

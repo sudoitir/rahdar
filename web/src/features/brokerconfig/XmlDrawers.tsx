@@ -54,8 +54,8 @@ export function CountsList({ current, next }: Readonly<{ current: ConfigDocument
     <List size="sm" spacing="xs">
       {sectionCounts(current, next).map((c) => (
         <List.Item key={c.label}>
-          {c.label}: {formatNumber(c.total)} recognised — {formatNumber(c.added)} added, {formatNumber(c.changed)}{' '}
-          changed, {formatNumber(c.unchanged)} unchanged
+          {c.label}: {formatNumber(c.total)} recognised ({formatNumber(c.added)} added, {formatNumber(c.changed)}{' '}
+          changed, {formatNumber(c.unchanged)} unchanged)
           {c.removed ? `, ${c.removed} no longer declared` : ''}
         </List.Item>
       ))}
@@ -92,8 +92,8 @@ function ImportPreview({
               <List.Item key={u.path}>
                 <Text size="sm" component="span" ff="monospace">
                   {u.path}
-                </Text>{' '}
-                — {u.reason}
+                </Text>
+                : {u.reason}
               </List.Item>
             ))}
           </List>
@@ -187,7 +187,7 @@ export function ImportXmlDrawer({
             headingLevel={3}
             variant="card"
             title={initialNote}
-            description="This is the snippet the capability ledger shows. Preview it: the parts that are address or security settings become declared entries you can apply over the management API; anything static — a plugin, an acceptor — is listed under “Not applied” and still needs broker.xml."
+            description="Preview it to declare its address and security settings. Static parts, such as a plugin or an acceptor, are listed under “Not applied” and still need broker.xml."
           />
         ) : null}
         <Group justify="space-between" align="center" gap="sm">
@@ -208,7 +208,7 @@ export function ImportXmlDrawer({
         </Group>
         <Textarea
           label="broker.xml, or any part of it"
-          description="The whole file, a <core> section, one section, or single items such as one <address-setting> or <divert>. Nothing is saved until you choose to."
+          description="A <core> element, one section or a single item such as one <address-setting> also works. Nothing is saved yet."
           value={xml}
           onChange={(e) => {
             setXml(e.currentTarget.value);
@@ -224,7 +224,7 @@ export function ImportXmlDrawer({
         {declaration.declared ? (
           <Radio.Group
             label="Combine with the current declaration"
-            description="Merge keeps everything already declared and lets the pasted entries add to or update it; on an address setting the pasted keys win and the other declared keys stay. Replace makes the paste the whole declaration."
+            description="Merge lets the paste win and keeps entries and address-setting keys it does not mention. Replace drops those."
             value={combine}
             onChange={(v) => setCombine(v as 'merge' | 'replace')}
           >
@@ -295,8 +295,8 @@ export function ExportXmlDrawer({
     <Drawer opened={opened} onClose={onClose} title="broker.xml fragment" position="right" size="xl">
       <Stack gap="md">
         <Text size="sm" c="dimmed">
-          Revision {declaration.revision} as the four sections of a <code>&lt;core&gt;</code> element. Deploy it through
-          your own tooling; the next drift evaluation shows whether the running brokers match.
+          Revision {declaration.revision} as a <code>&lt;core&gt;</code> element. Deploy it with your own tooling. The
+          next drift check shows whether the running brokers match.
         </Text>
         {xml.isError ? <ErrorState error={xml.error} onRetry={() => void xml.refetch()} /> : null}
         {xml.data ? (
@@ -390,9 +390,8 @@ export function AdoptDrawer({
                   title={`Closes ${closes.length} open drift finding${closes.length === 1 ? '' : 's'} with zero broker writes`}
                 >
                   <Text size="sm">
-                    Adopting declares what the cluster already runs, so these findings disappear because the declaration
-                    moved — not because anything was fixed. Apply the current declaration instead if the cluster is what
-                    is wrong.
+                    Adopting fixes nothing. These findings close because the declaration changes to match the cluster.
+                    If the cluster is wrong, apply the current declaration instead.
                   </Text>
                   <List size="sm" spacing="xs">
                     {closes.map((c) => (

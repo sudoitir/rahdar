@@ -110,7 +110,7 @@ export function NodePanelMissing({ onClear }: Readonly<{ onClear: () => void }>)
           </Button>
         }
       >
-        This cluster has no node with that id. It may have been removed, or the link may be from another cluster.
+        It may have been removed, or the link may be from another cluster.
       </Notice>
     </Section>
   );

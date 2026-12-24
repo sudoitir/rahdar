@@ -103,7 +103,7 @@ describe.each(SCHEMES)('Index subscriptions in the %s scheme at 1280 px', (schem
     const { container } = mount(scheme, SUBSCRIPTIONS);
     await settled(container);
     expect(screen.getByRole('table', { name: 'Index subscriptions' })).toBeVisible();
-    expect(screen.getByText(/broker-2: capturing, losing messages · about 12 missed — ring full/)).toBeVisible();
+    expect(screen.getByText(/broker-2: capturing, losing messages · about 12 missed · ring full/)).toBeVisible();
     await check(container);
   });
 
@@ -130,7 +130,7 @@ describe.each(SCHEMES)('Index subscriptions in the %s scheme at 1280 px', (schem
 
     const dialog = await screen.findByRole('dialog', { name: 'Delete index subscription PAYMENT.#' });
     await settle(() => getComputedStyle(dialog).opacity);
-    expect(screen.getByText(/It also removes the divert, the capture subscription/)).toBeVisible();
+    expect(screen.getByText(/It also removes what capture added from every node/)).toBeVisible();
     expect(await axeViolations(dialog)).toEqual([]);
   });
 });

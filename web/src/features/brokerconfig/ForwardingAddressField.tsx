@@ -87,7 +87,7 @@ export function ForwardingAddressField({
   const added = (address: string, queueName: string) => {
     onChange(address);
     setOpen(null);
-    setAnnouncement(`Queue ${queueName} added to the declaration — apply to create it on the brokers.`);
+    setAnnouncement(`Queue ${queueName} added to the declaration. Apply to create it on the brokers.`);
     field.current?.focus();
   };
   const {
@@ -143,7 +143,7 @@ export function ForwardingAddressField({
             ref={field}
             data-path={dataPath}
             label="To address"
-            description="Choose a declared address, or type a new one and create its queue. An address with no queue drops what is diverted to it."
+            description="Choose a declared address or type a new one. An address with no queue drops what is diverted to it."
             value={value}
             onChange={(e) => {
               onChange(e.currentTarget.value);
@@ -199,8 +199,8 @@ export function ForwardingAddressField({
             <TextInput label="Queue name" {...queue.getInputProps('queueName')} required />
             <Radio.Group label="Routing type" {...queue.getInputProps('routingType')}>
               <Group gap="lg" mt="xs">
-                <Radio value="ANYCAST" label="Anycast — each message to one consumer" />
-                <Radio value="MULTICAST" label="Multicast — to every subscriber" />
+                <Radio value="ANYCAST" label="Anycast: each message to one consumer" />
+                <Radio value="MULTICAST" label="Multicast: to every subscriber" />
               </Group>
             </Radio.Group>
             <Switch
@@ -213,8 +213,7 @@ export function ForwardingAddressField({
                 <ErrorState error={saveError} />
                 {saveError.type.endsWith('stale-revision') ? (
                   <Text size="sm">
-                    Someone saved the declaration while this was open; close the editor and add the queue again on top
-                    of their revision.
+                    Someone saved the declaration while this was open. Close the editor and add the queue again.
                   </Text>
                 ) : null}
               </Stack>

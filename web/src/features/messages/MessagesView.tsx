@@ -84,7 +84,7 @@ const messageKey = (m: MessageSummaryView) => (m.partition == null ? m.position 
 
 /** "12 messages", or why the total is not known. */
 function countLabel(page: { count?: number | null; countUnavailable?: string | null }): string {
-  if (page.count == null) return `total unavailable — ${page.countUnavailable ?? 'the broker did not report it'}`;
+  if (page.count == null) return `total unavailable: ${page.countUnavailable ?? 'the broker did not report it'}`;
   return `${count(page.count)} message${page.count === 1 ? '' : 's'}`;
 }
 

@@ -295,10 +295,7 @@ function ReassignDialog({
       }}
       consequence={
         <Stack gap="sm">
-          <Text size="sm">
-            Starts from the current replicas. Nothing is sent until you hold the confirmation. Closing this, or
-            dismissing a suggestion, sends nothing.
-          </Text>
+          <Text size="sm">Starts from the current replicas. Nothing is sent until you hold to confirm.</Text>
           <TextInput
             label="Replicas"
             description="Broker numbers, in order."

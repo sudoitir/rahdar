@@ -60,7 +60,7 @@ export function SubscriptionDetailDrawer({
         <EmptyState
           kind="empty"
           title="Subscription not found"
-          description={`No subscription named ${missing} is on this cluster that you can see. It may have been deleted, or your access to it may have been removed.`}
+          description={`You cannot see a subscription named ${missing} on this cluster. It may have been deleted, or your access removed.`}
           action={
             <Group gap="sm" justify="center">
               <AskForAccess clusterId={clusterId} id={missing} />
@@ -119,7 +119,7 @@ export function SubscriptionDetailDrawer({
                   <EmptyState
                     kind="empty"
                     title="No node reported this subscription"
-                    description="The last scrape returned no per-node figures for it."
+                    description="The last update returned no per-node figures for it."
                   />
                 }
               />

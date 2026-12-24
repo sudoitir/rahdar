@@ -59,7 +59,7 @@ describe('ApplyResult verdict and per-node summary', () => {
     // Only the keys that change are marked; the unchanged ones stay, dimmed.
     const change = screen.getAllByText('addressFullMessagePolicy')[0].closest('div')!;
     expect(change).toHaveTextContent('PAGE → DROP');
-    expect(screen.getAllByText('broker-1 — canary')).toHaveLength(1);
+    expect(screen.getAllByText('broker-1, canary')).toHaveLength(1);
   });
 
   it('states a preview of nothing to do, and names nodes that are not live', () => {
@@ -73,7 +73,7 @@ describe('ApplyResult verdict and per-node summary', () => {
     expect(status()).toHaveTextContent(
       'Nothing to do: every targeted node already matches revision 3 · 1 not live, will inherit through replication',
     );
-    expect(within(status()).getByText('skipped — not live')).toBeInTheDocument();
+    expect(within(status()).getByText('skipped, not live')).toBeInTheDocument();
     expect(within(status()).getByText('node is down')).toBeInTheDocument();
     expect(within(status()).getByText('already as declared')).toBeInTheDocument();
   });
@@ -96,7 +96,7 @@ describe('ApplyResult verdict and per-node summary', () => {
     expect(within(status()).getAllByText('1 applied and verified')).toHaveLength(2);
     expect(screen.getByText('Done.')).toBeInTheDocument();
     expect(screen.getByText(/Recorded as audit event 10/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'open the audit log' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Open the audit log' })).toHaveAttribute(
       'href',
       '/clusters/c1/audit?action=APPLY_BROKER_CONFIG',
     );
@@ -104,19 +104,19 @@ describe('ApplyResult verdict and per-node summary', () => {
 
   it('omits the audit link without a cluster, for a preview, and when no event was recorded', () => {
     const { rerender } = renderWithProviders(<ApplyResult outcome={outcome([node()])} />);
-    expect(screen.queryByRole('link', { name: 'open the audit log' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Open the audit log' })).toBeNull();
 
     rerender(<ApplyResult clusterId="c1" outcome={outcome([node()], { auditEventId: null })} />);
-    expect(screen.queryByRole('link', { name: 'open the audit log' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Open the audit log' })).toBeNull();
 
     rerender(<ApplyResult clusterId="c1" outcome={plan()} />);
-    expect(screen.queryByRole('link', { name: 'open the audit log' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Open the audit log' })).toBeNull();
   });
 
   it('opens a halt on the node that failed and says what was not attempted', () => {
     renderWithProviders(<ApplyResult clusterId="c1" outcome={halted()} />);
 
-    expect(status()).toHaveTextContent('Halted — applied to some nodes and not others');
+    expect(status()).toHaveTextContent('Halted: applied to some nodes and not others');
     expect(within(status()).getByText('failed at step 1 of 1')).toBeInTheDocument();
     // The failure's own words appear under its node and again on the step.
     expect(within(status()).getByText('AMQ229001: invalid JSON')).toBeInTheDocument();
@@ -131,7 +131,7 @@ describe('ApplyResult verdict and per-node summary', () => {
         outcome={outcome([node({ steps: [step({ status: 'FAILED', error: 'refused' })] })], { outcome: 'FAILED' })}
       />,
     );
-    expect(status()).toHaveTextContent('Failed — nothing was applied');
+    expect(status()).toHaveTextContent('Failed: nothing was applied');
 
     rerender(
       <ApplyResult outcome={outcome([node()], { outcome: 'ROLLED_BACK' as ConfigApplyOutcomeView['outcome'] })} />,
@@ -140,7 +140,7 @@ describe('ApplyResult verdict and per-node summary', () => {
   });
 
   it.each([
-    ['a read-back that differs', [step({ verified: 'MISMATCH' })], 'applied — read back differs'],
+    ['a read-back that differs', [step({ verified: 'MISMATCH' })], 'applied, read back differs'],
     [
       'steps not attempted after some were applied',
       [step(), step({ stepId: 's2', key: 'other', status: 'NOT_ATTEMPTED', verified: 'NOT_VERIFIED' })],
@@ -284,7 +284,7 @@ describe('ApplyResult step tables', () => {
     ]);
     renderWithProviders(<ApplyResult outcome={many} />);
 
-    expect(screen.getByRole('button', { name: /broker-1 — canary/ })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: /broker-1, canary/ })).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByRole('button', { name: /broker-2/ })).toHaveAttribute('aria-expanded', 'false');
     expect(screen.getByRole('button', { name: /broker-3/ })).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByText('failed step')).toBeVisible();

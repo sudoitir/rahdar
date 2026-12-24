@@ -158,7 +158,7 @@ export const ClientNode = memo(function ClientNode({ id, data }: NodeProps) {
 });
 
 const ADDRESS_ROLE: Record<string, string> = {
-  ANONYMOUS: 'no destination named — chosen per message',
+  ANONYMOUS: 'no destination named, chosen per message',
   DEAD_LETTER: 'dead-letter destination',
   EXPIRY: 'expiry destination',
   CAPTURE: "Rahdar's message capture",

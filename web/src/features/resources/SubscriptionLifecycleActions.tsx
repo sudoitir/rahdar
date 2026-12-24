@@ -136,15 +136,14 @@ export function SubscriptionLifecycleActions({
           the operator has already scrolled past. */}
       {featureStatus(cluster.data?.features, FEATURE.subscriptionsManage).uncertain ? (
         <Text size="xs" c="dimmed">
-          Rahdar has not yet seen a management write on this connection, so it cannot promise these will work. The first
-          one settles it.
+          Whether these work on this connection is unknown until the first management write.
         </Text>
       ) : null}
 
       <div aria-live="polite">
         {awaitingSweep ? (
           <Text size="xs" c="dimmed">
-            {paused ? 'Paused' : 'Resumed'} on every live node. The listing says so once the next sweep reads it back.
+            {paused ? 'Paused' : 'Resumed'} on every live node. The list shows it after the next update.
           </Text>
         ) : null}
         {setPaused.isError ? <ErrorState error={setPaused.error} variant="inline" /> : null}
@@ -294,15 +293,14 @@ function DeleteConsequence({
   return (
     <Stack gap="md">
       <Text size="sm">
-        This destroys the subscription on every live node of the cluster, along with every message it holds. Nothing
-        here can be undone, and a subscription recreated afterwards is a new, empty one.
+        This destroys the subscription and every message it holds, on every live node. It cannot be undone. A
+        subscription created again starts empty.
       </Text>
       {/* Only Artemis forwards a route into a subscription's destination; a RabbitMQ queue is fed by bindings. */}
       {forwardRoutes ? (
         <Text size="sm">
-          A forward route into this subscription&apos;s destination is removed with it when the delete leaves nothing
-          bound there — otherwise the route would bring the subscription back, or break its producers. Each node below
-          names the routes it removes and the ones it keeps.
+          If the delete leaves nothing bound to this subscription&apos;s destination, forward routes into it are removed
+          too. Each node below names the routes it removes and keeps.
         </Text>
       ) : null}
 
@@ -310,7 +308,7 @@ function DeleteConsequence({
         label="Disconnect this subscription's consumers"
         description={`${formatNumber(consumers)} ${
           consumers === 1 ? 'consumer was' : 'consumers were'
-        } attached at the last scrape. Without this, a node where the subscription has consumers refuses the delete. A client that reconnects can create the subscription again if auto-create is on.`}
+        } attached at the last update. Without this, a node with consumers refuses the delete. If auto-create is on, a client that reconnects can create the subscription again.`}
         checked={disconnectConsumers}
         // Locked while any call is in flight: a new preview on the same mutation would drop
         // the real delete's result, and the operator would never see what it did.
@@ -331,7 +329,7 @@ function DeleteConsequence({
           <ErrorState
             variant="inline"
             error={previewFailed}
-            next="The estimate could not be taken. The delete can still proceed, but Rahdar cannot tell you how many messages it would destroy."
+            next="How many messages this would destroy is unknown: the estimate could not be taken. The delete can still proceed."
           />
         ) : null}
 
@@ -343,7 +341,7 @@ function DeleteConsequence({
       {preview?.overCap ? (
         <Notice tone="warning" title="Over the safety cap">
           This would destroy {formatNumber(preview.totalAffected)} messages, over the cap of {formatNumber(preview.cap)}
-          . Confirming will override the cap for this operation, and the override is recorded in the audit log.
+          . Confirming overrides the cap, and the audit log records it.
         </Notice>
       ) : null}
 

@@ -71,9 +71,9 @@ const CLASSES = [
 
 const ACTIONS = [
   { value: 'DEFAULT', label: 'The class default' },
-  { value: 'DROP', label: 'Drop — never shown' },
-  { value: 'PARTIAL', label: 'Partial — last four kept' },
-  { value: 'REDACT', label: 'Redact — whole value' },
+  { value: 'DROP', label: 'Drop: never shown' },
+  { value: 'PARTIAL', label: 'Partial: last four kept' },
+  { value: 'REDACT', label: 'Redact: whole value' },
 ];
 
 const WRITE_REASON = 'Changing masking rules needs the governance:write permission.';
@@ -316,9 +316,10 @@ export function RulesPanel() {
         consequence={
           deleting ? (
             <>
-              Values this rule masks become visible to every user who can read messages on{' '}
-              {deleting.destinationPattern ? <code>{deleting.destinationPattern}</code> : 'every destination'}, unless a
-              detector still recognises them. Stored messages are re-masked under the new policy.
+              Everyone who can read messages on{' '}
+              {deleting.destinationPattern ? <code>{deleting.destinationPattern}</code> : 'every destination'} will see
+              the values this rule masks, unless a detector still recognises them. Stored messages are re-masked under
+              the new policy.
             </>
           ) : null
         }

@@ -82,8 +82,8 @@ export function RestartControl({
       >
         <Stack gap="xs">
           <Text size="sm">
-            Everyone using Rahdar is disconnected until it is back, usually under a minute. Nothing in progress on your
-            brokers is affected. Every running plugin stops and starts again.
+            Everyone is disconnected until it is back, usually under a minute. Every running plugin restarts. Nothing in
+            progress on your brokers is affected.
           </Text>
           {allowedAt && allowedAt.getTime() > Date.now() ? (
             <Text size="sm">

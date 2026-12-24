@@ -89,7 +89,7 @@ export function SecuritySettingEditor({
     validate: {
       match: (v) => {
         const m = v.trim();
-        if (!m) return 'A match pattern is required — it names the addresses these roles apply to.';
+        if (!m) return 'A match pattern is required.';
         return keyTaken(declaration.document.securitySettings, (i) => i.match, m, item?.match)
           ? `"${m}" is already declared. Edit that entry instead.`
           : null;
@@ -149,7 +149,7 @@ export function SecuritySettingEditor({
         label="Match pattern"
         description={
           broad
-            ? `${MATCH_HINT} This match covers every address, including the management address — applying it is a High hazard because it can revoke Rahdar's own access.`
+            ? `${MATCH_HINT} This match covers every address, including the management address. Applying it is a High hazard: it can revoke this console's own access.`
             : MATCH_HINT
         }
         {...form.getInputProps('match')}
@@ -174,9 +174,8 @@ export function SecuritySettingEditor({
       </FieldRow>
 
       <Text size="sm" c="dimmed">
-        <b>view</b> and <b>edit</b> are sent to the broker but it does not report them back over management (measured on
-        2.44), so the plan, the verification and the drift check cannot see them. Confirm those two in the broker's own
-        configuration.
+        The broker does not report <b>view</b> and <b>edit</b> back, so the plan, verification and drift check cannot
+        see them. Confirm both in the broker's configuration.
       </Text>
 
       {roles.map(({ name, held }, i) => (

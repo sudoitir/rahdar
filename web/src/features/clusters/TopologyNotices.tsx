@@ -13,7 +13,7 @@ export function TopologyNotices({ graph }: Readonly<{ graph: TopologyGraph }>) {
       tone="info"
       title={`${formatNumber(graph.omittedEdges)} ${graph.omittedEdges === 1 ? 'link' : 'links'} not listed`}
     >
-      The topology lists as many links as it can read at once and leaves these out. The table still lists every node.
+      There are more links than can be read at once. The table still lists every node.
     </Notice>
   ) : null;
 }

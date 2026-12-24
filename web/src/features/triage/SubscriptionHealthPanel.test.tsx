@@ -102,7 +102,9 @@ describe('SubscriptionHealthPanel', () => {
       />,
     );
 
-    expect(await screen.findByText(/Consumer health is unavailable/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/verdict could not be read, so whether .* consumers keep up is unknown/),
+    ).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('Rahdar failed to complete the request');
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
   });

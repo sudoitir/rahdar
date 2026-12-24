@@ -169,7 +169,7 @@ export function MapDeadLetter({ clusterId, preset }: Readonly<{ clusterId: strin
           />
           <MultiSelect
             label="Origin topics"
-            description="Optional. The topics whose records land on it. With exactly one, a record without an origin header goes back to it."
+            description="Optional. Topics whose records land on it. With exactly one, a record without an origin header goes back there."
             data={keep(form.values.origins, options(origins.data))}
             searchable
             nothingFoundMessage={origins.isPending ? 'Looking for topics…' : 'No topic matches'}

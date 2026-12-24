@@ -126,8 +126,7 @@ const ONE: Record<OneAction, { what: string; confirmLabel: string; intro: (subsc
 };
 
 /** The one message was not there to act on: consumed, expired or moved since the page was read. */
-const NOT_FOUND =
-  'The message was not found on the node. It may have been consumed, expired or moved since this page was read.';
+const NOT_FOUND = 'The message was not found on the node. It may have been consumed, expired or moved.';
 
 /**
  * One message moved, retried or deleted by id, from its row. It confirms with what it does; a

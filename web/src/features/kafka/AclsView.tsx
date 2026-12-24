@@ -665,10 +665,7 @@ export function AclsView() {
             {reviewed &&
             reviewed.access.length > 0 &&
             reviewed.access.every((e) => e.before.join() === e.after.join()) ? (
-              <Text size="sm">
-                Effective access does not change: another rule still grants what these ACLs did, so the table below
-                shows the same access before and after.
-              </Text>
+              <Text size="sm">Effective access is the same before and after this change.</Text>
             ) : null}
             {reviewed && reviewed.access.length > 0 ? (
               <DataTable

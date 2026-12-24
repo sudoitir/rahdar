@@ -415,8 +415,8 @@ function TimePopover({
             ]}
           />
           <p className={classes.note}>
-            Searches the record time on Kafka (CreateTime or LogAppendTime), the JMS timestamp on Artemis and ActiveMQ,
-            the stream time on RabbitMQ.
+            Record time on Kafka (CreateTime or LogAppendTime), JMS timestamp on Artemis and ActiveMQ, stream time on
+            RabbitMQ.
           </p>
         </div>
       </Popover.Dropdown>

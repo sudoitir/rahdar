@@ -46,8 +46,7 @@ function NothingSelected() {
         Nothing selected
       </Text>
       <Text size="sm" c="dimmed">
-        Choose an element on the canvas, or enter the graph and move with the arrow keys. Everything it shows is also on
-        the Configuration screen's declaration sections, with the same editors.
+        Choose an element on the canvas, or enter the graph and move with the arrow keys.
       </Text>
     </Stack>
   );
@@ -72,7 +71,7 @@ function InspectorActions({
       <Text size="sm" c="dimmed">
         {node.kind === 'target'
           ? 'This is on another broker. Declare the bridge that reaches it, not the target itself.'
-          : 'Rahdar does not declare this element, so there is nothing here to edit. Declare it to bring it under the declaration.'}
+          : 'This element is not declared. Declare it to edit it here.'}
       </Text>
     );
   }

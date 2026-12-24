@@ -253,7 +253,7 @@ describe('LoginView', () => {
     const { unmount } = renderWithProviders(<LoginView />);
 
     expect(await screen.findByRole('status')).toHaveTextContent(/You were signed out/);
-    expect(screen.getByRole('status')).toHaveTextContent(/inactivity/);
+    expect(screen.getByRole('status')).toHaveTextContent(/inactive too long/);
     unmount();
 
     vi.stubGlobal('location', { ...window.location, search: '', pathname: '/login' });

@@ -229,7 +229,7 @@ describe('ConsumerHealthView', () => {
     renderWithProviders(<ConsumerHealthView />);
 
     expect(await screen.findByText(/node-2 could not be reached/)).toBeInTheDocument();
-    expect(screen.getByText(/did not answer the last scrape, so this view is incomplete/)).toBeInTheDocument();
+    expect(screen.getByText(/Some nodes didn't answer\. Results may be missing/)).toBeInTheDocument();
   });
 
   it('reports a failed read rather than an empty cluster', async () => {

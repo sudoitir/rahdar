@@ -46,8 +46,8 @@ export function RemoveClusterSection({ clusterId }: Readonly<{ clusterId: string
           </List.Item>
         </List>
         <Text size="sm">
-          Nothing on the broker changes: subscriptions, messages and any capture diverts stay. The audit trail is kept.
-          Registering the cluster again starts from scratch.
+          Nothing on the broker changes, so any capture diverts stay. The audit log is kept. Registering the cluster
+          again starts from scratch.
         </Text>
 
         {denied ? (
@@ -89,9 +89,9 @@ export function RemoveClusterSection({ clusterId }: Readonly<{ clusterId: string
               </Text>
             ) : null}
             <span>
-              Removes <strong>{name}</strong> from Rahdar, with its registration, nodes, stored broker credentials,
-              alert rules, request-reply flows, message-index subscriptions and configuration history. Nothing on the
-              broker changes.
+              Deletes the registration of <strong>{name}</strong>, with its nodes, stored broker credentials, alert
+              rules, request-reply flows, message-index subscriptions and configuration history. Nothing on the broker
+              changes.
             </span>
             {remove.isError ? (
               <>

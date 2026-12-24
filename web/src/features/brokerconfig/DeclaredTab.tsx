@@ -181,7 +181,7 @@ export function DeclaredTab({
       valuesHeader: 'Declared keys',
       nameOf: (s) => s.match,
       rowsOf: (s) => addressSettingRows(s, catalogue),
-      noRows: 'no keys — applying resets the entry to the parent match',
+      noRows: 'no keys, so applying resets the entry to the parent match',
       scopeOf: (s) => ({
         label: `address setting ${s.match}`,
         stepIds: stepIdsFor([{ section: 'ADDRESS_SETTING', key: s.match }]),

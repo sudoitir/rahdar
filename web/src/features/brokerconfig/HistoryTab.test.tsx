@@ -211,13 +211,13 @@ describe('HistoryTab applies', () => {
     const details = await screen.findByRole('button', { name: 'Details' });
     await user.click(details);
 
-    expect(await screen.findByText('Halted — applied to some nodes and not others')).toBeInTheDocument();
+    expect(await screen.findByText('Halted: applied to some nodes and not others')).toBeInTheDocument();
     expect(screen.getAllByText(/AMQ229001: invalid JSON/).length).toBeGreaterThan(0);
     expect(details).toHaveAccessibleName('Hide');
     expect(details).toHaveAttribute('aria-expanded', 'true');
 
     await user.click(details);
-    expect(screen.queryByText('Halted — applied to some nodes and not others')).toBeNull();
+    expect(screen.queryByText('Halted: applied to some nodes and not others')).toBeNull();
     expect(details).toHaveAccessibleName('Details');
   });
 

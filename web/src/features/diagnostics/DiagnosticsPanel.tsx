@@ -52,7 +52,7 @@ function bundleGate(allowed: boolean, loading: boolean): GateVerdict {
   if (loading || allowed) return { kind: 'allowed', uncertain: false };
   return {
     kind: 'blocked',
-    reason: `Support bundles need the global permission "Create support bundles" (${BUNDLE_PERMISSION}). Ask an administrator to add it to one of your roles. Anyone can still report a bug from the user menu.`,
+    reason: `Support bundles need the global permission "Create support bundles" (${BUNDLE_PERMISSION}). Ask an administrator to add it to one of your roles.`,
   };
 }
 

@@ -176,7 +176,7 @@ describe('ConfigurationView', () => {
     server.use(...baseHandlers());
     search.tab = 'addressSettings';
     const { unmount } = renderWithProviders(<ConfigurationView />);
-    expect(await screen.findByText('Revision 3 — applied to 2 of 2 live nodes')).toBeInTheDocument();
+    expect(await screen.findByText('Revision 3: applied to 2 of 2 live nodes')).toBeInTheDocument();
     expect(screen.getAllByText(/in sync on 2\/2/).length).toBeGreaterThanOrEqual(1);
     unmount();
 
@@ -679,6 +679,6 @@ describe('ConfigurationView', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('No node could be read.');
     expect(within(alert).getByRole('button', { name: 'Retry' })).toBeEnabled();
-    expect(screen.getByText(/this is not the same as having nothing to recommend/)).toBeInTheDocument();
+    expect(screen.getByText(/does not mean there is nothing to recommend/)).toBeInTheDocument();
   });
 });

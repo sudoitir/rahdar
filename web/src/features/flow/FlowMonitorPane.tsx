@@ -40,7 +40,7 @@ function NodeTable({ label, rows, shape }: Readonly<{ label: string; rows: NodeR
         <EmptyState
           kind="empty"
           title="No broker node has reported"
-          description="A node is listed once Rahdar has read it: nothing shows until the first scrape of a node completes."
+          description="Nodes are listed after their first update."
         />
       }
     />

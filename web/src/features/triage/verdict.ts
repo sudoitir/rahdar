@@ -30,7 +30,7 @@ const COPY: Record<string, VerdictCopy> = {
     headline: 'Acknowledging slower than the subscription fills',
     tone: 'warning',
   },
-  DRAINING: { label: 'Draining', headline: 'Recovering — the backlog is clearing', tone: null },
+  DRAINING: { label: 'Draining', headline: 'Recovering: the backlog is clearing', tone: null },
   PAUSED: { label: 'Paused', headline: 'Paused, so the backlog is expected', tone: null },
   HEALTHY: { label: 'Healthy', headline: 'Keeping up with what arrives', tone: null },
   INSUFFICIENT_DATA: { label: 'Not measured', headline: 'Not enough samples yet to judge', tone: null },

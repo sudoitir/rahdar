@@ -44,6 +44,7 @@ values stay on screen, marked with the time they were read.
 - Do not define a term the operator's broker already uses, and do not say what a page does not do.
 - One name per concept. A caveat appears once, where the decision is made.
 - Always state loss, uncertainty and missing access, with the next step.
+- `web/src/words.guard.test.ts` fails a text over 40 words, an em dash, a decision's number and a retired name.
 
 ## Navigation and layout
 

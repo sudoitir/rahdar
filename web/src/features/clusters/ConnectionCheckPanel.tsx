@@ -6,6 +6,7 @@ import { EmptyState } from '../../ui/EmptyState.tsx';
 import linkClasses from '../../ui/InlineLink.module.css';
 import { Notice } from '../../ui/Notice.tsx';
 import { DataTable } from '../../ui/table/index.ts';
+import { branding } from '../../branding.ts';
 import { AccessReport } from './AccessReport.tsx';
 import type { ConnectionCheck } from './api.ts';
 import { CAUSE_WORDS, CHECK_ENDPOINT_COLUMNS, CHECK_NODE_COLUMNS } from './checkColumns.tsx';
@@ -73,7 +74,7 @@ function CheckNotices({ check, selfId }: Readonly<{ check: ConnectionCheck; self
             .map((n) => n.id)
             .join(
               ' and ',
-            )} both answer as the live broker. Two live brokers on one store corrupt it, so Rahdar will not register them. Stop one, then check again.`}
+            )} both answer as the live broker. Two live brokers corrupt a shared store, so they cannot be registered. Stop one, then check again.`}
         </Notice>
       ) : null}
       {other ? (
@@ -91,7 +92,7 @@ function CheckNotices({ check, selfId }: Readonly<{ check: ConnectionCheck; self
       ) : null}
       {!check.failure && unreached.length > 0 && unreached.length < check.nodes.length ? (
         <Notice title="Some nodes were not reached" tone="warning">
-          {`${unreached.join(', ')} did not answer at the address Rahdar was given for it. ${rabbit ? '' : 'If it is a Kafka broker, its advertised listeners must be reachable from Rahdar. '}You can still register the cluster; it will be shown degraded.`}
+          {`${unreached.join(', ')} did not answer at the address given. ${rabbit ? '' : `A Kafka broker's advertised listeners must be reachable from ${branding.productName}. `}You can still register the cluster, but it will show as degraded.`}
         </Notice>
       ) : null}
       {!check.failure && unreached.length > 0 && unreached.length === check.nodes.length ? (
@@ -103,7 +104,7 @@ function CheckNotices({ check, selfId }: Readonly<{ check: ConnectionCheck; self
       ) : null}
       {!check.failure && downEndpoints.length > 0 && downEndpoints.length < endpoints.length ? (
         <Notice title="Some endpoints were not reached" tone="warning">
-          {`${downEndpoints.map((e) => e.address).join(', ')} did not answer. The endpoints that did are enough to register the cluster; fix the others or remove them from the connection.`}
+          {`${downEndpoints.map((e) => e.address).join(', ')} did not answer. You can still register the cluster. Fix these endpoints or remove them from the connection.`}
         </Notice>
       ) : null}
       {services ? (
@@ -113,7 +114,7 @@ function CheckNotices({ check, selfId }: Readonly<{ check: ConnectionCheck; self
       ) : null}
       {untested.length > 0 ? (
         <Notice title={`Newer ${systemWords(check.system)} than Rahdar has tested`} tone="warning">
-          {`${newerThanTested}. Registration will go ahead, but this release is outside the range Rahdar's tests cover, so a management call may behave differently. The supported versions page lists the tested range.`}
+          {`${newerThanTested}. This is outside the tested range, so a management call may behave differently. You can still register the cluster.`}
         </Notice>
       ) : null}
     </>
@@ -164,8 +165,7 @@ export function ConnectionCheckPanel({ check, selfId }: Readonly<{ check: Connec
       ) : null}
       {passiveBackup ? (
         <Text size="xs" c="dimmed">
-          A passive backup opens no Core acceptor, so its Core account is not asked. It is tried once the backup takes
-          over.
+          The Core account on a passive backup is not checked until the backup takes over.
         </Text>
       ) : null}
 

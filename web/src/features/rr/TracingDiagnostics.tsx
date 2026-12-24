@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { List, Stack, Text } from '@mantine/core';
 
+import { branding } from '../../branding.ts';
 import { useServerNow } from '../../kernel/time/time.ts';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import linkClasses from '../../ui/InlineLink.module.css';
@@ -59,7 +60,7 @@ export function TracingDiagnostics({ clusterId }: Readonly<{ clusterId: string }
             <List.Item key={r.code}>
               {r.summary}{' '}
               <Text span size="xs" c="dimmed">
-                — {r.remedy}
+                {r.remedy}
               </Text>
             </List.Item>
           ))}
@@ -70,11 +71,11 @@ export function TracingDiagnostics({ clusterId }: Readonly<{ clusterId: string }
         <Section
           variant="card"
           headingLevel={3}
-          title="A clock disagrees with Rahdar's"
+          title={`A clock disagrees with ${branding.productName}'s`}
           description={
             d.clock.verdict === 'RAHDAR_SUSPECT'
-              ? `Every measured node reports the same offset, so the common factor is Rahdar's own host rather than the brokers. Check the clock where Rahdar runs.`
-              : `${d.clock.skewedNodes.join(', ')} disagree with Rahdar by up to ${d.clock.worstOffsetMs}ms. Deadlines and latencies involving those nodes are corrected, but a producer or consumer on the same clock is not.`
+              ? `Every measured node reports the same offset. Check the clock on ${branding.productName}'s host, not the brokers.`
+              : `${d.clock.skewedNodes.join(', ')} differ from ${branding.productName} by up to ${d.clock.worstOffsetMs}ms. Deadlines and latencies for those nodes are corrected, but not for a producer or consumer on the same clock.`
           }
         />
       ) : null}

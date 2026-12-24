@@ -35,7 +35,7 @@ export function PreviewWords({ planned }: Readonly<{ planned: TopicPreview }>) {
       <Text size="sm">
         {planned.groups.length === 0
           ? `No group${planned.gaps?.length ? ' this account may see' : ''} has offsets on this topic.`
-          : `Groups that still have offsets: ${planned.groups.join(', ')}. Kafka deletes their committed offsets with the topic: if it is created again, each group starts from its reset policy (auto.offset.reset).`}
+          : `Groups that still have offsets: ${planned.groups.join(', ')}. Kafka deletes their committed offsets with the topic. If it is created again, each group starts from its reset policy (auto.offset.reset).`}
       </Text>
       <ListGapNotice gaps={planned.gaps} />
       <Text size="sm">{count}</Text>

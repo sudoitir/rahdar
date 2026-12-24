@@ -186,7 +186,7 @@ describe('MessagesView on a RabbitMQ cluster', () => {
     await waitFor(() => expect(EventSourceStub.instances).toHaveLength(1));
     act(() => EventSourceStub.emit('caughtUp', {}));
 
-    expect(await screen.findByText(/an end RabbitMQ can only estimate/)).toBeInTheDocument();
+    expect(await screen.findByText(/RabbitMQ can only estimate this end/)).toBeInTheDocument();
     expect(EventSourceStub.instances[0].url).toContain('/rabbitmq.stream/orders/messages/tail/stream');
   });
 

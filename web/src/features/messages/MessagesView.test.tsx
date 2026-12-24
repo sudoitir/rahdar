@@ -214,7 +214,7 @@ describe('MessagesView', () => {
     renderWithProviders(<MessagesView />);
 
     expect(
-      await screen.findByText(/total unavailable — the broker did not answer the count in time/),
+      await screen.findByText(/total unavailable: the broker did not answer the count in time/),
     ).toBeInTheDocument();
     expect(screen.getByText(/page 1 · total unavailable/)).toBeInTheDocument();
     expect(screen.queryByText(/^0 messages/)).not.toBeInTheDocument();

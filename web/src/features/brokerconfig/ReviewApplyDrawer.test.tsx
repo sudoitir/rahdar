@@ -147,7 +147,7 @@ describe('ReviewApplyDrawer: the plan', () => {
     const { d } = await planned();
 
     expect(d.getByRole('heading', { level: 3, name: 'Plan' })).toBeInTheDocument();
-    expect(d.getByRole('heading', { level: 3, name: 'Hazards (1) — 1 High' })).toBeInTheDocument();
+    expect(d.getByRole('heading', { level: 3, name: 'Hazards (1), 1 High' })).toBeInTheDocument();
     // The nodes of the plan are one level further down, never a skipped level.
     expect(d.getAllByRole('heading', { level: 4 }).length).toBeGreaterThan(0);
   });
@@ -199,7 +199,7 @@ describe('ReviewApplyDrawer: the plan', () => {
     const { d } = await planned();
 
     expect(d.getByText('Noticed, not acted on')).toBeInTheDocument();
-    expect(d.getByText('broker-1 · divert stray — not declared')).toBeInTheDocument();
+    expect(d.getByText('broker-1 · divert stray: not declared')).toBeInTheDocument();
   });
 
   it('says the backups will inherit through replication', async () => {
@@ -338,7 +338,7 @@ describe('ReviewApplyDrawer: confirming', () => {
     dry = () => withPlan({ planHash: 'changed' });
     await user.click(d.getByRole('button', { name: 'Continue to confirm' }));
 
-    expect(await d.findByText('The cluster moved — this is a new plan')).toBeInTheDocument();
+    expect(await d.findByText('The cluster changed, so this is a new plan')).toBeInTheDocument();
     expect(d.queryByText('Confirm')).not.toBeInTheDocument();
     expect(d.getByRole('checkbox', { name: /I understand: message loss policy on broker-1/ })).not.toBeChecked();
   });
@@ -468,7 +468,7 @@ describe('ReviewApplyDrawer: the result', () => {
   it('tells a partial run that re-running converges, and announces it', async () => {
     const { d } = await applyWith(halted);
 
-    await d.findByText('Halted — applied to some nodes and not others');
+    await d.findByText('Halted: applied to some nodes and not others');
     expect(d.getByText(/Re-running the same revision converges/)).toBeInTheDocument();
     expect(announcement()).toBe('Halted partway: some nodes were written and others were not.');
   });
@@ -476,7 +476,7 @@ describe('ReviewApplyDrawer: the result', () => {
   it('announces a failure that wrote nothing', async () => {
     const { d } = await applyWith(() => ({ ...halted(), outcome: 'FAILED' }));
 
-    await d.findByText('Failed — nothing was applied');
+    await d.findByText('Failed: nothing was applied');
     expect(announcement()).toBe('The apply failed; nothing was written.');
   });
 

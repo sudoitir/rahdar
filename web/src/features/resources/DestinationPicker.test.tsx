@@ -61,7 +61,7 @@ describe('DestinationPicker', () => {
     expect(screen.getByRole('option', { name: /^orders\.events, multicast,/ })).toBeInTheDocument();
   });
 
-  it('shows an destination in full rather than truncating it to fit the field', async () => {
+  it('shows a destination in full rather than truncating it to fit the field', async () => {
     // The option used to lay the destination and its meta out as two columns inside a
     // 240px dropdown, so `flex: none` meta won and every long destination rendered as
     // an ellipsis — useless for exactly the names this picker exists to tell apart.
@@ -148,7 +148,7 @@ describe('DestinationPicker', () => {
 
     await user.click(screen.getByRole('textbox', { name: /request destination/i }));
 
-    expect(await screen.findByText(/type an destination by hand/i)).toBeInTheDocument();
+    expect(await screen.findByText(/type a destination by hand/i)).toBeInTheDocument();
   });
 
   describe('offering only the destinations the caller holds a permission on', () => {
@@ -198,7 +198,7 @@ describe('DestinationPicker', () => {
       await waitFor(() => expect(screen.queryByRole('option', { name: /^billing\.in,/ })).not.toBeInTheDocument());
     });
 
-    it('says so when the typed name is an destination the caller may not use', async () => {
+    it('says so when the typed name is a destination the caller may not use', async () => {
       serveDestinations();
       renderWithProviders(
         <DestinationPicker

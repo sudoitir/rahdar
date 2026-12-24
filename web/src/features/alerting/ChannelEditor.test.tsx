@@ -263,8 +263,8 @@ describe('ChannelEditor: adding', () => {
     const seen = capture('post', '*/api/v1/channels', channel({ kind: 'SLACK' }), 201);
     const { user } = setup();
     const d = await dialog();
-    await user.click(d.getByRole('switch', { name: 'Enabled — bound rules deliver here' }));
-    expect(d.getByRole('switch', { name: 'Disabled — bound rules skip this channel' })).not.toBeChecked();
+    await user.click(d.getByRole('switch', { name: 'Enabled: bound rules deliver here' }));
+    expect(d.getByRole('switch', { name: 'Disabled: bound rules skip this channel' })).not.toBeChecked();
 
     await user.type(d.getByLabelText(/^Name/), 'quiet');
     await user.type(d.getByLabelText(/^Webhook URL/), 'https://hooks.slack.com/services/x');
@@ -287,11 +287,11 @@ describe('ChannelEditor: editing', () => {
     const d = await dialog();
     expect(screen.getByRole('dialog', { name: 'Edit ops-hook' })).toBeInTheDocument();
     expect(d.queryByRole('combobox', { name: /^Kind/ })).not.toBeInTheDocument();
-    expect(d.getByText(/a channel’s kind cannot change/)).toBeInTheDocument();
+    expect(d.getByText(/This cannot change\. For another kind, add a new channel/)).toBeInTheDocument();
     expect(d.getByLabelText(/^Name/)).toHaveValue('ops-hook');
     expect(d.getByLabelText(/^Receiver URL/)).toHaveValue('https://alerts.example.com/hook');
     expect(d.getByLabelText(/^Signing secret/)).toHaveValue('');
-    expect(d.getByLabelText(/^Signing secret/)).toHaveAttribute('placeholder', '•••••••• (stored — unchanged)');
+    expect(d.getByLabelText(/^Signing secret/)).toHaveAttribute('placeholder', '•••••••• (stored, unchanged)');
     expect(d.getByText(/A secret is stored; leave blank to keep it/)).toBeInTheDocument();
   });
 
@@ -443,7 +443,7 @@ describe('TestOutcome', () => {
   it('gives a temporary failure a retry note and a missing reason a default', () => {
     renderWithProviders(<TestOutcome kind="SLACK" result={{ delivered: false, durationMs: 9, permanent: false }} />);
     expect(screen.getByText('The receiver gave no reason.')).toBeInTheDocument();
-    expect(screen.getByText(/This may be temporary/)).toBeInTheDocument();
+    expect(screen.getByText(/which may be temporary/)).toBeInTheDocument();
   });
 
   it('tells a permanent failure that retrying will not help', () => {

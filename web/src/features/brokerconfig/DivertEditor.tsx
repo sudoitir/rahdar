@@ -75,7 +75,7 @@ export function DivertEditor({
           ? `"${n}" is already declared. Edit that divert instead.`
           : null;
       },
-      address: (v) => (v.trim() ? null : 'A source address is required — the divert takes messages from it.'),
+      address: (v) => (v.trim() ? null : 'A source address is required.'),
       forwardingAddress: (v) =>
         v.trim()
           ? null
@@ -154,8 +154,8 @@ export function DivertEditor({
       />
       {item ? (
         <Text size="xs" c="dimmed">
-          A changed divert is applied as a delete and a create, in that order; there is a moment between the two when
-          nothing is diverted. The plan lists it as a Medium hazard.
+          A changed divert is deleted and created again. Nothing is diverted in between. The plan lists this as a Medium
+          hazard.
         </Text>
       ) : null}
 

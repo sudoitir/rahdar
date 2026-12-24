@@ -147,8 +147,8 @@ describe('ResourceView', () => {
     renderWithProviders(<ResourceView kind="consumers" />);
 
     expect(await screen.findByText('No consumers right now')).toBeInTheDocument();
-    expect(screen.getByText(/A consumer is a client attached to a subscription/)).toBeInTheDocument();
-    expect(screen.getByText(/one request per node per load/)).toBeInTheDocument();
+    expect(screen.getByText(/listed while their client is attached to a subscription/)).toBeInTheDocument();
+    expect(screen.getByText(/Read live from every serving node/)).toBeInTheDocument();
   });
 
   it('says the filter emptied it, and clears the filter from the destination', async () => {
@@ -404,7 +404,7 @@ describe('ResourceView page structure', () => {
       const { unmount } = renderWithProviders(<ResourceView kind="destinations" />);
       expect(await screen.findByRole('heading', { level: 1, name: 'Destinations' })).toBeInTheDocument();
       expect(await screen.findByText(/A topic is a destination on this cluster/)).toBeInTheDocument();
-      expect(screen.queryByText(/one request per node per load/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Read live from every serving node/)).not.toBeInTheDocument();
       await waitFor(() => expect(screen.getByRole('button', { name: 'New topic' })).toBeEnabled());
       expect(screen.queryByRole('button', { name: 'New destination' })).not.toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'New topic' }));
