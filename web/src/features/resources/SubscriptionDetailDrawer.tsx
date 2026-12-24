@@ -13,6 +13,7 @@ import { Section } from '../../ui/Section.tsx';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import { DataTable } from '../../ui/table/index.ts';
 import { useCluster } from '../clusters/index.ts';
+import { AskForAccess } from './AskForAccess.tsx';
 import { searchLocation } from '../sql/index.ts';
 import { subscriptionNodeColumns } from './subscriptionColumns.ts';
 import { SubscriptionLifecycleActions } from './SubscriptionLifecycleActions.tsx';
@@ -61,9 +62,12 @@ export function SubscriptionDetailDrawer({
           title="Subscription not found"
           description={`No subscription named ${missing} is on this cluster that you can see. It may have been deleted, or your access to it may have been removed.`}
           action={
-            <Button size="xs" variant="default" onClick={onClose}>
-              Close
-            </Button>
+            <Group gap="sm" justify="center">
+              <AskForAccess clusterId={clusterId} name={missing} />
+              <Button size="xs" variant="default" onClick={onClose}>
+                Close
+              </Button>
+            </Group>
           }
         />
       ) : null}

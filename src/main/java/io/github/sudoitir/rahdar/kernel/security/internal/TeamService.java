@@ -21,6 +21,7 @@ import io.github.sudoitir.rahdar.kernel.security.ResourcePattern;
 import io.github.sudoitir.rahdar.kernel.security.ScopeHierarchy;
 import io.github.sudoitir.rahdar.kernel.security.SecurityProblems;
 import io.github.sudoitir.rahdar.kernel.security.TeamIndex;
+import io.github.sudoitir.rahdar.kernel.security.TeamShared;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.AppUserEntity;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.AppUserRepository;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.RoleEntity;
@@ -60,8 +61,10 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -74,8 +77,8 @@ import org.springframework.transaction.annotation.Transactional;
  * Teams: who owns which queue and address names on a cluster, who is a member, and what is shared
  * onward (team-access spec). A holder of {@code user:admin} does everything. A holder of
  * {@code team:admin} in a team (through the member's team role) may add, change and remove that team's
- * members, and only to roles whose permissions they hold in that team; they may not change its patterns or
- * shares. {@code team:admin} held through a global grant administers the members of every team. Every change
+ * members, share names within its patterns with other teams and end those shares, and only at roles whose
+ * permissions they hold in that team; they may not change its patterns. {@code team:admin} held through a global grant administers the members of every team. Every change
  * is audited and announced, so it applies on the next request.
  */
 @Service
@@ -94,6 +97,7 @@ public class TeamService {
     private final TeamPatternRepository patterns;
     private final TeamMemberRepository members;
     private final TeamShareRepository shares;
+    private final ApplicationEventPublisher events;
     private final RoleRepository roles;
     private final RolePermissionRepository rolePermissions;
     private final AppUserRepository users;
@@ -620,9 +624,8 @@ public class TeamService {
      * on the cluster: one of the owner's patterns of each kind it covers must contain it as a whole (a share
      * that only a union of the owner's patterns would cover is refused).
      */
-    @PreAuthorize(USER_ADMIN)
     public ShareView addShare(UUID ownerTeamId, ShareRequest request) {
-        requireTeam(ownerTeamId);
+        authorizeShare(ownerTeamId, request.roleId());
         requireTeam(request.targetTeamId());
         requireCluster(request.clusterId());
         requireTeamRole(request.roleId());
@@ -637,20 +640,44 @@ public class TeamService {
     }
 
     /** Shares with the role as it was when it was asked for. */
-    @PreAuthorize(USER_ADMIN)
     public void replay(TeamShareOperations.AddShare p) {
+        authorizeShare(p.ownerTeamId(), p.roleId());
         gatedAddShare(p);
+    }
+
+    /** Who may give or end a share of the team at this role. Its own admins are bound to what they hold in it. */
+    private void authorizeShare(UUID ownerTeamId, UUID roleId) {
+        Authority authority = memberAuthority(ownerTeamId);
+        requireTeam(ownerTeamId);
+        RoleEntity role = roles.findById(roleId).orElseThrow(() -> new NotFoundException("role", roleId));
+        authority.requireMayAssign(ownerTeamId, role, permissionsOf(role));
+    }
+
+    /** Whether the caller may share what the team owns; with no team, whether they administer every team. */
+    boolean mayShareFor(UUID ownerTeamId) {
+        Authority authority = authority();
+        return authority.everything() || (ownerTeamId != null && authority.sees(ownerTeamId));
     }
 
     @Gated("team.share.add")
     private ShareView gatedAddShare(TeamShareOperations.AddShare p) {
         ShareRequest request = new ShareRequest(p.targetTeamId(), p.clusterId(), p.kind(), p.pattern(), p.roleId());
-        return gate.run(
-                Operation.of(p),
-                writes.inTx(p.seen(), () -> states.role(p.roleId()), () -> addShareNow(p.ownerTeamId(), request)));
+        Supplier<ShareView> write =
+                writes.inTx(p.seen(), () -> states.role(p.roleId()), () -> addShareNow(p.ownerTeamId(), request));
+        return gate.run(Operation.of(p), () -> {
+            ShareView share = write.get();
+            events.publishEvent(new TeamShared(
+                    share.clusterId(),
+                    share.targetTeamId(),
+                    share.kind(),
+                    ResourcePattern.parse(share.pattern()),
+                    share.roleName()));
+            return share;
+        });
     }
 
     private ShareView addShareNow(UUID ownerTeamId, ShareRequest request) {
+        authorizeShare(ownerTeamId, request.roleId());
         TeamEntity owner = requireTeam(ownerTeamId);
         if (ownerTeamId.equals(request.targetTeamId())) {
             throw new ConflictException(SecurityProblems.SHARE_WITH_SELF, "A team cannot share with itself.");
@@ -699,10 +726,9 @@ public class TeamService {
     }
 
     @Gated("team.share.remove")
-    @PreAuthorize(USER_ADMIN)
     public void removeShare(UUID ownerTeamId, UUID shareId) {
-        requireTeam(ownerTeamId);
-        requireShare(ownerTeamId, shareId);
+        memberAuthority(ownerTeamId);
+        authorizeShare(ownerTeamId, requireShare(ownerTeamId, shareId).getRoleId());
         gate.run(
                 Operation.of(new TeamShareOperations.RemoveShare(ownerTeamId, shareId)),
                 writes.inTxVoid(() -> removeShareNow(ownerTeamId, shareId)));
@@ -716,6 +742,7 @@ public class TeamService {
     private void removeShareNow(UUID ownerTeamId, UUID shareId) {
         TeamEntity owner = requireTeam(ownerTeamId);
         TeamShareEntity share = requireShare(ownerTeamId, shareId);
+        authorizeShare(ownerTeamId, share.getRoleId());
         shares.delete(share);
         audit.changed(
                 "TEAM_SHARE_REMOVE",
@@ -850,7 +877,7 @@ public class TeamService {
 
     /**
      * What the caller may do with teams: everything when they administer users or hold {@code team:admin}
-     * globally; otherwise only the members of the teams where their own team role holds {@code team:admin}.
+     * globally; otherwise only the members and shares of the teams where their own team role holds {@code team:admin}.
      */
     private record Authority(boolean userAdmin, boolean everything, Map<UUID, Set<String>> administered) {
 

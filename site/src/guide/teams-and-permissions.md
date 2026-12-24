@@ -63,7 +63,9 @@ Create teams under **Settings → Access → Teams**. A team has:
   admit its users to Rahdar, so it needs `user:admin`; a team admin manages user members only, and
   never gives anyone more than they hold themselves.
 - **Shares**: part of what a team owns, given to another team at a chosen team role, for example
-  Orders sharing `orders.events.#` with Billing as Team Viewer.
+  Orders sharing `orders.events.#` with Billing as Team Viewer. An admin of the owning team can end a share, and can
+  give one on a single name by answering a [request](#requests), at a role that holds no more than they do. Any other
+  share needs `user:admin`.
 - **Unowned**: the subscriptions and destinations on a cluster no team owns yet, with an action to assign
   them.
 
@@ -105,6 +107,10 @@ address the broker creates when a message first reaches it, or what a
 
 ## Requests
 
+**New request** asks for something new, or for access to a topic or queue that is there already.
+
+### Something new
+
 Whoever may not create a topic or a queue can ask for it, with **Request** on the cluster's list or **New request** on the
 **Requests** page. The naming rules above are checked first.
 
@@ -115,7 +121,19 @@ needs the permission on the whole cluster.
 **Create it** opens the cluster's own form with the name filled in, and the resource is created with the rights of the
 person who does it, not of the one who asked. Creating it through Rahdar, there or anywhere else, closes every open request
 for that name. **Mark as created** closes one for a resource made outside Rahdar, and **Decline** needs a reason. The person
-who asked is told each time. A request grants nothing.
+who asked is told each time. Asking grants nothing.
+
+### Access to an existing one
+
+Access is given to a team, so the person who asks must be in one. They name one topic or queue, without wildcards. The admins
+of the team that owns it are told, or the user administrators when no team owns it. Rahdar never says whether the name exists
+or who owns it.
+
+**Give access** shares that one name with the asking team at the team role you choose, and closes the request. An approval
+policy can hold it like any other share; the request then stays open until it is approved. A name no team owns must be
+assigned to a team first.
+
+### Who sees a request
 
 Others do not see a request, though the audit trail shows who asked for which name. An API key can answer requests but
 not make them. A closed one is kept for a year, which **Settings → Data** changes.

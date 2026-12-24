@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Group, Modal, Stack, Textarea } from '@mantine/core';
+import { Button, Group, Modal, Select, Stack, Textarea } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { Link } from '@tanstack/react-router';
 
@@ -10,14 +10,17 @@ import { DescriptionList } from '../../ui/DescriptionList.tsx';
 import { DetailHead } from '../../ui/DetailHead.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
+import { Notice } from '../../ui/Notice.tsx';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
-import { useAnswer, useWithdraw, type RequestView } from './api.ts';
+import { useTeamRoles } from '../security/index.ts';
+import { useAnswer, useGive, useWithdraw, type RequestView } from './api.ts';
 import classes from './Requests.module.css';
 import { stateOf } from './state.ts';
 
 const CLOSE: ActionVerb = { verb: 'Close', past: 'Closed', progressive: 'Closing' };
 const DECLINE: ActionVerb = { verb: 'Decline', past: 'Declined', progressive: 'Declining' };
+const GIVE: ActionVerb = { verb: 'Give', past: 'Given', progressive: 'Giving' };
 const WITHDRAW: ActionVerb = { verb: 'Withdraw', past: 'Withdrawn', progressive: 'Withdrawing' };
 
 const failed = (action: ActionVerb, subject: string) => (error: ApiError) =>
@@ -71,6 +74,70 @@ function DeclineDialog({ request, onClose }: Readonly<{ request: RequestView; on
   );
 }
 
+/** Shares the one name with the team that asked, at a team role. */
+function GiveDialog({ request, onClose }: Readonly<{ request: RequestView; onClose: () => void }>) {
+  const give = useGive(request.id);
+  const roles = useTeamRoles();
+  const team = request.team?.name ?? 'the team';
+  const form = useForm({
+    initialValues: { roleId: null as string | null },
+    validate: { roleId: (v) => (v ? null : 'Choose what the team may do.') },
+  });
+  const chosen = roles.data?.roles.find((r) => r.id === form.values.roleId);
+  const may = (roles.data?.permissions ?? []).filter((p) => chosen?.permissions.includes(p.action));
+  const subject = `access to ${request.name}`;
+  const submit = form.onSubmit(({ roleId }) => {
+    if (!roleId) return;
+    give.mutate(roleId, {
+      onSuccess: () => {
+        notify.succeeded({ action: GIVE, subject });
+        onClose();
+      },
+      onError: (error) =>
+        notify.settle(error, {
+          action: GIVE,
+          subject,
+          cause: error.message,
+          next: 'Nothing was given. Choose another role or decline.',
+          onHeld: onClose,
+        }),
+    });
+  }, focusFirstInvalid(form.getInputNode));
+  return (
+    <Modal opened onClose={onClose} title={`Give ${team} access to ${request.name}`}>
+      <form noValidate onSubmit={submit}>
+        <Stack gap="md">
+          <Select
+            label="As team role"
+            data={(roles.data?.roles ?? []).map((r) => ({ value: r.id, label: r.name }))}
+            allowDeselect={false}
+            data-autofocus
+            {...form.getInputProps('roleId')}
+          />
+          {may.length > 0 ? (
+            <ul className={classes.may} aria-label={`What ${team} may do`}>
+              {may.map((p) => (
+                <li key={p.action}>{p.label}</li>
+              ))}
+            </ul>
+          ) : null}
+          {roles.isError ? (
+            <ErrorState error={roles.error} variant="inline" onRetry={() => void roles.refetch()} />
+          ) : null}
+          <Group justify="flex-end" gap="sm">
+            <Button variant="default" size="xs" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" size="xs" loading={give.isPending}>
+              Give access
+            </Button>
+          </Group>
+        </Stack>
+      </form>
+    </Modal>
+  );
+}
+
 /** The cluster's own create form, with the name filled in. */
 const createAt = (r: RequestView) => ({
   to: `/clusters/${r.cluster.id}/${r.type === 'DESTINATION' ? 'destinations' : 'subscriptions'}`,
@@ -81,6 +148,8 @@ const createAt = (r: RequestView) => ({
 export function RequestPane({ request, onClose }: Readonly<{ request: RequestView; onClose: () => void }>) {
   useDisplayZone();
   const [declining, setDeclining] = useState(false);
+  const [giving, setGiving] = useState(false);
+  const givable = request.owner && request.team;
   const answer = useAnswer(request.id);
   const withdraw = useWithdraw(request.id);
   const subject = `the request for ${request.name}`;
@@ -90,7 +159,7 @@ export function RequestPane({ request, onClose }: Readonly<{ request: RequestVie
     <>
       <DetailHead
         title={request.name}
-        meta={`${request.kindLabel} on ${request.cluster.name}`}
+        meta={`${request.access ? 'Access to a ' + request.kindLabel.toLowerCase() : request.kindLabel} on ${request.cluster.name}`}
         closeLabel={`Close ${request.name}`}
         onClose={onClose}
         actions={
@@ -98,25 +167,35 @@ export function RequestPane({ request, onClose }: Readonly<{ request: RequestVie
             <>
               {request.mayAnswer ? (
                 <>
-                  <Button size="xs" component={Link} {...createAt(request)}>
-                    Create it
-                  </Button>
-                  <Button
-                    size="xs"
-                    variant="default"
-                    loading={answer.isPending}
-                    onClick={() =>
-                      answer.mutate(
-                        { done: true },
-                        {
-                          onSuccess: () => notify.succeeded({ action: CLOSE, subject }),
-                          onError: failed(CLOSE, subject),
-                        },
-                      )
-                    }
-                  >
-                    Mark as created
-                  </Button>
+                  {request.access ? (
+                    givable ? (
+                      <Button size="xs" onClick={() => setGiving(true)}>
+                        Give access
+                      </Button>
+                    ) : null
+                  ) : (
+                    <>
+                      <Button size="xs" component={Link} {...createAt(request)}>
+                        Create it
+                      </Button>
+                      <Button
+                        size="xs"
+                        variant="default"
+                        loading={answer.isPending}
+                        onClick={() =>
+                          answer.mutate(
+                            { done: true },
+                            {
+                              onSuccess: () => notify.succeeded({ action: CLOSE, subject }),
+                              onError: failed(CLOSE, subject),
+                            },
+                          )
+                        }
+                      >
+                        Mark as created
+                      </Button>
+                    </>
+                  )}
                   <Button size="xs" variant="default" onClick={() => setDeclining(true)}>
                     Decline
                   </Button>
@@ -147,9 +226,20 @@ export function RequestPane({ request, onClose }: Readonly<{ request: RequestVie
           items={[
             { term: 'State', value: <StatusBadge tone={state.tone}>{state.words}</StatusBadge> },
             { term: 'Asked by', value: request.requestedBy },
+            ...(request.access ? [{ term: 'For team', value: request.team?.name ?? 'Deleted' }] : []),
+            ...(request.access && request.mayAnswer
+              ? [{ term: 'Owned by', value: request.owner?.name ?? 'No team' }]
+              : []),
             { term: 'Asked', value: absoluteLabel(request.requestedAt) },
           ]}
         />
+        {open && request.access && request.mayAnswer && !givable ? (
+          <Notice title="Cannot be given yet" tone="warning">
+            {request.team
+              ? `No team owns ${request.name}. Assign it to a team first.`
+              : 'The team that asked was deleted. Decline the request.'}
+          </Notice>
+        ) : null}
         {request.answer ? <p className={classes.words}>{request.answer}</p> : null}
         {request.answeredAt ? (
           <p className={classes.said}>
@@ -157,6 +247,7 @@ export function RequestPane({ request, onClose }: Readonly<{ request: RequestVie
           </p>
         ) : null}
       </div>
+      {giving ? <GiveDialog request={request} onClose={() => setGiving(false)} /> : null}
       {declining ? <DeclineDialog request={request} onClose={() => setDeclining(false)} /> : null}
     </>
   );

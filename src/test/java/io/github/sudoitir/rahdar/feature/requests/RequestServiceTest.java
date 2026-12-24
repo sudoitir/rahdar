@@ -13,6 +13,8 @@ import io.github.sudoitir.rahdar.kernel.core.KindName;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
 import io.github.sudoitir.rahdar.kernel.security.PatternKind;
+import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
+import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
 import io.github.sudoitir.rahdar.kernel.security.ScopeIds;
 import io.github.sudoitir.rahdar.kernel.security.SessionRequiredException;
 import io.github.sudoitir.rahdar.kernel.security.TokenPrincipal;
@@ -83,6 +85,9 @@ class RequestServiceTest extends PostgresIntegrationTest {
     @Autowired
     JdbcTemplate jdbc;
 
+    @Autowired
+    PermissionResolver permissions;
+
     private TeamAccessFixture teams;
     private Authentication admin;
     private UUID kafka;
@@ -90,6 +95,8 @@ class RequestServiceTest extends PostgresIntegrationTest {
     private UUID asker;
     private UUID owner;
     private UUID stranger;
+    private UUID ownerAdmin;
+    private UUID askerTeam;
 
     @BeforeEach
     void seed() {
@@ -114,8 +121,11 @@ class RequestServiceTest extends PostgresIntegrationTest {
                                 new KindName("Queue", "Queues"),
                                 ResourceClass.SUBSCRIPTION,
                                 KindId.of("rabbitmq.vhost"))));
-        owner = member("orders.#");
-        asker = member("billing.#");
+        UUID owners = team("orders.#");
+        owner = teams.member(owners, "TEAM_OPERATOR");
+        ownerAdmin = teams.member(owners, "TEAM_ADMIN");
+        askerTeam = team("billing.#");
+        asker = teams.member(askerTeam, "TEAM_OPERATOR");
         stranger = member("ledger.#");
     }
 
@@ -133,9 +143,27 @@ class RequestServiceTest extends PostgresIntegrationTest {
 
     /** A user whose team owns the pattern on both clusters. */
     private UUID member(String pattern) {
+        return teams.member(team(pattern), "TEAM_OPERATOR");
+    }
+
+    private UUID team(String pattern) {
         UUID team = teams.team("team", kafka, pattern);
         teamService.addPattern(team, new PatternRequest(rabbit, PatternKind.ANY, pattern));
-        return teams.member(team, "TEAM_OPERATOR");
+        return team;
+    }
+
+    private UUID role(String name) {
+        return roles.findByName(name).orElseThrow().getId();
+    }
+
+    private RequestView askForAccess(String name) {
+        as(asker);
+        return requests.ask(new NewRequest(kafka, "kafka.topic", name, "Invoices read it.", true, null));
+    }
+
+    private boolean askerReads(String name) {
+        as(asker);
+        return permissions.can(kafka, ResourceRef.destination(name), "destination:read");
     }
 
     private void as(UUID user) {
@@ -144,7 +172,7 @@ class RequestServiceTest extends PostgresIntegrationTest {
 
     private RequestView askFor(String name) {
         as(asker);
-        return requests.ask(new NewRequest(kafka, "kafka.topic", name, "Invoices need it."));
+        return requests.ask(new NewRequest(kafka, "kafka.topic", name, "Invoices need it.", null, null));
     }
 
     private List<String> inboxOf(UUID user) {
@@ -188,7 +216,8 @@ class RequestServiceTest extends PostgresIntegrationTest {
         long first = askFor("orders.refunds").id();
         long other = askFor("orders.returns").id();
         as(stranger);
-        long second = requests.ask(new NewRequest(kafka, "kafka.topic", "orders.refunds", "Ledger needs it."))
+        long second = requests.ask(
+                        new NewRequest(kafka, "kafka.topic", "orders.refunds", "Ledger needs it.", null, null))
                 .id();
 
         as(owner);
@@ -200,6 +229,85 @@ class RequestServiceTest extends PostgresIntegrationTest {
         assertThat(listed(true)).containsExactly(other);
         assertThat(inboxOf(asker)).containsExactly("Your request for orders.refunds: created");
         assertThat(inboxOf(stranger)).containsExactly("Your request for orders.refunds: created");
+    }
+
+    @Test
+    void anAdminOfTheOwningTeamGivesTheAskersTeamThatOneNameAndNoMore() {
+        RequestView asked = askForAccess("orders.refunds");
+        assertThat(asked.access()).isTrue();
+        assertThat(asked.team().id()).isEqualTo(askerTeam);
+        assertThat(asked.owner())
+                .as("the asker is not told that someone owns it")
+                .isNull();
+        assertThat(inboxOf(ownerAdmin)).singleElement().asString().endsWith("asks for access to orders.refunds");
+        assertThat(inboxOf(owner)).as("may create it, but not share it").isEmpty();
+        assertThat(askerReads("orders.refunds")).isFalse();
+
+        as(owner);
+        assertThatThrownBy(() -> requests.give(asked.id(), role("TEAM_VIEWER"))).isInstanceOf(NotFoundException.class);
+        as(ownerAdmin);
+        assertThat(requests.read(asked.id()).owner()).isNotNull();
+        RequestView given = requests.give(asked.id(), role("TEAM_VIEWER"));
+
+        assertThat(given.state()).isEqualTo("DONE");
+        assertThat(inboxOf(asker)).containsExactly("Your request for access to orders.refunds: given");
+        assertThat(askerReads("orders.refunds")).isTrue();
+        assertThat(askerReads("orders.returns")).isFalse();
+        assertThat(permissions.can(kafka, ResourceRef.destination("orders.refunds"), "destination:delete"))
+                .isFalse();
+    }
+
+    @Test
+    void theAskerCannotGiveThemselvesAccess() {
+        long id = askForAccess("orders.refunds").id();
+        UUID viewer = role("TEAM_VIEWER");
+
+        assertThatThrownBy(() -> requests.give(id, viewer)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> requests.answer(id, new AnswerRequest(false, "x")))
+                .isInstanceOf(AccessDeniedException.class);
+        assertThat(askerReads("orders.refunds")).isFalse();
+    }
+
+    @Test
+    void aRequestForAccessNamesOneThingAndATeamOfTheAsker() {
+        for (String wide : List.of("orders.#", "#", "orders.*", "orders..refunds")) {
+            assertThatThrownBy(() -> askForAccess(wide)).as(wide).isInstanceOf(IllegalArgumentException.class);
+        }
+        assertThatThrownBy(() -> askForAccess("billing.own")).isInstanceOf(IllegalArgumentException.class);
+        as(asker);
+        NewRequest foreign = new NewRequest(kafka, "kafka.topic", "orders.a", "x", true, UUID.randomUUID());
+        assertThatThrownBy(() -> requests.ask(foreign))
+                .isInstanceOfSatisfying(
+                        ConflictException.class,
+                        e -> assertThat(e.type()).isEqualTo(RequestsProblems.REQUEST_NEEDS_TEAM));
+    }
+
+    @Test
+    void askingForANameNobodyOwnsLooksTheSameToTheAskerAndCannotBeGiven() {
+        RequestView asked = askForAccess("nobodys.topic");
+        assertThat(asked.state()).isEqualTo("OPEN");
+        assertThat(asked.owner()).isNull();
+
+        SecurityContextHolder.getContext().setAuthentication(admin);
+        UUID viewer = role("TEAM_VIEWER");
+        assertThatThrownBy(() -> requests.give(asked.id(), viewer))
+                .isInstanceOfSatisfying(
+                        ConflictException.class,
+                        e -> assertThat(e.type()).isEqualTo(RequestsProblems.REQUEST_UNANSWERABLE));
+    }
+
+    @Test
+    void aRequestForAccessIsNotAnsweredByCreatingTheNameNorByMarkingIt() {
+        long id = askForAccess("orders.refunds").id();
+        as(ownerAdmin);
+
+        events.publishEvent(new ResourceCreated(kafka, ResourceType.DESTINATION, "orders.refunds"));
+        assertThat(requests.read(id).state()).isEqualTo("OPEN");
+        assertThatThrownBy(() -> requests.answer(id, new AnswerRequest(true, null)))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(requests.answer(id, new AnswerRequest(false, "Use orders.events."))
+                        .state())
+                .isEqualTo("DECLINED");
     }
 
     @Test
@@ -268,7 +376,7 @@ class RequestServiceTest extends PostgresIntegrationTest {
         TokenPrincipal key = new TokenPrincipal(asker, "member", Set.of(), UUID.randomUUID(), "ci", Set.of());
         SecurityContextHolder.getContext()
                 .setAuthentication(UsernamePasswordAuthenticationToken.authenticated(key, null, Set.of()));
-        NewRequest more = new NewRequest(kafka, "kafka.topic", "orders.more", "x");
+        NewRequest more = new NewRequest(kafka, "kafka.topic", "orders.more", "x", null, null);
 
         // The key sees no cluster, so asking ends there; what is its owner's is not found or needs a session.
         assertThatThrownBy(() -> requests.ask(more)).isInstanceOf(NotFoundException.class);
@@ -290,7 +398,8 @@ class RequestServiceTest extends PostgresIntegrationTest {
     @Test
     void aTeamMemberCannotAnswerWhereCreatingNeedsTheWholeCluster() {
         as(asker);
-        long id = requests.ask(new NewRequest(rabbit, "rabbitmq.queue", "orders.refunds", "Invoices need it."))
+        long id = requests.ask(
+                        new NewRequest(rabbit, "rabbitmq.queue", "orders.refunds", "Invoices need it.", null, null))
                 .id();
 
         as(owner);
@@ -316,7 +425,7 @@ class RequestServiceTest extends PostgresIntegrationTest {
     @Test
     void aKindTheClusterDoesNotHaveCannotBeAskedFor() {
         as(asker);
-        NewRequest wrong = new NewRequest(kafka, "artemis.queue", "orders.refunds", "x");
+        NewRequest wrong = new NewRequest(kafka, "artemis.queue", "orders.refunds", "x", null, null);
         assertThatThrownBy(() -> requests.ask(wrong)).isInstanceOf(IllegalArgumentException.class);
     }
 }
