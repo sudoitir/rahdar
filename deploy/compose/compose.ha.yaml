@@ -21,6 +21,8 @@ x-rahdar: &rahdar
     RAHDAR_DB_USER: ${DB_USER}
     RAHDAR_DB_PASSWORD: ${DB_PASSWORD}
     RAHDAR_SECRET_KEY: ${SECRET_KEY:?}
+    # true starts Rahdar although no stored secret opens, for when the key is lost for good (site/src/guide/backup.md).
+    RAHDAR_SECRETS_START_WITHOUT_STORED: ${SECRETS_START_WITHOUT_STORED:-false}
     RAHDAR_CAPTURE_BROKER_ROLE: ${CAPTURE_BROKER_ROLE:-}
     # A reason here runs every change without approval, for when nobody can approve any more. Empty is off.
     RAHDAR_GATE_BREAK_GLASS: ${RAHDAR_GATE_BREAK_GLASS:-}

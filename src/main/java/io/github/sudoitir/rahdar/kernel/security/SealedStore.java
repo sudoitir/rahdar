@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.kernel.security;
 
+import java.util.List;
 import java.util.Map;
 import java.util.function.UnaryOperator;
 
@@ -37,6 +38,20 @@ public interface SealedStore {
 
     /** How many blobs each KEK version protects. */
     Map<Integer, Long> countByVersion();
+
+    /**
+     * The first {@link SecretVault#MIN_BLOB_BYTES} bytes, which hold the wrapped data key, of up to {@code limit} blobs
+     * wrapped under {@code version}, the last by primary key first, to see whether the keys of this installation open
+     * them. A store of short-lived copies may leave it empty.
+     */
+    default List<byte[]> sample(int version, int limit) {
+        return List.of();
+    }
+
+    /** Whether Rahdar reaches no broker without what is kept here, so that a key that opens none of it is the wrong one. */
+    default boolean reachesBrokers() {
+        return false;
+    }
 
     /** SQL for the KEK version of the {@code bytea} expression {@code sealed}; null unless it is a well-formed blob. */
     static String versionOf(String sealed) {

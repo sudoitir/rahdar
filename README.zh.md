@@ -71,6 +71,18 @@ docker run -p 8080:8080 \
 
 </details>
 
+### 在 Kubernetes 上
+
+生产环境请安装 Helm chart：两个分担工作的副本、符合 `restricted` Pod 安全标准的 pod，以及不停机升级。您需要自备 PostgreSQL 18 或更高版本和两个 Secret，[Kubernetes 指南](https://rahdar.dev/zh/guide/kubernetes)说明了如何创建它们。
+
+```bash
+helm repo add rahdar https://rahdar.dev/charts
+helm install rahdar rahdar/rahdar -n rahdar \
+  --set database.url=jdbc:postgresql://postgres.example.com:5432/rahdar \
+  --set database.existingSecret=rahdar-db \
+  --set secretKey.existingSecret=rahdar-keys
+```
+
 所有环境变量、反向代理为支持 SSE 流需要做的设置，以及首次登录信息丢失后如何恢复，都写在[配置指南](https://rahdar.dev/zh/guide/configuration)里。
 
 ## 功能一览

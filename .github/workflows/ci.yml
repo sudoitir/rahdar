@@ -44,6 +44,7 @@ jobs:
       hub: ${{ steps.filter.outputs.hub }}
       db: ${{ steps.filter.outputs.db }}
       sample: ${{ steps.filter.outputs.sample }}
+      chart: ${{ steps.filter.outputs.chart }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -90,7 +91,14 @@ jobs:
               - 'deploy/compose/**'
               # The chart the image is installed and upgraded with.
               - 'deploy/helm/**'
+              - 'scripts/backup.sh'
+              - 'scripts/restore*.sh'
               - 'site/src/public/try.yaml'
+            # The Helm chart, and the guide that names its values.
+            chart:
+              - *ci
+              - 'deploy/helm/**'
+              - 'site/src/**/kubernetes.md'
             # The one-command sample of the site.
             sample:
               - '.github/ci/try-sample.sh'
@@ -460,6 +468,19 @@ jobs:
         if: failure()
         run: tail -300 "$RUNNER_TEMP/rahdar.log"
 
+  # Without a cluster and without an image, so a broken chart is named within a minute.
+  chart:
+    needs: changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.chart == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/helm
+      - run: .github/ci/chart-check.sh
+
   # The Dockerfile still builds, and two replicas of the image built here survive a kill and a rolling stop
   # (ADR-0152). Single-arch, no push, in parallel with the tests.
   image:
@@ -516,18 +537,18 @@ jobs:
         run: .github/ci/try-sample.sh
         env:
           RAHDAR_TRY_IMAGE: rahdar:ci
-      # The chart on a kind cluster: the newest release installed, upgraded to this image under requests, a replica
-      # killed. Its render with every option on is checked too.
+      # The published chart on a kind cluster, upgraded to this one and this image under requests, and a replica killed.
+      # The `chart` job has what needs no cluster.
       - uses: ./.github/actions/helm
         with:
           cluster-tools: "true"
       - name: The Helm chart on this image
-        run: |
-          helm lint --strict deploy/helm/rahdar -f deploy/helm/rahdar/ci/everything.yaml
-          helm template rahdar deploy/helm/rahdar -f deploy/helm/rahdar/ci/everything.yaml > /dev/null
-          .github/ci/chart-e2e.sh
+        run: .github/ci/chart-e2e.sh
         env:
           IMAGE: rahdar:ci
+      # A backup restored into an empty stack, with the wrong key first, and the steps for a key that is lost.
+      - name: Restore a backup on this image
+        run: scripts/restore-e2e.sh rahdar:ci
       # Grype, pinned by digest like actionlint (ADR-0139). The first run reports every finding,
       # fixed or not; the second fails on a fixable high or critical and names the fixed version.
       - name: Scan the image
@@ -839,7 +860,7 @@ jobs:
   # or cancelled one does not. Requiring this instead of each job keeps path filtering safe.
   ci-ok:
     if: always()
-    needs: [changes, backend, coverage, frontend, web-test, web-coverage, sonar, api-compat, client-java, plugin-template, image, db-upgrade, site, sample, osv, osv-gate, actionlint, observability, openbroker-release]
+    needs: [changes, backend, coverage, frontend, web-test, web-coverage, sonar, api-compat, client-java, plugin-template, image, chart, db-upgrade, site, sample, osv, osv-gate, actionlint, observability, openbroker-release]
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:

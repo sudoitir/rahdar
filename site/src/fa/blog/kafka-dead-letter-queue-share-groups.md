@@ -182,6 +182,6 @@ Offset:3	source:web	A-2	{"order":"A-2"}
 
 ## وضعیت در Rahdar {#where-rahdar-stands}
 
-[Rahdar](https://github.com/sudoitir/rahdar) یک کنسول متن‌باز برای کافکا، RabbitMQ، ActiveMQ Classic و Artemis است. صفحهٔ Dead letters آن، تاپیکی را که share group معرفی کرده نشان می‌دهد و می‌توانید رکوردها را با headerهایشان همان‌جا بخوانید. ولی هنوز مبدأ را از `__dlq.errors.topic` نمی‌خواند، پس برای برگرداندن این رکوردها از re-drive آن استفاده نکنید و همان دستورهای بالا را به کار ببرید. بقیهٔ کارهایی که با تاپیک‌ها و گروه‌ها می‌شود کرد در [راهنمای کافکا](/fa/guide/kafka) هست.
+[Rahdar](https://github.com/sudoitir/rahdar) یک کنسول متن‌باز برای کافکا، RabbitMQ، ActiveMQ Classic و Artemis است. صفحهٔ Dead letters آن، تاپیکی را که share group معرفی کرده نشان می‌دهد و می‌توانید رکوردها را با headerهایشان همان‌جا بخوانید. از نسخهٔ 2026.12.34 مبدأ را هم از `__dlq.errors.topic` می‌خواند. رکوردی که key و value دارد بعد از پیش‌نمایش با re-drive به همان تاپیک برمی‌گردد، ولی رکوردی که فقط header دارد هیچ‌وقت فرستاده نمی‌شود. برای این‌ها همان دستورهای بالا را به کار ببرید. بقیهٔ کارهایی که با تاپیک‌ها و گروه‌ها می‌شود کرد در [راهنمای کافکا](/fa/guide/kafka) هست.
 
 <small>Apache Kafka، Apache ActiveMQ Artemis و RabbitMQ علامت‌های تجاری صاحبانشان هستند. Rahdar به آن‌ها وابسته نیست و مورد تأیید آن‌ها هم نیست.</small>

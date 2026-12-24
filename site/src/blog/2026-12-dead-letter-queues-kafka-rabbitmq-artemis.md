@@ -164,7 +164,7 @@ We build [Rahdar](https://github.com/sudoitir/rahdar), an open-source console fo
 
 Here 9 records return to `orders` and 3 stay. Part of the range was sent before, so that warning has to be ticked too. The re-drive is a copy with at-least-once delivery: after a crash at most one batch (500 records or 8 MiB) is in doubt, and the run says how many records that is.
 
-It reads the headers written by Spring Kafka and Kafka Connect. It does not read `__dlq.errors.topic` of share groups yet, so map such a topic to its origin first, and only re-drive it if the group copies the record.
+It reads the headers written by Spring Kafka and Kafka Connect, and since release 2026.12.34 also `__dlq.errors.topic` of share groups. A record that holds only headers, which is what a share group writes unless it copies the record, is counted in the preview and never sent.
 
 **Artemis and ActiveMQ Classic.** Dead letters lists the broker's own dead letter queues. Messages can go to another queue, or [to another cluster](/guide/message-transfer), after a preview.
 

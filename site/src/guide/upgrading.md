@@ -29,9 +29,10 @@ the new release (Administration → **Plugins** shows a plugin that does not) be
 The schema is migrated forward on startup and is not rolled back for you. Take a dump first:
 
 ```bash
-docker compose -f deploy/compose/compose.prod.yaml --env-file .env exec postgres \
-  pg_dump -U rahdar -Fc rahdar > rahdar-$(date +%Y%m%d).dump
+scripts/backup.sh deploy/compose/compose.prod.yaml .env
 ```
+
+See [Backup and restore](./backup.md) for what else to keep, and how to restore it.
 
 On an [external PostgreSQL](/reference/external-database), use your usual backup.
 
