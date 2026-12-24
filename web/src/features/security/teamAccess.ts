@@ -3,7 +3,7 @@ import type { GateVerdict } from '../../ui/permissionGate.ts';
 
 /**
  * What the caller may change about teams. A user administrator changes everything; a team admin only the
- * members of their own team. Grants still loading count as allowed, so the controls are offered until the answer
+ * members of their own team, and end its shares. Grants still loading count as allowed, so the controls are offered until the answer
  * is known (the server enforces either way).
  */
 export function useTeamAccess(): {

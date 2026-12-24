@@ -26,7 +26,7 @@ It is off until you choose **Turn on the audit chain**. After an upgrade, wait u
   **Administration → Data**, beside the retention of the audit trail: neither follows the other.
 - While the chain is behind, retention waits with old audit records, 30 days by default.
 
-Turning it off keeps the entries. With any [approval policy](./approvals.md), a second person has to approve it. Records that
+Turning it off keeps the entries. It cannot be turned off while there is an [audit destination](./audit-destinations.md). With any [approval policy](./approvals.md), a second person has to approve it. Records that
 retention deletes while it is off can never be proven.
 
 ## Check the trail {#check}
@@ -69,7 +69,7 @@ so save a new one before that.
 ## When something does not match {#broken}
 
 1. Copy the database before anything else changes it. Keep the chain on.
-2. Compare the record or entry that is named with a backup, or with a system that receives your audit trail.
+2. Compare the record or entry that is named with a backup, or with a [destination](./audit-destinations.md) that receives your audit trail.
 3. Find out who had write access to the database.
 
 When there is **more than one audit record with the same id**, one of them was added in the database: the console writes an id

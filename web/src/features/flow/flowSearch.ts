@@ -62,7 +62,8 @@ function validateView(raw: Record<string, unknown>): FlowSearch {
 /** How much the view asks for: range, reach, ranking, limit and grouping — the defaults left out. */
 function validateBounds(raw: Record<string, unknown>): FlowSearch {
   const out: FlowSearch = {};
-  const range = nonDefault(raw.range, METRIC_RANGES, '1h');
+  // Kept even when it is the default: an address without one gets the window last looked at.
+  const range = METRIC_RANGES.find((r) => r === raw.range);
   if (range) out.range = range;
   const hops = Number(raw.hops);
   if (Number.isInteger(hops) && hops >= 2 && hops <= 3) out.hops = hops;

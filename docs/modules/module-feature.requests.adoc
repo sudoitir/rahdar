@@ -17,10 +17,13 @@ _Others_
 * `i.g.s.r.k.s.ClusterAccessGuard` (in Security)
 * `i.g.s.r.k.s.PermissionResolver` (in Security)
 * `i.g.s.r.k.s.PermissionHolders` (in Security)
+* `i.g.s.r.k.s.TeamSharing` (in Security)
+* `i.g.s.r.k.s.TeamIndex` (in Security)
 * `i.g.s.r.k.s.ActorResolver` (in Security)
 * `i.g.s.r.k.a.AuditService` (in Audit log)
 * `i.g.s.r.k.a.AuditedChange` (in Audit log)
 * `i.g.s.r.k.i.InboxService` (in Inbox)
 |Events listened to
 |* `i.g.s.r.p.c.ResourceCreated` 
+* `i.g.s.r.k.s.TeamShared` 
 |===

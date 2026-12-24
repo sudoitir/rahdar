@@ -36,8 +36,10 @@ import { Toolbar } from '../../ui/Toolbar.tsx';
 import styles from './AuditView.module.css';
 import { at, auditColumns, outcome } from './columns.tsx';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
-import { absoluteLabel, serverNow } from '../../kernel/time/time.ts';
+import { TimeControl } from '../../kernel/time/TimeControl.tsx';
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
+import { useTimeWindow, type ShownWindow } from '../../kernel/time/useTimeWindow.ts';
+import { carryWindow, type TimeWindow } from '../../kernel/time/window.ts';
 import { useFilterShortcut } from '../../kernel/keyboard/filterShortcut.ts';
 import { formatNumber } from '../../ui/number.ts';
 
@@ -62,13 +64,10 @@ function CopyAuditLink({ clusterId, id }: Readonly<{ clusterId: string; id: numb
   );
 }
 
-type AuditSearch = {
+type AuditSearch = TimeWindow & {
   user?: string;
   action?: string;
   outcome?: string;
-  /** The time range, as instants: events at or after `from`, and before `to`. */
-  from?: string;
-  to?: string;
   parentId?: number;
   event?: number;
   page?: number;
@@ -97,55 +96,12 @@ const OUTCOMES = [
   { value: 'PENDING', label: 'Pending' },
 ];
 
-const HOUR_MS = 3_600_000;
-const RANGES = [
-  { value: '1h', label: 'Last hour', ms: HOUR_MS },
-  { value: '24h', label: 'Last 24 hours', ms: 24 * HOUR_MS },
-  { value: '7d', label: 'Last 7 days', ms: 7 * 24 * HOUR_MS },
-  { value: '30d', label: 'Last 30 days', ms: 30 * 24 * HOUR_MS },
-];
-const CUSTOM = 'custom';
-
-/** A range in the address that no preset chose here, such as a shared link's, in words. */
-function customRange(from: string | undefined, to: string | undefined): string {
-  if (from && to) return `${absoluteLabel(from)} to ${absoluteLabel(to)}`;
-  if (from) return `Since ${absoluteLabel(from)}`;
-  return `Before ${absoluteLabel(to)}`;
-}
-
-/**
- * The time range: a preset sets `from` to that long before now, by the server's clock, and clears `to`. The
- * instants are what the address holds, so a shared link shows the same events; a range it holds that was not
- * picked here is named as it is.
- */
-function RangeFilter({ search, setParam }: Readonly<{ search: AuditSearch; setParam: SetParam }>) {
-  const [preset, setPreset] = useState<string | null>(null);
-  const ranged = Boolean(search.from || search.to);
-  let value: string | null = null;
-  if (ranged) value = preset ?? CUSTOM;
-  const data = ranged && !preset ? [...RANGES, { value: CUSTOM, label: customRange(search.from, search.to) }] : RANGES;
-  return (
-    <Select
-      label="Time"
-      placeholder="Any time"
-      size="xs"
-      w="13rem"
-      clearable
-      allowDeselect={false}
-      value={value}
-      data={data.map(({ value: v, label }) => ({ value: v, label }))}
-      onChange={(next) => {
-        const range = RANGES.find((r) => r.value === next);
-        setPreset(range ? range.value : null);
-        if (next === CUSTOM) return;
-        void setParam({ from: range ? new Date(serverNow() - range.ms).toISOString() : undefined, to: undefined });
-      }}
-    />
-  );
-}
-
 /** The user, action, outcome and time filters; each commits to the URL, the single source of truth. */
-function AuditFilters({ search, setParam }: Readonly<{ search: AuditSearch; setParam: SetParam }>) {
+function AuditFilters({
+  search,
+  setParam,
+  time,
+}: Readonly<{ search: AuditSearch; setParam: SetParam; time: ShownWindow }>) {
   // `/` focuses this view's filter (ADR-0109).
   const filterRef = useRef<HTMLInputElement>(null);
   useFilterShortcut(filterRef);
@@ -210,7 +166,7 @@ function AuditFilters({ search, setParam }: Readonly<{ search: AuditSearch; setP
         onChange={(v) => setParam({ outcome: v || undefined })}
         data={OUTCOMES}
       />
-      <RangeFilter search={search} setParam={setParam} />
+      <TimeControl shown={time} anyTime label="Time" />
     </>
   );
 }
@@ -430,13 +386,14 @@ export function AuditView() {
       search: (prev: Record<string, unknown>) => ({ ...prev, ...patch, page: undefined }),
     });
 
+  const time = useTimeWindow();
   const filter: AuditFilter = {
     user: search.user,
     action: search.action,
     outcome: search.outcome,
     parentId: search.parentId,
-    from: search.from,
-    to: search.to,
+    from: time.from,
+    to: time.live ? undefined : time.to,
   };
   const query = useAudit(clusterId, {
     ...filter,
@@ -465,15 +422,15 @@ export function AuditView() {
 
   // The user field keeps what was typed in it, so clearing the filters starts it afresh.
   const [filterEpoch, setFilterEpoch] = useState(0);
-  const filtered = Boolean(
-    search.user || search.action || search.outcome || search.from || search.to || search.parentId != null,
-  );
+  const filtered = Boolean(search.user || search.action || search.outcome || time.window || search.parentId != null);
   const clearFilters = () => {
     setFilterEpoch((n) => n + 1);
+    carryWindow(undefined);
     void setParam({
       user: undefined,
       action: undefined,
       outcome: undefined,
+      range: undefined,
       from: undefined,
       to: undefined,
       parentId: undefined,
@@ -493,7 +450,10 @@ export function AuditView() {
         }
       />
 
-      <Toolbar label="Audit filters" start={<AuditFilters key={filterEpoch} search={search} setParam={setParam} />} />
+      <Toolbar
+        label="Audit filters"
+        start={<AuditFilters key={filterEpoch} search={search} setParam={setParam} time={time} />}
+      />
 
       {search.parentId != null ? (
         <Group gap="xs">

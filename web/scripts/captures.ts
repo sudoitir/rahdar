@@ -30,7 +30,7 @@ interface State {
   screens: readonly ScreenName[];
   /** The healthy estate. */
   quiet?: boolean;
-  /** What the server says about approvals, and legal holds, by the names in `approvals.ts`, `plugins.ts`, `holds.ts` and `integrity.ts` of `src/test/captures`. */
+  /** What the server says about approvals, and legal holds, by the names in `approvals.ts`, `plugins.ts`, `holds.ts`, `integrity.ts` and `destinations.ts` of `src/test/captures`. */
   case?: string;
   window?: { width: number; height: number };
   /** The window is this many times smaller and each pixel as many times larger, which is what zoom does. */
@@ -57,6 +57,10 @@ const APPROVALS = [
   ...(['approvals-import', 'approval-notices'] as const),
 ] as const;
 const HOLDS = ['holds', 'holds-released', 'holds-one', 'holds-new', 'holds-audit', 'holds-data'] as const;
+const DESTINATIONS = [
+  ...(['destinations', 'destinations-one', 'destinations-edit', 'destinations-syslog'] as const),
+  ...(['destinations-webhook', 'destinations-splunk', 'destinations-elastic'] as const),
+] as const;
 const LISTS = ['subscriptions', 'messages', 'queue'] as const;
 /** The command palette with this typed. */
 const palette =
@@ -100,6 +104,15 @@ const integrity = (name?: string, act?: State['act'], more?: State): State =>
 const comparing = (page: Page) => page.getByRole('button', { name: 'Compare with a saved head…' }).click();
 const turningOff = (page: Page) => page.getByRole('button', { name: 'Turn off…' }).click();
 
+/** The tools that receive the audit trail, in a state of `destinations.ts`. */
+const destinations = (screens: readonly ScreenName[], name?: string, act?: State['act'], more?: State): State =>
+  approvals({ screens, case: name, act, ...more });
+const pressing = (name: string | RegExp) => (page: Page) => page.getByRole('button', { name }).click();
+const testing = async (page: Page) => {
+  await pressing('Send a test')(page);
+  await page.getByText(/^The test record/).waitFor();
+};
+
 /** What channels are told, in a state of `notices.ts`. */
 const notices = (name?: string, act?: State['act']): State =>
   approvals({ screens: ['approval-notices'], case: name, act });
@@ -141,6 +154,17 @@ const headed = (page: Page, name: string) =>
   });
 
 const STATES: Record<string, State> = {
+  /** The time control open over a list. */
+  time: {
+    screens: ['audit', 'events', 'dashboard'],
+    act: async (page) => {
+      await page
+        .getByRole('group', { name: 'Time' })
+        .getByRole('button', { name: /Any time|Last/ })
+        .click();
+      return page.getByRole('dialog').waitFor();
+    },
+  },
   quiet: { screens: ['dashboard', 'overview', 'subscriptions'], quiet: true },
   '1280': { screens: EVERY, window: { width: 1280, height: 800 } },
   // The 1280 by 800 window at 125% and at 150% zoom: the header shares what is left, and in the narrower one the
@@ -439,11 +463,74 @@ const STATES: Record<string, State> = {
   }),
   'i-turn-off': integrity(undefined, turningOff),
   'i-turn-off-held': integrity('held', turningOff),
+  // The tools that receive the audit trail: the list, one of them in every state, and the form of each kind.
+  'd-narrow': destinations(DESTINATIONS),
+  'd-zoomed': destinations(DESTINATIONS, undefined, undefined, { screens: DESTINATIONS, ...ZOOMED }),
+  'd-mixed': destinations(['destinations'], 'mixed'),
+  'd-mixed-zoomed': destinations(['destinations'], 'mixed', undefined, { screens: ['destinations'], ...ZOOMED }),
+  'd-none': destinations(['destinations', 'destinations-splunk'], 'none'),
+  'd-one': destinations(['destinations'], 'one'),
+  'd-full': destinations(['destinations'], 'full'),
+  'd-waiting': destinations(['destinations', 'destinations-one'], 'waiting'),
+  'd-forbidden': destinations(['destinations', 'destinations-one', 'destinations-syslog'], 'forbidden'),
+  'd-loading': destinations(['destinations', 'destinations-one'], 'loading'),
+  'd-error': destinations(['destinations'], 'error', (page) => page.getByRole('alert').first().waitFor()),
+  'd-gone': destinations(['destinations-one'], 'gone'),
+  ...Object.fromEntries(
+    ['failing', 'nearly-lost', 'busy', 'refused', 'paused', 'late', 'new', 'syslog', 'webhook'].map((name) => [
+      `d-${name}`,
+      destinations(['destinations-one'], name),
+    ]),
+  ),
+  'd-refused-zoomed': destinations(['destinations-one'], 'refused', undefined, {
+    screens: ['destinations-one'],
+    ...ZOOMED,
+  }),
+  'd-edit-webhook': destinations(['destinations-edit'], 'webhook'),
+  'd-edit-moved': destinations(['destinations-edit'], 'webhook', async (page) => {
+    await page.getByRole('textbox', { name: 'Address' }).fill('https://other.example.com');
+    await pressing('Save')(page);
+  }),
+  'd-edit-path': destinations(['destinations-edit'], 'webhook', async (page) => {
+    await page.getByRole('textbox', { name: 'Address' }).fill('https://hooks.example.com/audit');
+    await pressing('Save')(page);
+  }),
+  'd-private-key': destinations(['destinations-edit'], 'webhook', async (page) => {
+    await page
+      .getByRole('textbox', { name: 'Certificate of a private authority' })
+      .fill('-----BEGIN PRIVATE KEY-----\nExample\n-----END PRIVATE KEY-----');
+    await pressing('Save')(page);
+  }),
+  'd-tested-stale': destinations(['destinations-one'], 'test-stale', async (page) => {
+    await pressing('Send a test')(page);
+    await page.getByText('No test record was sent').waitFor();
+  }),
+  'd-tested': destinations(['destinations-one'], undefined, testing),
+  'd-tested-syslog': destinations(['destinations-one'], 'syslog', testing),
+  'd-tested-failed': destinations(['destinations-one'], 'test-failed', testing),
+  'd-invalid': destinations(
+    ['destinations-syslog', 'destinations-webhook', 'destinations-elastic'],
+    'none',
+    pressing('Add and send a test'),
+  ),
+  'd-older': destinations(['destinations-splunk'], 'older', async (page) => {
+    await page.getByRole('textbox', { name: 'Name' }).fill('splunk-security');
+    await page.getByRole('textbox', { name: 'Address' }).fill('https://splunk.example.com:8088');
+    await page.getByLabel('Token', { exact: true }).fill('0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0');
+    await pressing('Add and send a test')(page);
+    await page.getByText('The upgrade is not finished').waitFor();
+  }),
+  'd-pause': destinations(['destinations-one'], undefined, pressing('Pause…')),
+  'd-delete': destinations(['destinations-one'], 'failing', pressing('Delete…')),
+  'd-leave-out': destinations(['destinations-one'], 'refused', pressing(/^Leave entry/)),
+  'd-leave-out-held': destinations(['destinations-one'], 'held', pressing(/^Leave entry/)),
 };
 
 /** Every picture there is, by the name of its file. */
 const SHOTS = new Map<string, { screen: ScreenName; state?: State }>([
-  ...[...EVERY, ...APPROVALS, ...HOLDS, 'integrity' as const].map((screen) => [screen, { screen }] as const),
+  ...[...EVERY, ...APPROVALS, ...HOLDS, 'integrity' as const, ...DESTINATIONS].map(
+    (screen) => [screen, { screen }] as const,
+  ),
   ...Object.entries(STATES).flatMap(([name, state]) =>
     state.screens.map((screen) => [`${screen}-${name}`, { screen, state }] as const),
   ),
@@ -455,7 +542,9 @@ const chosen =
   only.length === 0
     ? [...SHOTS.keys()]
     : only.flatMap((name) =>
-        name === 'states' ? [...SHOTS.keys()].slice(EVERY.length + APPROVALS.length + HOLDS.length + 1) : name,
+        name === 'states'
+          ? [...SHOTS.keys()].slice(EVERY.length + APPROVALS.length + HOLDS.length + 1 + DESTINATIONS.length)
+          : name,
       );
 const unknown = chosen.filter((name) => !SHOTS.has(name));
 if (!outDir || unknown.length > 0) {

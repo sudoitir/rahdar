@@ -9,6 +9,7 @@ type Schemas = components['schemas'];
 export type RequestView = Schemas['RequestView'];
 export type NewRequest = Schemas['NewRequest'];
 export type RequestAnswer = Schemas['RequestAnswer'];
+export type TeamRef = Schemas['TeamRef'];
 
 const all = ['requests'] as const;
 
@@ -37,6 +38,15 @@ export function useRequest(id: number | undefined): UseQueryResult<RequestView, 
   });
 }
 
+/** The caller's teams: access is asked for one of them. */
+export function useMyTeams(enabled: boolean): UseQueryResult<TeamRef[], ApiError> {
+  return useQuery({
+    queryKey: [...all, 'teams'],
+    queryFn: async () => (await request<PagedView<TeamRef>>('/requests/teams')).data,
+    enabled,
+  });
+}
+
 function useChange<T>(send: (body: T) => Promise<RequestView>) {
   const qc = useQueryClient();
   return useMutation<RequestView, ApiError, T>({
@@ -53,5 +63,8 @@ const post = (path: string, body?: unknown) =>
 export const useAsk = () => useChange<NewRequest>((body) => post('/requests', body));
 
 export const useAnswer = (id: number) => useChange<RequestAnswer>((body) => post(`/requests/${id}/answer`, body));
+
+/** Gives the access a request asks for, at a team role. The approval gate can hold it. */
+export const useGive = (id: number) => useChange<string>((roleId) => post(`/requests/${id}/access`, { roleId }));
 
 export const useWithdraw = (id: number) => useChange<void>(() => post(`/requests/${id}/withdraw`));

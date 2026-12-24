@@ -111,12 +111,13 @@ describe('flow search', () => {
     expect(flowQueryString({ tab: 'split' })).toContain('byNode=true');
   });
 
-  it('keeps the layout, the selection and a non-default range', () => {
+  it('keeps the layout, the selection and the range', () => {
     expect(validateFlowSearch({ tab: 'split', node: 'subscription:ORDERS.inbound', range: '6h' })).toEqual({
       tab: 'split',
       node: 'subscription:ORDERS.inbound',
       range: '6h',
     });
-    expect(validateFlowSearch({ tab: 'graph', range: '1h', node: '' })).toEqual({});
+    expect(validateFlowSearch({ tab: 'graph', range: '1h', node: '' })).toEqual({ range: '1h' });
+    expect(validateFlowSearch({ range: '3d' })).toEqual({});
   });
 });

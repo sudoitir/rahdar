@@ -120,14 +120,38 @@ class AuditDestinationGatingIntegrationTest extends GatedAccessTestBase {
         assertThat(destinations.list()).isEmpty();
     }
 
-    @Test
-    void sendingAgainNeedsASecondPersonBecauseNewRecordsWaitForIt() {
-        UUID id = added();
+    /** Gives it three entries, and says when the first was written. */
+    private Instant delivered(UUID id) {
         jdbc.update("INSERT INTO audit_chain_entry (seq, kind, ts, prev_hash, hash, body)"
                 + " SELECT n, 'ANCHOR', now(), '', '', '' FROM generate_series(1000001, 1000003) n");
         jdbc.update("UPDATE audit_destination SET cursor_seq = 1000003 WHERE id = ?", id);
-        Instant from = jdbc.queryForObject("SELECT ts FROM audit_chain_entry WHERE seq = 1000001", Timestamp.class)
+        return jdbc.queryForObject("SELECT ts FROM audit_chain_entry WHERE seq = 1000001", Timestamp.class)
                 .toInstant();
+    }
+
+    @Test
+    void olderRecordsAreNotSentToAnAddressThatNobodyApproved() {
+        UUID id = added();
+        Instant from = delivered(id);
+        UUID held = hold(alice, () -> destinations.resend(id, from));
+        assertThat(lastRequest("audit-destination.resend").display())
+                .contains(DisplayRow.of("Address", "10.1.2.3:443"));
+        assertNothingSecret("audit-destination.resend");
+        jdbc.update(
+                "UPDATE audit_destination SET settings = jsonb_set(settings, '{url}', '\"https://10.1.2.4\"') WHERE id = ?",
+                id);
+
+        approve(bob, held);
+
+        awaitState(held, HeldState.REFUSED);
+        signIn(alice);
+        assertThat(destinations.get(id).destination().cursor()).isEqualTo(1000003);
+    }
+
+    @Test
+    void sendingAgainNeedsASecondPersonBecauseNewRecordsWaitForIt() {
+        UUID id = added();
+        Instant from = delivered(id);
 
         UUID held = hold(alice, () -> destinations.resend(id, from));
 

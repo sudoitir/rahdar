@@ -10,6 +10,7 @@ import { FeatureGate } from '../shell/FeatureGate.tsx';
 import { HomeView } from '../shell/HomeView.tsx';
 import { RootLayout } from '../shell/RootLayout.tsx';
 import { parseGallerySearch } from '../../ui/gallery/registry.ts';
+import { carriesWindow } from '../time/window.ts';
 import { keepScalarParams } from './search.ts';
 
 /** The root every page renders inside: the shell. A feature's `routes.root` are its children. */
@@ -28,6 +29,7 @@ const indexRoute = createRoute({
   path: '/',
   component: HomeView,
   validateSearch: keepScalarParams,
+  search: { middlewares: [carriesWindow({ relative: true })] },
 });
 
 const loginRoute = createRoute({ getParentRoute: () => rootRoute, path: 'login', component: LoginView });

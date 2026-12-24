@@ -26,7 +26,6 @@ _Others_
 * `i.g.s.r.k.s.LoginAttemptLimiter`
 * `i.g.s.r.k.s.OperatorHandoff`
 * `i.g.s.r.k.s.PermissionResolver`
-* `i.g.s.r.k.s.PluginGrants`
 * `i.g.s.r.k.s.PluginIdentityRevalidation`
 * `i.g.s.r.k.s.RolePermissionCopies`
 * `i.g.s.r.k.s.ScopedGrants`
@@ -39,6 +38,7 @@ _Others_
 * `i.g.s.r.k.s.UserIdentityFacts`
 * `i.g.s.r.k.s.AccessChangeGuard` (via `i.g.s.r.k.s.internal.ApproverQuorumGuard`)
 * `i.g.s.r.k.s.PermissionHolders` (via `i.g.s.r.k.s.internal.EffectivePermissionHolders`)
+* `i.g.s.r.k.s.TeamSharing` (via `i.g.s.r.k.s.internal.OwnedNameSharing`)
 * `i.g.s.r.k.s.IdentityProviders` (via `i.g.s.r.k.s.internal.PluginSignIn`)
 |Bean references
 |* `i.g.s.r.k.r.RahdarBus` (in Replicas)

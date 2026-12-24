@@ -1,10 +1,13 @@
 package io.github.sudoitir.rahdar.feature.requests.web;
 
 import io.github.sudoitir.rahdar.feature.requests.RequestService;
+import io.github.sudoitir.rahdar.feature.requests.web.RequestViews.AccessRequest;
 import io.github.sudoitir.rahdar.feature.requests.web.RequestViews.AnswerRequest;
 import io.github.sudoitir.rahdar.feature.requests.web.RequestViews.NewRequest;
 import io.github.sudoitir.rahdar.feature.requests.web.RequestViews.RequestView;
 import io.github.sudoitir.rahdar.kernel.core.PagedView;
+import io.github.sudoitir.rahdar.kernel.gate.HeldResponse;
+import io.github.sudoitir.rahdar.kernel.security.TeamRef;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -50,6 +53,19 @@ public class RequestController {
     @PostMapping("/{id}/answer")
     public RequestView answer(@PathVariable long id, @Valid @RequestBody AnswerRequest answer) {
         return requests.answer(id, answer);
+    }
+
+    /** Gives the team that asked a role on this one name, as a share of the team that owns it. */
+    @HeldResponse
+    @PostMapping("/{id}/access")
+    public RequestView give(@PathVariable long id, @Valid @RequestBody AccessRequest access) {
+        return requests.give(id, access.roleId());
+    }
+
+    /** The caller's teams: those they can ask for access for. */
+    @GetMapping("/teams")
+    public PagedView<TeamRef> teams() {
+        return requests.myTeams();
     }
 
     @PostMapping("/{id}/withdraw")

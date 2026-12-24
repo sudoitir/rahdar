@@ -136,8 +136,9 @@ public class AuditDestinations {
      *
      * @param firstEntry the first entry it gets
      * @param firstAt when that was written
-     * @param entries how many it gets that it has already
-     * @param complete false when the chain has given up entries that may have been written at that time or later
+     * @param entries how many it gets up to its place: those it has already, and any from before it was added
+     * @param complete false when the chain may not have all that was recorded since that time, because retention removed it
+     *     or the chain began later
      */
     public record Resend(long firstEntry, Instant firstAt, long entries, boolean complete) {}
 
@@ -184,12 +185,13 @@ public class AuditDestinations {
     record DestinationSkipParams(UUID id, String name, long entry) {}
 
     /**
+     * @param before the destination as it was when this was asked for: older records go nowhere else
      * @param from the time that was asked for
      * @param entry the number of the first entry that is sent again
-     * @param entries how many the destination had of them when this was asked for
+     * @param entries how many they were when this was asked for. What it gets until this runs comes on top
      */
     record DestinationResendParams(
-            UUID id, String name, Instant from, long entry, Instant entryAt, long entries, boolean complete) {}
+            UUID id, Facts before, Instant from, long entry, Instant entryAt, long entries, boolean complete) {}
 
     // ---- reading -------------------------------------------------------------------------------------
 
@@ -290,7 +292,7 @@ public class AuditDestinations {
         Resend planned = planned(destination, from);
         gatedResend(new DestinationResendParams(
                 id,
-                destination.name(),
+                destination.facts(),
                 from,
                 planned.firstEntry(),
                 planned.firstAt(),
@@ -307,8 +309,9 @@ public class AuditDestinations {
                         AuditExportProblems.AUDIT_DESTINATION_NOTHING_TO_RESEND,
                         "The chain has no entry from then on that this destination has already, so there is nothing to"
                                 + " send again."));
-        long oldest = chainStore.state().firstSeq();
-        boolean complete = oldest == 1 || first.seq() > oldest;
+        ChainState state = chainStore.state();
+        // It can also have begun after records that the trail has.
+        boolean complete = state.purgedPosition().equals(AuditPosition.START) || first.seq() > state.firstSeq();
         return new Resend(first.seq(), first.ts(), destination.cursor() - first.seq() + 1, complete);
     }
 
@@ -404,8 +407,9 @@ public class AuditDestinations {
 
     @PreAuthorize(MAY)
     public String stateNow(DestinationResendParams p) {
-        requireBehind(require(p.id()), chainStore.state(), p.entry());
-        return Long.toString(p.entry());
+        AuditDestination destination = require(p.id());
+        requireBehind(destination, chainStore.state(), p.entry());
+        return SeenState.key(destination.facts());
     }
 
     @PreAuthorize(MAY)
@@ -517,12 +521,16 @@ public class AuditDestinations {
         return gate.run(Operation.of(p), () -> {
             AuditEvent event = begin(
                     "RESEND_AUDIT_ENTRIES",
-                    p.name(),
-                    Map.of("id", p.id().toString(), "from", p.from().toString(), "entry", p.entry()));
+                    p.before().name(),
+                    Map.of(
+                            "id", p.id().toString(),
+                            "address", p.before().settings().shownAddress(),
+                            "from", p.from().toString(),
+                            "entry", p.entry()));
             return run(event, () -> {
                 // The chain first, like a purge: what is sent again must not be removed in between.
                 ChainState state = chainStore.lock();
-                AuditDestination destination = store.lock(p.id()).orElseThrow(() -> missing(p.id()));
+                AuditDestination destination = requireUnchanged(p.id(), p.before());
                 requireBehind(destination, state, p.entry());
                 store.moveBack(p.id(), p.entry() - 1);
                 followers.moveBack(follower(p.id()), chainStore.positionAt(p.entry() - 1, state));

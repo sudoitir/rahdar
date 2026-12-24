@@ -21,9 +21,9 @@ import org.springframework.context.annotation.Configuration;
 
 /**
  * The changes to where the audit trail goes, for the gate. Pausing a destination, pointing it elsewhere, deleting it or
- * leaving an entry out can hide what happens next, approvals included, and so can sending a lot again, which comes first. So these are {@code GATE_INTEGRITY}: a second person
- * is asked as soon as there is any approval policy. Adding one takes no evidence away, but lets somebody else read the whole
- * trail, so it is a change of access.
+ * leaving an entry out can hide what happens next, approvals included, and so can sending a lot again, which comes first. So
+ * these are {@code GATE_INTEGRITY}: a second person is asked as soon as there is any approval policy. Adding one takes no
+ * evidence away, but lets somebody else read the whole trail, so it is a change of access.
  */
 @Configuration(proxyBeanMethods = false)
 class AuditDestinationOperations {
@@ -122,18 +122,23 @@ class AuditDestinationOperations {
                 DestinationResendParams.class,
                 _ -> Set.of(Trait.ACCESS_CONTROL, Trait.GATE_INTEGRITY),
                 _ -> OperationScope.GLOBAL,
-                p -> "Send audit records since " + p.from() + " again to " + p.name(),
+                p -> "Send audit records since " + p.from() + " again to "
+                        + p.before().name(),
                 p -> List.of(
-                        DisplayRow.of("Destination", p.name()),
+                        DisplayRow.of("Destination", p.before().name()),
+                        DisplayRow.of("Address", p.before().settings().shownAddress()),
                         DisplayRow.of("Since", p.from().toString()),
                         DisplayRow.of("First entry", p.entry() + ", written at " + p.entryAt()),
-                        DisplayRow.of("Older entries", p.complete() ? "none are missing" : "removed by retention")),
+                        DisplayRow.of(
+                                "Older entries",
+                                p.complete() ? "none are missing" : "There may have been more; none are kept to send")),
                 p -> new Effect(
                         p.entries(),
                         "audit records",
                         destinations.stateNow(p),
                         "New audit records wait until these have arrived. A receiver that does not look at their numbers"
-                                + " has them twice. It may not have had those from before it was added."),
+                                + " has them twice. It also gets those from before it was added, and those that arrive there"
+                                + " until this is approved."),
                 destinations::replay);
     }
 

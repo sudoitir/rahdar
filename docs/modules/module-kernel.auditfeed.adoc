@@ -16,12 +16,9 @@ _Others_
 
 * `i.g.s.r.k.a.AuditDeliveryHealth`
 * `i.g.s.r.k.a.AuditFeedSettings`
-* `i.g.s.r.k.a.AuditHandOvers`
-* `i.g.s.r.k.a.AuditKeepers`
 * `i.g.s.r.k.a.AuditRetentionGuard`
 * `i.g.s.r.k.a.HeldRecords`
 * `i.g.s.r.k.a.HoldEvidence`
-* `i.g.s.r.k.a.KeptHolds`
 * `i.g.s.r.k.a.LegalHoldStore`
 |Bean references
 |* `i.g.s.r.k.s.SettingsService` (in Settings)
@@ -29,11 +26,11 @@ _Others_
 * `i.g.s.r.k.a.AuditService` (in Audit log)
 * `i.g.s.r.k.p.FeatureRegistry` (in Plugin contract)
 * `i.g.s.r.k.r.ReplicaRegistry` (in Replicas)
-* `i.g.s.r.k.s.ScopeHierarchy` (in Security)
 * `i.g.s.r.k.g.OperationGate` (in Approval gate contract)
 * `i.g.s.r.k.g.HeldOperationQueries` (in Approval gate contract)
 * `i.g.s.r.k.a.AuditedChange` (in Audit log)
 * `i.g.s.r.k.s.ActorResolver` (in Security)
+* `i.g.s.r.k.s.ScopeHierarchy` (in Security)
 * `i.g.s.r.k.c.HeavyRequests` (in Core)
 |Events listened to
 |* `org.springframework.boot.context.event.ApplicationReadyEvent` 

@@ -43,11 +43,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.concurrent.DelegatingSecurityContextRunnable;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Destinations over the real chain: what they get, in which order, and what happens to what they do not take. This context
@@ -715,6 +717,50 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
         assertThat(preview.firstEntry()).isEqualTo(numbers.get(2));
         assertThat(preview.complete()).as("older ones were removed").isFalse();
         assertThat(destinations.previewResend(id, daysAgo(0)).complete()).isTrue();
+    }
+
+    @Test
+    void aPreviewIsNotCompleteWhenTheChainBeganLaterThanTheTrail() throws Exception {
+        UUID id = created();
+        delivered(id, 2);
+        assertThat(chainStore.state().firstSeq())
+                .as("nothing was removed from it")
+                .isEqualTo(1);
+
+        jdbc.update("UPDATE audit_chain SET purged_txid = 7, purged_seq = 7");
+        assertThat(destinations.previewResend(id, Instant.EPOCH).complete()).isFalse();
+        jdbc.update("UPDATE audit_chain SET purged_txid = 0, purged_seq = 0");
+        assertThat(destinations.previewResend(id, Instant.EPOCH).complete()).isTrue();
+    }
+
+    /** What was wrong with it, or with its receiver, may be put right. */
+    @Test
+    void anEntryThatWasLeftOutIsSentAgainToo() throws Exception {
+        UUID id = created();
+        List<Long> numbers = delivered(id, 4);
+        jdbc.update("UPDATE audit_destination SET skip_seq = ? WHERE id = ?", numbers.getFirst(), id);
+        destinations.resend(id, daysAgo(1));
+        assertThat(destination(id).skip()).as("not sent again").isEqualTo(numbers.getFirst());
+
+        jdbc.update("UPDATE audit_destination SET skip_seq = ? WHERE id = ?", numbers.get(2), id);
+        jdbc.update("UPDATE audit_destination SET cursor_seq = ? WHERE id = ?", numbers.getLast(), id);
+        assertThat(destinations.previewResend(id, daysAgo(1)).firstEntry()).isEqualTo(numbers.get(2));
+        destinations.resend(id, daysAgo(1));
+        run(id);
+
+        assertThat(receiver.numbers()).startsWith(numbers.get(2), numbers.get(3));
+    }
+
+    /** Without an index for the time, all entries before it are read. */
+    @Test
+    void lookingForATimeInALongChainMayTakeLongerThanOtherQuestions() {
+        TransactionTemplate shared = new TransactionTemplate(new DataSourceTransactionManager(jdbc.getDataSource()));
+        String limit = shared.execute(_ -> {
+            jdbc.execute("SET LOCAL statement_timeout = 1000");
+            chainStore.firstSince(Instant.now());
+            return jdbc.queryForObject("SHOW statement_timeout", String.class);
+        });
+        assertThat(limit).isEqualTo("10min");
     }
 
     /** A receiver that is not well, or does not know the credentials, refuses good entries, one by one too. */
