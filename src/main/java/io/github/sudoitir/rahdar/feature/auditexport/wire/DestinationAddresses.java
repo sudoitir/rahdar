@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Which addresses audit records are sent to (ADR-0307). Private ones are allowed, because security tools stand there.
- * Refused are the machine itself, link-local, multicast and unspecified addresses, and the metadata services of clouds
+ * Refused are loopback, link-local, multicast and unspecified addresses, and the metadata services of clouds
  * that have another address. An IPv4 address inside an IPv6 one counts as what it is.
  *
  * <p>The bytes are looked at, not the class: {@link InetAddress} says nothing about an embedded address.
@@ -64,8 +64,8 @@ public class DestinationAddresses {
     }
 
     /**
-     * Why nothing would arrive at this address although another program on this machine can send there; empty when nothing is
-     * known against it. It connects to nothing.
+     * Why nothing would arrive at this address although it can be reached from this machine; empty when nothing is known
+     * against it. It connects to nothing.
      */
     public Optional<String> hindrance(URI address) {
         try {
@@ -106,6 +106,7 @@ public class DestinationAddresses {
             return refusesV4(Arrays.copyOfRange(a, 2, 6)); // 6to4
         }
         return hex.startsWith("20010000") // Teredo, which hides an IPv4 address
+                || hex.startsWith("0064ff9b0001") // local NAT64, where the network decides where the IPv4 address is
                 || hex.startsWith("ff")
                 || (a[0] & 0xff) == 0xfe && (a[1] & 0xc0) == 0x80
                 || METADATA_V6.equals(hex);

@@ -172,4 +172,19 @@ class WireFormatTest {
             assertThat(receiver.connections).hasValue(1);
         }
     }
+
+    /** RFC 5424 has six decimals at most, and the clock of a machine can have nine. */
+    @Test
+    void syslogGetsATimeThatIsNotTooPrecise() throws Exception {
+        WireEvent precise = new WireEvent(
+                0, Kind.EVENT, Instant.parse("2026-03-04T05:06:07.123456789Z"), "test", "{}", "hash", "");
+        try (TlsReceiver receiver = new TlsReceiver(identity, null)) {
+            try (Sender sender = senders.syslog("localhost", receiver.port(), 13, "audit@32473", null, identity.pem())) {
+                Senders.send(sender, List.of(precise));
+            }
+
+            assertThat(new String(only(receiver).body(), StandardCharsets.UTF_8))
+                    .contains(" <109>1 2026-03-04T05:06:07.123456Z - rahdar ");
+        }
+    }
 }

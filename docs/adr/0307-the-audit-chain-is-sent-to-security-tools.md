@@ -90,8 +90,9 @@ Event Collector and Elasticsearch.
 
 ### Where it may be sent
 
-- **Private addresses are allowed,** because security tools stand there. Refused are this machine, link-local, multicast and
-  unspecified addresses, and the metadata services of clouds, also when an IPv6 address has one of them in it.
+- **Private addresses are allowed,** because security tools stand there. Refused are loopback, link-local, multicast and
+  unspecified addresses, and the metadata services of clouds, also when an IPv6 address has one of them in it. An address this machine
+  has in the network is not refused.
 - **What counts is the address that is connected to.** The socket itself checks it, for every connection. A name that stands for
   another address by then gets nothing. When a destination is saved, its host is checked too, so that a mistake shows at once.
 - **A redirect is a refusal.** No proxy is used: behind one, nobody could check the address.
