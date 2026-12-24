@@ -786,11 +786,15 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
     void itSaysSoWhenTheTrailHasLostTheRecordAlready() {
         UUID id = created();
         waiting(id, 2);
-        Instant written = status(id).waitingSince();
-        jdbc.update("DELETE FROM audit_event WHERE action = ?", ACTION);
+        Instant written = chainStore
+                .after(destination(id).cursor(), Long.MAX_VALUE, 1)
+                .getFirst()
+                .ts();
+        jdbc.update("DELETE FROM audit_event");
 
         Status status = status(id);
 
+        assertThat(status.delivery().orElseThrow().waitingSince()).isNull();
         assertThat(status.waitingSince()).isEqualTo(written);
         assertThat(status.keptUntil()).isEqualTo(written.plus(Duration.ofDays(90)));
     }
