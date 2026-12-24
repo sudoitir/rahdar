@@ -5,6 +5,7 @@ import { useParams } from '@tanstack/react-router';
 import { NotRefreshed } from '../../kernel/api/NotRefreshed.tsx';
 import { unreadable } from '../../kernel/api/unreadable.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
+import { AdminPage } from '../../kernel/shell/AdminPage.tsx';
 import { Ago } from '../../kernel/time/Ago.tsx';
 import { absoluteLabel, timesInWords, useServerNow } from '../../kernel/time/time.ts';
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
@@ -13,10 +14,9 @@ import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { Notice } from '../../ui/Notice.tsx';
-import { Page } from '../../ui/Page.tsx';
-import { PageHeader } from '../../ui/PageHeader.tsx';
 import { Section } from '../../ui/Section.tsx';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
+import { WithSide } from '../../ui/WithSide.tsx';
 import { HOLD, useFrees, useHold, usePendingReleases, type Hold } from './api.ts';
 import classes from './Holds.module.css';
 import {
@@ -31,7 +31,7 @@ import {
   whenText,
 } from './holds.ts';
 import { MonthBars } from './MonthBars.tsx';
-import { AllHolds, NotAllowed, ReleaseWaits } from './parts.tsx';
+import { NotAllowed, ReleaseWaits } from './parts.tsx';
 import { ReleaseHold } from './ReleaseHold.tsx';
 
 /** How many records it keeps, by month, and how many of them nothing else would keep. */
@@ -119,8 +119,7 @@ export function HoldPage() {
   if (!hold || unreadable(query)) {
     const gone = query.isError && (query.error.status === 404 || query.error.status === 400);
     return (
-      <Page>
-        <PageHeader title="Legal hold" parent={<AllHolds />} />
+      <AdminPage section="legal-holds" title="Legal hold">
         {!loading && !allowed ? <NotAllowed /> : null}
         {(loading || allowed) && query.isPending ? <LoadingState label="Loading the hold" blockSize="24rem" /> : null}
         {gone ? (
@@ -131,32 +130,31 @@ export function HoldPage() {
           />
         ) : null}
         {query.isError && !gone ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : null}
-      </Page>
+      </AdminPage>
     );
   }
 
   const waiting = hold.active ? pending.data?.find((release) => release.holdId === hold.id) : undefined;
   return (
-    <Page>
-      <PageHeader
-        title={shortReason(hold.reason, TITLE)}
-        parent={<AllHolds />}
-        meta={
-          <>
-            {hold.active ? null : <StatusBadge>Released</StatusBadge>}
-            <span>
-              Placed <Ago at={hold.placedAt} now={now} /> by {hold.placedBy}
-            </span>
-          </>
-        }
-        actions={
-          hold.active && !waiting ? (
-            <Button variant="danger" onClick={() => setReleasing(true)}>
-              Release…
-            </Button>
-          ) : null
-        }
-      />
+    <AdminPage
+      section="legal-holds"
+      title={shortReason(hold.reason, TITLE)}
+      meta={
+        <>
+          {hold.active ? null : <StatusBadge>Released</StatusBadge>}
+          <span>
+            Placed <Ago at={hold.placedAt} now={now} /> by {hold.placedBy}
+          </span>
+        </>
+      }
+      actions={
+        hold.active && !waiting ? (
+          <Button variant="danger" onClick={() => setReleasing(true)}>
+            Release…
+          </Button>
+        ) : null
+      }
+    >
       <NotRefreshed query={query} />
       {pending.isError && hold.active ? (
         <Notice tone="warning" title="Waiting releases could not be read">
@@ -164,17 +162,23 @@ export function HoldPage() {
         </Notice>
       ) : null}
       {waiting ? <ReleaseWaits release={waiting} /> : null}
-      {hold.active ? (
-        <Section title="What it keeps">
-          <Keeps hold={hold} />
-        </Section>
-      ) : (
-        <Text size="sm">Its records are deleted like any other, unless another hold keeps them.</Text>
-      )}
-      <Section title="The hold">
-        <DescriptionList items={facts(hold)} aligned />
-      </Section>
+      <WithSide
+        sideLabel="The hold"
+        side={
+          <Section title="The hold">
+            <DescriptionList items={facts(hold)} />
+          </Section>
+        }
+      >
+        {hold.active ? (
+          <Section title="What it keeps">
+            <Keeps hold={hold} />
+          </Section>
+        ) : (
+          <Text size="sm">Its records are deleted like any other, unless another hold keeps them.</Text>
+        )}
+      </WithSide>
       {hold.active ? <ReleaseHold hold={hold} opened={releasing} onClose={() => setReleasing(false)} /> : null}
-    </Page>
+    </AdminPage>
   );
 }
