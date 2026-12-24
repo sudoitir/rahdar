@@ -119,6 +119,20 @@ class MetricsControllerTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void aWeekIsComparedInHoursSoThatTheWeekBeforeCanBeRead() throws Exception {
+        Instant to = Instant.now();
+        String from = to.minus(7, ChronoUnit.DAYS).plusSeconds(60).toString();
+
+        mvc.perform(get("/api/v1/metrics/query")
+                        .param("metric", "openbroker.backlog")
+                        .param("from", from)
+                        .param("to", to.toString())
+                        .param("compare", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.step").value("PT1H"));
+    }
+
+    @Test
     void aQueryThatMakesNoSenseIsABadRequest() throws Exception {
         for (String[] wrong : new String[][] {
             {"metric", "nothing"},
@@ -126,6 +140,7 @@ class MetricsControllerTest extends PostgresIntegrationTest {
             {"top", "21"},
             {"step", "soon"},
             {"step", "PT0S"},
+            {"step", "PT99999999999H"},
             {"splitBy", "NODE"},
             {"name", "x".repeat(201)},
             {"to", "2020-01-01T00:00:00Z"}

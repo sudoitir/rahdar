@@ -11,7 +11,7 @@ final class MetricSteps {
     static Duration parse(String step) {
         try {
             return Duration.parse(step);
-        } catch (DateTimeParseException e) {
+        } catch (DateTimeParseException | ArithmeticException e) {
             throw new IllegalArgumentException("step must be an ISO-8601 duration such as PT5M", e);
         }
     }

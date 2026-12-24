@@ -328,6 +328,88 @@ class SeriesHistoryTest extends PostgresIntegrationTest {
         assertWeights();
     }
 
+    @Test
+    void theBucketStillOpenAtTheEndHoldsTheNewestValue() {
+        Instant to = first.plus(30, ChronoUnit.HOURS).plus(7, ChronoUnit.MINUTES);
+        Reading open = new Reading(
+                true,
+                BACKLOG,
+                List.of(new Subject(cluster, "payments")),
+                first,
+                to,
+                Duration.ofDays(1),
+                Duration.ofSeconds(30));
+
+        assertThat(buckets(subscriptions.together(open), null))
+                .extracting(Bucket::value)
+                .containsExactly(14.0, 14.0);
+    }
+
+    @Test
+    void subscriptionsThatLiveForAnHourAreNotAddedUpAsIfTheyLivedTogether() {
+        List<Subject> brief = new ArrayList<>();
+        for (int hour = 0; hour < 24; hour++) {
+            String name = "brief-" + hour;
+            brief.add(new Subject(cluster, name));
+            Long id = jdbc.queryForObject("""
+                    INSERT INTO metric_series (subject_kind, subject_path, metric, cluster_id, node_id)
+                    VALUES ('QUEUE', ?, ?, ?, ?) RETURNING id
+                    """, Long.class, name, BACKLOG, cluster, left);
+            Float[] hours = new Float[24];
+            hours[hour] = 100f;
+            TestPartitions.ensure(jdbc, "metric_day", LocalDate.ofInstant(first, ZoneOffset.UTC));
+            jdbc.update("INSERT INTO metric_day (day, series_id, hours) VALUES (?, ?, ?)", ps -> {
+                ps.setTimestamp(1, Timestamp.from(first));
+                ps.setLong(2, id);
+                ps.setArray(3, ps.getConnection().createArrayOf("float4", hours));
+            });
+        }
+        jdbc.update(
+                "UPDATE metric_packing SET folded_from = ?, folded_until = ?",
+                Timestamp.from(first),
+                Timestamp.from(today));
+        Reading day = new Reading(
+                true,
+                BACKLOG,
+                brief,
+                first,
+                first.plus(1, ChronoUnit.DAYS),
+                Duration.ofDays(1),
+                Duration.ofSeconds(30));
+
+        assertThat(buckets(subscriptions.together(day), null))
+                .extracting(Bucket::value)
+                .containsExactly(100.0);
+    }
+
+    @Test
+    void aCounterThatStartedAgainWeighsWhatItCountedSince() {
+        pack();
+        Instant hour = Instant.now().truncatedTo(ChronoUnit.HOURS);
+        jdbc.update("UPDATE metric_packing SET packed_until = ?", Timestamp.from(hour.minus(1, ChronoUnit.HOURS)));
+        Long id = jdbc.queryForObject(
+                "SELECT id FROM metric_series WHERE cluster_id = ? AND subject_path = 'orders' AND metric = ? LIMIT 1",
+                Long.class,
+                cluster,
+                ENQUEUED);
+        Instant start = hour.minus(50, ChronoUnit.MINUTES);
+        double[] counted = {1e9, 1e9 + 5, 0, 7};
+        for (int i = 0; i < counted.length; i++) {
+            Instant at = start.plus(i, ChronoUnit.MINUTES);
+            jdbc.update(
+                    "INSERT INTO metric_recent (ts, value, series_id, slot) VALUES (?, ?, ?, ?)",
+                    Timestamp.from(at),
+                    counted[i],
+                    id,
+                    at.getEpochSecond() / 3600 % 4);
+        }
+        Subject orders = new Subject(cluster, "orders");
+        Reading recent = new Reading(
+                false, ENQUEUED, List.of(orders), start, hour, Duration.ofMinutes(1), Duration.ofSeconds(30));
+
+        assertThat(subscriptions.weights(recent).get(orders)).isEqualTo(12);
+    }
+
     /** By hours, whether packed or folded, the queue with the larger backlog weighs more, by both its nodes. */
     private void assertWeights() {
         Map<Subject, Double> weights = subscriptions.weights(reading(true, Duration.ofHours(3)));
@@ -336,8 +418,10 @@ class SeriesHistoryTest extends PostgresIntegrationTest {
         assertThat(weights.get(new Subject(cluster, "orders"))).isBetween(210.0, 260.0);
         assertThat(subscriptions.weights(reading(false, Duration.ofHours(3))))
                 .containsOnlyKeys(new Subject(cluster, "orders"));
-        assertThat(subscriptions.known(List.of(cluster), BACKLOG)).hasSize(2);
-        assertThat(subscriptions.known(List.of(), BACKLOG)).isEmpty();
+        assertThat(subscriptions.known(List.of(cluster), BACKLOG, Duration.ofSeconds(5)))
+                .hasSize(2);
+        assertThat(subscriptions.known(List.of(), BACKLOG, Duration.ofSeconds(5)))
+                .isEmpty();
     }
 
     @Test

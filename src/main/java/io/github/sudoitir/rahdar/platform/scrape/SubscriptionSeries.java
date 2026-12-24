@@ -78,10 +78,12 @@ public class SubscriptionSeries {
                 FROM series s JOIN metric_chunk c ON c.series_id = s.id
                WHERE c.hour > :seam::timestamptz - interval '1 hour' AND c.hour < :to
               UNION ALL
-              SELECT s.id, avg(r.value), max(r.value) - min(r.value)
-                FROM series s JOIN metric_recent r ON r.series_id = s.id
-               WHERE r.ts >= :seam AND r.ts < :to AND r.ts >= (SELECT packed_until FROM metric_packing)
-               GROUP BY s.id, date_trunc('hour', r.ts)
+              SELECT id, avg(value), coalesce(sum(greatest(value - previous, 0)) FILTER (WHERE previous IS NOT NULL), 0)
+                FROM (SELECT s.id, r.ts, r.value, lag(r.value) OVER (PARTITION BY s.id ORDER BY r.ts) AS previous
+                        FROM series s JOIN metric_recent r ON r.series_id = s.id
+                       WHERE r.ts >= :seam AND r.ts < :to
+                         AND r.ts >= (SELECT packed_until FROM metric_packing)) recent
+               GROUP BY id, date_trunc('hour', ts)
             )
             SELECT s.cluster_id, s.subject_path, sum(h.weight) AS weight
               FROM series s
@@ -99,14 +101,19 @@ public class SubscriptionSeries {
                WHERE cluster_id IN (:clusterIds) AND subject_kind = 'QUEUE' AND metric = :metric
                  AND subject_path = ANY(:names::text[]) AND ts >= :lookbackFrom AND ts < :to
               WINDOW w AS (PARTITION BY cluster_id, subject_path, node_id ORDER BY ts)
+            ), held AS (
+              SELECT cluster_id, subject_path, ts, value,
+                     LEAST(COALESCE(next_ts, 'infinity'),
+                           ts + COALESCE(gap, make_interval(secs => :fallbackSeconds)) * 1.5) AS fresh_until
+                FROM samples JOIN chosen USING (cluster_id, subject_path)
             ), spans AS (
               SELECT cluster_id, subject_path, value,
                      date_bin(make_interval(secs => :stepSeconds), ts, TIMESTAMPTZ '2000-01-01 00:00+00')
                          + make_interval(secs => :stepSeconds) AS first_end,
-                     LEAST(COALESCE(next_ts, 'infinity'),
-                           ts + COALESCE(gap, make_interval(secs => :fallbackSeconds)) * 1.5,
-                           CAST(:to AS timestamptz) + make_interval(secs => :stepSeconds)) AS last_end
-                FROM samples JOIN chosen USING (cluster_id, subject_path)
+                     -- What is fresh when the window ends is the newest there is of the bucket still open then.
+                     CASE WHEN fresh_until >= :to THEN CAST(:to AS timestamptz) + make_interval(secs => :stepSeconds)
+                          ELSE fresh_until END AS last_end
+                FROM held
             )
             SELECT cluster_id, %1$s AS name, bucket_end - make_interval(secs => :stepSeconds) AS bucket, sum(value) AS v
               FROM spans, generate_series(first_end, last_end, make_interval(secs => :stepSeconds)) AS bucket_end
@@ -131,12 +138,10 @@ public class SubscriptionSeries {
                WHERE ts >= :from AND previous IS NOT NULL
             )""";
 
-    private static final String FOLDED = "WITH " + CHOSEN + """
-            , %s AS (
-              SELECT s.cluster_id, s.subject_path, s.node_id,
-                     date_bin(make_interval(secs => :stepSeconds), d.day + (u.at - 1) * interval '1 hour',
-                              TIMESTAMPTZ '2000-01-01 00:00+00') AS bucket,
-                     %s AS %s
+    /** The hours that are kept of folded days, one row for each subscription and node. */
+    private static final String HOURS = "WITH " + CHOSEN + """
+            , hours AS (
+              SELECT s.cluster_id, s.subject_path, s.node_id, d.day + (u.at - 1) * interval '1 hour' AS hour, u.value
                 FROM metric_series s
                 JOIN chosen USING (cluster_id, subject_path)
                 JOIN metric_day d ON d.series_id = s.id
@@ -144,16 +149,25 @@ public class SubscriptionSeries {
                CROSS JOIN LATERAL unnest(d.hours) WITH ORDINALITY AS u(value, at)
                WHERE s.subject_kind = 'QUEUE' AND s.metric = :metric AND u.value IS NOT NULL
                  AND d.day + (u.at - 1) * interval '1 hour' >= :from AND d.day + (u.at - 1) * interval '1 hour' < :to
-               GROUP BY s.cluster_id, s.subject_path, s.node_id, bucket
             )""";
 
-    private static final String FOLDED_GAUGE = FOLDED.formatted("held", "avg(u.value)", "value") + """
-
-            SELECT cluster_id, %1$s AS name, bucket, sum(value) AS v
-              FROM held GROUP BY cluster_id, 2, bucket ORDER BY cluster_id, 2, bucket
+    /** Added up in every hour before it is averaged, so that one that lived for an hour counts for an hour. */
+    private static final String FOLDED_GAUGE = HOURS + """
+            , held AS (
+              SELECT cluster_id, %1$s AS name, hour, sum(value) AS value FROM hours GROUP BY cluster_id, 2, hour
+            )
+            SELECT cluster_id, name,
+                   date_bin(make_interval(secs => :stepSeconds), hour, TIMESTAMPTZ '2000-01-01 00:00+00') AS bucket,
+                   avg(value) AS v
+              FROM held GROUP BY cluster_id, name, bucket ORDER BY cluster_id, name, bucket
             """;
 
-    private static final String FOLDED_MOVED = FOLDED.formatted("deltas", "sum(u.value)", "delta");
+    private static final String FOLDED_MOVED = HOURS + """
+            , deltas AS (
+              SELECT cluster_id, subject_path, node_id, value AS delta,
+                     date_bin(make_interval(secs => :stepSeconds), hour, TIMESTAMPTZ '2000-01-01 00:00+00') AS bucket
+                FROM hours
+            )""";
 
     private static final String RATE_OF_EACH = """
 
@@ -183,13 +197,13 @@ public class SubscriptionSeries {
     private final ClusterKinds kinds;
 
     /** Every subscription of these clusters that the metric was ever stored for, present or gone. */
-    public Set<Subject> known(Collection<UUID> clusterIds, String metric) {
+    public Set<Subject> known(Collection<UUID> clusterIds, String metric, Duration timeout) {
         if (clusterIds.isEmpty()) {
             return Set.of();
         }
         MapSqlParameterSource p =
                 new MapSqlParameterSource().addValue("clusterIds", clusterIds).addValue("metric", metric);
-        return new HashSet<>(jdbc.query(KNOWN, p, (rs, _) -> subject(rs, "subject_path")));
+        return new HashSet<>(template(timeout).query(KNOWN, p, (rs, _) -> subject(rs, "subject_path")));
     }
 
     /**

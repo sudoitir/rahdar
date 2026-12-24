@@ -7,6 +7,7 @@ import io.github.sudoitir.rahdar.feature.metrics.web.MetricViews.SeriesCluster;
 import io.github.sudoitir.rahdar.feature.metrics.web.MetricViews.SeriesQueryResponse;
 import io.github.sudoitir.rahdar.kernel.core.HeavyTimeoutException;
 import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
+import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.kernel.security.ResourceFilter;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
@@ -30,11 +31,13 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.NavigableMap;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -59,19 +62,38 @@ public class SeriesQueryService {
     static final int MAX_POINTS = 4_000;
 
     private static final String WHAT = "metric queries";
-    private static final Duration TIMEOUT = Duration.ofSeconds(10);
+    private static final Duration TIMEOUT = Duration.ofSeconds(15);
+    private static final Duration LONGEST_STEP = Duration.ofDays(3650);
 
     /**
      * A board asks a dozen of these at once. They queue here, so that they never hold more than a few of the database's
-     * connections.
+     * connections, and one user never more than half of those. Users share the turns of a slot by their id's hash.
      */
     private final Semaphore turns = new Semaphore(4, true);
+
+    private final List<Semaphore> turnsOfUsers =
+            Stream.generate(() -> new Semaphore(2, true)).limit(64).toList();
 
     private final ClusterDirectory directory;
     private final ClusterKinds kinds;
     private final PermissionResolver permissions;
     private final SeriesHistory history;
     private final SubscriptionSeries subscriptions;
+    private final ActorResolver actors;
+
+    /** What is left of the time a request has, its wait included. */
+    private static final class Deadline {
+
+        private final long end = System.nanoTime() + TIMEOUT.toNanos();
+
+        Duration left() {
+            Duration left = Duration.ofNanos(end - System.nanoTime());
+            if (left.isNegative()) {
+                throw new HeavyTimeoutException(WHAT, TIMEOUT);
+            }
+            return left;
+        }
+    }
 
     /** The clusters that are read: by their totals, or by the subscriptions chosen in them. */
     private record Scope(Map<UUID, SeriesCluster> clusters, Set<UUID> whole, Set<Subject> chosen, Set<UUID> partial) {}
@@ -99,19 +121,16 @@ public class SeriesQueryService {
                 named.stream().collect(Collectors.partitioningBy(c -> kinds.reports(c.getId(), query.metric())));
 
         int series = query.splitBy() == Split.TOTAL ? 1 : query.top();
-        Window window = history.window(
-                query.from(),
-                query.to(),
-                query.requestedStep(),
-                Math.min(MetricWindow.MAX_POINTS, MAX_POINTS / series));
-        return inTurn(() -> {
-            Scope scope = scope(query, reporting.get(true));
+        Window window = window(query, Math.min(MetricWindow.MAX_POINTS, MAX_POINTS / series));
+        return inTurn(deadline -> {
+            Scope scope = scope(query, reporting.get(true), deadline);
             Map<Subject, Double> weighed = query.splitBy() == Split.SUBSCRIPTION
-                    ? subscriptions.weights(reading(query, scope.chosen(), window.from(), query.to(), window.step()))
+                    ? subscriptions.weights(
+                            reading(query, scope.chosen(), window.from(), query.to(), window.step(), deadline))
                     : Map.of();
             List<Read> all = query.splitBy() == Split.SUBSCRIPTION
-                    ? bySubscription(query, scope, window, weighed)
-                    : byCluster(query, scope, window.from(), query.to(), window.step());
+                    ? bySubscription(query, scope, window, weighed, deadline)
+                    : byCluster(query, scope, window.from(), query.to(), window.step(), deadline);
             List<Read> drawn = all.stream()
                     .sorted(Comparator.comparingDouble(Read::mean)
                             .reversed()
@@ -120,7 +139,7 @@ public class SeriesQueryService {
                     .toList();
             int matched = Math.max(all.size(), weighed.size());
             Map<Subject, NavigableMap<Instant, Double>> before =
-                    query.compare() ? before(query, scope, window, drawn) : Map.of();
+                    query.compare() ? before(query, scope, window, drawn, deadline) : Map.of();
             boolean gauge = MetricQueryService.isGauge(query.metric());
             return new SeriesQueryResponse(
                     query.metric(),
@@ -140,6 +159,18 @@ public class SeriesQueryService {
         });
     }
 
+    /** With the window before, a step both can be read in: one that begins before the samples do has whole hours. */
+    private Window window(SeriesQuery query, int points) {
+        Window window = history.window(query.from(), query.to(), query.requestedStep(), points);
+        if (!query.compare()) {
+            return window;
+        }
+        Instant before = window.from().minus(Duration.between(window.from(), query.to()));
+        Duration step =
+                history.window(before, query.to(), window.step(), points).step();
+        return new Window(window.from(), step, window.truncated() || !step.equals(window.step()));
+    }
+
     private static void requireValid(SeriesQuery query) {
         if (!MetricQueryService.isKnown(query.metric())) {
             throw new IllegalArgumentException("unknown metric: " + query.metric());
@@ -151,17 +182,25 @@ public class SeriesQueryService {
             throw new IllegalArgumentException("top must be between 1 and " + MAX_TOP);
         }
         if (query.requestedStep() != null
-                && (query.requestedStep().isNegative() || query.requestedStep().isZero())) {
-            throw new IllegalArgumentException("step must be longer than nothing");
+                && (query.requestedStep().isNegative()
+                        || query.requestedStep().isZero()
+                        || query.requestedStep().compareTo(LONGEST_STEP) > 0)) {
+            throw new IllegalArgumentException("step must be longer than nothing and at most ten years");
         }
         if (query.name() != null && query.name().length() > MAX_NAME) {
             throw new IllegalArgumentException("name must be at most " + MAX_NAME + " characters");
         }
     }
 
-    private <T> T inTurn(Supplier<T> read) {
+    private <T> T inTurn(Function<Deadline, T> read) {
+        Deadline deadline = new Deadline();
+        int slot = Math.floorMod(Objects.hashCode(actors.resolve().userId()), turnsOfUsers.size());
+        return holding(turnsOfUsers.get(slot), deadline, () -> holding(turns, deadline, () -> read.apply(deadline)));
+    }
+
+    private static <T> T holding(Semaphore turns, Deadline deadline, Supplier<T> read) {
         try {
-            if (!turns.tryAcquire(TIMEOUT.toSeconds(), TimeUnit.SECONDS)) {
+            if (!turns.tryAcquire(deadline.left().toNanos(), TimeUnit.NANOSECONDS)) {
                 throw new HeavyTimeoutException(WHAT, TIMEOUT);
             }
         } catch (InterruptedException _) {
@@ -177,7 +216,7 @@ public class SeriesQueryService {
         }
     }
 
-    private Scope scope(SeriesQuery query, List<RegisteredCluster> clusters) {
+    private Scope scope(SeriesQuery query, List<RegisteredCluster> clusters, Deadline deadline) {
         Map<UUID, SeriesCluster> refs = new LinkedHashMap<>();
         Map<UUID, ResourceFilter> filters = new HashMap<>();
         Set<UUID> whole = new HashSet<>();
@@ -196,7 +235,7 @@ public class SeriesQueryService {
                 filters.put(id, filter);
             }
         }
-        Set<Subject> chosen = subscriptions.known(filters.keySet(), query.metric()).stream()
+        Set<Subject> chosen = subscriptions.known(filters.keySet(), query.metric(), deadline.left()).stream()
                 .filter(s -> matches == null || matches.test(s.name()))
                 .filter(s -> filters.get(s.clusterId()).readable(s.name()))
                 .collect(Collectors.toSet());
@@ -234,7 +273,8 @@ public class SeriesQueryService {
         return name.length() - last.length() >= at && name.endsWith(last);
     }
 
-    private List<Read> bySubscription(SeriesQuery query, Scope scope, Window window, Map<Subject, Double> weights) {
+    private List<Read> bySubscription(
+            SeriesQuery query, Scope scope, Window window, Map<Subject, Double> weights, Deadline deadline) {
         List<Subject> largest = scope.chosen().stream()
                 .sorted(Comparator.comparingDouble((Subject s) -> weights.getOrDefault(s, -1.0))
                         .reversed()
@@ -242,11 +282,15 @@ public class SeriesQueryService {
                         .thenComparing(Subject::clusterId))
                 .limit(query.top())
                 .toList();
-        return collect(subscriptions.each(reading(query, largest, window.from(), query.to(), window.step())).stream());
+        return collect(
+                subscriptions
+                        .each(reading(query, largest, window.from(), query.to(), window.step(), deadline))
+                        .stream());
     }
 
     /** Each cluster's series, or all of them as one. */
-    private List<Read> byCluster(SeriesQuery query, Scope scope, Instant from, Instant to, Duration step) {
+    private List<Read> byCluster(
+            SeriesQuery query, Scope scope, Instant from, Instant to, Duration step, Deadline deadline) {
         Stream<SubscriptionSeries.SubjectBucket> totals = history
                 .byCluster(
                         MetricQueryService.isGauge(query.metric()),
@@ -255,11 +299,11 @@ public class SeriesQueryService {
                         from,
                         to,
                         step,
-                        TIMEOUT)
+                        deadline.left())
                 .stream()
                 .map(b -> new SubscriptionSeries.SubjectBucket(new Subject(b.clusterId(), null), b.ts(), b.value()));
         Stream<SubscriptionSeries.SubjectBucket> parts =
-                subscriptions.together(reading(query, scope.chosen(), from, to, step)).stream();
+                subscriptions.together(reading(query, scope.chosen(), from, to, step, deadline)).stream();
         Stream<SubscriptionSeries.SubjectBucket> buckets = Stream.concat(totals, parts);
         if (query.splitBy() == Split.TOTAL) {
             Subject all = new Subject(null, null);
@@ -279,7 +323,7 @@ public class SeriesQueryService {
 
     /** The window before, of the series that are drawn, moved onto this window's times. */
     private Map<Subject, NavigableMap<Instant, Double>> before(
-            SeriesQuery query, Scope scope, Window window, List<Read> drawn) {
+            SeriesQuery query, Scope scope, Window window, List<Read> drawn, Deadline deadline) {
         long step = window.step().toSeconds();
         long range = Duration.between(window.from(), query.to()).toSeconds();
         // Whole buckets, so that both windows have theirs at the same places.
@@ -289,9 +333,9 @@ public class SeriesQueryService {
         List<Read> reads;
         if (query.splitBy() == Split.SUBSCRIPTION) {
             List<Subject> subjects = drawn.stream().map(Read::subject).toList();
-            reads = collect(subscriptions.each(reading(query, subjects, from, to, window.step())).stream());
+            reads = collect(subscriptions.each(reading(query, subjects, from, to, window.step(), deadline)).stream());
         } else {
-            reads = byCluster(query, scope, from, to, window.step());
+            reads = byCluster(query, scope, from, to, window.step(), deadline);
         }
         Map<Subject, NavigableMap<Instant, Double>> out = new HashMap<>();
         for (Read r : reads) {
@@ -303,9 +347,14 @@ public class SeriesQueryService {
     }
 
     private static Reading reading(
-            SeriesQuery query, Collection<Subject> subjects, Instant from, Instant to, Duration step) {
+            SeriesQuery query,
+            Collection<Subject> subjects,
+            Instant from,
+            Instant to,
+            Duration step,
+            Deadline deadline) {
         return new Reading(
-                MetricQueryService.isGauge(query.metric()), query.metric(), subjects, from, to, step, TIMEOUT);
+                MetricQueryService.isGauge(query.metric()), query.metric(), subjects, from, to, step, deadline.left());
     }
 
     private static QueriedSeries view(SeriesQuery query, Scope scope, Read read, NavigableMap<Instant, Double> before) {
