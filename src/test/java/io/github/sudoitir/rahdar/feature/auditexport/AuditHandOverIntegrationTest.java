@@ -20,6 +20,7 @@ import io.github.sudoitir.rahdar.kernel.audit.AuditReceiver;
 import io.github.sudoitir.rahdar.kernel.audit.AuditRetentionHold;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch;
+import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.AuditChainDifference;
 import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.AuditEffect;
 import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.AuditObstacle;
 import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.AuditOutlook;
@@ -864,6 +865,75 @@ class AuditHandOverIntegrationTest extends PostgresIntegrationTest {
         keeper.whenStopping = () -> {};
         copy.tick();
         assertThat(outlook().differences().first()).contains("Audit record " + overlooked);
+    }
+
+    /** The next run finds it at an entry that the one before has seen, when that still was right. */
+    @Test
+    void anOutcomeThatThePluginNeverChainsIsFoundAlthoughItsEntryIsOld() {
+        AuditEvent open = audit.begin(Actor.ofSystem(), ACTION, "TEST", "x", null, null, Map.of(), false);
+        records(2);
+        begin();
+        assertThat(outlook().differences()).isNull();
+        keeper.overlooks.add(open.getId());
+        audit.succeed(open, 1);
+        records(1);
+        pull();
+        copy.tick();
+
+        assertThat(outlook().differences()).as("what differs").isNotNull().satisfies(d -> {
+            assertThat(d.count()).isEqualTo(1);
+            assertThat(d.entry()).isEqualTo(1);
+            assertThat(d.first()).contains("Audit record " + open.getId());
+        });
+        records(1);
+        pull();
+        copy.tick();
+        assertThat(outlook().differences().count()).as("it is counted once").isEqualTo(1);
+
+        stop(false);
+        assertThat(lastSwitch("outcome_detail::text")).contains("Audit record " + open.getId());
+        assertThat(verified().findings()).isEqualTo(1);
+    }
+
+    @Test
+    void aRecordThatIsDeletedBetweenTwoRunsIsFound() {
+        AuditEvent open = audit.begin(Actor.ofSystem(), ACTION, "TEST", "x", null, null, Map.of(), false);
+        long deleted = record();
+        records(1);
+        begin();
+        assertThat(outlook().differences()).isNull();
+        jdbc.update("DELETE FROM audit_event WHERE id = ?", deleted);
+        audit.succeed(open, 1);
+        pull();
+        copy.tick();
+
+        assertThat(outlook().differences())
+                .as("what differs")
+                .isNotNull()
+                .satisfies(d -> assertThat(d.first()).contains("Audit record " + deleted));
+    }
+
+    @Test
+    void anotherKindOfDifferenceIsAskedForAgainHoweverFewThereAre() {
+        keeper.omitsNulls = true;
+        records(5);
+        pull();
+        keeper.omitsNulls = false;
+        begin();
+        assertThat(outlook().differences().count()).isEqualTo(5);
+        keeper.overlooks.addAll(List.of(record(), record()));
+        records(1);
+        keeper.whenStopping = this::pull;
+
+        assertThatThrownBy(() -> stop(false)).isInstanceOf(StalePreviewException.class);
+
+        assertThat(status()).isEqualTo("active");
+        keeper.whenStopping = () -> {};
+        copy.tick();
+        assertThat(outlook().differences().count()).isEqualTo(7);
+        assertThat(outlook().differences().kinds())
+                .extracting(AuditChainDifference::code)
+                .containsExactly("RECORD_CHANGED", "RECORD_NOT_CHAINED");
     }
 
     private String lastSwitch(String column) {

@@ -5,6 +5,7 @@ import io.github.sudoitir.rahdar.kernel.audit.AuditKeeper.Destination;
 import io.github.sudoitir.rahdar.kernel.audit.AuditKeeper.Hold;
 import io.github.sudoitir.rahdar.kernel.audit.AuditKeeper.Keeping;
 import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.AuditAccessLoss;
+import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.AuditChainDifference;
 import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.AuditChainDifferences;
 import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.AuditDestinationAfter;
 import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.AuditEffect;
@@ -54,14 +55,19 @@ public class AuditOutlooks {
 
     /**
      * A plugin that writes every entry a little differently adds one with each record, and could never be left if the exact count
-     * had to stay the same. So what was seen holds until there are twice as many, or an earlier one is found.
+     * had to stay the same. So what was seen holds until there are twice as many, an earlier one is found, or one of another
+     * kind: a record that is missing is not what somebody accepted who saw a field that is written differently.
      */
-    private record PinnedDifferences(long entry, String first, int doublings) {
+    private record PinnedDifferences(long entry, String first, int doublings, List<String> kinds) {
 
         static PinnedDifferences of(AuditChainDifferences d) {
             return d == null
                     ? null
-                    : new PinnedDifferences(d.entry(), d.first(), Long.SIZE - Long.numberOfLeadingZeros(d.count()));
+                    : new PinnedDifferences(
+                            d.entry(),
+                            d.first(),
+                            Long.SIZE - Long.numberOfLeadingZeros(d.count()),
+                            d.kinds().stream().map(AuditChainDifference::code).toList());
         }
     }
 

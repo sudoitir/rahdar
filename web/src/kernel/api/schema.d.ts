@@ -10542,12 +10542,17 @@ export interface components {
             token: boolean;
             permissions: string[];
         };
+        AuditChainDifference: {
+            code: string;
+            text: string;
+        };
         AuditChainDifferences: {
             /** Format: int64 */
             count: number;
             /** Format: int64 */
             entry: number;
             first: string;
+            kinds: components["schemas"]["AuditChainDifference"][];
         };
         AuditChainReplaced: {
             /** Format: int64 */

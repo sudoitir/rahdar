@@ -9,6 +9,8 @@ import io.github.sudoitir.rahdar.kernel.audit.AuditKeeper.Destination;
 import io.github.sudoitir.rahdar.kernel.audit.AuditKeeper.Keeping;
 import io.github.sudoitir.rahdar.kernel.audit.AuditKeeper.Stopped;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.AuditChainDifference;
+import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.AuditChainDifferences;
 import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.AuditOutlook;
 import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.AuditPolicyChange;
 import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.AuditRoleGain;
@@ -161,8 +163,13 @@ class KeeperSwitch implements AuditTakeover {
         handOvers.find(pluginId).flatMap(IncomingVerification::differences).ifPresent(d -> {
             detail.put("differences", d.count());
             detail.put("firstDifference", d.first());
+            detail.put("kindsOfDifference", kinds(d));
         });
         return detail.isEmpty() ? null : detail;
+    }
+
+    private static List<String> kinds(AuditChainDifferences differences) {
+        return differences.kinds().stream().map(AuditChainDifference::code).toList();
     }
 
     /** What the trail says about where the chain begins, which its verification looks for (ADR-0306). */
@@ -195,6 +202,7 @@ class KeeperSwitch implements AuditTakeover {
         if (outlook.differences() != null) {
             params.put("differences", outlook.differences().count());
             params.put("firstDifference", outlook.differences().first());
+            params.put("kindsOfDifference", kinds(outlook.differences()));
         }
         return params;
     }

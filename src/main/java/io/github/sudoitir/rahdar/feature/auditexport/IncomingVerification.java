@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.feature.auditexport;
 import io.github.sudoitir.rahdar.feature.auditexport.VerificationProgress.Removals;
 import io.github.sudoitir.rahdar.feature.auditexport.VerificationProgress.Stage;
 import io.github.sudoitir.rahdar.kernel.audit.AuditPosition;
+import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.AuditChainDifference;
 import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.AuditChainDifferences;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditHandOvers;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditHandOvers.HandOver;
@@ -58,7 +59,9 @@ class IncomingVerification {
                 .removals(before.removals())
                 .findings(before.findings())
                 .finding(before.finding())
+                .kinds(before.kinds())
                 .knownTo(before.headSeq())
+                .knownPlace(before.newest())
                 .fromEventId(incoming.lowestIdSince(before.headSeq(), after, fresh.newest())
                         .orElse(Long.MAX_VALUE))
                 .build();
@@ -77,7 +80,12 @@ class IncomingVerification {
         return Optional.ofNullable(progress(handOver))
                 .filter(p -> p.finding() != null)
                 .map(p -> new AuditChainDifferences(
-                        p.findings(), p.finding().seq(), p.finding().text()));
+                        p.findings(),
+                        p.finding().seq(),
+                        p.finding().text(),
+                        p.kinds().stream()
+                                .map(f -> new AuditChainDifference(f.code().name(), f.text()))
+                                .toList()));
     }
 
     private static VerificationProgress progress(HandOver handOver) {

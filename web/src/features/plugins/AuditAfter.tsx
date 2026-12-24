@@ -68,8 +68,17 @@ export function AuditMoves({ audit }: Readonly<{ audit: AuditOutlook }>) {
           Its chain does not match the audit trail: {formatNumber(audit.differences.count)}{' '}
           {audit.differences.count === 1 ? 'finding' : 'findings'}, the first at entry{' '}
           {formatNumber(audit.differences.entry)}. {audit.differences.first} It is kept as it is, and every verification
-          will report this.
+          will report this. A record that is changed or deleted later may only be found then.
         </Text>
+      ) : null}
+      {audit.differences && audit.differences.kinds.length > 1 ? (
+        <Named title="The first of each other kind">
+          {audit.differences.kinds
+            .filter(({ text }) => text !== audit.differences?.first)
+            .map(({ code, text }) => (
+              <List.Item key={code}>{text}</List.Item>
+            ))}
+        </Named>
       ) : null}
       {audit.destinations.length > 0 ? (
         <Named title="Destinations">

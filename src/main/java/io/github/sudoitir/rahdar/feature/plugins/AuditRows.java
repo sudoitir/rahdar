@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.feature.plugins;
 
+import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.AuditChainDifference;
 import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.AuditDestinationAfter;
 import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.AuditEffect;
 import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.AuditOutlook;
@@ -50,6 +51,13 @@ final class AuditRows {
                                         outlook.differences().count(),
                                         outlook.differences().entry(),
                                         outlook.differences().first())));
+                list(
+                        rows,
+                        "Also in the chain",
+                        outlook.differences().kinds().stream()
+                                .map(AuditChainDifference::text)
+                                .filter(text ->
+                                        !text.equals(outlook.differences().first())));
             }
             list(rows, "Role gains", outlook.gains().stream().map(g -> g.role() + ": " + g.permission()));
             list(

@@ -878,7 +878,15 @@ describe('PluginDrawer: confirmations', () => {
       removal(
         null,
         auditAfter({
-          differences: { count: 1200, entry: 3, first: 'Audit record 7 has other content than its entry.' },
+          differences: {
+            count: 1200,
+            entry: 3,
+            first: 'Audit record 7 has other content than its entry.',
+            kinds: [
+              { code: 'RECORD_CHANGED', text: 'Audit record 7 has other content than its entry.' },
+              { code: 'RECORD_NOT_CHAINED', text: 'Audit record 9 was never chained.' },
+            ],
+          },
         }),
       ),
     );
@@ -889,6 +897,9 @@ describe('PluginDrawer: confirmations', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Disable Notes' });
     expect(await within(dialog).findByText(/does not match the audit trail/)).toHaveTextContent(
       '1,200 findings, the first at entry 3. Audit record 7 has other content than its entry.',
+    );
+    expect(within(dialog).getByRole('list', { name: 'The first of each other kind' })).toHaveTextContent(
+      /^Audit record 9 was never chained\.$/,
     );
   });
 

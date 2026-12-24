@@ -3,6 +3,11 @@ package io.github.sudoitir.rahdar.feature.auditexport;
 import io.github.sudoitir.rahdar.kernel.audit.AuditPosition;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.Builder;
 
 /**
@@ -30,7 +35,9 @@ import lombok.Builder;
  * @param headsMatched how many of the given heads are the same here
  * @param headsTooOld how many of them are older than the oldest entry
  * @param findings how many things do not hold; {@code finding} is the one with the lowest entry
- * @param knownTo what does not hold up to this entry was found by the run that this one goes on from, and is not counted again
+ * @param knownTo the newest entry that the run which this one goes on from checked; 0 when it goes on from none
+ * @param knownPlace the place in the trail up to which that run compared; null when it goes on from none
+ * @param kinds of every kind of finding the one with the lowest entry; null in what an earlier release stored
  */
 @Builder(toBuilder = true)
 public record VerificationProgress(
@@ -61,7 +68,13 @@ public record VerificationProgress(
         int headsTooOld,
         long findings,
         Finding finding,
-        long knownTo) {
+        long knownTo,
+        AuditPosition knownPlace,
+        List<Finding> kinds) {
+
+    public VerificationProgress {
+        kinds = kinds == null ? List.of() : List.copyOf(kinds);
+    }
 
     /** How long a record may take to be chained: a batch waits for every transaction that is older. */
     static final Duration GRACE = Duration.ofMinutes(10);
@@ -158,13 +171,27 @@ public record VerificationProgress(
 
     /** One more thing that does not hold. */
     VerificationProgress with(Finding found) {
-        if (found.seq() <= knownTo) {
-            return this;
-        }
         boolean lowest = finding == null || found.seq() < finding.seq();
         return toBuilder()
                 .findings(findings + 1)
                 .finding(lowest ? found : finding)
+                .kinds(Stream.concat(kinds.stream(), Stream.of(found))
+                        .collect(Collectors.toMap(
+                                Finding::code,
+                                Function.identity(),
+                                (a, b) -> b.seq() < a.seq() ? b : a,
+                                () -> new EnumMap<>(AuditChainFindingCode.class)))
+                        .values()
+                        .stream()
+                        .toList())
                 .build();
+    }
+
+    /**
+     * The same about a record at this place in the trail. The run before has counted it only when the place was within its
+     * reach: a record moves when it gets its outcome, and what is wrong then can be at an entry that was right before.
+     */
+    VerificationProgress with(Finding found, AuditPosition place) {
+        return knownPlace != null && place.compareTo(knownPlace) <= 0 ? this : with(found);
     }
 }

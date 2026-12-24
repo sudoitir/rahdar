@@ -224,6 +224,10 @@ function auditAfter(state: string): S['AuditOutlook'] {
           count: 12,
           entry: 48_211,
           first: 'Audit record 48198 is not what its entry says.',
+          kinds: [
+            { code: 'RECORD_CHANGED', text: 'Audit record 48198 is not what its entry says.' },
+            { code: 'RECORD_NOT_CHAINED', text: 'Audit record 51002 was never chained.' },
+          ],
         },
       };
     default:

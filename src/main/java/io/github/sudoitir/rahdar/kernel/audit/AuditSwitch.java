@@ -52,14 +52,20 @@ public interface AuditSwitch {
      * What a verification of the plugin's chain finds. It stays in the chain, where every later verification finds it again: it
      * can be evidence.
      *
-     * @param count a record that got its outcome while the chain was copied can be counted for both of its entries
+     * @param count a record that got its outcome or was deleted while the chain was copied can be counted more than once
      * @param entry the first entry that something is wrong with
      * @param first what is wrong with that one
+     * @param kinds of every kind there is the first
      */
     record AuditChainDifferences(
             @Schema(requiredMode = REQUIRED) long count,
             @Schema(requiredMode = REQUIRED) long entry,
-            @Schema(requiredMode = REQUIRED) String first) {}
+            @Schema(requiredMode = REQUIRED) String first,
+            @Schema(requiredMode = REQUIRED) List<AuditChainDifference> kinds) {}
+
+    record AuditChainDifference(
+            @Schema(requiredMode = REQUIRED) String code,
+            @Schema(requiredMode = REQUIRED) String text) {}
 
     record AuditRoleGain(
             @Schema(requiredMode = REQUIRED) UUID roleId,

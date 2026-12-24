@@ -60718,6 +60718,18 @@
         },
         "required" : [ "holder", "permissions", "token" ]
       },
+      "AuditChainDifference" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "text" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "text" ]
+      },
       "AuditChainDifferences" : {
         "type" : "object",
         "properties" : {
@@ -60731,9 +60743,15 @@
           },
           "first" : {
             "type" : "string"
+          },
+          "kinds" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AuditChainDifference"
+            }
           }
         },
-        "required" : [ "count", "entry", "first" ]
+        "required" : [ "count", "entry", "first", "kinds" ]
       },
       "AuditChainReplaced" : {
         "type" : "object",
