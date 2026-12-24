@@ -51,6 +51,7 @@ class DiscoveryReads {
     private final DeadLetterCache deadLetters;
     private final DestinationNames destinationNames;
     private final LogEnds logEnds;
+    private final LastUse lastUse;
     private final Clock clock;
 
     /** When each cluster was last asked for the ends of its topics, so that one that cannot say is not asked every time. */
@@ -70,6 +71,16 @@ class DiscoveryReads {
         readDeadLetters(clusterId);
         readDestinations(clusterId);
         readLogEnds(clusterId);
+        recordUse(clusterId);
+    }
+
+    /** Asks no broker: it compares what the sweeps stored. */
+    private void recordUse(UUID clusterId) {
+        try {
+            lastUse.record(clusterId, kinds.readAsOne(clusterId));
+        } catch (RuntimeException e) {
+            log.warn("The use of cluster {}'s subscriptions not recorded: {}", clusterId, e.toString());
+        }
     }
 
     /** A read that fails records nothing: the topics keep what was last known of them, and it is tried again later. */

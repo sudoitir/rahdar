@@ -65,7 +65,7 @@ describe('ClusterViewNav', () => {
       within(messaging)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Subscriptions', 'Dead letters', 'Transfers']);
+    ).toEqual(['Subscriptions', 'Dead letters', 'Transfers', 'Unused']);
   });
 
   it("leaves out a disabled feature's views, and a group left with none", async () => {

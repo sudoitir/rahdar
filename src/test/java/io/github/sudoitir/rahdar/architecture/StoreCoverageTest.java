@@ -58,6 +58,9 @@ class StoreCoverageTest extends PostgresIntegrationTest {
                     "destination_name",
                     "current state: the names of the cluster's destinations, rewritten each discovery tick and removed with its cluster"),
             Map.entry(
+                    "subscription_use",
+                    "current state: one row per subscription and node, removed with its cluster or 40 days after its last read"),
+            Map.entry(
                     "log_end",
                     "current state: one row per topic of the cluster, rewritten each hour and removed with its cluster or a week after its topic"),
             Map.entry(

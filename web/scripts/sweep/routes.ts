@@ -436,6 +436,7 @@ export const ROUTES: RouteSpec[] = [
     path: cluster('setup-review'),
     data: [{ path: cluster('setup-review') }],
   },
+  { area: 'unused', id: 'unused', path: cluster('unused'), data: [{ path: cluster('unused') }] },
   ...(
     [
       'addresses',

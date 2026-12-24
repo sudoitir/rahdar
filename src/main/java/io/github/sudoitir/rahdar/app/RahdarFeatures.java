@@ -42,6 +42,8 @@ import io.github.sudoitir.rahdar.feature.transfer.TransferFeature;
 import io.github.sudoitir.rahdar.feature.transfer.TransferModule;
 import io.github.sudoitir.rahdar.feature.triage.TriageFeature;
 import io.github.sudoitir.rahdar.feature.triage.TriageModule;
+import io.github.sudoitir.rahdar.feature.unused.UnusedFeature;
+import io.github.sudoitir.rahdar.feature.unused.UnusedModule;
 import io.github.sudoitir.rahdar.kernel.approval.ApprovalModule;
 import io.github.sudoitir.rahdar.kernel.audit.AuditModule;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditFeedModule;
@@ -89,6 +91,7 @@ import org.springframework.context.annotation.Import;
     BulkFeature.class,
     TransferFeature.class,
     SetupReviewFeature.class,
+    UnusedFeature.class,
     DiagnosticsFeature.class,
     ApiTokensFeature.class,
     PluginsFeature.class,
@@ -133,6 +136,7 @@ public class RahdarFeatures {
                 BulkModule.DESCRIPTOR,
                 TransferModule.DESCRIPTOR,
                 SetupReviewModule.DESCRIPTOR,
+                UnusedModule.DESCRIPTOR,
                 DiagnosticsModule.DESCRIPTOR,
                 ApiTokensModule.DESCRIPTOR,
                 PluginsModule.DESCRIPTOR,

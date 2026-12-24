@@ -12,6 +12,7 @@ import io.github.sudoitir.rahdar.platform.broker.BrokerFailures;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.LogBounds;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -27,6 +28,8 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 class KafkaLogBounds implements LogBounds {
+
+    private static final String CLEANUP = KafkaKinds.CONFIG_PREFIX + "cleanup.policy";
 
     private static final String LOG_START_OFFSET = "kafka.log_start_offset";
     private static final String LOG_END_OFFSET = "kafka.log_end_offset";
@@ -90,15 +93,21 @@ class KafkaLogBounds implements LogBounds {
         }
     }
 
+    @Override
+    public boolean listsEnds() {
+        return true;
+    }
+
     /** The topic listing, not that of partitions: it has every topic, and a partition without a leader does not fail it. */
     @Override
     public Optional<Map<String, Ends>> ends(UUID clusterId) {
         try {
+            Set<String> read = topicsRead(clusterId);
             Map<String, Ends> ends = new HashMap<>();
             Optional<String> next = Optional.empty();
             do {
                 ResourceQuery query = ResourceQuery.of(KafkaKinds.TOPIC)
-                        .project(Set.of(KafkaKinds.LOG_ENDS, KafkaKinds.TOPIC_ID))
+                        .project(Set.of(KafkaKinds.LOG_ENDS, KafkaKinds.TOPIC_ID, CLEANUP))
                         .limit(TOPICS_AT_ONCE);
                 var page = gateway.cluster(clusterId)
                         .resources()
@@ -107,7 +116,13 @@ class KafkaLogBounds implements LogBounds {
                 for (Resource topic : page.items()) {
                     topic.attributes()
                             .raw(KafkaKinds.LOG_ENDS)
-                            .ifPresent(of -> ends.put(topic.id().name(), new Ends(topicId(topic), numbers(of))));
+                            .ifPresent(of -> ends.put(
+                                    topic.id().name(),
+                                    new Ends(
+                                            topicId(topic),
+                                            numbers(of),
+                                            compacted(topic),
+                                            read.contains(topic.id().name()))));
                 }
                 next = page.continueToken();
             } while (next.isPresent());
@@ -117,8 +132,35 @@ class KafkaLogBounds implements LogBounds {
         }
     }
 
+    /** What the running groups read, asked of the groups: that of a Kafka Streams application is no subscription. */
+    private Set<String> topicsRead(UUID clusterId) {
+        Set<String> read = new HashSet<>();
+        Optional<String> next = Optional.empty();
+        do {
+            ResourceQuery query = ResourceQuery.of(KafkaKinds.GROUP).project(Set.of(KafkaKinds.GROUP_TOPICS));
+            var page = gateway.cluster(clusterId)
+                    .resources()
+                    .read(next.map(query::continueFrom).orElse(query))
+                    .orThrow();
+            for (Resource group : page.items()) {
+                group.attributes()
+                        .raw(KafkaKinds.GROUP_TOPICS)
+                        .ifPresent(topics -> ((List<?>) topics).forEach(topic -> read.add(String.valueOf(topic))));
+            }
+            next = page.continueToken();
+        } while (next.isPresent());
+        return read;
+    }
+
     private static @Nullable String topicId(Resource topic) {
         return topic.attributes().raw(KafkaKinds.TOPIC_ID).map(String::valueOf).orElse(null);
+    }
+
+    private static @Nullable Boolean compacted(Resource topic) {
+        return topic.attributes()
+                .raw(CLEANUP)
+                .map(policy -> String.valueOf(policy).contains("compact"))
+                .orElse(null);
     }
 
     private static List<Long> numbers(Object ends) {

@@ -112,6 +112,12 @@ public class UnattendedQueues {
     private final UnattendedProperties properties;
     private final Clock clock;
 
+    /** Whether it is known which queues the broker sends to, or its system keeps no such settings. */
+    public boolean purposesKnown(UUID clusterId) {
+        return extensions.forCluster(clusterId, DeadLetterDestinations.class).isEmpty()
+                || deadLetters.of(clusterId).read();
+    }
+
     /** What the broker sends to a queue, or empty when its settings do not name it or were never read. */
     public Optional<Purpose> purposeOf(UUID clusterId, String name, String destination) {
         return namesOf(clusterId).map(names -> names.purposeOf(name, destination));
