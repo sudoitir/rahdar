@@ -1,6 +1,11 @@
 package io.github.sudoitir.rahdar.platform.scrape;
 
+import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
+import java.sql.Array;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.sql.Types;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
@@ -11,6 +16,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.namedparam.SqlParameterSource;
+import org.springframework.jdbc.support.SqlArrayValue;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,25 +28,40 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class DestinationNames {
 
-    /** One destination of a cluster, with its kind's id and its name for people. */
-    public record Name(UUID clusterId, String kind, String kindLabel, String name) {}
+    /**
+     * One name of a cluster's destinations, with its kind's id and its name for people.
+     *
+     * @param paths the full paths it was listed under, as {@link ResourceIds#subjectOf} writes them, one for each
+     *     namespace that has the name; empty where the name is the whole path
+     */
+    public record Name(UUID clusterId, String kind, String kindLabel, String name, List<String> paths) {
+
+        public Name {
+            paths = List.copyOf(paths);
+        }
+
+        public Name(UUID clusterId, String kind, String kindLabel, String name) {
+            this(clusterId, kind, kindLabel, name, List.of());
+        }
+    }
 
     private static final String MATCHING = """
-            SELECT cluster_id, kind, kind_label, name FROM destination_name
+            SELECT cluster_id, kind, kind_label, name, paths FROM destination_name
             WHERE cluster_id IN (:clusterIds) AND lower(name) LIKE :pattern ESCAPE '\\'
             ORDER BY name, cluster_id, kind LIMIT :limit OFFSET :offset
             """;
 
     private static final String OF_CLUSTER =
-            "SELECT cluster_id, kind, kind_label, name FROM destination_name WHERE cluster_id = :clusterId ORDER BY name, kind";
+            "SELECT cluster_id, kind, kind_label, name, paths FROM destination_name WHERE cluster_id = :clusterId ORDER BY name, kind";
 
     private static final String STATUS =
             "SELECT destinations_read_at, destinations_failure FROM discovery_status WHERE cluster_id = :clusterId";
 
     private static final String UPSERT_ROW = """
-            INSERT INTO destination_name (read_at, name, kind, kind_label, cluster_id)
-            VALUES (now(), :name, :kind, :kindLabel, :clusterId)
-            ON CONFLICT (cluster_id, kind, name) DO UPDATE SET read_at = now(), kind_label = EXCLUDED.kind_label
+            INSERT INTO destination_name (read_at, name, kind, kind_label, paths, cluster_id)
+            VALUES (now(), :name, :kind, :kindLabel, :paths, :clusterId)
+            ON CONFLICT (cluster_id, kind, name)
+            DO UPDATE SET read_at = now(), kind_label = EXCLUDED.kind_label, paths = EXCLUDED.paths
             """;
 
     private static final String REAP = "DELETE FROM destination_name WHERE cluster_id = :clusterId AND read_at < now()";
@@ -71,14 +92,7 @@ public class DestinationNames {
     /** Every name of the cluster, by name, in one query. */
     @Transactional(readOnly = true)
     public List<Name> ofCluster(UUID clusterId) {
-        return jdbc.query(
-                OF_CLUSTER,
-                Map.of("clusterId", clusterId),
-                (rs, row) -> new Name(
-                        rs.getObject("cluster_id", UUID.class),
-                        rs.getString("kind"),
-                        rs.getString("kind_label"),
-                        rs.getString("name")));
+        return jdbc.query(OF_CLUSTER, Map.of("clusterId", clusterId), DestinationNames::name);
     }
 
     /** What the last listing of the cluster's names did. */
@@ -115,23 +129,39 @@ public class DestinationNames {
         return jdbc.query(
                 MATCHING,
                 Map.of("clusterIds", clusterIds, "pattern", "%" + escaped + "%", "limit", limit, "offset", offset),
-                (rs, row) -> new Name(
-                        rs.getObject("cluster_id", UUID.class),
-                        rs.getString("kind"),
-                        rs.getString("kind_label"),
-                        rs.getString("name")));
+                DestinationNames::name);
+    }
+
+    private static Name name(ResultSet rs, int row) throws SQLException {
+        Array paths = rs.getArray("paths");
+        return new Name(
+                rs.getObject("cluster_id", UUID.class),
+                rs.getString("kind"),
+                rs.getString("kind_label"),
+                rs.getString("name"),
+                paths == null ? List.of() : List.of((String[]) paths.getArray()));
+    }
+
+    private static SqlParameterSource[] rows(UUID clusterId, List<Name> names) {
+        return names.stream()
+                .map(n -> new MapSqlParameterSource()
+                        .addValue("clusterId", clusterId)
+                        .addValue("name", n.name())
+                        .addValue("kind", n.kind())
+                        .addValue("kindLabel", n.kindLabel())
+                        .addValue(
+                                "paths",
+                                n.paths().isEmpty()
+                                        ? null
+                                        : new SqlArrayValue("text", n.paths().toArray()),
+                                Types.ARRAY))
+                .toArray(SqlParameterSource[]::new);
     }
 
     /** Replaces the cluster's names with what was just listed, and records the read. */
     @Transactional
     void replace(UUID clusterId, List<Name> names) {
-        SqlParameterSource[] rows = names.stream()
-                .map(n -> new MapSqlParameterSource()
-                        .addValue("clusterId", clusterId)
-                        .addValue("name", n.name())
-                        .addValue("kind", n.kind())
-                        .addValue("kindLabel", n.kindLabel()))
-                .toArray(SqlParameterSource[]::new);
+        SqlParameterSource[] rows = rows(clusterId, names);
         if (rows.length > 0) {
             jdbc.batchUpdate(UPSERT_ROW, rows);
         }
@@ -145,13 +175,7 @@ public class DestinationNames {
      */
     @Transactional
     void partial(UUID clusterId, List<Name> names, String failure) {
-        SqlParameterSource[] rows = names.stream()
-                .map(n -> new MapSqlParameterSource()
-                        .addValue("clusterId", clusterId)
-                        .addValue("name", n.name())
-                        .addValue("kind", n.kind())
-                        .addValue("kindLabel", n.kindLabel()))
-                .toArray(SqlParameterSource[]::new);
+        SqlParameterSource[] rows = rows(clusterId, names);
         if (rows.length > 0) {
             jdbc.batchUpdate(UPSERT_ROW, rows);
         }

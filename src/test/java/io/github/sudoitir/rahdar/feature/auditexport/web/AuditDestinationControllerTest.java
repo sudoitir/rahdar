@@ -76,6 +76,18 @@ class AuditDestinationControllerTest {
     }
 
     @Test
+    void allAreListedAPageAtATime() throws Exception {
+        when(destinations.list()).thenReturn(List.of(syslog(0, null), syslog(3, 8L)));
+
+        mvc.perform(get("/audit-destinations").param("size", "1").param("page", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].delivery.refusedEntry").value(8))
+                .andExpect(jsonPath("$.count").value(2))
+                .andExpect(jsonPath("$.hasNext").value(false));
+    }
+
+    @Test
     void oneIsAddedWithItsSecretsWhichAreNotReturned() throws Exception {
         when(destinations.create(any())).thenReturn(syslog(0, null));
 

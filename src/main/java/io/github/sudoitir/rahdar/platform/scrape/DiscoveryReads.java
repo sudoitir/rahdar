@@ -11,6 +11,7 @@ import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.DeadLetterDestinations;
 import io.github.sudoitir.rahdar.platform.broker.DeadLetterTopics;
 import io.github.sudoitir.rahdar.platform.broker.LogBounds;
+import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
@@ -27,6 +28,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -51,6 +53,7 @@ class DiscoveryReads {
     private final DeadLetterCache deadLetters;
     private final DestinationNames destinationNames;
     private final LogEnds logEnds;
+    private final LastUse lastUse;
     private final Clock clock;
 
     /** When each cluster was last asked for the ends of its topics, so that one that cannot say is not asked every time. */
@@ -70,6 +73,16 @@ class DiscoveryReads {
         readDeadLetters(clusterId);
         readDestinations(clusterId);
         readLogEnds(clusterId);
+        recordUse(clusterId);
+    }
+
+    /** Asks no broker: it compares what the sweeps stored. */
+    private void recordUse(UUID clusterId) {
+        try {
+            lastUse.record(clusterId, kinds.readAsOne(clusterId));
+        } catch (RuntimeException e) {
+            log.warn("The use of cluster {}'s subscriptions not recorded: {}", clusterId, e.toString());
+        }
     }
 
     /** A read that fails records nothing: the topics keep what was last known of them, and it is tried again later. */
@@ -164,13 +177,18 @@ class DiscoveryReads {
                     for (Resource r : list(clusterId, node)) {
                         Kind kind = destinationKinds.get(r.id().kind().value());
                         if (kind != null) {
-                            names.putIfAbsent(
+                            List<String> paths = r.id().path().segments().size() > 1
+                                    ? List.of(ResourceIds.subjectOf(r.id()))
+                                    : List.of();
+                            names.merge(
                                     kind.id().value() + "/" + r.id().name(),
                                     new Name(
                                             clusterId,
                                             kind.id().value(),
                                             kind.label().singular(),
-                                            r.id().name()));
+                                            r.id().name(),
+                                            paths),
+                                    DiscoveryReads::together);
                         }
                     }
                     anyRead = true;
@@ -193,6 +211,19 @@ class DiscoveryReads {
             log.warn("Destination names of cluster {} not recorded: {}", clusterId, e.toString());
             destinationNames.failed(clusterId, "The destinations could not be listed.");
         }
+    }
+
+    /** One name found twice: on another node, or in another namespace. */
+    private static Name together(Name one, Name other) {
+        return new Name(
+                one.clusterId(),
+                one.kind(),
+                one.kindLabel(),
+                one.name(),
+                Stream.concat(one.paths().stream(), other.paths().stream())
+                        .distinct()
+                        .sorted()
+                        .toList());
     }
 
     /** The nodes with a management URL whose last probe was answered. */

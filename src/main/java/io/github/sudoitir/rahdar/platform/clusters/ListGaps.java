@@ -65,6 +65,11 @@ public class ListGaps {
         return List.of(new ListGap(all.stream().anyMatch(ListGap::certain), REDACTED, null, null));
     }
 
+    /** Whether the brokers were ever asked, with the account used now, what they leave out: without it, no gap is no proof. */
+    public boolean known(UUID clusterId) {
+        return store.gapsKnown(clusterId);
+    }
+
     /** Whether the brokers may leave something out of the list, for a sentence that names nothing of the cluster. */
     public boolean any(UUID clusterId, String list) {
         return about(store.gaps(clusterId), list).findAny().isPresent();

@@ -1,9 +1,12 @@
-import { useQuery, type UseQueryResult } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 
 import type { PagedView } from '../../kernel/api/paging.ts';
 import { request, type ApiError } from '../../kernel/api/request.ts';
+import { problemSlug } from '../../kernel/approvals/api.ts';
+import { resourcePath } from '../../kernel/api/resourceId.ts';
 import type { components } from '../../kernel/api/schema.d.ts';
 import { rangeSpec, type MetricRange } from '../../kernel/time/ranges.ts';
+import type { CatalogSearch } from './search.ts';
 
 type Schemas = components['schemas'];
 
@@ -103,5 +106,67 @@ export function useEstateFind(q: string, enabled: boolean): UseQueryResult<Estat
     queryFn: () => request<EstateFindResult>(`/estate/find?q=${encodeURIComponent(q)}&limit=8`),
     enabled: enabled && q.length >= 2,
     placeholderData: (prev) => prev,
+  });
+}
+
+export type CatalogItem = Schemas['CatalogItem'];
+export type CatalogPageView = Schemas['CatalogPage'];
+export type Description = Schemas['DescriptionView'];
+export type DescriptionRequest = Schemas['DescriptionRequest'];
+
+/** Every destination and subscription the caller may read, with what each is for and whose it is; one page of it. */
+export function useCatalog(
+  { q, cluster, type, tag, owner, sort, page }: CatalogSearch,
+  size: number,
+): UseQueryResult<CatalogPageView, ApiError> {
+  const search = new URLSearchParams({ size: String(size) });
+  if (q) search.set('q', q);
+  if (cluster) search.set('cluster', cluster);
+  if (type) search.set('type', type);
+  if (tag) search.set('tag', tag);
+  if (owner === 'none') search.set('unowned', 'true');
+  else if (owner) search.set('team', owner);
+  if (sort) search.set('sort', sort);
+  if (page && page > 1) search.set('page', String(page));
+  return useQuery({
+    queryKey: ['estate', 'catalog', search.toString()],
+    queryFn: () => request<CatalogPageView>(`/estate/catalog?${search}`),
+    // Sooner while something is missing, which the next listing may bring.
+    refetchInterval: (q) => (q.state.data?.items.gaps?.length ? 60_000 : 300_000),
+    placeholderData: (prev) => prev,
+  });
+}
+
+/** Replaces what is said of a resource; saying nothing removes it. */
+export function useDescribe(item: CatalogItem) {
+  const qc = useQueryClient();
+  return useMutation<Description, ApiError, DescriptionRequest>({
+    mutationFn: (body) =>
+      request(`/clusters/${item.cluster.id}${resourcePath(item.id)}/description`, {
+        method: 'PUT',
+        body: JSON.stringify(body),
+      }),
+    // Shown at once, so that opening it again starts from what was saved.
+    onSuccess: (description) => {
+      qc.setQueriesData<CatalogPageView>({ queryKey: ['estate', 'catalog'] }, (page) =>
+        page
+          ? {
+              ...page,
+              items: {
+                ...page.items,
+                data: page.items.data.map((i) =>
+                  i.id === item.id && i.cluster.id === item.cluster.id ? { ...i, description } : i,
+                ),
+              },
+            }
+          : page,
+      );
+      void qc.invalidateQueries({ queryKey: ['estate', 'catalog'] });
+    },
+    // Awaited only for a conflict: that is told once the page holds what it was refused for.
+    onError: (error) => {
+      const read = qc.invalidateQueries({ queryKey: ['estate', 'catalog'] });
+      return problemSlug(error) === 'stale-preview' ? read : undefined;
+    },
   });
 }

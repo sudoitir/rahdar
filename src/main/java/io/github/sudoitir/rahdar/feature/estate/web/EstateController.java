@@ -1,13 +1,19 @@
 package io.github.sudoitir.rahdar.feature.estate.web;
 
+import io.github.sudoitir.rahdar.feature.estate.EstateCatalogService;
+import io.github.sudoitir.rahdar.feature.estate.EstateCatalogService.Wanted;
 import io.github.sudoitir.rahdar.feature.estate.EstateFindService;
 import io.github.sudoitir.rahdar.feature.estate.EstateOverviewService;
 import io.github.sudoitir.rahdar.feature.estate.EstateRange;
 import io.github.sudoitir.rahdar.feature.estate.EstateSeriesService;
+import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.CatalogPage;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.EstateSeries;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.FindResult;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.Overview;
+import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
+import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
 import java.util.List;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -26,6 +32,7 @@ public class EstateController {
     private final EstateOverviewService overview;
     private final EstateSeriesService series;
     private final EstateFindService find;
+    private final EstateCatalogService catalog;
 
     /** Everything the Dashboard shows, in one bounded read of the scrape cache. */
     @GetMapping("/overview")
@@ -46,5 +53,20 @@ public class EstateController {
             @RequestParam(required = false) List<String> kinds,
             @RequestParam(required = false) Integer limit) {
         return find.find(q, kinds, limit);
+    }
+
+    /** Every destination and subscription the caller may read, with its description and its owner. */
+    @GetMapping("/catalog")
+    public CatalogPage catalog(
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) UUID cluster,
+            @RequestParam(required = false) ResourceType type,
+            @RequestParam(required = false) UUID team,
+            @RequestParam(required = false) Boolean unowned,
+            @RequestParam(required = false) String tag,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size,
+            @RequestParam(required = false) String sort) {
+        return catalog.list(ResourceQuery.of(q, page, size, sort), new Wanted(cluster, type, team, unowned, tag));
     }
 }

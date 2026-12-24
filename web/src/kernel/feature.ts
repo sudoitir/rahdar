@@ -42,6 +42,7 @@ export const FEATURE_IDS = [
   'bulk',
   'transfer',
   'setupreview',
+  'unused',
   'kafka',
   'diagnostics',
   'auditexport',
