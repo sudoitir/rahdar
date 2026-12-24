@@ -43,6 +43,8 @@ _Others_
 * `i.g.s.r.p.s.QueueLocator` (in Scraping)
 * `i.g.s.r.k.s.PermissionResolver` (in Security)
 * `i.g.s.r.k.s.ResourceIdTexts` (in Security)
+* `i.g.s.r.p.c.CreationRules` (in Clusters)
+* `i.g.s.r.p.s.DestinationNames` (in Scraping)
 * `i.g.s.r.p.m.McpResources` (in MCP server)
 * `i.g.s.r.k.c.HeavyRequests` (in Core)
 |Events listened to
