@@ -34274,6 +34274,84 @@
         }
       }
     },
+    "/api/v1/estate/outlook" : {
+      "get" : {
+        "tags" : [ "Estate" ],
+        "operationId" : "estateOutlook",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OutlookView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/estate/find" : {
       "get" : {
         "tags" : [ "Estate" ],
@@ -62797,6 +62875,79 @@
           }
         },
         "required" : [ "items", "truncated" ]
+      },
+      "OutlookItem" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "LOST", "EXPIRING", "STORAGE" ]
+          },
+          "cluster" : {
+            "$ref" : "#/components/schemas/EstateClusterRef"
+          },
+          "subject" : {
+            "type" : "string"
+          },
+          "subjectId" : {
+            "type" : [ "string", "null" ]
+          },
+          "destination" : {
+            "type" : [ "string", "null" ]
+          },
+          "messages" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "since" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "by" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "usedPercent" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          }
+        },
+        "required" : [ "cluster", "kind", "subject" ]
+      },
+      "OutlookView" : {
+        "type" : "object",
+        "properties" : {
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OutlookItem"
+            }
+          },
+          "storageNotKnown" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "storageNotReported" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "notChecked" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "clustersNotChecked" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "readersNotSeen" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "at", "clustersNotChecked", "items", "notChecked", "readersNotSeen", "storageNotKnown", "storageNotReported" ]
       },
       "FindItem" : {
         "type" : "object",
