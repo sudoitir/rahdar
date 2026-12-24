@@ -5,7 +5,7 @@ import { DialogActions } from '../../ui/DialogActions.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
 import { notify } from '../../ui/notify.ts';
-import { usePreview, useUpdatePolicy, type StoreView } from './api.ts';
+import { usePreview, useUpdatePolicy, type PreviewResponse, type StoreView } from './api.ts';
 import { bytes, count, quotaUnit, retentionWords } from './words.ts';
 
 const DURATION = /^\d+[dhm]$/;
@@ -60,6 +60,13 @@ function overQuota(store: StoreView, quota: Figure): string | null {
   const over = inBytes ? bytes(excess) : `${count(excess)} rows`;
   const kept = inBytes ? ` The last ${retentionWords(store.minRetention)} always stays.` : '';
   return `Over quota by ${over}. The next run removes the oldest data.${kept}`;
+}
+
+/** The records old enough to go that stay. Who may not know of legal holds gets neither their number nor the reason. */
+function heldText({ heldRows: rows, heldRowsAtLeast: atLeast, keptLonger }: PreviewResponse): string {
+  if (rows == null) return keptLonger ? ' Some records are kept longer.' : '';
+  if (rows === 0) return atLeast ? ' How many more are held and stay is not known.' : '';
+  return ` ${atLeast ? 'At least ' : ''}${count(rows)} more ${rows === 1 ? 'is' : 'are'} held and ${rows === 1 ? 'stays' : 'stay'}.`;
 }
 
 function PolicyForm({ store, onClose }: Readonly<{ store: StoreView; onClose: () => void }>) {
@@ -169,6 +176,7 @@ function PolicyForm({ store, onClose }: Readonly<{ store: StoreView; onClose: ()
               {value === 'forever'
                 ? 'Nothing would be purged.'
                 : `The next purge would remove about ${count(preview.data.rows)} rows (${bytes(preview.data.bytes)}).`}
+              {heldText(preview.data)}
             </Text>
           )}
         </div>

@@ -285,6 +285,7 @@ class KeeperOutlooks {
                 s.get("url"),
                 s.get("index"),
                 s.get("username"),
+                s.get("sourceType"),
                 s.get("caPem"));
         settings.requireValid(AuditDestinationKind.valueOf(d.kind().name()));
         return settings;

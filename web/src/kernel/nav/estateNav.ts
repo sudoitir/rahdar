@@ -21,11 +21,12 @@ export const KERNEL_ESTATE_NAV: readonly EstateNavContribution[] = [
     icon: IconShieldLock,
     path: 'admin',
     // A team administrator has no use for the rest of Administration, so their entry opens the Teams section, and whoever
-    // only manages approvals gets that one.
+    // only manages approvals or legal holds gets that one.
     access: [
       { permission: 'user:admin' },
       { permission: 'team:admin', search: { tab: 'teams' } },
       { permission: 'approval:manage', search: { tab: 'approvals' } },
+      { permission: 'audit:hold', search: { tab: 'legal-holds' } },
     ],
   },
 ];

@@ -267,7 +267,7 @@ final class KeeperFixture implements AuditKeeper, AutoCloseable {
                         rs.getString(2),
                         DestinationKind.SPLUNK_HEC,
                         rs.getBoolean(4),
-                        Map.of("url", rs.getString(3)),
+                        Map.of("url", rs.getString(3), "sourceType", "acme:audit"),
                         rs.getLong(5),
                         AuditPosition.START,
                         Instant.EPOCH,

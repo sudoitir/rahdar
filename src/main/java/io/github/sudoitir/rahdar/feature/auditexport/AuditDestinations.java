@@ -11,6 +11,7 @@ import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.audit.AuditedChange;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditFollowers;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditFollowers.Delivery;
+import io.github.sudoitir.rahdar.kernel.auditfeed.AuditRetentionGuard;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.Ids;
 import io.github.sudoitir.rahdar.kernel.core.LockTimeouts;
@@ -20,6 +21,7 @@ import io.github.sudoitir.rahdar.kernel.gate.Operation;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.gate.PackedText;
 import io.github.sudoitir.rahdar.kernel.gate.SeenState;
+import io.github.sudoitir.rahdar.kernel.lifecycle.LifecycleRegistry;
 import io.github.sudoitir.rahdar.kernel.replica.ReplicaRegistry;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import java.time.Clock;
@@ -81,6 +83,8 @@ public class AuditDestinations {
     private final ChainStore chainStore;
     private final AuditChain chain;
     private final AuditFollowers followers;
+    private final AuditRetentionGuard guard;
+    private final LifecycleRegistry stores;
     private final ReplicaRegistry replicas;
     private final OperationGate gate;
     private final AuditService audit;
@@ -107,9 +111,16 @@ public class AuditDestinations {
      * A destination and how far it is.
      *
      * @param head the newest entry of the chain
+     * @param keptUntil when retention may remove the oldest entry it does not have; null when none waits or entries are kept
+     *     for ever
      * @param refusedEntry the entry it refused when that was sent alone, which can be left out; null when there is none
      */
-    public record Status(AuditDestination destination, long head, Optional<Delivery> delivery, Long refusedEntry) {}
+    public record Status(
+            AuditDestination destination,
+            long head,
+            Optional<Delivery> delivery,
+            Instant keptUntil,
+            Long refusedEntry) {}
 
     /** @param reason null when it was sent */
     public record TestResult(boolean sent, String reason, String message) {}
@@ -193,7 +204,16 @@ public class AuditDestinations {
                 destination,
                 head,
                 delivery,
+                delivery.map(Delivery::waitingSince).flatMap(this::keptUntil).orElse(null),
                 refused(destination, delivery).map(ChainEntry::seq).orElse(null));
+    }
+
+    /** An entry goes when it is past the retention of the chain, and nobody is waited for any longer. */
+    private Optional<Instant> keptUntil(Instant written) {
+        Instant waited = guard.waitsUntil(written);
+        return stores.retention(ChainRetention.ID)
+                .map(written::plus)
+                .map(retained -> retained.isAfter(waited) ? retained : waited);
     }
 
     static String follower(UUID id) {
@@ -280,7 +300,7 @@ public class AuditDestinations {
             throw new IllegalArgumentException("kind: is needed");
         }
         AuditDestinationSettings asked = settingsOf(request, request.kind());
-        AuditDestinationSettings settings = asked.withoutPath();
+        AuditDestinationSettings settings = asked.withoutPath().withSourceType(request.kind(), null);
         Map<String, String> secrets = withPath(given(request, request.kind()), asked.path());
         secrets.remove(AuditDestination.URL_PATH, NO_PATH);
         requireComplete(request.kind(), settings, secrets.keySet());
@@ -302,7 +322,7 @@ public class AuditDestinations {
         }
         String name = nameOf(request);
         AuditDestinationSettings asked = settingsOf(request, before.kind());
-        AuditDestinationSettings settings = asked.withoutPath();
+        AuditDestinationSettings settings = asked.withoutPath().withSourceType(before.kind(), before.settings());
         Map<String, String> secrets = given(request, before.kind());
         if (settings.isElsewhere(before.settings())) {
             requireGivenAgain(before, secrets, asked.path());

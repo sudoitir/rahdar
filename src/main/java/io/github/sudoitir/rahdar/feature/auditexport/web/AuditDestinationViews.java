@@ -57,8 +57,7 @@ public final class AuditDestinationViews {
             Long entry) {}
 
     public record AuditDestinationResendRequest(
-            @NotNull
-            @Schema(requiredMode = REQUIRED, description = "Everything written at this time or later is sent again.")
+            @NotNull @Schema(requiredMode = REQUIRED, description = "Everything written at this time or later is sent again.")
             Instant from) {}
 
     public record AuditDestinationResendView(
@@ -68,7 +67,8 @@ public final class AuditDestinationViews {
             @Schema(requiredMode = REQUIRED, description = "When that audit record was written.")
             Instant firstAt,
 
-            @Schema(requiredMode = REQUIRED, description = "How many entries the destination gets again.") long entries,
+            @Schema(requiredMode = REQUIRED, description = "How many entries the destination gets again.")
+            long entries,
 
             @Schema(
                     requiredMode = REQUIRED,
@@ -137,6 +137,13 @@ public final class AuditDestinationViews {
                     description = "When the oldest audit record it does not have was written; null when there is none.")
             Instant waitingSince,
 
+            @Schema(
+                    nullable = true,
+                    description =
+                            "When retention may remove the oldest entry it does not have, which is then lost for it;"
+                                    + " null when none waits or entries are kept for ever.")
+            Instant keptUntil,
+
             @Schema(nullable = true, description = "When something was last delivered.")
             Instant deliveredAt,
 
@@ -163,6 +170,7 @@ public final class AuditDestinationViews {
                     d.cursor(),
                     Math.max(0, status.head() - d.cursor()),
                     delivery.map(Delivery::waitingSince).orElse(null),
+                    status.keptUntil(),
                     delivery.map(Delivery::deliveredAt).orElse(null),
                     delivery.map(Delivery::failures).orElse(0),
                     delivery.map(Delivery::lastError).orElse(null),

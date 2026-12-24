@@ -19,6 +19,8 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.core.io.ClassPathResource;
 
 /**
@@ -100,16 +102,18 @@ class WireFormatTest {
         }
     }
 
-    @Test
-    void splunkGetsOneEventForEachEntry() throws Exception {
+    /** A destination that was taken over keeps the source type that searches there know. */
+    @ParameterizedTest
+    @CsvSource({"rahdar:audit, splunk-new.txt", "artemis:audit, splunk.txt"})
+    void splunkGetsOneEventForEachEntry(String sourceType, String file) throws Exception {
         try (TlsReceiver receiver =
                         new TlsReceiver(identity, TlsReceiver.http("200 OK", "{\"text\":\"Success\",\"code\":0}"));
-                Sender sender = senders.splunk(receiver.uri("/"), "hec-token", identity.pem())) {
+                Sender sender = senders.splunk(receiver.uri("/"), "hec-token", sourceType, identity.pem())) {
             Senders.send(sender, EVENTS);
 
             Received request = only(receiver);
             assertThat(request.head()).startsWith("POST /services/collector/event HTTP/1.1\r\n");
-            assertThat(request.body()).isEqualTo(golden("splunk.txt"));
+            assertThat(request.body()).isEqualTo(golden(file));
             assertThat(request.header("Content-Type")).isEqualTo("application/json");
             assertThat(request.header("Authorization")).isEqualTo("Splunk hec-token");
         }

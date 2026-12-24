@@ -4,6 +4,7 @@ import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.NOT_REQUIR
 
 import io.github.sudoitir.rahdar.feature.auditexport.wire.SyslogSender;
 import io.github.sudoitir.rahdar.feature.auditexport.wire.TlsTrust;
+import io.github.sudoitir.rahdar.kernel.core.Branding;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -56,8 +57,18 @@ public record AuditDestinationSettings(
 
         @Schema(
                 requiredMode = NOT_REQUIRED,
+                description =
+                        "Splunk: the source type of the events. A new destination gets rahdar:audit when it is left"
+                                + " out, and one that is changed keeps the one it has.")
+        String sourceType,
+
+        @Schema(
+                requiredMode = NOT_REQUIRED,
                 description = "Certificate authorities to trust besides the well-known ones, as PEM.")
         String caPem) {
+
+    /** It is stored with each destination, so searches there go on working when it changes here. */
+    static final String DEFAULT_SOURCE_TYPE = Branding.PRODUCT_NAME.toLowerCase(Locale.ROOT) + ":audit";
 
     private static final int HTTPS = 443;
     private static final int MAX_TEXT = 255;
@@ -68,10 +79,12 @@ public record AuditDestinationSettings(
     private static final Pattern HOST = Pattern.compile("[A-Za-z0-9._:-]+");
     private static final Pattern STRUCTURED_DATA_ID = Pattern.compile("[\\x21-\\x7E&&[^=\\]\"]]{1,32}");
 
+    private static final Pattern SOURCE_TYPE = Pattern.compile("[A-Za-z0-9_:.-]{1,100}");
+
     private static final Map<AuditDestinationKind, Set<String>> FIELDS = Map.of(
             AuditDestinationKind.SYSLOG, Set.of("host", "port", "facility", "structuredDataId", "hostname", "caPem"),
             AuditDestinationKind.WEBHOOK, Set.of("url", "caPem"),
-            AuditDestinationKind.SPLUNK_HEC, Set.of("url", "caPem"),
+            AuditDestinationKind.SPLUNK_HEC, Set.of("url", "sourceType", "caPem"),
             AuditDestinationKind.ELASTIC, Set.of("url", "index", "username", "caPem"));
 
     /** In the form a held request keeps text in, without what is blank. */
@@ -85,6 +98,7 @@ public record AuditDestinationSettings(
                 tidied(url),
                 tidied(index),
                 tidied(username),
+                tidied(sourceType),
                 tidied(caPem));
     }
 
@@ -106,6 +120,10 @@ public record AuditDestinationSettings(
             return;
         }
         requireUrl(kind);
+        require(
+                sourceType == null || SOURCE_TYPE.matcher(sourceType).matches(),
+                "sourceType",
+                "has 1 to 100 letters, digits and _ : . -");
         if (kind == AuditDestinationKind.ELASTIC) {
             require(index != null && index.length() <= MAX_TEXT, "index", "is needed, with up to 255 characters");
             require(
@@ -174,6 +192,7 @@ public record AuditDestinationSettings(
         fields.put("url", url);
         fields.put("index", index);
         fields.put("username", username);
+        fields.put("sourceType", sourceType);
         fields.put("caPem", caPem);
         fields.values().removeIf(Objects::isNull);
         return fields;
@@ -205,7 +224,26 @@ public record AuditDestinationSettings(
         int port = address().getPort();
         String origin = "https://" + address().getHost() + (port < 0 ? "" : ":" + port);
         return new AuditDestinationSettings(
-                host, this.port, facility, structuredDataId, hostname, origin, index, username, caPem);
+                host, this.port, facility, structuredDataId, hostname, origin, index, username, sourceType, caPem);
+    }
+
+    /** With a source type when none was given: the one it has, or the one of a new destination. */
+    AuditDestinationSettings withSourceType(AuditDestinationKind kind, AuditDestinationSettings before) {
+        if (kind != AuditDestinationKind.SPLUNK_HEC || sourceType != null) {
+            return this;
+        }
+        String kept = before == null ? null : before.sourceType();
+        return new AuditDestinationSettings(
+                host,
+                port,
+                facility,
+                structuredDataId,
+                hostname,
+                url,
+                index,
+                username,
+                kept == null ? DEFAULT_SOURCE_TYPE : kept,
+                caPem);
     }
 
     /** The host as it is looked up. */

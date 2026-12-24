@@ -61,7 +61,7 @@ class AuditDestinationGatingIntegrationTest extends GatedAccessTestBase {
                 AuditDestinationKind.WEBHOOK,
                 false,
                 new AuditDestinationSettings(
-                        null, null, null, null, null, "https://" + host + "/" + PATH, null, null, null),
+                        null, null, null, null, null, "https://" + host + "/" + PATH, null, null, null, null),
                 key == null ? null : Map.of("signingKey", key));
     }
 
@@ -123,9 +123,8 @@ class AuditDestinationGatingIntegrationTest extends GatedAccessTestBase {
     @Test
     void sendingAgainNeedsASecondPersonBecauseNewRecordsWaitForIt() {
         UUID id = added();
-        jdbc.update(
-                "INSERT INTO audit_chain_entry (seq, kind, ts, prev_hash, hash, body)"
-                        + " SELECT n, 'ANCHOR', now(), '', '', '' FROM generate_series(1000001, 1000003) n");
+        jdbc.update("INSERT INTO audit_chain_entry (seq, kind, ts, prev_hash, hash, body)"
+                + " SELECT n, 'ANCHOR', now(), '', '', '' FROM generate_series(1000001, 1000003) n");
         jdbc.update("UPDATE audit_destination SET cursor_seq = 1000003 WHERE id = ?", id);
         Instant from = jdbc.queryForObject("SELECT ts FROM audit_chain_entry WHERE seq = 1000001", Timestamp.class)
                 .toInstant();

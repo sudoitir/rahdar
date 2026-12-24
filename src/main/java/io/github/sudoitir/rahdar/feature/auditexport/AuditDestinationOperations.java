@@ -163,6 +163,7 @@ class AuditDestinationOperations {
         changed(rows, "Own host name", was == null ? null : was.hostname(), settings.hostname());
         changed(rows, "Index", was == null ? null : was.index(), settings.index());
         changed(rows, "User name", was == null ? null : was.username(), settings.username());
+        changed(rows, "Source type", was == null ? null : was.sourceType(), settings.sourceType());
         changed(rows, "Also trusts", was == null ? null : certificates(was), certificates(settings));
         newSecrets.forEach(secret -> rows.add(
                 AuditDestination.URL_PATH.equals(secret)

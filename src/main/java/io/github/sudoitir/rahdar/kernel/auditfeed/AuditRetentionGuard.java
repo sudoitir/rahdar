@@ -97,6 +97,11 @@ public class AuditRetentionGuard {
         return clock.instant().minus(settings.duration(AuditFeedSettings.MAX_UNACKNOWLEDGED_AGE));
     }
 
+    /** Until when somebody who has not received what was written at {@code written} is waited for. */
+    public Instant waitsUntil(Instant written) {
+        return written.plus(settings.duration(AuditFeedSettings.MAX_UNACKNOWLEDGED_AGE));
+    }
+
     /**
      * How many active legal holds cover some of the time from {@code from} on and before {@code to}, whatever else they ask
      * of a record.

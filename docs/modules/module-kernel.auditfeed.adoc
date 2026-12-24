@@ -31,6 +31,7 @@ _Others_
 * `i.g.s.r.k.r.ReplicaRegistry` (in Replicas)
 * `i.g.s.r.k.s.ScopeHierarchy` (in Security)
 * `i.g.s.r.k.g.OperationGate` (in Approval gate contract)
+* `i.g.s.r.k.g.HeldOperationQueries` (in Approval gate contract)
 * `i.g.s.r.k.a.AuditedChange` (in Audit log)
 * `i.g.s.r.k.s.ActorResolver` (in Security)
 * `i.g.s.r.k.c.HeavyRequests` (in Core)

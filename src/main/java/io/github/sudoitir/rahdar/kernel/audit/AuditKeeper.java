@@ -177,7 +177,7 @@ public interface AuditKeeper {
      * Where entries are sent, with the id it keeps.
      *
      * @param settings {@code host}, {@code port}, {@code facility}, {@code structuredDataId} and {@code hostname} for syslog;
-     *     {@code url} for the others; {@code index} and {@code username} for Elasticsearch; {@code caPem} for all
+     *     {@code url} for the others; {@code sourceType} for Splunk, which its searches go by; {@code index} and {@code username} for Elasticsearch; {@code caPem} for all
      * @param lastEntry the number of the last entry it has
      * @param lastPosition the position of the last record it has
      * @param lastAt when that record was written; null when it has none

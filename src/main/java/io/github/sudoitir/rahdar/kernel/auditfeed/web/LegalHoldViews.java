@@ -7,13 +7,20 @@ import io.github.sudoitir.rahdar.kernel.auditfeed.HeldRecords;
 import io.github.sudoitir.rahdar.kernel.auditfeed.LegalHold;
 import io.github.sudoitir.rahdar.kernel.auditfeed.LegalHolds;
 import io.github.sudoitir.rahdar.kernel.core.CursorPage;
+import io.github.sudoitir.rahdar.kernel.gate.HeldOperationView;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /** The wire shapes of the legal holds API. */
 public final class LegalHoldViews {
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final String MONTH = "^\\d{4,}-\\d{2}$";
 
     private LegalHoldViews() {}
 
@@ -150,10 +157,70 @@ public final class LegalHoldViews {
         }
     }
 
+    /** How many records of one month are meant. */
+    public record HeldMonthView(
+            @Schema(requiredMode = REQUIRED, description = "A month in UTC.", example = "2026-03", pattern = MONTH)
+            String month,
+
+            @Schema(requiredMode = REQUIRED) long rows) {}
+
+    public record LegalHoldPreviewView(
+            @Schema(requiredMode = REQUIRED) long rows,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description =
+                            "Not all could be counted, so there are at least this many, and months may be missing.")
+            boolean atLeast,
+
+            @Schema(requiredMode = REQUIRED, description = "The months with a record, oldest first.")
+            List<HeldMonthView> months) {
+
+        static LegalHoldPreviewView of(HeldRecords.ByMonth found) {
+            return new LegalHoldPreviewView(
+                    found.total().rows(),
+                    found.total().atLeast(),
+                    found.months().stream()
+                            .map(month -> new HeldMonthView(month.month().toString(), month.rows()))
+                            .toList());
+        }
+    }
+
+    /** A release that waits for a second person. */
+    public record PendingReleaseView(
+            @Schema(requiredMode = REQUIRED, description = "The held operation.")
+            UUID requestId,
+
+            @Schema(nullable = true, description = "The hold it would release; null when the request cannot be read.")
+            UUID holdId,
+
+            @Schema(requiredMode = REQUIRED) String requestedBy,
+            @Schema(requiredMode = REQUIRED) Instant requestedAt,
+            @Schema(requiredMode = REQUIRED) Instant expiresAt) {
+
+        static PendingReleaseView of(HeldOperationView request) {
+            return new PendingReleaseView(
+                    request.id(),
+                    holdId(request.params()),
+                    request.requester().username(),
+                    request.requestedAt(),
+                    request.expiresAt());
+        }
+
+        private static UUID holdId(String params) {
+            try {
+                JsonNode id = JSON.readTree(params).get("holdId");
+                return id == null || id.isNull() ? null : UUID.fromString(id.asString());
+            } catch (JacksonException | IllegalArgumentException _) {
+                return null;
+            }
+        }
+    }
+
     public record HeldRecordsView(
             @Schema(requiredMode = REQUIRED) long rows,
 
-            @Schema(requiredMode = REQUIRED, description = "Counting stopped early, so there are at least this many.")
+            @Schema(requiredMode = REQUIRED, description = "Not all could be counted, so there are at least this many.")
             boolean atLeast) {
 
         static HeldRecordsView of(HeldRecords.Count count) {
