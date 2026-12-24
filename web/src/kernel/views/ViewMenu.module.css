@@ -1,0 +1,63 @@
+/* After the title and quieter than it: the page is the place, the view is how it is looked at. */
+.trigger {
+  --button-hover: var(--as-row-hover);
+
+  /* Its box stands past the title's line and must not make the header taller. */
+  align-self: baseline;
+  margin-block: calc(-1 * var(--as-space-control));
+  margin-inline-start: var(--as-space-control);
+  max-inline-size: 22rem;
+  color: var(--as-text-dimmed);
+}
+
+.trigger[data-open-view] {
+  color: var(--as-text);
+}
+
+.mark {
+  color: var(--as-accent);
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.changed {
+  flex: none;
+  margin-inline-start: var(--as-space-control);
+  color: var(--as-text-dimmed);
+  font-weight: var(--as-font-weight-regular);
+}
+
+.dropdown {
+  max-inline-size: calc(100vw - 2rem);
+}
+
+.list {
+  max-block-size: 18rem;
+  overflow-y: auto;
+}
+
+.check {
+  visibility: hidden;
+}
+
+.check[data-on] {
+  visibility: visible;
+}
+
+.item {
+  overflow-wrap: anywhere;
+}
+
+.from {
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+}
+
+.empty {
+  padding: var(--as-space-control) var(--as-space-controls);
+  color: var(--as-text-dimmed);
+}

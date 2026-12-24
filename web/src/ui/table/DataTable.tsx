@@ -13,6 +13,7 @@ import { useMantineTheme, VisuallyHidden } from '@mantine/core';
 
 import type { Column } from './columns.ts';
 import { ColumnsMenu } from './ColumnsMenu.tsx';
+import { groupRows } from './grouping.ts';
 import { useDensity, type Density } from './density.ts';
 import { GridTable, type GridOnlyProps } from './GridTable.tsx';
 
@@ -24,10 +25,13 @@ import { parseSort } from './sort.ts';
 import { RefetchBar, SKELETON_ROWS, StateSlot } from './TableStates.tsx';
 import {
   orderColumns,
+  pinColumns,
   useTableState,
+  withGroup,
   withMovedColumn,
   withoutWidth,
   withoutWidths,
+  withPinned,
   withVisibility,
   withWidth,
 } from './tableState.ts';
@@ -84,6 +88,8 @@ interface DataTableBaseProps<T> {
   toolbar?: TableToolbar;
   /** Words on a rule above a row that starts another part of the list, such as "33 others"; most rows have none. */
   divider?: (row: T) => string | undefined;
+  /** The list goes on beyond the rows given, so a group's count is said to be of this page. */
+  paged?: boolean;
 }
 
 export interface GridVariantProps<T> extends DataTableBaseProps<T>, GridOnlyProps<T> {
@@ -129,7 +135,12 @@ export interface TableModel<T> {
   /** The widths a viewer has set, including one being dragged. */
   widths: Record<string, number>;
   rowHeight: number;
-  divider?: (row: T) => string | undefined;
+  /** The words on the rule above a row that starts another part of the list, by the row's position. */
+  dividers: ReadonlyMap<number, string>;
+  /** The parts are the groups the viewer asked for, whose names are read, rather than a remark of the page. */
+  grouped: boolean;
+  /** Where each column that stays in view starts, in px past the select column: the first one, then the pinned. */
+  pins: number[];
   openKey?: string;
   maxRows: number | undefined;
   stickyHeader: boolean;
@@ -235,10 +246,10 @@ function useTableAnnouncer<T>({
  * redrawn for nothing.
  */
 export function DataTable<T>(props: Readonly<DataTableProps<T>>) {
-  const { columns, data, rowKey, label, empty, loading = false, error, storageKey, sort, onSortChange } = props;
-  const { rowClassName, height = 'fill', toolbar, divider, openKey } = props;
+  const { columns, data: given, rowKey, label, empty, loading = false, error, storageKey, sort, onSortChange } = props;
+  const { rowClassName, height = 'fill', toolbar, divider, openKey, paged = false } = props;
   const gridProps: GridOnlyProps<T> = props.variant === 'static' ? {} : props;
-  const renderStatic = props.variant === 'static' && data.length <= STATIC_ROW_LIMIT;
+  const renderStatic = props.variant === 'static' && given.length <= STATIC_ROW_LIMIT;
   const columnsMenu = props.variant !== 'static' || props.columnsMenu !== false;
   const selectable = Boolean(gridProps.selectable);
   const hasMenu = gridProps.rowMenu !== undefined;
@@ -248,6 +259,14 @@ export function DataTable<T>(props: Readonly<DataTableProps<T>>) {
   const [state, update] = useTableState(storageKey);
   const [drag, setDrag] = useState<{ id: string; width: number } | null>(null);
   const [inlineSize, setInlineSize] = useState(0);
+
+  const groupColumns = renderStatic ? [] : columns.filter((c) => c.groupable);
+  const groupColumn = groupColumns.find((c) => c.id === state.group);
+  const grouped = useMemo(
+    () => (groupColumn ? groupRows(given, groupColumn, paged) : undefined),
+    [given, groupColumn, paged],
+  );
+  const data = grouped?.rows ?? given;
 
   // ── What the viewer is doing, which holds live growth back ─────────────────
   const busy = useRef({ pointer: false, focus: false, scrolled: false });
@@ -273,7 +292,10 @@ export function DataTable<T>(props: Readonly<DataTableProps<T>>) {
   resumeRef.current = resume;
 
   // ── Which columns, in what order ───────────────────────────────────────────
-  const ordered = useMemo(() => orderColumns(columns, state.order), [columns, state.order]);
+  const ordered = useMemo(
+    () => pinColumns(orderColumns(columns, state.order), state.pinned),
+    [columns, state.order, state.pinned],
+  );
   const eligible = useMemo(() => {
     const hidden = new Set(state.hidden);
     // The column that identifies a row, and any essential one, cannot be hidden, whatever storage says.
@@ -300,10 +322,10 @@ export function DataTable<T>(props: Readonly<DataTableProps<T>>) {
         truncates: spec.truncates,
         priority: c.priority,
         userWidth: widths[c.id],
-        userShown: state.shown.includes(c.id),
+        userShown: state.shown.includes(c.id) || state.pinned?.includes(c.id),
       };
     });
-  }, [eligible, measurement, widths, state.shown]);
+  }, [eligible, measurement, widths, state.shown, state.pinned]);
 
   const previous = useRef<SolveResult>(undefined);
   const solved = useMemo(
@@ -317,6 +339,17 @@ export function DataTable<T>(props: Readonly<DataTableProps<T>>) {
   const visible = useMemo(() => eligible.filter((c) => !solved.hidden.includes(c.id)), [eligible, solved.hidden]);
   const hiddenCount = columns.length - visible.length;
   const order = useMemo(() => ordered.map((c) => c.id), [ordered]);
+  // Pinned columns stay while they leave a third of the table to scroll; past that they scroll with the rest.
+  const pins = [0];
+  if (inlineSize > 0) {
+    let end = solved.widths[visible[0]?.id] ?? 0;
+    for (const column of visible.slice(1)) {
+      const start = end;
+      end += solved.widths[column.id];
+      if (!state.pinned?.includes(column.id) || end > (inlineSize - fixed) * (2 / 3)) break;
+      pins.push(start);
+    }
+  }
 
   // ── Announcements ──────────────────────────────────────────────────────────
   const { message, announce } = useTableAnnouncer({ hiddenCount, sort, data, loading, columns });
@@ -347,7 +380,7 @@ export function DataTable<T>(props: Readonly<DataTableProps<T>>) {
 
   const move = useCallback(
     (id: string, by: -1 | 1) => {
-      const ids = orderColumns(columnsRef.current, state.order).map((c) => c.id);
+      const ids = pinColumns(orderColumns(columnsRef.current, state.order), state.pinned).map((c) => c.id);
       const next = withMovedColumn(state, ids, id, by);
       if (next === state) return;
       update((s) => withMovedColumn(s, ids, id, by));
@@ -356,6 +389,23 @@ export function DataTable<T>(props: Readonly<DataTableProps<T>>) {
     },
     [state, update, announce],
   );
+
+  const pin = (id: string, on: boolean) => {
+    update((s) => withPinned(s, id, on));
+    announce(`${columns.find((c) => c.id === id)?.header ?? id} ${on ? 'pinned' : 'unpinned'}`);
+  };
+  const group = (id: string | undefined) => {
+    update((s) => withGroup(s, id));
+    const header = columns.find((c) => c.id === id)?.header;
+    announce(header ? `Grouped by ${header}` : 'Not grouped');
+  };
+
+  // A page's own parts give way to the groups the viewer asked for.
+  const parts = new Map<number, string>();
+  if (!grouped && divider) {
+    const at = data.findIndex((row) => divider(row) !== undefined);
+    if (at >= 0) parts.set(at, divider(data[at])!);
+  }
 
   const rowHeight = useMemo(() => rowHeightPx(theme.other.density[density as Density].rowH), [theme, density]);
 
@@ -374,7 +424,9 @@ export function DataTable<T>(props: Readonly<DataTableProps<T>>) {
     minInline: fixed + Object.values(solved.widths).reduce((total, width) => total + width, 0),
     widths,
     rowHeight,
-    divider,
+    dividers: grouped?.dividers ?? parts,
+    grouped: grouped !== undefined,
+    pins,
     openKey,
     maxRows: typeof height === 'object' ? height.maxRows : undefined,
     stickyHeader: props.variant === 'static' ? props.stickyHeader !== false : true,
@@ -393,6 +445,7 @@ export function DataTable<T>(props: Readonly<DataTableProps<T>>) {
     header: c.header,
     visible: visible.includes(c),
     locked: i === 0 || c.priority === 'essential',
+    pinned: state.pinned?.includes(c.id) ?? false,
   }));
 
   // A static table that never had rows shows placeholder rows while it loads; its failure holds their height.
@@ -414,6 +467,10 @@ export function DataTable<T>(props: Readonly<DataTableProps<T>>) {
           hiddenCount={hiddenCount}
           onToggle={(id, show) => update((s) => withVisibility(s, id, show))}
           onMove={move}
+          onPin={renderStatic ? undefined : pin}
+          groups={groupColumns.map((c) => ({ value: c.id, label: c.header }))}
+          group={groupColumn?.id}
+          onGroup={group}
           density={density}
           onDensity={setDensity}
           canResetWidths={columns.some((c) => c.id in state.widths)}

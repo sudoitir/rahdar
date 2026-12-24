@@ -29,6 +29,7 @@ export function ThroughputChart({
   from,
   to,
   syncId,
+  mark,
 }: Readonly<{
   added: MetricSeries | undefined;
   acked: MetricSeries | undefined;
@@ -36,6 +37,8 @@ export function ThroughputChart({
   from: number;
   to: number;
   syncId: string;
+  /** An instant to draw a line at, such as the start of an alert. */
+  mark?: number;
 }>) {
   // Axis ticks and tooltips are formatted in the display zone (`app/timezone.ts`).
   useDisplayZone();
@@ -61,6 +64,7 @@ export function ThroughputChart({
       // The ticks are plain numbers: the panel already says "msg/s", and a unit on every tick wrapped it to two lines.
       yAxisProps={{ ...yAxisProps(), tickFormatter: (v: number) => formatRate(v) }}
       gridProps={gridProps()}
+      referenceLines={mark === undefined ? [] : [{ x: mark, color: 'var(--as-warning)' }]}
       tooltipProps={{ labelFormatter: (label) => labelFormatter(range)(Number(label)) }}
       series={[
         { name: 'added', label: 'Added', color: 'var(--as-chart-1)', type: 'line' },

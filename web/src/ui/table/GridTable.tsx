@@ -15,8 +15,8 @@ import {
   type RefObject,
   type SyntheticEvent,
 } from 'react';
-import { ActionIcon, Checkbox, CopyButton, Portal, VisuallyHidden } from '@mantine/core';
-import { IconDots } from '@tabler/icons-react';
+import { ActionIcon, Checkbox, CopyButton, Menu, Portal, VisuallyHidden } from '@mantine/core';
+import { IconDots, IconFilter } from '@tabler/icons-react';
 import { defaultRangeExtractor, useVirtualizer, type Range } from '@tanstack/react-virtual';
 
 import { AnchoredMenu } from '../AnchoredMenu.tsx';
@@ -53,6 +53,15 @@ export interface RowMenu<T> {
   /** Names the row in "Actions for <label>". */
   label: (row: T) => string;
   render: (row: T, context: RowMenuContext) => ReactNode;
+}
+
+/** What "Show only" on a cell does: narrows the page's own filter to that cell's value. */
+export interface CellFilter {
+  /** The value in words, as the filter names it. */
+  label: string;
+  /** The page's filter also finds longer names with the value in them, so the item says "Filter by", not "Show only". */
+  loose?: boolean;
+  apply: () => void;
 }
 
 /** One Ctrl+Shift+Arrow step. */
@@ -130,6 +139,29 @@ function resolveColumn(id: string, visible: string[], order: string[], firstData
   return visible[0];
 }
 
+/**
+ * Scrolls a grid that is wider than its frame sideways, so that the cell focus moved to is not beyond an edge or under the
+ * columns that stay in view. A cell too wide for the room shows its start.
+ */
+function showSideways(scroll: HTMLElement, cell: HTMLElement) {
+  if (scroll.dataset.overflow === undefined || getComputedStyle(cell).position === 'sticky') return;
+  const row = cell.parentElement!;
+  const rtl = isRtl();
+  const frame = scroll.getBoundingClientRect();
+  const pinned = row.querySelector('[data-pin-edge]')?.getBoundingClientRect() ?? frame;
+  const actions = row.querySelector(`.${classes.stickyEnd}`)?.getBoundingClientRect();
+  const { left, right } = cell.getBoundingClientRect();
+  if (rtl) {
+    const [from, to] = [actions?.right ?? frame.left, pinned.left];
+    if (right > to) scroll.scrollLeft += right - to;
+    else if (left < from) scroll.scrollLeft -= Math.min(from - left, to - right);
+  } else {
+    const [from, to] = [pinned.right, actions?.left ?? frame.right];
+    if (left < from) scroll.scrollLeft -= from - left;
+    else if (right > to) scroll.scrollLeft += Math.min(right - to, left - from);
+  }
+}
+
 /** The keys that open a row's menu: Shift+F10 or the ContextMenu key. */
 function isMenuKey(e: KeyboardEvent): boolean {
   return e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey);
@@ -157,6 +189,8 @@ interface Reveal {
 
 interface OpenMenu {
   key: string;
+  /** The column of the cell it was opened on; none from the Actions control. */
+  col?: string;
   anchor: MenuAnchor;
 }
 
@@ -218,17 +252,25 @@ function SelectCell({
   );
 }
 
+/** Where a pinned column starts, from the scroller's own properties, so a resize redraws no row. */
+function pinStyle(pin: number | undefined): CSSProperties | undefined {
+  return pin ? ({ '--as-sticky-at': `var(--as-pin-${pin})` } as CSSProperties) : undefined;
+}
+
 interface DataCellProps<T> {
   column: Column<T>;
   row: T;
   /** Its position in the focus model, and its 1-based `aria-colindex`. */
   col: number;
   first: boolean;
+  /** Its place among the columns that stay in view, and whether it is the last of them. */
+  pin?: number;
+  edge: boolean;
   handlers: RowHandlers<T>;
 }
 
 /** One value of a body row. The first column of a row is its header. */
-function DataCell<T>({ column, row, col, first, handlers }: Readonly<DataCellProps<T>>) {
+function DataCell<T>({ column, row, col, first, pin, edge, handlers }: Readonly<DataCellProps<T>>) {
   const value = column.accessor(row);
   const full = plainText(value);
   const spec = columnSpec(column);
@@ -246,7 +288,9 @@ function DataCell<T>({ column, row, col, first, handlers }: Readonly<DataCellPro
       data-full={full}
       data-grid-col={col}
       data-first={first || undefined}
-      className={`${classes.cell} ${first ? classes.stickyFirst : ''}`}
+      data-pin-edge={edge || undefined}
+      style={pinStyle(pin)}
+      className={`${classes.cell} ${pin === undefined ? '' : classes.stickyFirst}`}
       // A clipped cell is still readable in full: the shared panel shows it, with a copy control, on a
       // resting pointer or at once on keyboard focus. The value stays in the cell for a screen reader.
       onPointerEnter={(e) => handlers.hover(e.currentTarget)}
@@ -296,6 +340,8 @@ interface GridRowProps<T> {
   index: number;
   start: number;
   columns: Column<T>[];
+  /** How many of the columns stay in view. */
+  pinned: number;
   selectable: boolean;
   selected: boolean;
   menuOpen: boolean;
@@ -322,6 +368,7 @@ function GridRowView<T>({
   index,
   start,
   columns,
+  pinned,
   selectable,
   selected,
   menuOpen,
@@ -350,9 +397,19 @@ function GridRowView<T>({
       onClick={clickable ? (e) => handlers.activate(e, row) : undefined}
       style={{ transform: `translateY(${start}px)` }}
     >
+      {divider === undefined ? null : <span aria-hidden="true" className={classes.part} data-words={divider} />}
       {selectable ? <SelectCell rowKey={rowKey} checked={selected} onToggle={handlers.toggleRow} /> : null}
       {columns.map((column, i) => (
-        <DataCell key={column.id} column={column} row={row} col={firstCol + i} first={i === 0} handlers={handlers} />
+        <DataCell
+          key={column.id}
+          column={column}
+          row={row}
+          col={firstCol + i}
+          first={i === 0}
+          pin={i < pinned ? i : undefined}
+          edge={i === pinned - 1}
+          handlers={handlers}
+        />
       ))}
       {menuLabel === undefined ? null : (
         <ActionsCell
@@ -438,6 +495,11 @@ export interface GridOnlyProps<T> {
   onFollow?: (row: T) => void;
   /** A per-row action menu, opened by right-click, by the row's Actions control, or by `.` or Shift+F10. */
   rowMenu?: RowMenu<T>;
+  /**
+   * By column id, what "Show only" on a cell narrows the list to; undefined where the page has no filter for the value or
+   * is narrowed to it already. It leads the menu of the cell under the pointer or the focus.
+   */
+  cellFilters?: Readonly<Record<string, (row: T) => CellFilter | undefined>>;
   /** Opt-in leading checkbox column. Selection state is owned by the caller. */
   selectable?: boolean;
   selected?: ReadonlySet<string>;
@@ -462,6 +524,7 @@ function scrollStyle<T>(model: TableModel<T>, selectable: boolean, hasMenu: bool
     '--as-min-inline': model.overflow ? `${model.minInline}px` : undefined,
     '--as-max-rows': model.maxRows,
     '--as-sticky-first': selectable ? 'var(--as-select-w)' : '0rem',
+    ...Object.fromEntries(model.pins.map((px, i) => [`--as-pin-${i}`, `calc(var(--as-sticky-first) + ${px}px)`])),
   } as CSSProperties;
 }
 
@@ -511,6 +574,7 @@ export function GridTable<T>({
   onRowClick,
   onFollow,
   rowMenu,
+  cellFilters,
   selectable = false,
   selected,
   onToggleRow,
@@ -543,7 +607,7 @@ export function GridTable<T>({
   useShortcuts({
     title: 'In a list',
     order: 20,
-    shortcuts: gridShortcuts(onRowClick !== undefined, selectable, hasMenu),
+    shortcuts: gridShortcuts(onRowClick !== undefined, selectable, hasMenu || cellFilters !== undefined),
   });
   const colIds = useMemo(
     () =>
@@ -632,12 +696,12 @@ export function GridTable<T>({
     return [...base, keep].sort((a, b) => a - b);
   }, []);
 
-  // A list has at most one divider: the first row that asks for one.
-  const dividedAt = model.divider ? data.findIndex((row) => model.divider?.(row) !== undefined) : -1;
+  const { dividers } = model;
+  const dividedAt = [...dividers.keys()].join();
   const virtualizer = useVirtualizer({
     count: rowCount,
     getScrollElement: () => scrollRef.current,
-    estimateSize: (i) => (i === dividedAt ? rowHeight * 2 : rowHeight),
+    estimateSize: (i) => (dividers.has(i) ? rowHeight * 2 : rowHeight),
     overscan: OVERSCAN,
     rangeExtractor,
     scrollPaddingStart: headerHeight,
@@ -674,6 +738,8 @@ export function GridTable<T>({
     if (target && (pendingFocus.current || lost)) {
       pendingFocus.current = false;
       target.focus({ preventScroll: true });
+      const cell = target.closest<HTMLElement>('[data-grid-col]');
+      if (cell && scrollRef.current) showSideways(scrollRef.current, cell);
     }
   });
 
@@ -718,10 +784,10 @@ export function GridTable<T>({
   );
 
   const openMenu = useCallback(
-    (key: string, anchor: MenuAnchor) => {
+    (key: string, anchor: MenuAnchor, col?: string) => {
       cancelIntent();
       setReveal(null);
-      setMenu({ key, anchor });
+      setMenu({ key, anchor, col });
     },
     [cancelIntent],
   );
@@ -738,6 +804,9 @@ export function GridTable<T>({
   );
 
   const menuRow = menu ? dataRef.current.data[dataRef.current.loadedKeys.indexOf(menu.key)] : undefined;
+  const filterOf = (row: T | undefined, col: string | undefined) =>
+    row !== undefined && col !== undefined ? cellFilters?.[col]?.(row) : undefined;
+  const menuFilter = filterOf(menuRow, menu?.col);
 
   // ── Events ─────────────────────────────────────────────────────────────────
   const posOf = (el: Element | null): GridPos | null => {
@@ -792,13 +861,14 @@ export function GridTable<T>({
   }
 
   // Each key handler reports whether the key was its own.
-  const rowMenuKey = (e: KeyboardEvent, { pos, cell, key }: KeyTarget): boolean => {
+  const rowMenuKey = (e: KeyboardEvent, { pos, cell, row, key }: KeyTarget): boolean => {
     if (!isMenuKey(e)) return false;
-    if (rowMenu && key) {
+    const col = colIds[pos.col];
+    if (key && (rowMenu || filterOf(row, col))) {
       e.preventDefault();
       suppressContextMenuUntil.current = performance.now() + 500;
-      const trigger = cellAt(pos.row, colIds.length - 1)?.querySelector('button');
-      openMenu(key, anchorBelow(trigger ?? cell));
+      const trigger = filterOf(row, col) ? null : cellAt(pos.row, colIds.length - 1)?.querySelector('button');
+      openMenu(key, anchorBelow(trigger ?? cell), col);
     }
     return true;
   };
@@ -913,7 +983,7 @@ export function GridTable<T>({
   };
 
   const onBodyContextMenu = (e: MouseEvent<HTMLDivElement>) => {
-    if (!rowMenu) return;
+    if (!rowMenu && !cellFilters) return;
     if (performance.now() < suppressContextMenuUntil.current) {
       // The keyboard already opened the menu; this is the browser's echo of the same key.
       e.preventDefault();
@@ -932,12 +1002,13 @@ export function GridTable<T>({
     const pos = posOf(target);
     if (!pos || pos.row === 0) return;
     const key = loadedKeys[pos.row - 1];
-    if (key === undefined) return;
+    const col = colIds[pos.col];
+    if (key === undefined || !(rowMenu || filterOf(data[pos.row - 1], col))) return;
     e.preventDefault();
     touched.current = true;
     focusWithin.current = true;
-    setActive({ key, col: colIds[pos.col] });
-    openMenu(key, clampToViewport({ x: e.clientX, y: e.clientY }));
+    setActive({ key, col });
+    openMenu(key, clampToViewport({ x: e.clientX, y: e.clientY }), col);
   };
 
   // The rows call these through one stable object, however often the grid renders.
@@ -987,6 +1058,7 @@ export function GridTable<T>({
       <div
         ref={scrollRef}
         className={classes.scroll}
+        data-grouped={model.grouped || undefined}
         data-overflow={model.overflow || undefined}
         data-capped={model.maxRows === undefined ? undefined : true}
         data-empty={isEmptyAndIdle(rowCount, model.loading) || undefined}
@@ -1040,7 +1112,8 @@ export function GridTable<T>({
                 as="div"
                 column={column}
                 first={i === 0}
-                className={i === 0 ? classes.stickyFirst : undefined}
+                className={i < model.pins.length ? classes.stickyFirst : undefined}
+                pin={i < model.pins.length ? { style: pinStyle(i), edge: i === model.pins.length - 1 } : undefined}
                 grid={{ col: firstDataCol + i, index: firstDataCol + i + 1 }}
                 sorting={sortingOf(model.sort, column.sortKey, model.onSortChange !== undefined)}
                 onSort={() => model.onSortChange?.(nextSort(model.sort, column.sortKey!))}
@@ -1076,13 +1149,14 @@ export function GridTable<T>({
                   index={vi.index}
                   start={vi.start}
                   columns={columns}
+                  pinned={model.pins.length}
                   selectable={selectable}
                   selected={selected?.has(key) ?? false}
                   menuOpen={menu?.key === key}
                   open={key === model.openKey}
                   found={vi.index === foundRow}
                   menuLabel={rowMenu ? rowMenu.label(row) : undefined}
-                  divider={vi.index === dividedAt ? model.divider?.(row) : undefined}
+                  divider={dividers.get(vi.index)}
                   clickable={onRowClick !== undefined}
                   className={model.rowClassName?.(row)}
                   handlers={handlers}
@@ -1099,14 +1173,22 @@ export function GridTable<T>({
           </>
         ) : null}
 
-        {rowMenu && menu && menuRow !== undefined && menuContext ? (
+        {menu && (rowMenu || menuFilter) && menuRow !== undefined && menuContext ? (
           <AnchoredMenu
             opened
             anchor={menu.anchor}
-            label={`Actions for ${rowMenu.label(menuRow)}`}
+            label={rowMenu ? `Actions for ${rowMenu.label(menuRow)}` : 'Actions for the cell'}
             onClose={() => closeMenu(true)}
           >
-            {rowMenu.render(menuRow, menuContext)}
+            {menuFilter ? (
+              <Menu.Item leftSection={<IconFilter size="1rem" aria-hidden />} onClick={menuFilter.apply}>
+                <span className={classes.showOnly}>
+                  {menuFilter.loose ? 'Filter by' : 'Show only'} {menuFilter.label}
+                </span>
+              </Menu.Item>
+            ) : null}
+            {menuFilter && rowMenu ? <Menu.Divider /> : null}
+            {rowMenu?.render(menuRow, menuContext)}
           </AnchoredMenu>
         ) : null}
 

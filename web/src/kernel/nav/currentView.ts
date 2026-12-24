@@ -72,7 +72,8 @@ export function sameViewOn(
   if (!item || state === 'UNAVAILABLE' || state === 'NOT_APPLICABLE') {
     return { to: `/clusters/${clusterId}`, search: {} };
   }
-  const kept = view.own ? (item.keeps ?? []).filter((key) => search[key] !== undefined) : [];
+  // The open saved view goes along: it is of the page, whichever cluster shows it.
+  const kept = view.own && item.keeps ? [...item.keeps, 'saved'].filter((key) => search[key] !== undefined) : [];
   return {
     to: clusterViewPath(clusterId, item.path),
     search: Object.fromEntries(kept.map((key) => [key, search[key]])),

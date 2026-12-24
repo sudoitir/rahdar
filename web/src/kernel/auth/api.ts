@@ -43,13 +43,14 @@ export const accessKeys = {
   resource: (clusterId: string, type: string, name: string) => ['access', 'resource', clusterId, type, name] as const,
 };
 
-/** The account's own preferences; the answer is one account's, so it is dropped with the session. */
-export const preferenceKey = ['me', 'preferences'] as const;
+/** What starts the key of every answer that is one account's own: its preferences, its saved views. Dropped with the session. */
+export const ownKey = ['me'] as const;
+export const preferenceKey = [...ownKey, 'preferences'] as const;
 
 /** Drops what was read for the account that signed in before, so the next one never sees it. */
 function forgetAccount(qc: QueryClient) {
   qc.removeQueries({ queryKey: accessKeys.all });
-  qc.removeQueries({ queryKey: preferenceKey });
+  qc.removeQueries({ queryKey: ownKey });
 }
 
 /**

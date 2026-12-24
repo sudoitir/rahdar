@@ -55,6 +55,7 @@ export const alertingFeature = defineFeature({
       label: 'Alerts',
       icon: IconBell,
       path: 'alerts',
+      keeps: ['cluster', 'view'],
       hotkey: 'l',
     },
   ],

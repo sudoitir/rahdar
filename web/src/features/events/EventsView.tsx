@@ -32,6 +32,7 @@ import { useTimeWindow } from '../../kernel/time/useTimeWindow.ts';
 import { carryWindow, type TimeWindow } from '../../kernel/time/window.ts';
 import { useFilterShortcut } from '../../kernel/keyboard/filterShortcut.ts';
 import { formatNumber } from '../../ui/number.ts';
+import { withHeld } from '../../ui/selectData.ts';
 
 const LIVE_BUFFER_MAX = 500;
 
@@ -303,7 +304,7 @@ export function EventsView() {
               searchable
               value={search.type ?? null}
               onChange={(v) => setParam({ type: v || undefined })}
-              data={TYPES}
+              data={withHeld(TYPES, search.type)}
             />
             <TextInput
               ref={filterRef}
@@ -342,6 +343,21 @@ export function EventsView() {
             columns={columns}
             data={shown}
             rowKey={eventKey}
+            paged={total > shown.length}
+            cellFilters={{
+              type: ({ type }) =>
+                type === search.type ? undefined : { label: type, apply: () => void setParam({ type }) },
+              destination: ({ destination: name }) =>
+                name && name !== search.destination
+                  ? {
+                      label: name,
+                      apply: () => {
+                        setDestination(name);
+                        void setParam({ destination: name });
+                      },
+                    }
+                  : undefined,
+            }}
             loading={query.isPending}
             error={query.isError ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : undefined}
             onRowClick={(e) => void setOpen(e.seq)}

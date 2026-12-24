@@ -15,7 +15,7 @@ import { PageHeader } from '../../ui/PageHeader.tsx';
 import { Pager } from '../../ui/Pager.tsx';
 import { Toolbar } from '../../ui/Toolbar.tsx';
 import { ResourceActions } from '../../kernel/actions/ResourceActions.tsx';
-import { refOf } from '../../kernel/api/resourceId.ts';
+import { nameOf, refOf } from '../../kernel/api/resourceId.ts';
 import { useFilterShortcut } from '../../kernel/keyboard/filterShortcut.ts';
 
 const PAGE_SIZE = 200;
@@ -188,6 +188,13 @@ export function ConsumerHealthView() {
         sort={search.sort}
         onSortChange={setSort}
         rowKey={rowKey}
+        paged={total > rows.length}
+        cellFilters={{
+          destination: (r) => {
+            const label = nameOf(r.destination);
+            return label && label !== search.q ? { label, loose: true, apply: () => setFilter(label) } : undefined;
+          },
+        }}
         toolbar={{
           // The count and position live in the pager, stated once. Not when the list may be short and shows none.
           end:

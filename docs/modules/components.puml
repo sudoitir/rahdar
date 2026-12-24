@@ -64,6 +64,7 @@ System_Boundary("RahdarApplication_boundary", "RahdarApplication", $tags="") {
     Component(RahdarApplication.RahdarApplication.Singlesignon, "Single sign-on", $techn="Module", $descr="", $tags="", $link="")
     Component(RahdarApplication.RahdarApplication.Triage, "Triage", $techn="Module", $descr="", $tags="", $link="")
     Component(RahdarApplication.RahdarApplication.Unusedtopicsandqueues, "Unused topics and queues", $techn="Module", $descr="", $tags="", $link="")
+    Component(RahdarApplication.RahdarApplication.Views, "Views", $techn="Module", $descr="", $tags="", $link="")
   }
 
 }
@@ -499,6 +500,10 @@ Rel(RahdarApplication.RahdarApplication.Unusedtopicsandqueues, RahdarApplication
 Rel(RahdarApplication.RahdarApplication.Unusedtopicsandqueues, RahdarApplication.RahdarApplication.Plugincontract, "depends on", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Unusedtopicsandqueues, RahdarApplication.RahdarApplication.Scraping, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Unusedtopicsandqueues, RahdarApplication.RahdarApplication.Security, "uses", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Views, RahdarApplication.RahdarApplication.Auditlog, "uses", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Views, RahdarApplication.RahdarApplication.Core, "depends on", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Views, RahdarApplication.RahdarApplication.Plugincontract, "depends on", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Views, RahdarApplication.RahdarApplication.Security, "uses", $techn="", $tags="", $link="")
 
 SHOW_LEGEND(true)
 hide stereotypes

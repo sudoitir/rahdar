@@ -14,3 +14,6 @@ export const PageStatus = createContext<{ host: HTMLElement | null; setHost: (ho
   host: null,
   setHost: () => {},
 });
+
+/** What a page's `PageHeader` draws right after the title: the shell's control for the page's saved views. */
+export const PageViews = createContext<ReactNode>(null);

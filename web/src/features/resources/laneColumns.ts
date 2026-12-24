@@ -127,6 +127,7 @@ export function laneColumns(
         ]),
     {
       id: 'owner',
+      groupable: true,
       header: 'Owner',
       description: 'The team whose patterns own this subscription',
       accessor: (r) => r.ownerTeam?.name ?? '',

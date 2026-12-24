@@ -524,6 +524,7 @@ export function SubscriptionsView() {
             onRowClick={(r) => setSearch({ subscription: r.id, pane: undefined })}
             onFollow={(r) => setSearch({ subscription: r.id, pane: undefined }, true)}
             rowKey={rowKey}
+            paged={total > listed.length}
             selectable
             selected={selectedKeys}
             onToggleRow={toggleRow}

@@ -1,4 +1,4 @@
-import type { PointerEvent, ReactNode } from 'react';
+import type { CSSProperties, PointerEvent, ReactNode } from 'react';
 import { IconArrowDown, IconArrowUp } from '@tabler/icons-react';
 
 import type { Column } from './columns.ts';
@@ -27,6 +27,8 @@ interface HeaderCellProps<T> {
   /** Where the cell is in the grid's focus model, and its 1-based `aria-colindex`. */
   grid?: { col: number; index: number };
   className?: string;
+  /** Where a column that stays in view starts; `edge` on the last of them. */
+  pin?: { style: CSSProperties | undefined; edge: boolean };
 }
 
 /** A column's header cell, shared by both renderers: its name or sort button, and the border handle that resizes it. */
@@ -39,6 +41,7 @@ export function HeaderCell<T>({
   resize,
   grid,
   className,
+  pin,
 }: Readonly<HeaderCellProps<T>>) {
   const alignEnd = columnSpec(column).alignEnd && !first;
   // An end-aligned column's mark leads its name, so the name ends where the figures below it end.
@@ -71,6 +74,8 @@ export function HeaderCell<T>({
       aria-sort={ariaSortOf(sorting)}
       aria-colindex={grid?.index}
       aria-description={resize ? 'Ctrl+Shift+Left or Right resizes this column.' : undefined}
+      style={pin?.style}
+      data-pin-edge={pin?.edge || undefined}
       data-grid-col={grid?.col}
       data-end={alignEnd || undefined}
       data-wrap={column.wrap || undefined}

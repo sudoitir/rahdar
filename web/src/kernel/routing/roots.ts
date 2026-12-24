@@ -11,10 +11,14 @@ import { HomeView } from '../shell/HomeView.tsx';
 import { RootLayout } from '../shell/RootLayout.tsx';
 import { parseGallerySearch } from '../../ui/gallery/registry.ts';
 import { carriesWindow } from '../time/window.ts';
+import { savedSearch } from '../views/address.ts';
 import { keepScalarParams } from './search.ts';
 
 /** The root every page renders inside: the shell. A feature's `routes.root` are its children. */
-export const rootRoute = createRootRoute({ component: RootLayout });
+export const rootRoute = createRootRoute({
+  component: RootLayout,
+  validateSearch: savedSearch,
+});
 
 /** One cluster's layout. A feature's `routes.cluster` are its children. */
 export const clusterRoute = createRoute({

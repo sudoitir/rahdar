@@ -1,42 +1,51 @@
 import type { ResourceRef } from '../../kernel/api/resourceId.ts';
-import { useMemo } from 'react';
-import { Button, Group, Stack, Text } from '@mantine/core';
+import { Button, Group, SimpleGrid, Stack, Text } from '@mantine/core';
 import { useNavigate } from '@tanstack/react-router';
 
 import { useMetrics } from './api.ts';
-import { serverNow } from '../../kernel/time/time.ts';
+import { useServerNow } from '../../kernel/time/time.ts';
+import { rangeOfWidth, type TimeWindow } from '../../kernel/time/window.ts';
 import { DepthChart } from './DepthChart.tsx';
 import { rangeSpec } from './ranges.ts';
 import { ThroughputChart } from './ThroughputChart.tsx';
 
-/** The drawer always shows the last hour; a longer view is the metrics page's job. */
-const DRAWER_RANGE = '1h' as const;
+const HOUR_MS = 3_600_000;
+/** What followed the end of an alert: enough to see the subscription recover. */
+const AFTER_MS = HOUR_MS / 4;
 
-/** A subscription's last hour of depth and throughput in its detail drawer (`subscription.detail.panels`). */
+/**
+ * The window the charts cover, in whole buckets as on the metrics page, so the two agree about where a bucket starts
+ * (ADR-0055): the last hour, or an alert from an hour before it started until a while after it ended.
+ */
+function chartWindow(now: number, during: { from: string; to?: string } | undefined) {
+  const start = during ? Date.parse(during.from) - HOUR_MS : now - HOUR_MS;
+  const end = during?.to ? Math.min(now, Date.parse(during.to) + AFTER_MS) : now;
+  const range = rangeOfWidth(end - start);
+  const { step, stepMs } = rangeSpec(range);
+  return { range, step, fromMs: Math.floor(start / stepMs) * stepMs, toMs: Math.ceil(end / stepMs) * stepMs };
+}
+
+/**
+ * A subscription's depth and throughput: the last hour in its detail drawer (`subscription.detail.panels`), and the time of
+ * the alert on an alert's page (`alert.subject.panels`), where a line marks its start.
+ */
 export function SubscriptionHistoryPanels({
   clusterId,
   subscription,
   onClose,
+  during,
 }: Readonly<{
   clusterId: string;
   subscription: ResourceRef;
   onClose: () => void;
+  during?: { from: string; to?: string };
 }>) {
   const subscriptionName = subscription.name;
   const navigate = useNavigate();
-  // The drawer's own window is a fixed hour, quantized to the same bucket the
-  // metrics view uses so the two agree about where a bucket starts (ADR-0055).
-  const spec = rangeSpec(DRAWER_RANGE);
-  const { from, to, fromMs, toMs } = useMemo(() => {
-    const end = Math.floor(serverNow() / spec.stepMs) * spec.stepMs;
-    const start = end - spec.windowMs;
-    return {
-      from: new Date(start).toISOString(),
-      to: new Date(end).toISOString(),
-      fromMs: start,
-      toMs: end,
-    };
-  }, [spec.stepMs, spec.windowMs]);
+  const now = useServerNow(60_000);
+  const { range, step, fromMs, toMs } = chartWindow(now, during);
+  const from = new Date(fromMs).toISOString();
+  const to = new Date(toMs).toISOString();
   const metrics = useMetrics(
     clusterId,
     {
@@ -44,14 +53,20 @@ export function SubscriptionHistoryPanels({
       resource: subscription.id,
       from,
       to,
+      step,
     },
     false,
   );
   const byName = (name: string) => metrics.data?.series.find((s) => s.metric === name);
   const syncId = `subscription-drawer-${subscriptionName}`;
 
+  const words = during ? 'around the alert' : 'last hour';
+  const mark = during && Date.parse(during.from);
+  // An alert can outlive the samples of its time. Once it has ended there is then nothing to draw, and nothing to wait for.
+  if (during?.to && !metrics.data?.series.some((s) => s.points.length > 0)) return null;
+
   return (
-    <>
+    <Stack gap="xs">
       <Group justify="flex-end">
         {/* Navigated rather than linked: the untyped router cannot type a search
             reducer on `Link`, and the whole point here is to carry `?subject=` across. */}
@@ -62,38 +77,42 @@ export function SubscriptionHistoryPanels({
             onClose();
             void navigate({
               to: `/clusters/${clusterId}/metrics`,
-              search: { subject: subscriptionName } as never,
+              search: { subject: subscriptionName, ...(during && ({ from, to } satisfies TimeWindow)) } as never,
             });
           }}
         >
           History
         </Button>
       </Group>
-      <Stack gap="xs">
-        <Text size="xs" fw="strong" c="dimmed">
-          Depth · last hour
-        </Text>
-        <DepthChart
-          series={byName('openbroker.backlog')}
-          range={DRAWER_RANGE}
-          from={fromMs}
-          to={toMs}
-          syncId={syncId}
-        />
-      </Stack>
-      <Stack gap="xs">
-        <Text size="xs" fw="strong" c="dimmed">
-          Throughput · last hour
-        </Text>
-        <ThroughputChart
-          added={byName('openbroker.enqueued')}
-          acked={byName('openbroker.acknowledged')}
-          range={DRAWER_RANGE}
-          from={fromMs}
-          to={toMs}
-          syncId={syncId}
-        />
-      </Stack>
-    </>
+      <SimpleGrid type="container" cols={during ? { base: 1, '40rem': 2 } : 1} spacing="var(--as-space-group)">
+        <Stack gap="xs">
+          <Text size="xs" fw="strong" c="dimmed">
+            Depth · {words}
+          </Text>
+          <DepthChart
+            series={byName('openbroker.backlog')}
+            range={range}
+            from={fromMs}
+            to={toMs}
+            syncId={syncId}
+            mark={mark}
+          />
+        </Stack>
+        <Stack gap="xs">
+          <Text size="xs" fw="strong" c="dimmed">
+            Throughput · {words}
+          </Text>
+          <ThroughputChart
+            added={byName('openbroker.enqueued')}
+            acked={byName('openbroker.acknowledged')}
+            range={range}
+            from={fromMs}
+            to={toMs}
+            syncId={syncId}
+            mark={mark}
+          />
+        </Stack>
+      </SimpleGrid>
+    </Stack>
   );
 }
