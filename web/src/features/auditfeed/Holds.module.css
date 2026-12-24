@@ -1,0 +1,364 @@
+/* The way back to the list, before a hold's name. */
+.parent {
+  color: var(--as-text-dimmed);
+  text-decoration: none;
+}
+
+.parent:hover {
+  color: var(--as-text);
+}
+
+/* What is true here in one sentence, before any list. */
+.lead {
+  margin: 0;
+  max-inline-size: 70ch;
+  font-size: var(--mantine-font-size-lg);
+  font-weight: var(--as-font-weight-medium);
+}
+
+.leadMore {
+  color: var(--as-text-dimmed);
+  font-weight: var(--as-font-weight-regular);
+}
+
+/* The holds, their words at the start and their time at the end, all on one axis. */
+.list {
+  container: holds / inline-size;
+  display: flex;
+  flex-direction: column;
+}
+
+.holds {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hold,
+.scaleRow {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  column-gap: var(--mantine-spacing-xl);
+}
+
+.hold {
+  align-items: center;
+  border-block-start: var(--as-border-w) solid var(--as-border);
+}
+
+.about {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xxs);
+  min-inline-size: 0;
+  padding-block: var(--mantine-spacing-sm);
+  overflow-wrap: anywhere;
+}
+
+.reason {
+  text-wrap: pretty;
+  font-weight: var(--as-font-weight-medium);
+}
+
+.what {
+  font-size: var(--mantine-font-size-sm);
+}
+
+/* A date is not broken at its hyphens while the whole range fits a line of its own. */
+.when {
+  display: inline-block;
+}
+
+.who {
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+}
+
+/* What the two strengths of a bar mean, beside the axis they are on. */
+.key {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: var(--mantine-spacing-md);
+  padding-block-end: var(--mantine-spacing-xxs);
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+}
+
+.key > span::before,
+.caption > span::before {
+  display: inline-block;
+  inline-size: 0.75rem;
+  block-size: 0.5rem;
+  margin-inline-end: var(--mantine-spacing-xs);
+  border-radius: var(--as-radius-control);
+  background: var(--as-border-strong);
+  content: '';
+}
+
+.key > span[data-of='only']::before {
+  background: var(--as-text);
+}
+
+.scale {
+  position: relative;
+  block-size: 1.75rem;
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.first,
+.edge,
+.now {
+  position: absolute;
+  inset-block-end: var(--mantine-spacing-xxs);
+}
+
+.first {
+  inset-inline-start: 0;
+}
+
+.edge {
+  color: var(--as-text);
+  transform: translateX(-50%);
+}
+
+.edge[data-start] {
+  transform: none;
+}
+
+/* A row's band is as tall as the row, so the retention's edge runs through all of them as one line. */
+.band {
+  position: relative;
+  align-self: stretch;
+  min-block-size: 2.5rem;
+}
+
+.past {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  border-inline-end: var(--as-border-w) dashed var(--as-border-strong);
+  background: var(--as-surface-sunken);
+}
+
+.span,
+.only {
+  position: absolute;
+  inset-block-start: calc(50% - 0.25rem);
+  block-size: 0.5rem;
+  min-inline-size: 0.25rem;
+  border-radius: var(--as-radius-control);
+}
+
+.span {
+  background: var(--as-border-strong);
+}
+
+.only {
+  background: var(--as-text);
+}
+
+/* An end that is not one: what has no bound runs off the axis. */
+.span[data-open] {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+  mask-image: linear-gradient(to right, black calc(100% - 1.5rem), transparent);
+}
+
+.span[data-first],
+.only[data-first] {
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+@container holds (max-width: 44rem) {
+  .hold,
+  .scaleRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .key {
+    justify-content: flex-start;
+  }
+
+  .hold {
+    padding-block-end: var(--mantine-spacing-xs);
+  }
+}
+
+/* The records by month. */
+.months {
+  margin: 0;
+  max-inline-size: 40rem;
+}
+
+.bars {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--as-border-w);
+}
+
+.bars[data-roomy] {
+  gap: var(--mantine-spacing-xs);
+}
+
+.month {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-end;
+  max-inline-size: 2.75rem;
+  min-inline-size: 0;
+}
+
+.monthRows,
+.monthName {
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.monthName {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 2.25rem;
+  line-height: var(--mantine-line-height-xs);
+}
+
+.bar {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0.125rem;
+  background: var(--as-text-dimmed);
+}
+
+.bar[data-none] {
+  min-block-size: var(--as-border-w);
+  background: var(--as-border);
+}
+
+.lost {
+  min-block-size: 0.125rem;
+  background: var(--as-danger);
+}
+
+.ends {
+  display: flex;
+  justify-content: space-between;
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+}
+
+.caption > span[data-of='lost']::before {
+  background: var(--as-danger);
+}
+
+.caption > span[data-of='stays']::before {
+  background: var(--as-text-dimmed);
+}
+
+.caption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--mantine-spacing-md);
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+}
+
+/* What a release deletes, first and largest; then what stays. */
+.effect {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-sm);
+}
+
+/* Room for the answer, so that it does not push the reason away when it arrives. */
+.effect[data-counting] {
+  min-block-size: 9rem;
+}
+
+.reach {
+  margin: 0;
+  font-size: var(--mantine-font-size-lg);
+  font-weight: var(--as-font-weight-medium);
+}
+
+.reach[data-loss] {
+  color: var(--as-danger);
+}
+
+.rest {
+  margin: 0;
+  padding: 0;
+  font-size: var(--mantine-font-size-sm);
+  list-style: none;
+}
+
+.rest:empty {
+  display: none;
+}
+
+.whole {
+  max-inline-size: 70ch;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* The form, with what it keeps beside it; below it where the two would squeeze each other. */
+.writing {
+  display: grid;
+  grid-template-columns: minmax(0, 40rem) minmax(16rem, 24rem);
+  gap: var(--mantine-spacing-xxl);
+  align-items: start;
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xl);
+  min-inline-size: 0;
+}
+
+.sum {
+  position: sticky;
+  inset-block-start: calc(var(--app-shell-header-offset, 0rem) + var(--mantine-spacing-md));
+  min-inline-size: 0;
+  padding: var(--mantine-spacing-lg);
+  border: var(--as-border-w) solid var(--as-border);
+  border-radius: var(--as-radius-surface);
+  background: var(--as-surface-raised);
+}
+
+.covers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-sm);
+  min-block-size: 13rem;
+}
+
+.count {
+  font-size: var(--mantine-font-size-xl);
+  font-weight: var(--as-font-weight-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.exact {
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+@container page (max-width: 56rem) {
+  .writing {
+    grid-template-columns: minmax(0, 40rem);
+  }
+
+  .sum {
+    position: static;
+  }
+}

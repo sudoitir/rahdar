@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Code, Drawer, Group, Menu, Select, Stack, Text, TextInput } from '@mantine/core';
 import { IconDownload, IconLink } from '@tabler/icons-react';
-import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useDebouncedValue } from '@mantine/hooks';
 
 import {
@@ -12,6 +12,7 @@ import {
   type AuditExportFormat,
   type AuditFilter,
 } from './api.ts';
+import { HOLD, HoldLink, keeps, useActiveHolds, type Hold, type HoldSearch } from '../auditfeed/index.ts';
 import { useUsers } from '../security/index.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { useActionHost } from '../../kernel/actions/hostContext.ts';
@@ -235,10 +236,15 @@ function AuditEventDetail({
   selected,
   offPage,
   setParam,
+  holds,
+  holdsUnknown,
 }: Readonly<{
   selected: AuditEventView | null;
   offPage: ReturnType<typeof useAuditEvent>;
   setParam: SetParam;
+  /** The active holds that keep this event, for whoever may know. */
+  holds: readonly Hold[];
+  holdsUnknown: boolean;
 }>) {
   if (!selected) {
     if (offPage.isPending) return <LoadingState label="Loading the audit event" blockSize="12rem" />;
@@ -267,6 +273,21 @@ function AuditEventDetail({
     ...(selected.error ? [{ term: 'Error', value: selected.error }] : []),
     { term: 'Request', value: selected.requestId ?? '—' },
     { term: 'From', value: selected.sourceIp ?? '—' },
+    ...(holds.length > 0
+      ? [
+          {
+            term: 'Held by',
+            value: (
+              <Stack gap={0}>
+                {holds.map((hold) => (
+                  <HoldLink key={hold.id} hold={hold} />
+                ))}
+              </Stack>
+            ),
+          },
+        ]
+      : []),
+    ...(holdsUnknown ? [{ term: 'Held by', value: 'Unknown: legal holds could not be read.' }] : []),
   ];
   return (
     <Stack gap="var(--as-space-group)">
@@ -358,12 +379,41 @@ function ExportMenu({
   );
 }
 
+/** Keeps the records the filters choose past the retention. The outcome is no part of a hold, so it holds every one. */
+function HoldRecords({ clusterId, filter }: Readonly<{ clusterId: string; filter: AuditFilter }>) {
+  const { can, loading } = useCan();
+  const gate = permissionGate(can(HOLD), HOLD, { loading, scope: 'installation' });
+  const { user, action, from, to } = filter;
+  const chosen: HoldSearch = { clusterId, user, action, from, to };
+  return (
+    <PermissionGate verdict={gate} what="holding records">
+      {gate.kind === 'allowed' ? (
+        <Button component={Link} to="/admin/legal-holds/new" search={chosen as never} variant="default">
+          Hold records…
+        </Button>
+      ) : (
+        <Button variant="default" disabled>
+          Hold records…
+        </Button>
+      )}
+    </PermissionGate>
+  );
+}
+
 export function AuditView() {
   // Absolute timestamps here read the display zone from module state, so this
   // subscribes the view to a zone change (`app/timezone.ts`).
   const zone = useDisplayZone();
-  const columns = useMemo(() => auditColumns(zone), [zone]);
   const { clusterId } = useParams({ strict: false }) as { clusterId: string };
+  // Only for whoever may place holds: a reader of one cluster is not told that its records are held.
+  const { can, loading: grantsLoading } = useCan();
+  const mayHold = !grantsLoading && can(HOLD);
+  const active = useActiveHolds(mayHold);
+  const holds = useMemo(() => (mayHold ? (active.data?.data ?? []) : []), [mayHold, active.data]);
+  const columns = useMemo(() => {
+    const heldBy = (e: AuditEventView) => holds.filter((hold) => keeps(hold.records, e, clusterId)).length;
+    return auditColumns(zone, holds.length > 0 ? heldBy : undefined);
+  }, [zone, holds, clusterId]);
   const search = useSearch({ strict: false }) as AuditSearch;
   const navigate = useNavigate();
   const page = search.page ?? 1;
@@ -424,7 +474,12 @@ export function AuditView() {
       <PageHeader
         title="Audit log"
         description="Every change, who made it and how it ended."
-        actions={<ExportMenu clusterId={clusterId} filter={filter} total={query.data?.count ?? undefined} />}
+        actions={
+          <Group gap="xs">
+            <HoldRecords clusterId={clusterId} filter={filter} />
+            <ExportMenu clusterId={clusterId} filter={filter} total={query.data?.count ?? undefined} />
+          </Group>
+        }
       />
 
       <Toolbar label="Audit filters" start={<AuditFilters key={filterEpoch} search={search} setParam={setParam} />} />
@@ -484,7 +539,13 @@ export function AuditView() {
         title={selected ? selected.action : 'Audit event'}
       >
         {search.event === undefined ? null : (
-          <AuditEventDetail selected={selected} offPage={offPage} setParam={setParam} />
+          <AuditEventDetail
+            selected={selected}
+            offPage={offPage}
+            setParam={setParam}
+            holds={selected ? holds.filter((hold) => keeps(hold.records, selected, clusterId)) : []}
+            holdsUnknown={mayHold && active.isError && !active.data}
+          />
         )}
       </Drawer>
     </Page>

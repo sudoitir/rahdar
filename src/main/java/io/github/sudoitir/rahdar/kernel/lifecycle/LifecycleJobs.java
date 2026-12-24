@@ -11,10 +11,12 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 class LifecycleJobs {
 
+    static final String HOUSEKEEPING = "housekeeping";
+
     @Bean
     ScheduledJob housekeepingJob(Housekeeper housekeeper, SettingsService settings) {
         return ScheduledJob.cron(
-                "housekeeping",
+                HOUSEKEEPING,
                 LifecycleModule.ID,
                 ScheduledJob.Scope.INSTALLATION,
                 () -> settings.value(LifecycleSettings.HOUSEKEEPING_CRON),

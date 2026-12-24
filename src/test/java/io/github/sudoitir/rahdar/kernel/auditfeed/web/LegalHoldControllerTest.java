@@ -16,6 +16,7 @@ import io.github.sudoitir.rahdar.kernel.auditfeed.LegalHold;
 import io.github.sudoitir.rahdar.kernel.auditfeed.LegalHolds;
 import io.github.sudoitir.rahdar.kernel.core.CursorPage;
 import java.time.Instant;
+import java.time.YearMonth;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -72,13 +73,18 @@ class LegalHoldControllerTest {
 
     @Test
     void aCountSaysWhenItStoppedEarly() throws Exception {
-        when(holds.preview(any())).thenReturn(new HeldRecords.Count(1_000_000, true));
+        when(holds.preview(any()))
+                .thenReturn(new HeldRecords.ByMonth(
+                        new HeldRecords.Count(1_000_000, true),
+                        List.of(new HeldRecords.Month(YearMonth.of(2026, 3), 1_000_000))));
 
         mvc.perform(post("/legal-holds/preview")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"alice\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.rows").value(1_000_000))
-                .andExpect(jsonPath("$.atLeast").value(true));
+                .andExpect(jsonPath("$.atLeast").value(true))
+                .andExpect(jsonPath("$.months[0].month").value("2026-03"))
+                .andExpect(jsonPath("$.months[0].rows").value(1_000_000));
     }
 }

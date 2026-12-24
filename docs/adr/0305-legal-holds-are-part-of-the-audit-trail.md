@@ -79,6 +79,20 @@ The event belongs to the installation also when the hold is about one cluster, s
   keep back; the list of stores does not, because it would read the trail each time it is opened. Both kinds of preview are
   limited per user and for the installation, like other heavy reads (ADR-0196).
 
+### Where they are in the console
+
+Under **Administration → Audit trail**. The heading is for what concerns the trail as a whole and needs a permission for the
+installation. The audit log stays with each cluster. It names the holds on a record only to holders of `audit:hold`, and
+the console works that out from the holds, so the answer for a cluster's readers says nothing about them.
+
+What a release deletes is counted before it, by UTC month, as the next purge would: the records of the hold that are past the
+retention when it runs and that nothing else keeps. A count that could not see everything is a lower bound, and a lower bound
+of 0 is said to be unknown.
+
+In the data settings, a reader without `audit:hold` gets neither the number of held records nor of holds, nor the statement
+that removes a detached month, because a hold is why it can be missing. A preview says at most that some records are kept
+longer.
+
 ## Consequences
 
 - A purge batch and placing a hold wait for each other. During a long purge placing one can be refused, and has to be tried

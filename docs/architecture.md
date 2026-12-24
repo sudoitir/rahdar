@@ -147,7 +147,7 @@ Operate, Destroy); and `<kind>.link` for subscription, destination, connection a
 plugins may not contribute. Three tab slots list their tabs under fixed, kernel-owned group
 headings: a cluster's `settings.sections` under `CLUSTER_SETTINGS_GROUPS` and the estate's
 `estate.settings.sections` under `ESTATE_SETTINGS_GROUPS` (a plugin's always under Plugins), and
-`admin.tabs` under `ADMIN_GROUPS` (Access, Installation, Governance, Support), where every
+`admin.tabs` under `ADMIN_GROUPS` (Access, Installation, Audit trail, Governance, Support), where every
 contribution, a plugin's included, names its group.
 
 The shell reads the manifest and drops a disabled feature's navigation, slots and

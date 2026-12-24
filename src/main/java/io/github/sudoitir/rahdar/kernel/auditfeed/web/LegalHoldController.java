@@ -2,14 +2,16 @@ package io.github.sudoitir.rahdar.kernel.auditfeed.web;
 
 import io.github.sudoitir.rahdar.kernel.auditfeed.LegalHold;
 import io.github.sudoitir.rahdar.kernel.auditfeed.LegalHolds;
-import io.github.sudoitir.rahdar.kernel.auditfeed.web.LegalHoldViews.HeldRecordsView;
 import io.github.sudoitir.rahdar.kernel.auditfeed.web.LegalHoldViews.LegalHoldPage;
+import io.github.sudoitir.rahdar.kernel.auditfeed.web.LegalHoldViews.LegalHoldPreviewView;
 import io.github.sudoitir.rahdar.kernel.auditfeed.web.LegalHoldViews.LegalHoldRecords;
 import io.github.sudoitir.rahdar.kernel.auditfeed.web.LegalHoldViews.LegalHoldReleaseRequest;
 import io.github.sudoitir.rahdar.kernel.auditfeed.web.LegalHoldViews.LegalHoldRequest;
 import io.github.sudoitir.rahdar.kernel.auditfeed.web.LegalHoldViews.LegalHoldView;
+import io.github.sudoitir.rahdar.kernel.auditfeed.web.LegalHoldViews.PendingReleaseView;
 import io.github.sudoitir.rahdar.kernel.auditfeed.web.LegalHoldViews.PlacedLegalHoldView;
 import io.github.sudoitir.rahdar.kernel.core.CursorPage;
+import io.github.sudoitir.rahdar.kernel.core.PagedView;
 import io.github.sudoitir.rahdar.kernel.gate.HeldResponse;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -48,10 +50,16 @@ public class LegalHoldController {
         return LegalHoldView.of(holds.get(id));
     }
 
-    /** How many records a hold would cover now. It stops counting after a few seconds and says so. */
+    /** How many records a hold would cover now, and of which months. It stops counting after a few seconds and says so. */
     @PostMapping("/preview")
-    public HeldRecordsView preview(@RequestBody LegalHoldRecords records) {
-        return HeldRecordsView.of(holds.preview(records.toHold()));
+    public LegalHoldPreviewView preview(@RequestBody LegalHoldRecords records) {
+        return LegalHoldPreviewView.of(holds.preview(records.toHold()));
+    }
+
+    /** The releases that wait for a second person, newest first. */
+    @GetMapping("/pending")
+    public PagedView<PendingReleaseView> pending() {
+        return PagedView.whole(holds.pendingReleases()).map(PendingReleaseView::of);
     }
 
     /** Says how many records it covers, so that a name nobody has is noticed. */

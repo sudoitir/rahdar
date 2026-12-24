@@ -171,13 +171,14 @@ export type EstateSettingsGroupId = (typeof ESTATE_SETTINGS_GROUPS)[number]['id'
 
 /**
  * The closed, ordered headings the Administration page groups its tabs under: who may do what, what
- * is installed and where, what rules data and changes follow, then what helps when something is
- * wrong. Every `admin.tabs` contribution names one. Adding one is a kernel change, like a navigation
+ * is installed and where, what keeps the audit trail and where it goes, what rules data and changes follow, then what
+ * helps when something is wrong. Every `admin.tabs` contribution names one. Adding one is a kernel change, like a navigation
  * group (ADR-0070).
  */
 export const ADMIN_GROUPS = [
   { id: 'access', label: 'Access' },
   { id: 'installation', label: 'Installation' },
+  { id: 'audit', label: 'Audit trail' },
   { id: 'governance', label: 'Governance' },
   { id: 'support', label: 'Support' },
 ] as const;
