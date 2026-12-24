@@ -1,0 +1,60 @@
+package io.github.sudoitir.rahdar.feature.flow;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import io.github.sudoitir.rahdar.feature.flow.FarEnds.Address;
+import io.github.sudoitir.rahdar.feature.flow.FarEnds.FarEnd;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+class FarEndsTest {
+
+    private static final UUID EU = UUID.randomUUID();
+    private static final UUID US = UUID.randomUUID();
+
+    private final FarEnds ends = new FarEnds(List.of(
+            new Address(EU, "amqp://rabbit-eu.example:5672"),
+            new Address(US, "amqp://rabbit-us.example:5672"),
+            new Address(EU, "amqp://shared.example:5672"),
+            new Address(US, "amqp://shared.example:5672"),
+            new Address(US, "amqp://localhost:5672")));
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "amqp://rabbit-eu.example:5672/shop orders",
+                "amqp://RABBIT-EU.example./shop orders",
+                "amqp://rabbit-eu.example orders"
+            })
+    void findsTheClusterAtItsHostAndPort(String end) {
+        FarEnd read = FarEnds.read(end).orElseThrow();
+
+        assertThat(ends.cluster(read)).contains(EU);
+        assertThat(read.name()).isEqualTo("orders");
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "amqp://rabbit-eu.example:5673 orders",
+                "amqps://rabbit-eu.example orders",
+                "amqp://elsewhere.example orders",
+                "amqp://shared.example orders",
+                "amqp://localhost:5672 orders",
+                "amqp://:0 orders",
+                "amqp:// orders"
+            })
+    void namesNoClusterWhenItIsNotCertain(String end) {
+        assertThat(ends.cluster(FarEnds.read(end).orElseThrow())).isEmpty();
+    }
+
+    @Test
+    void aNameOnTheLinksOwnClusterIsNoFarEnd() {
+        assertThat(FarEnds.read("shop/orders")).isEmpty();
+        assertThat(FarEnds.read("orders of today")).isEmpty();
+        assertThat(FarEnds.read(null)).isEmpty();
+    }
+}
