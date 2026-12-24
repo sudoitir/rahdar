@@ -1,4 +1,4 @@
-import { IconChartSankey, IconPlugConnected } from '@tabler/icons-react';
+import { IconAffiliate, IconChartSankey, IconPlugConnected } from '@tabler/icons-react';
 import { useNavigate } from '@tanstack/react-router';
 
 import type {
@@ -6,7 +6,6 @@ import type {
   DestinationTarget,
   ClientTarget,
   ConnectionTarget,
-  ResourceRef,
   RouteTarget,
   SubscriptionTarget,
 } from '../../kernel/actions/types.ts';
@@ -16,6 +15,8 @@ import { clusterHref } from '../../kernel/routing/href.ts';
 import { ActionMenuItem } from '../../ui/ActionMenuItem.tsx';
 import { useRoleIds } from '../clusters/index.ts';
 import type { FlowNodeView } from './api.ts';
+import { flowName } from './dependencies/names.ts';
+import type { DependencySearch } from './dependencies/search.ts';
 
 /** "Show in Flow": the flow view focused on one resource, its upstream and downstream. */
 function ShowInFlow({
@@ -35,13 +36,26 @@ function ShowInFlow({
   );
 }
 
-/**
- * What Flow names a resource by: its id without the kind, so a group on a topic (`billing/orders`) or a queue of a
- * virtual host is found by the whole path, and a resource with one segment by its name.
- */
-function flowName(target: ResourceRef): string {
-  const path = target.id.slice(target.kind.length + 1);
-  return path.includes('/') ? path : target.name;
+/** "What depends on this": the estate's Dependencies page, started from one resource. */
+function Dependencies({ search }: Readonly<{ search: DependencySearch }>) {
+  const navigate = useNavigate();
+  const query = new URLSearchParams(Object.entries(search) as [string, string][]);
+  return (
+    <ActionMenuItem
+      label="What depends on this"
+      icon={<IconAffiliate size="1rem" aria-hidden />}
+      href={`/dependencies?${query}`}
+      onSelect={() => navigate({ to: '/dependencies', search: search as never })}
+    />
+  );
+}
+
+export function SubscriptionDependencies({ clusterId, target }: Readonly<ActionProps<SubscriptionTarget>>) {
+  return <Dependencies search={{ type: 'SUBSCRIPTION', cluster: clusterId, name: flowName(target) }} />;
+}
+
+export function DestinationDependencies({ clusterId, target }: Readonly<ActionProps<DestinationTarget>>) {
+  return <Dependencies search={{ type: 'DESTINATION', cluster: clusterId, name: flowName(target) }} />;
 }
 
 export function SubscriptionInFlow({ clusterId, target }: Readonly<ActionProps<SubscriptionTarget>>) {

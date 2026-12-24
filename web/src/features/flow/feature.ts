@@ -1,18 +1,21 @@
-import { IconChartSankey } from '@tabler/icons-react';
+import { IconAffiliate, IconChartSankey } from '@tabler/icons-react';
 import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
 import { createRoute } from '@tanstack/react-router';
 
 import { CONTRACT, defineFeature } from '../../kernel/feature.ts';
-import { clusterRoute } from '../../kernel/routing/roots.ts';
+import { clusterRoute, rootRoute } from '../../kernel/routing/roots.ts';
 import { lazyFeatureView } from '../../kernel/routing/lazy.tsx';
 import { carriesWindow } from '../../kernel/time/window.ts';
+import { validateDependencySearch } from './dependencies/search.ts';
 import { validateFlowSearch } from './flowSearch.ts';
 import {
+  DestinationDependencies,
   DestinationInFlow,
   ClientConnections,
   ConnectionInFlow,
   RouteInFlow,
   FocusClient,
+  SubscriptionDependencies,
   SubscriptionInFlow,
 } from './rowActions.tsx';
 
@@ -25,11 +28,20 @@ const flowRoute = createRoute({
   search: { middlewares: [carriesWindow({ relative: true, when: (search) => search.tab === 'split' })] },
 });
 
+/** What stops when something goes, across every cluster the viewer may read. */
+const dependenciesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'dependencies',
+  validateSearch: validateDependencySearch,
+  component: lazyFeatureView('flow', () => import('./dependencies/DependenciesPage.tsx'), 'DependenciesPage'),
+});
+
 /** Client connectivity and message flow: who sends where, how it routes, who consumes it. */
 export const flowFeature = defineFeature({
   contract: CONTRACT,
   id: 'flow',
-  routes: { cluster: [flowRoute] },
+  routes: { cluster: [flowRoute], root: [dependenciesRoute] },
+  estateNav: [{ group: 'messaging', order: 25, label: 'Dependencies', icon: IconAffiliate, path: 'dependencies' }],
   nav: [
     {
       group: 'observe',
@@ -43,8 +55,14 @@ export const flowFeature = defineFeature({
     },
   ],
   slots: {
-    'subscription.actions': [{ id: 'flow.subscription', order: 40, section: 'open', Component: SubscriptionInFlow }],
-    'destination.actions': [{ id: 'flow.destination', order: 40, section: 'open', Component: DestinationInFlow }],
+    'subscription.actions': [
+      { id: 'flow.subscription', order: 40, section: 'open', Component: SubscriptionInFlow },
+      { id: 'flow.subscription.dependencies', order: 45, section: 'open', Component: SubscriptionDependencies },
+    ],
+    'destination.actions': [
+      { id: 'flow.destination', order: 40, section: 'open', Component: DestinationInFlow },
+      { id: 'flow.destination.dependencies', order: 45, section: 'open', Component: DestinationDependencies },
+    ],
     'connection.actions': [
       {
         id: 'flow.connection',
