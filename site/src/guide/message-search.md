@@ -295,3 +295,8 @@ cluster, so an auditor of a cluster sees their part. [Data governance](/guide/da
 - [ADR-0062](/reference/adr/0062-message-capture-is-a-divert-into-a-ring-bounded-queue): capture
 - [ADR-0063](/reference/adr/0063-postgres-full-text-over-the-message-index): full-text search
 - [ADR-0064](/reference/adr/0064-query-execution-is-post-then-stream): how a query is executed
+
+## Related posts
+
+- [Dead letter queues](/blog/2026-12-dead-letter-queues-kafka-rabbitmq-artemis): how to find out why messages failed, and how to replay them.
+- [Lessons from building a broker console](/blog/2026-12-lessons-building-a-broker-neutral-console): why a search states its cost before it runs.

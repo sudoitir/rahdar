@@ -1,6 +1,6 @@
 ---
-title: "Kafka consumer lag یک تخمین است، نه عدد دقیق"
-description: "lag تفاضل دو عددِ خوانده‌شده در دو لحظه است. Rahdar آن را تخمین نشان می‌دهد، دلیلش را می‌گوید و partition نامعلوم را هرگز صفر حساب نمی‌کند."
+title: "Kafka consumer lag چه چیزی را می‌سنجد و چرا تخمین است"
+description: "چطور consumer lag را در Kafka ببینید، رشد، ثابت ماندن و نامتوازن بودنش یعنی چه، و چرا تخمین است: در آزمایش ما lag برای ۱٬۰۰۰ رکورد ۱٬۰۱۰ بود."
 date: 2026-12-05
 author: Mahdi Amirabdollahi
 image: /blog/2026-12-kafka-consumer-lag-is-an-estimate/kafka-group-light.webp
@@ -11,44 +11,73 @@ tags:
   - operations
 ---
 
-# Kafka consumer lag فقط یک تخمین است و Rahdar همین را صادقانه می‌گوید {#your-kafka-consumer-lag-is-an-estimate-ours-says-so}
+# Kafka consumer lag چه چیزی را می‌سنجد و چرا تخمین است {#kafka-consumer-lag-what-it-measures-and-why-it-is-an-estimate}
 
-بیشتر کنسول‌های Kafka مقدار lag را یک عدد صحیح ساده نشان می‌دهند. Rahdar، کنسول عملیاتی متن‌باز برای Apache Kafka، RabbitMQ و Apache ActiveMQ Artemis، آن را به شکل `≈ 13,200` و همراه با دلیل نشان می‌دهد. این نوشته می‌گوید چرا، تا سطح نوعی که این رفتار را اجباری می‌کند.
+consumer lag می‌گوید یک consumer group چقدر از انتهای topic عقب است. برای یک partition برابر است با end offset منهای offset ثبت‌شده (committed) گروه. برای کل گروه، جمع همین عدد روی partitionهاست.
 
-## lag یک تفریق است و هیچ‌یک از دو طرفش ثابت نمی‌ماند {#lag-is-a-subtraction-and-neither-operand-holds-still}
+lag تعداد offsetها را می‌شمارد، نه پیام‌ها را، و برای همین تخمین است. اول ببینیم چطور خوانده می‌شود.
 
-برای یک partition، lag برابر است با end offset منهای offset ثبت‌شده (committed) گروه. برای یک گروه روی یک topic، همین تفاضل است که روی partitionها جمع می‌شود. سه چیز باعث می‌شود نتیجه تعداد دقیق رکوردها نباشد.
+## چطور consumer lag را ببینید {#how-to-check-consumer-lag}
 
-**end offset همزمان با خواندنش جلو می‌رود.** offsetهای ثبت‌شده و end offsetها با درخواست‌های جداگانه می‌آیند. روی topicِ پرترافیک این دو عدد مربوط به دو لحظهٔ متفاوتند.
+~~~bash
+kafka-consumer-groups.sh --bootstrap-server localhost:9092 \
+  --describe --group billing
+~~~
 
-**هر offset یک رکورد ندارد.** producer تراکنشی در لاگ یک نشانگر commit یا abort می‌نویسد و این نشانگر هم یک offset می‌گیرد. compaction رکوردها را پاک می‌کند ولی offsetشان می‌ماند. پس فاصلهٔ دو offset تعداد جایگاه‌ها را می‌شمارد و ممکن است رکوردها را بیشتر از واقع نشان دهد.
+~~~text
+GROUP    TOPIC   PARTITION  CURRENT-OFFSET  LOG-END-OFFSET  LAG
+billing  orders  0          98              98              0
+billing  orders  1          96              96              0
+billing  orders  2          6               106             100
+~~~
 
-**ابتدای لاگ هم جابه‌جا می‌شود.** اگر retention رکوردهای بعد از offset ثبت‌شدهٔ گروه را پاک کرده باشد، گروه نمی‌تواند به اندازهٔ رکوردهایی که دیگر وجود ندارند عقب باشد.
+این خروجی یک آزمایش روی Kafka 4.4.0 است که ستون‌های خالی کلاینت از آن حذف شده. روی partition شمارهٔ 2، عدد 6 رکورد بعدی‌ای است که `billing` می‌خواند و 106 رکورد بعدی‌ای که producer می‌نویسد. اگر به جای عدد `-` دیدید، گروه روی آن partition هنوز offsetی ثبت نکرده است. معنی‌اش 0 نیست.
 
-محاسبهٔ کامل هر partition در درایور Kafka در [OpenBroker](https://github.com/sudoitir/openbroker) این است. OpenBroker همان SDK بازی است که Rahdar همهٔ brokerها را از طریق آن می‌خواند:
+## در حال رشد، ثابت یا نامتوازن {#growing-flat-or-skewed}
+
+یک بار خواندن چیز زیادی نمی‌گوید. چند بار با فاصلهٔ یک دقیقه بخوانید و هر partition را جدا ببینید.
+
+| چه می‌بینید | معمولاً یعنی چه | کجا را ببینید |
+| --- | --- | --- |
+| روی همهٔ partitionها رشد می‌کند | رکوردها سریع‌تر از توان گروه می‌رسند | زمان پردازش هر رکورد، فراخوانی‌های کند به سیستم‌های دیگر، تعداد اعضا |
+| رشد می‌کند و offset ثبت‌شده تکان نمی‌خورد | گروه گیر کرده یا مدام rebalance می‌شود | وضعیت گروه، `max.poll.interval.ms`، رکوردی که هر بار خطا می‌دهد |
+| بالا ولی ثابت است | گروه به دادهٔ تازه می‌رسد ولی از عقب‌افتادگی قدیمی جلو نمی‌زند | اینکه این تأخیر پذیرفتنی است یا نه؛ ظرفیت بیشتر برای مدتی |
+| فقط روی یک partition بالاست | بیشتر رکوردها یک کلید دارند یا یک عضو کند است | کلید producer و عضوی که آن partition را دارد |
+| منظم بالا و پایین می‌رود | producer دسته‌ای می‌نویسد یا فاصلهٔ commit زیاد است | اگر به نزدیک 0 برمی‌گردد، هیچ‌جا |
+
+خروجی بالا همان حالت نامتوازن است: جمع 100 و همه‌اش روی partition شمارهٔ 2. اضافه کردن عضو کمکی نمی‌کند، چون همین حالا هم یک عضو فقط همان partition را دارد. از روی جمع کل این دیده نمی‌شود.
+
+در consumer group، اعضای بیشتر از تعداد partitionها بیکار می‌مانند. اگر کار یک partition باید تقسیم شود، [share group](/fa/blog/2026-12-kafka-vs-rabbitmq-vs-artemis-mixed-estate#does-a-kafka-share-group-make-kafka-a-queue) برای همین است.
+
+اگر دادهٔ عقب‌مانده دیگر ارزش پردازش ندارد، می‌توانید [offset گروه را جابه‌جا کنید](/fa/blog/2026-12-reset-kafka-consumer-group-offsets-safely). رکوردهایی که رد می‌شوند دیگر پردازش نخواهند شد.
+
+## چرا این عدد تخمین است {#why-the-number-is-an-estimate}
+
+**بعضی offsetها رکوردی ندارند.** هر تراکنش با یک نشانگر در لاگ تمام می‌شود و نشانگر هم یک offset می‌گیرد. ما ۱٬۰۰۰ رکورد را با ۱۰ تراکنش در یک partition نوشتیم. end offset شد ۱٬۰۱۰ و lag گروهی که روی offset 0 بود هم ۱٬۰۱۰. consumer با `read_committed` دقیقاً ۱٬۰۰۰ رکورد خواند. compaction هم وقتی رکوردها را پاک می‌کند همین جای خالی را می‌گذارد.
+
+**دو offset در یک لحظه خوانده نمی‌شوند.** با درخواست‌های جداگانه می‌آیند و topic پرترافیک در این فاصله جلو می‌رود.
+
+**ابتدای لاگ هم جابه‌جا می‌شود.** وقتی retention رکوردهای خوانده‌نشده را پاک کند، گروه دیگر نمی‌تواند به اندازهٔ آن‌ها عقب باشد، ولی تفریق ساده هنوز آن‌ها را می‌شمارد.
+
+برای هشدار یا تصمیم دربارهٔ ظرفیت، این‌ها مهم نیست. وقتی مهم می‌شود که کسی منتظر lag دقیقاً 0 باشد، یا آن را تعداد سفارش‌های گم‌شده بخواند.
+
+## partition بدون پاسخ، partition با lag صفر نیست {#a-partition-with-no-answer-is-not-a-partition-with-zero-lag}
+
+بعضی partitionها lagی ندارند که جمع شود: گروه آنجا چیزی ثبت نکرده یا end offset خوانده نشده است. ساده‌ترین کد `getOrDefault(partition, 0L)` است که این partitionها را کاملاً به‌روز گزارش می‌کند.
+
+جمع ۱۲٬۴۰۰ روی پنج partition از شش partition با جمع ۱۲٬۴۰۰ روی هر شش partition دو واقعیت متفاوت است. کسی که on-call است باید بداند کدام را می‌خواند. ساعت سه شب، خانهٔ خالی، خط تیره و 0 همگی یعنی «جای دیگری را ببین».
+
+## کد چطور این تفاوت را نگه می‌دارد {#how-the-code-keeps-the-difference}
+
+[OpenBroker](https://github.com/sudoitir/openbroker) یک SDK متن‌باز جاوا است که خودمان برای خواندن brokerها نوشته‌ایم. درایور Kafka آن lag هر partition را در یک خط حساب می‌کند:
 
 ```java
 long lag = at.lag().orElse(Math.max(0, last - Math.max(at.offset(), first)));
 ```
 
-`at.lag()` همان lagی است که خود کلاستر برای آن partition گزارش می‌کند، اگر گزارش کرده باشد. وگرنه مقدار برابر است با end offset (یعنی `last`) منهای جایگاه گروه، که جایگاه به ابتدای لاگ (`first`) محدود شده و نتیجه هم از پایین به صفر.
+اگر خود کلاستر lag را گزارش کرده باشد همان را برمی‌دارد. وگرنه end offset (یعنی `last`) منهای جایگاه گروه است، که جایگاه هیچ‌وقت عقب‌تر از ابتدای لاگ (`first`) گرفته نمی‌شود و نتیجه هم کمتر از 0 نمی‌شود.
 
-درایور می‌داند این عدد چقدر ارزش دارد. این جمله را به هر گروهی که برمی‌گرداند می‌چسباند:
-
-```java
-/** Why a lag is only an estimate. */
-static final String ESTIMATE_REASON =
-        "The end offset moves while it is read, and transaction markers and compaction leave offsets that"
-                + " hold no record, so the lag can overcount.";
-```
-
-## partition بدون پاسخ، partition با lag صفر نیست {#a-partition-with-no-answer-is-not-a-partition-with-zero-lag}
-
-مشکل دوم بدتر است، چون عددی می‌سازد که غلط است و خیال شما را هم راحت می‌کند.
-
-جمع‌زدن روی partitionها فرض می‌کند همه‌شان lag دارند، ولی بعضی ندارند. ممکن است گروه روی یک partition هیچ offset ثبت‌شده‌ای نداشته باشد. ممکن است end offset برنگردد. ساده‌ترین کد `getOrDefault(tp, 0L)` است که این partitionها را کاملاً به‌روز گزارش می‌کند.
-
-درایور این کار را نمی‌کند. partition بی‌پاسخ با دلیلش در یک map جدا می‌رود و از جمع بیرون می‌ماند:
+partition بی‌پاسخ با دلیلش در یک map جدا می‌رود و از جمع بیرون می‌ماند:
 
 ```java
 if (at == null) {
@@ -60,13 +89,7 @@ if (at == null) {
 }
 ```
 
-جمع کل هم می‌گوید چه چیزی را کنار گذاشته است. دلیلِ گروه یک جملهٔ دوم پیدا می‌کند: «N partitions are left out of the total because their lag is unknown.»
-
-جمع ۱۲٬۴۰۰ روی پنج partition از شش partition با جمع ۱۲٬۴۰۰ روی هر شش partition دو واقعیت متفاوت است. کسی که شب پیجر دستش است باید بداند کدام را می‌خواند.
-
-## نوع داده: دقیق، تخمینی، یا نامعلوم با دلیل {#the-type-exact-estimate-or-unavailable-with-a-reason}
-
-OpenBroker این تفاوت را در خود API نگه می‌دارد تا مصرف‌کنندهٔ SDK نتواند سهواً آن را گم کند. شمارش‌هایی که کاربر بر اساسشان تصمیم می‌گیرد، مثل تعداد تأثیرپذیرفته در پیش‌نمایش یا جمع کل در مرور پیام‌ها، از این نوع استفاده می‌کنند. کد آن [اینجا کامل آمده است](https://github.com/sudoitir/openbroker/blob/main/openbroker-api/src/main/java/io/github/sudoitir/openbroker/messaging/Count.java)، فقط بدون سه factory ایستا:
+شمارش‌هایی که کسی بر اساسشان کاری می‌کند، مثل تعداد پیام‌هایی که یک purge حذف می‌کند، [نوعی دارند که این تفاوت را پنهان نمی‌کند](https://github.com/sudoitir/openbroker/blob/main/openbroker-api/src/main/java/io/github/sudoitir/openbroker/messaging/Count.java):
 
 ```java
 /** A number that says how much it can be trusted. */
@@ -86,76 +109,26 @@ public sealed interface Count {
 }
 ```
 
-دو جزء کار اصلی را انجام می‌دهند:
+`Unavailable` فیلد `value` ندارد، پس چیزی نیست که 0 خوانده شود. interface از نوع sealed است، پس `switch`ی که یک حالت را جا بیندازد کامپایل نمی‌شود. هزینه‌اش سه شاخه است، جایی که یک `long` یک خط می‌شد.
 
-- **`Unavailable` فیلد `value` ندارد.** چیزی نیست که بشود صفر خواندش. دلیل اجباری است، پس «نامعلوم» همیشه با توضیح می‌آید.
-- **interface از نوع sealed است.** `switch` روی `Count` باید هر سه حالت را پوشش دهد، وگرنه کامپایلر خطا می‌دهد. به همین دلیل کد خود Rahdar پر از شاخه‌هایی مثل `case Count.Unavailable(var reason) ->` است.
+## Rahdar چه نشان می‌دهد {#what-rahdar-shows}
 
-متریک backlog همین قاعده را با شکلی دیگر دارد. یک `MetricValue` است با `Precision` برابر `EXACT` یا `ESTIMATE` و یک تفکیک به‌ازای هر partition. درایور Kafka backlog هر گروه را همیشه با `Precision.ESTIMATE` می‌سازد. هیچ مسیری در کد نیست که lag در Kafka را دقیق گزارش کند.
-
-این معاوضه واقعی است. هر مصرف‌کنندهٔ SDK به جای یک `long` که یک خط بود، باید سه شاخه بنویسد. ما فکر می‌کنیم قیمت درستی است.
-
-## اپراتور چه می‌بیند {#what-the-operator-sees}
-
-قاعدهٔ نمایش روی صفحه یک خط TypeScript است:
-
-```ts
-return backlog.accuracy === 'ESTIMATE' ? `≈ ${figure}` : figure;
-```
-
-عدد دقیق ساده نمایش داده می‌شود. عدد تخمینی علامت تقریباً‌برابر دارد و در نام دسترس‌پذیرش (accessible name) کلمهٔ «estimate» هست، پس screen reader هم آن را می‌خواند. عدد نامعلوم **Unavailable** نوشته می‌شود، هرگز 0.
-
-خود عدد یک دکمه است. با کلیک روی آن دلیلی که درایور داده باز می‌شود، و در سیستم‌هایی که تفکیک دارند **Show partitions** هم هست.
+[Rahdar](/fa/guide/)، کنسولی که روی OpenBroker می‌سازیم، lag در Kafka را با `≈` نشان می‌دهد. با کلیک روی عدد، دلیل و partitionها باز می‌شوند، کندترین در ابتدا.
 
 ![backlog یک consumer group روی یک topic به تفکیک partition: lag، offset ثبت‌شده و end offset، با کندترین partition در بالا و سن نمونه](/blog/2026-12-kafka-consumer-lag-is-an-estimate/subscriptions-light.webp)
 
-کشوی کناری partitionها را از کندترین شروع می‌کند و خط اولش سن نمونه را می‌گوید: «Sampled 0s ago. The slowest partitions come first.» در این تصویر، گروه `analytics` روی topicِ `orders` شش partition دارد. چهار تای آن‌ها offset ثبت‌شدهٔ 0 دارند و مجموع شش lag برابر ۱۳٬۲۰۰ است.
+اینجا `analytics` روی `orders` ۱۳٬۲۰۰ عقب است و چهار تا از شش partition هنوز offset ثبت‌شدهٔ 0 دارند. partitionی که خوانده نشده **Unavailable** و دلیلش را نشان می‌دهد و جمع کل می‌گوید چند تا را کنار گذاشته است.
 
-در ستون Lag، partitionی که lagش خوانده نشده **Unavailable** نشان می‌دهد و دلیلش زیر آن می‌آید. برای offset ثبت‌شده یا end offset که نیست، **None** یا **Unknown** نوشته می‌شود.
-
-یک نکتهٔ صادقانه: partitionهای با lag نامعلوم فعلاً در انتهای این فهرست، زیر partitionهای به‌روز، مرتب می‌شوند. دلیل موجهی هم هست که باید بالای فهرست باشند.
-
-صفحهٔ خود گروه همین جدول را به‌ازای هر topic نشان می‌دهد:
+صفحهٔ خود گروه همین جدول را همراه وضعیت و اعضا دارد، یعنی همان چیزی که برای تشخیص بالا لازم است:
 
 ![صفحهٔ یک consumer group در Kafka: نوع، وضعیت، اعضا و هر partition با lag، offset ثبت‌شده و end offset، کندترین در ابتدا](/blog/2026-12-kafka-consumer-lag-is-an-estimate/kafka-group-light.webp)
 
-داشبورد estate همین قاعده را یک سطح بالاتر اجرا می‌کند. کاشی Backlog جمع همهٔ کلاستر‌هایی است که کاربر اجازهٔ خواندنشان را دارد، در هر سه سیستم. در تصویر فعلی `≈ 297.5K` است و زیرش:
-
-> Estimate: events: 6 subscriptions report an estimated backlog; rabbit: 1 subscription reports no backlog, 5 subscriptions report an estimated backlog.
-
-هر جمع فقط به اندازهٔ کم‌دقت‌ترین جزئش دقیق است، و کاشی می‌گوید آن جزءها کدامند، به تفکیک cluster.
-
-همهٔ این‌ها را Rahdar به تفکیک partition در یک صفحه نشان می‌دهد، و متن‌باز است. اگر به کارتان آمد، ستاره‌ای در [GitHub](https://github.com/sudoitir/rahdar) کمک می‌کند اپراتورهای دیگر هم به آن برسند. Rahdar با یک فایل compose در چند دقیقه بالا می‌آید ([شروع سریع](/fa/guide/quickstart)).
-
 ## همین قاعده برای پیش‌نمایش‌ها {#the-same-rule-on-previews}
 
-هر عملیات مخرب در Rahdar یک dry run دارد که بدون اجرا تعداد تأثیرپذیرفته را برمی‌گرداند. این عدد همان مشکل lag را دارد: بین پیش‌نمایش و اجرا، صف یا لاگ جلو می‌رود.
+پیش‌نمایش هم همین مشکل را دارد: بین پیش‌نمایش و اجرا لاگ جلو می‌رود. پاک کردن backlog یک گروه یعنی بردن گروه به آخرین offsetی که می‌تواند بخواند. پیش‌نمایش قبلاً برای این عدد از lag استفاده می‌کرد، و lag رکوردهایی را هم می‌شمارد که یک تراکنش باز نگه داشته است. در نتیجه پنجرهٔ تأیید جابه‌جایی‌ای را اعلام می‌کرد که broker انجام نمی‌داد.
 
-[ADR-0022](https://github.com/sudoitir/rahdar/blob/main/docs/adr/0022-dry-run-estimate-and-server-enforced-bulk-cap.md) این را همان اوایل، وقتی Rahdar فقط با Artemis کار می‌کرد، روشن کرد. عدد dry run تخمینی از سمت broker است و در API و رابط کاربری «تخمین در یک لحظه» نامیده می‌شود. ردیف audit عملیاتِ اجراشده تعدادی را ثبت می‌کند که broker واقعاً تغییر داده است. به تعبیر خود ADR، این عدد دوم «the number of record»، یعنی عدد رسمی و مبنا، است. اگر این دو با هم نخواندند، audit هر دو را نگه می‌دارد.
+حالا [پیش‌نمایش برای هر گروه انتخاب‌شده از درایور می‌پرسد](https://github.com/sudoitir/rahdar/blob/main/docs/adr/0221-a-log-purge-preview-asks-the-driver.md). اگر درایور نتواند جواب بدهد، تعداد نامعلوم است و purge پیشنهاد نمی‌شود. audit تعدادی را ثبت می‌کند که واقعاً تغییر کرده است.
 
-Kafka پیچیدگی تازه‌ای آورد که در [ADR-0221](https://github.com/sudoitir/rahdar/blob/main/docs/adr/0221-a-log-purge-preview-asks-the-driver.md) ثبت شده است. پاک‌کردن backlog یک گروه یعنی بردن گروه به آخرین offsetی که می‌تواند بخواند. پیش‌نمایش گروهی Rahdar قبلاً از lagِ scrape‌شده تخمین می‌زد، و آن lag رکوردهایی را هم می‌شمرد که یک تراکنش باز هنوز نگه داشته است. در نتیجه پنجرهٔ تأیید جابه‌جایی‌ای را اعلام می‌کرد که broker انجام نمی‌داد.
-
-حالا پیش‌نمایش برای هر گروه انتخاب‌شده یک بار از درایور می‌پرسد و عددی که در پنجرهٔ تأیید می‌بینید همان پاسخ است. تصمیم ADR این است:
-
-> A count the driver does not report is unavailable, never zero, and the purge is not offered.
-
-هزینه‌اش یک فراخوانی درایور برای هر گروه در زمان پیش‌نمایش است، که سقف فعلی انتخاب گروهی آن را محدود می‌کند. ADR پیش‌نمایش دسته‌ای را به‌عنوان جایگزین فهرست کرده و فعلاً رد کرده است، چون به شکل تازه‌ای از SDK نیاز دارد.
-
-## عدد غایب مثل صفر خوانده می‌شود {#an-absent-number-reads-as-zero}
-
-قواعد frontend در Rahdar جمله‌ای دارند که همهٔ این‌ها از آن می‌آید: عدد غایب مثل صفر خوانده می‌شود، و این خطرناک‌ترین سوءبرداشت ممکن است.
-
-کسی که ساعت ۳ شب پیج شده نگاهی به ستون lag می‌اندازد. خانهٔ خالی، خط تیره و `0` هر سه یک چیز می‌گویند: این consumer مشکلی ندارد، جای دیگر را ببین. اگر حقیقت این باشد که «نتوانستیم این partition را بخوانیم»، کنسول او را از مشکل دور کرده است.
-
-پس عدد باید بگوید چیست. عدد دقیق ساده است، تخمین علامت و توضیح دارد، و نامعلوم **Unavailable** است با دلیلش.
-
-برای دیدنش روی کلاستر خودتان:
-
-- [شروع سریع](/fa/guide/quickstart) برای اجرای Rahdar و ثبت یک cluster.
-- [راهنمای Kafka](/fa/guide/kafka) برای consumer groupها، lag و ریست offset.
-- [داشبورد Kafka](/fa/blog/2026-12-kafka-dashboard) برای عددهای دیگری که کنار lag ارزش دیدن دارند.
-- [راهنمای داشبورد](/fa/guide/dashboard) برای جمع‌های estate و اینکه هر کدام دقتش را چطور اعلام می‌کند.
-
-Rahdar و OpenBroker هر دو Apache-2.0 هستند. کد lag که بالا آمد در [`Subscriptions.java`](https://github.com/sudoitir/openbroker/blob/main/openbroker-kafka/src/main/java/io/github/sudoitir/openbroker/kafka/admin/Subscriptions.java) درایور Kafka است.
+عددهای دیگری که کنار lag ارزش دیدن دارند در [داشبورد Kafka](/fa/blog/2026-12-kafka-dashboard) آمده‌اند و [شروع سریع](/fa/guide/quickstart) Rahdar را با یک کلاستر نمونه اجرا می‌کند. کد lag در [`Subscriptions.java`](https://github.com/sudoitir/openbroker/blob/main/openbroker-kafka/src/main/java/io/github/sudoitir/openbroker/kafka/admin/Subscriptions.java) است.
 
 <small>Apache Kafka، Apache ActiveMQ Artemis و RabbitMQ علامت تجاری صاحبان خودشان هستند. Rahdar وابسته به آن‌ها نیست و از طرف آن‌ها تأیید نشده است.</small>

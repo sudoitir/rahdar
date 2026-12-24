@@ -144,3 +144,9 @@ These metric changes break existing queries:
 - `rahdar_job_seconds` gains an `error` tag (`none` when the run succeeded).
 
 The shipped dashboard and rules use the new names.
+
+## Related posts
+
+- [Kafka dashboard](/blog/2026-12-kafka-dashboard): the numbers worth a screen beside your own metrics.
+- [Kafka consumer lag](/blog/2026-12-kafka-consumer-lag-is-an-estimate): growing, flat or skewed, and what each means.
+- [Lessons from building a broker console](/blog/2026-12-lessons-building-a-broker-neutral-console): how to read many brokers without loading them.

@@ -6,7 +6,7 @@ description: "把 Artemis address 路由的每条消息捕获到 Rahdar 自有�
 
 # 消息捕获 {#message-capture}
 
-消息捕获是 Artemis 专有的功能，见[各系统支持的功能](/zh/guide/supported-versions#features-by-system)。
+消息捕获支持 Artemis、ActiveMQ Classic 和 RabbitMQ。本页介绍 Artemis，它在那里是一个 divert；各系统分别创建什么，见 [Message search](/zh/guide/message-search#capture-per-system)。另见[各系统支持的功能](/zh/guide/supported-versions#features-by-system)。
 
 实时 tail 和消息索引回答的问题，都比它们看上去的要弱。两者都靠**轮询**：每隔几秒浏览一次队列，记录那一刻队列里恰好有什么。如果队列消费得比轮询间隔还快，这些消息就完全不可见，而大多数健康的队列在大多数时候正是如此。
 

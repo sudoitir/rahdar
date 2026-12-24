@@ -6,7 +6,7 @@ description: "Which Apache ActiveMQ Classic, Apache Artemis, Apache Kafka and Ra
 
 # Supported versions and features
 
-Rahdar manages three broker systems. Each has its own range, and a cluster is checked against the range of the
+Rahdar manages four broker systems. Each has its own range, and a cluster is checked against the range of the
 system it runs.
 
 ## Features by system
@@ -27,6 +27,7 @@ or says why.
 
 Classic and quorum queues on RabbitMQ cannot be browsed or queried until capture is on for them: RabbitMQ can only hand
 their messages to a consumer.
+
 ## Apache Kafka
 
 | | Kafka release |

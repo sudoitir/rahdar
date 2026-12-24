@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { createContentLoader, defineConfig, type DefaultTheme, type HeadConfig, type PageData } from 'vitepress';
 import { agentMarkdown, copyUrlOf, hasMarkdownCopy, llmsFull, llmsTxt, minimumVersions, pagePath, type LlmsEntry } from '../../scripts/agent-markdown.ts';
 import { withBlogCsp } from '../../scripts/blog-csp.ts';
-import { redirectStub } from '../../scripts/redirect-stub.ts';
+import { PAGE_MOVES, moveFile } from '../../scripts/page-moves.ts';
+import { moveStub, redirectStub } from '../../scripts/redirect-stub.ts';
 import { securityTxt } from '../../scripts/security-txt.ts';
 import { NAME, ORIGIN as SITE_ORIGIN, REPO as SITE_REPO } from './brand.ts';
 import { ENGLISH_ONLY } from './theme/englishOnly.ts';
@@ -24,7 +25,6 @@ function reference(labels: {
   architecture: string;
   externalDatabase: string;
   sizing: string;
-  adr: string;
   changelog: string;
   problems: string;
 }): DefaultTheme.SidebarItem {
@@ -34,7 +34,6 @@ function reference(labels: {
       { text: labels.architecture, link: '/reference/architecture' },
       { text: labels.externalDatabase, link: '/reference/external-database' },
       { text: labels.sizing, link: '/reference/sizing' },
-      { text: labels.adr, link: '/reference/adr/' },
       { text: labels.changelog, link: '/reference/changelog/' },
       { text: labels.problems, link: '/problems/' },
     ],
@@ -65,10 +64,11 @@ const abs = (path: string): string => ORIGIN + path.replace(/^\//, '');
 
 /**
  * One record per release, per decision and per API problem type: kept for readers and clients who follow a link,
- * out of the search index (ADR-0253, ADR-0260). Their indexes stay indexable. So is `guide/sql-console`, the old
+ * out of the search index (ADR-0253, ADR-0260). The indexes of releases and problem types stay indexable; the index of
+ * decisions does not, it is a list for contributors that the architecture page links (ADR-0309). Out of it too is `guide/sql-console`, the old
  * address of Message search, which only sends a reader on (ADR-0272).
  */
-const NOINDEX = /^(?:(?:reference\/(?:changelog|adr)|problems)\/(?!index\.md$)[^/]+\.md|(?:(?:fa|zh)\/)?guide\/sql-console\.md)$/;
+const NOINDEX = /^(?:reference\/adr\/[^/]+\.md|(?:reference\/changelog|problems)\/(?!index\.md$)[^/]+\.md|(?:(?:fa|zh)\/)?guide\/sql-console\.md)$/;
 const isPost = (relativePath: string): boolean => /^blog\/(?!index\.md$)[^/]+\.md$/.test(withoutLocale(relativePath));
 
 /** A page's `title` frontmatter, so a sidebar label is the page's own title in its own language. */
@@ -143,7 +143,6 @@ const enSidebar = guideSidebar(
     architecture: 'Architecture',
     externalDatabase: 'External PostgreSQL',
     sizing: 'Sizing',
-    adr: 'Decision records',
     changelog: 'Changelog',
     problems: 'API problem types',
   },
@@ -439,11 +438,14 @@ async function writeAgentFiles(outDir: string, pages: string[]): Promise<void> {
         { heading: 'Reference', entries: [...of(locale, 'reference/'), ...of(locale, 'problems/')].map((c) => c.entry) },
         {
           heading: 'Optional',
-          entries: LOCALE_KEYS.filter((l) => l !== locale).map((l) => ({
-            title: `${NAME} in ${LANGUAGE_NAME[l]}`,
-            url: ORIGIN + LOCALES[l].prefix + 'llms.txt',
-            description: `The guide and the blog in ${LANGUAGE_NAME[l]}`,
-          })),
+          entries: [
+            ...LOCALE_KEYS.filter((l) => l !== locale).map((l) => ({
+              title: `${NAME} in ${LANGUAGE_NAME[l]}`,
+              url: ORIGIN + LOCALES[l].prefix + 'llms.txt',
+              description: `The guide and the blog in ${LANGUAGE_NAME[l]}`,
+            })),
+            ...of(locale, 'privacy').map((c) => c.entry),
+          ],
         },
       ],
     });
@@ -456,8 +458,9 @@ async function writeAgentFiles(outDir: string, pages: string[]): Promise<void> {
 }
 
 /**
- * The reference tree and the problem types are English only, and an old language switcher linked them under /fa/ and
- * /zh/, which Search Console reports as 404s. Each address now sends a reader to the English page (ADR-0276).
+ * The reference tree, the problem types and the privacy page are English only, and an old language switcher linked them under /fa/ and
+ * /zh/, which Search Console reports as 404s. Each address now sends a reader to the English page (ADR-0276). So does
+ * the old address of a page that moved (ADR-0309).
  */
 async function writeRedirectStubs(outDir: string, pages: string[]): Promise<void> {
   for (const rel of pages.filter((p) => ENGLISH_ONLY.test(p))) {
@@ -467,6 +470,12 @@ async function writeRedirectStubs(outDir: string, pages: string[]): Promise<void
       await mkdir(dirname(join(outDir, locale, file)), { recursive: true });
       await writeFile(join(outDir, locale, file), html);
     }
+  }
+  for (const [from, to] of Object.entries(PAGE_MOVES)) {
+    const file = join(outDir, moveFile(from));
+    if (existsSync(file)) throw new Error(`page-moves.ts: ${from} is still a page`);
+    await mkdir(dirname(file), { recursive: true });
+    await writeFile(file, moveStub(ORIGIN, to));
   }
 }
 
@@ -538,7 +547,7 @@ export default defineConfig({
     // A page that asks not to be indexed is not offered for indexing; a page with translations names its default.
     transformItems: (items) =>
       items
-        .filter((item) => !NOINDEX.test(item.url.replace(/^\//, '').replace(/\/?$/, '.md')))
+        .filter((item) => !NOINDEX.test(item.url.replace(/^\//, '').replace(/(^|\/)$/, '$1index') + '.md'))
         .map((item) => {
           const en = item.links?.find((l: { lang: string }) => l.lang === LOCALES.root.lang);
           return en ? { ...item, links: [...item.links, { lang: 'x-default', url: en.url }] } : item;
@@ -625,7 +634,6 @@ export default defineConfig({
               architecture: '架构',
               externalDatabase: '外部 PostgreSQL',
               sizing: '容量规划',
-              adr: '架构决策记录',
               changelog: '更新日志',
               problems: 'API 问题类型（英文）',
             },
@@ -674,7 +682,6 @@ export default defineConfig({
               architecture: 'معماری',
               externalDatabase: 'PostgreSQL خارجی',
               sizing: 'اندازه‌گذاری',
-              adr: 'سوابق تصمیم‌های معماری',
               changelog: 'تغییرات',
               problems: 'انواع خطای API (انگلیسی)',
             },
@@ -757,7 +764,7 @@ export default defineConfig({
     footer: {
       message:
         'Apache-2.0. Apache Kafka, Apache ActiveMQ and Apache ActiveMQ Artemis are trademarks of the Apache Software Foundation. RabbitMQ is a trademark of its owner. Rahdar is an independent project, not produced by, endorsed by, or affiliated with the ASF or the owner of RabbitMQ.',
-      copyright: `<a href="${REPO}">github.com/sudoitir/rahdar</a>`,
+      copyright: `<a href="${REPO}">github.com/sudoitir/rahdar</a> &nbsp; <a href="/privacy">Privacy</a>`,
     },
   },
 });

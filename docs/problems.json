@@ -121,6 +121,12 @@
     "statuses" : [ 409 ],
     "title" : "Too many audit destinations"
   }, {
+    "description" : "The audit chain has no entry from that time on which the destination has received. Choose an earlier time; what it has not received yet is sent anyway.",
+    "module" : "feature.auditexport",
+    "slug" : "audit-destination-nothing-to-resend",
+    "statuses" : [ 409 ],
+    "title" : "There is nothing to send again"
+  }, {
     "description" : "A replica of a release that does not know audit destinations is still running, so none can be added. Finish the upgrade first.",
     "module" : "feature.auditexport",
     "slug" : "audit-destination-releases-differ",

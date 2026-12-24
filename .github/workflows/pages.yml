@@ -71,6 +71,18 @@ jobs:
         with:
           path: site/.asset-history
           key: site-assets-${{ github.run_id }}-${{ github.run_attempt }}
+      # Still the previous deploy's: the indexnow job compares it with the new one. Without it that job sends nothing.
+      - name: Save the sitemap that is live now
+        continue-on-error: true
+        run: curl --fail --silent --show-error --location --retry 3 --max-time 60 --output previous-sitemap.xml https://rahdar.dev/sitemap.xml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        continue-on-error: true
+        with:
+          name: previous-sitemap
+          path: previous-sitemap.xml
+          if-no-files-found: ignore
+          retention-days: 7
+          overwrite: true
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
@@ -107,3 +119,27 @@ jobs:
           node-version: "26"
       - name: The deployed site answers as built
         run: node --experimental-strip-types site/scripts/smoke-live.ts https://rahdar.dev/ --sha "$GITHUB_SHA"
+
+  # Tells Bing and the other IndexNow engines which pages changed (ADR-0309). It sends public addresses only. The site is
+  # already live, so nothing here may turn the run red.
+  indexnow:
+    needs: smoke
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: site/scripts
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: previous-sitemap
+      - name: Send the addresses of the pages that changed
+        run: node --experimental-strip-types site/scripts/indexnow.ts https://rahdar.dev/ --previous previous-sitemap.xml

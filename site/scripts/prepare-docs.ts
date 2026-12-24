@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { NAME, ORIGIN } from '../src/.vitepress/brand.ts';
 import { parseCatalogue, renderProblemPages } from './problem-pages.ts';
+import { gitDate, newest, withLastUpdated } from './source-date.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '../..');
@@ -32,6 +33,8 @@ const REWRITES: Array<[RegExp, string]> = [
   [/\]\((?:\.\.\/)+\.claude\//g, `](${BLOB}/.claude/`],
   // changelog → ADR, which sits one directory over once copied, not two.
   [/\]\(\.\.\/docs\/adr\//g, '](../adr/'],
+  // The index of the decision records is README.md in the repository and index.md here.
+  [/\]\(adr\/README\.md\)/g, '](adr/index.md)'],
   // The template's placeholder target is illustrative and resolves to nothing.
   [/\]\(xxxx-\*\.md\)/g, '](#)'],
 ];
@@ -251,13 +254,13 @@ async function addPublishedReleases(dir: string) {
   const table = ['| Version | Date |', '| --- | --- |', ...rows.map(([, v, d]) => `| [${v}](${v}.md) | ${d} |`)];
   const index = join(dir, 'index.md');
   const text = await readFile(index, 'utf8');
-  await writeFile(
-    index,
-    text.replace(
-      /<!-- releases:start -->[\s\S]*<!-- releases:end -->/,
-      `<!-- releases:start -->\n\n${table.join('\n')}\n\n<!-- releases:end -->`,
-    ),
+  const listed = text.replace(
+    /<!-- releases:start -->[\s\S]*<!-- releases:end -->/,
+    `<!-- releases:start -->\n\n${table.join('\n')}\n\n<!-- releases:end -->`,
   );
+  // The list changes with every release, which commits nothing here.
+  const released = releases.map((r) => (r.published_at ? new Date(r.published_at) : undefined));
+  await writeFile(index, withLastUpdated(listed, newest(gitDate(REPO, 'changelog/README.md'), ...released)));
 }
 
 await rm(REFERENCE, { recursive: true, force: true });
@@ -268,6 +271,10 @@ await rm(join(SRC, 'public/brand'), { recursive: true, force: true });
 // Only these top-level pages are for readers of the site; the other files in `docs/` are notes for the repository.
 const PUBLISHED = new Set(['architecture.md', 'external-database.md', 'sizing.md']);
 await copyMarkdown(join(REPO, 'docs'), REFERENCE, (name) => !PUBLISHED.has(name));
+for (const name of PUBLISHED) {
+  const page = join(REFERENCE, name);
+  await writeFile(page, withLastUpdated(await readFile(page, 'utf8'), gitDate(REPO, `docs/${name}`)));
+}
 // `000-template.md` is a form to fill in, not a decision anyone needs to read.
 await copyMarkdown(join(REPO, 'docs/adr'), join(REFERENCE, 'adr'), (name) => name === '000-template.md');
 await copyMarkdown(join(REPO, 'changelog'), join(REFERENCE, 'changelog'), () => false, escapeBareTags);
@@ -287,7 +294,8 @@ for (const name of ['rahdar-horizontal-light.svg', 'rahdar-horizontal-dark.svg']
 const catalogue = parseCatalogue(await readFile(join(REPO, 'docs/problems.json'), 'utf8'));
 await mkdir(join(SRC, 'problems'), { recursive: true });
 for (const [name, text] of Object.entries(renderProblemPages(catalogue, ORIGIN))) {
-  await writeFile(join(SRC, 'problems', name), text);
+  const dated = name === 'index.md' ? withLastUpdated(text, gitDate(REPO, 'docs/problems.json')) : text;
+  await writeFile(join(SRC, 'problems', name), dated);
 }
 
 // Which commit this build is, so the smoke check after a deploy knows the new site is the one answering.
