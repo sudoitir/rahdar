@@ -35,6 +35,7 @@ _Others_
 * `i.g.s.r.p.c.ClusterViewMapper` (via `i.g.s.r.p.c.ClusterViewMapperImpl`)
 * `i.g.s.r.p.c.HaStateEvaluator`
 * `i.g.s.r.p.c.ListGaps`
+* `i.g.s.r.p.c.NodeCapacity`
 * `i.g.s.r.p.c.NodeLoads`
 * `i.g.s.r.p.c.NodeStateRecorder`
 * `i.g.s.r.p.c.RahdarInfo`
