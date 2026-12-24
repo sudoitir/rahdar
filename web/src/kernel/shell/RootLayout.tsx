@@ -32,6 +32,7 @@ import { useCurrentView } from '../nav/currentView.ts';
 import { useEstateView } from '../nav/estateNav.ts';
 import { useEstateStream } from '../stream/useEstateStream.ts';
 import { useTitleParts } from './pageTitle.ts';
+import { SavedViews } from '../views/SavedViews.tsx';
 import { withoutWindow } from '../time/window.ts';
 import { recordLastPlace } from './lastPlace.ts';
 import { recordRecent } from './recents.ts';
@@ -275,7 +276,9 @@ export function RootLayout() {
         <PageTrail value={<Breadcrumb />}>
           {/* Row actions open their dialogs here on the estate's pages; a cluster's layout hosts its own. */}
           <ActionHostProvider>
-            <Outlet />
+            <SavedViews>
+              <Outlet />
+            </SavedViews>
           </ActionHostProvider>
         </PageTrail>
       </AppShell.Main>

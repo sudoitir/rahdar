@@ -1,12 +1,14 @@
 import { ApiError, request } from '../api/request.ts';
 import type { components } from '../api/schema.d.ts';
 import { DENSITY_KEY, TABLE_PREFIX } from '../../ui/table/index.ts';
+import { DEFAULT_VIEW_PREFIX } from '../views/defaultView.ts';
 
 type PreferencesView = components['schemas']['PreferencesView'];
 type Values = Record<string, string>;
 
 /**
- * How the console looks for one account: its table columns and density. The server keeps them, so they are the same in
+ * How the console looks for one account: its table columns, its density and the view
+ * a page opens with. The server keeps them, so they are the same in
  * every browser. The browser's storage holds a copy, which is what the tables read: it is there before the first paint,
  * and it still works while the server does not answer.
  *
@@ -26,7 +28,8 @@ const SEND_MS = 15_000;
 /** What the server refused although it looked right; asked again at the next load, not with every change. */
 const refused = new Set<string>();
 
-const belongsToAccount = (key: string) => key === DENSITY_KEY || key.startsWith(TABLE_PREFIX);
+const belongsToAccount = (key: string) =>
+  key === DENSITY_KEY || key.startsWith(TABLE_PREFIX) || key.startsWith(DEFAULT_VIEW_PREFIX);
 const copiedKeys = () => Object.keys(localStorage).filter(belongsToAccount);
 
 function readUnsent(userId: string): Values {

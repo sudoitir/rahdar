@@ -4,6 +4,7 @@ import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.preferences.PreferenceService;
 import io.github.sudoitir.rahdar.kernel.preferences.PreferencesProblems;
 import io.github.sudoitir.rahdar.kernel.security.RahdarPrincipal;
+import io.github.sudoitir.rahdar.kernel.security.SessionRequiredException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -24,6 +25,7 @@ public class PreferenceController {
 
     @GetMapping
     public PreferenceViews.PreferencesView read(@AuthenticationPrincipal RahdarPrincipal me) {
+        requireSession(me);
         return new PreferenceViews.PreferencesView(me.userId(), preferences.of(me.userId()));
     }
 
@@ -31,6 +33,7 @@ public class PreferenceController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void change(
             @AuthenticationPrincipal RahdarPrincipal me, @RequestBody PreferenceViews.PreferencesRequest request) {
+        requireSession(me);
         if (request.values() == null) {
             throw new IllegalArgumentException("Give the values to set.");
         }
@@ -39,5 +42,12 @@ public class PreferenceController {
                     PreferencesProblems.OTHER_ACCOUNT, "Another user is signed in now, so nothing was changed.");
         }
         preferences.put(me.userId(), request.values());
+    }
+
+    /** A key does what its grants say, and none of them is its owner's preferences. */
+    private static void requireSession(RahdarPrincipal me) {
+        if (me.tokenName() != null) {
+            throw new SessionRequiredException("Sign in to use your preferences.");
+        }
     }
 }

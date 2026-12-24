@@ -2,7 +2,7 @@ import { useContext, type ReactNode } from 'react';
 import { Text, Title } from '@mantine/core';
 
 import classes from './PageHeader.module.css';
-import { PageStatus, PageTrail } from './PageTrail.ts';
+import { PageStatus, PageTrail, PageViews } from './PageTrail.ts';
 import { TableControlsHost } from './table/TableControlsHost.tsx';
 
 /**
@@ -29,6 +29,7 @@ export function PageHeader({
   actions?: ReactNode;
 }>) {
   const trail = useContext(PageTrail);
+  const views = useContext(PageViews);
   const { setHost } = useContext(PageStatus);
   return (
     <div className={classes.root} data-as-controls="title">
@@ -42,6 +43,7 @@ export function PageHeader({
             <Title order={1} className={classes.title}>
               {title}
             </Title>
+            {views}
           </div>
           {meta ? <div className={classes.meta}>{meta}</div> : null}
           <div ref={setHost} className={classes.status} />

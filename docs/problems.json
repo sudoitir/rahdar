@@ -1507,6 +1507,18 @@
     "statuses" : [ 400 ],
     "title" : "Invalid request"
   }, {
+    "description" : "The caller keeps as many saved views as one user may. Delete one first.",
+    "module" : "kernel.views",
+    "slug" : "view-limit",
+    "statuses" : [ 409 ],
+    "title" : "Too many saved views"
+  }, {
+    "description" : "The caller already has a saved view of this name on this page. Choose another name, or change that view.",
+    "module" : "kernel.views",
+    "slug" : "view-name-taken",
+    "statuses" : [ 409 ],
+    "title" : "Name already used"
+  }, {
     "description" : "Rahdar's approver rules or the approval provider do not let this user decide this request, for example the requester deciding their own. The detail gives the reason.",
     "module" : "kernel.approval",
     "slug" : "vote-refused",

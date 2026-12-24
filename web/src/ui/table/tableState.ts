@@ -1,6 +1,7 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useContext, useEffect, useState } from 'react';
 
 import { announceStored } from '../stored.ts';
+import { showLayout, TableLayouts } from './tableLayouts.ts';
 
 /**
  * What a viewer has done to one table (ADR-0161): the widths they set, the columns they hid or chose
@@ -131,23 +132,36 @@ export function withMovedColumn(state: TableState, ids: string[], id: string, by
 /**
  * A table's state, read from `as.table.<storageKey>` and read again whenever the key changes (a view
  * that serves several resource kinds keeps each kind's widths apart). Without a key the state lasts
- * as long as the table is shown. `update` writes through to storage.
+ * as long as the table is shown. `update` writes through to storage, except while a saved view is open
+ * (`TableLayouts`): then the state starts from the view's and a change stays on the page.
  */
 export function useTableState(
   storageKey: string | undefined,
 ): [TableState, (change: (state: TableState) => TableState) => void] {
-  const [held, setHeld] = useState(() => ({ key: storageKey, state: readTableState(storageKey) }));
+  const open = useContext(TableLayouts);
+  const from = open?.id;
+  const read = () => ({
+    key: storageKey,
+    from,
+    state:
+      open && storageKey && storageKey in open.layouts
+        ? parseTableState(JSON.stringify(open.layouts[storageKey]))
+        : readTableState(storageKey),
+  });
+  const [held, setHeld] = useState(read);
   let current = held;
-  if (held.key !== storageKey) {
-    current = { key: storageKey, state: readTableState(storageKey) };
+  if (held.key !== storageKey || held.from !== from) {
+    current = read();
     setHeld(current);
   }
+  const { state } = current;
+  useEffect(() => (storageKey ? showLayout(storageKey, state) : undefined), [storageKey, state]);
   const update = useCallback((change: (state: TableState) => TableState) => {
     setHeld((prev) => {
-      const state = change(prev.state);
-      writeTableState(prev.key, state);
-      return { key: prev.key, state };
+      const next = change(prev.state);
+      if (prev.from === undefined) writeTableState(prev.key, next);
+      return { ...prev, state: next };
     });
   }, []);
-  return [current.state, update];
+  return [state, update];
 }
