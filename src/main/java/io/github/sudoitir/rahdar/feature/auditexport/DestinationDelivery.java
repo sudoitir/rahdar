@@ -125,7 +125,8 @@ class DestinationDelivery {
             }
             long first = entries.getFirst().seq();
             return entries.size() == 1 && (gap == null || !missing)
-                    ? " entry " + first + ": " : " entries " + first + " to " + to + ": ";
+                    ? " entry " + first + ": "
+                    : " entries " + first + " to " + to + ": ";
         }
     }
 
@@ -241,7 +242,10 @@ class DestinationDelivery {
         } catch (SendException e) {
             // Only "REFUSED entry" offers to leave it out: nothing is wrong with one that arrived during an outage.
             String at = e.reason() == SendException.Reason.REFUSED && !e.isContentRefused() ? " at" : "";
-            failed(id, e.reason() + at + batch.shown() + e.getMessage(), e.reason().name());
+            failed(
+                    id,
+                    e.reason() + at + batch.shown() + e.getMessage(),
+                    e.reason().name());
         } catch (RuntimeException e) {
             failed(id, "FAILED: " + kindOf(e), kindOf(e));
         } finally {
@@ -329,7 +333,10 @@ class DestinationDelivery {
                     : batch.entries().getFirst().ts();
             Instant from = followers.writtenAt(batch.position()).orElse(destination.createdAt());
             followers.lost(follower, new AuditGap(batch.lost(), from.isBefore(to) ? from : to, to));
-            log.warn("audit-destination id={} lost entries={}: they were removed by an older release", destination.id(), batch.lost());
+            log.warn(
+                    "audit-destination id={} lost entries={}: they were removed by an older release",
+                    destination.id(),
+                    batch.lost());
             return true;
         }));
     }

@@ -190,8 +190,7 @@ public class AuditDestinations {
         Optional<ChainEntry> next = next(destination);
         // The trail and the chain have a retention each, so either can still have what the other has not.
         Optional<Instant> waitingSince = Stream.concat(
-                        next.map(ChainEntry::ts).stream(),
-                        delivery.map(Delivery::waitingSince).stream())
+                        next.map(ChainEntry::ts).stream(), delivery.map(Delivery::waitingSince).stream())
                 .min(Comparator.naturalOrder());
         return new Status(
                 destination,
@@ -372,8 +371,10 @@ public class AuditDestinations {
             Map<String, String> secrets = unpacked(p.secrets());
             addresses.requireAllowed("settings", p.settings().target());
             chain.turnOnForDestination();
-            AuditEvent event =
-                    begin("CREATE_AUDIT_DESTINATION", p.name(), recorded(p.name(), p.kind(), p.enabled(), p.settings(), secrets));
+            AuditEvent event = begin(
+                    "CREATE_AUDIT_DESTINATION",
+                    p.name(),
+                    recorded(p.name(), p.kind(), p.enabled(), p.settings(), secrets));
             UUID id = run(event, () -> {
                 ChainState state = chainStore.lock();
                 if (!state.running()) {
@@ -397,8 +398,7 @@ public class AuditDestinations {
         return gate.run(Operation.of(p), () -> {
             Map<String, String> given = p.secrets() == null ? Map.of() : unpacked(p.secrets());
             addresses.requireAllowed("settings", p.settings().target());
-            Map<String, Object> params =
-                    recorded(p.name(), p.before().kind(), p.enabled(), p.settings(), given);
+            Map<String, Object> params = recorded(p.name(), p.before().kind(), p.enabled(), p.settings(), given);
             params.put("before", recorded(p.before()));
             AuditEvent event = begin("UPDATE_AUDIT_DESTINATION", p.before().name(), params);
             return run(event, () -> {
@@ -420,10 +420,7 @@ public class AuditDestinations {
     @Gated(DELETE)
     private UUID gatedDelete(DestinationDeleteParams p) {
         return gate.run(Operation.of(p), () -> {
-            AuditEvent event = begin(
-                    "DELETE_AUDIT_DESTINATION",
-                    p.before().name(),
-                    recorded(p.before()));
+            AuditEvent event = begin("DELETE_AUDIT_DESTINATION", p.before().name(), recorded(p.before()));
             return run(event, () -> {
                 requireUnchanged(p.id(), p.before());
                 store.delete(p.id());
@@ -612,8 +609,7 @@ public class AuditDestinations {
             AuditDestinationSettings settings,
             Map<String, String> stored,
             Map<String, String> given) {
-        boolean elsewhere =
-                given.containsKey(AuditDestination.URL_PATH) || settings.isElsewhere(before.settings());
+        boolean elsewhere = given.containsKey(AuditDestination.URL_PATH) || settings.isElsewhere(before.settings());
         Map<String, String> combined = new TreeMap<>(elsewhere ? Map.of() : stored);
         if (given.containsKey(API_KEY)) {
             combined.remove(PASSWORD);

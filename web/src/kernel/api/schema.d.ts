@@ -6759,7 +6759,7 @@ export interface components {
             /** @description False pauses it: it stays where it is. */
             enabled: boolean;
             settings: components["schemas"]["AuditDestinationSettings"];
-            /** @description By name: signingKey for a webhook, token for Splunk, apiKey or password for Elasticsearch, none for syslog. One that is left out stays as it is, unless the host, the port or the trusted certificates change: then it is needed again. */
+            /** @description By name: signingKey for a webhook, token for Splunk, apiKey or password for Elasticsearch, none for syslog. One that is left out stays as it is, unless the host, the port or the trusted certificates change or the address is given with a path: then it is needed again. */
             secrets?: {
                 [key: string]: string;
             } | null;
@@ -6781,7 +6781,7 @@ export interface components {
             structuredDataId?: string;
             /** @description Syslog: what this installation calls itself. */
             hostname?: string;
-            /** @description Webhook: the https address. Splunk and Elasticsearch: the https address of the server, without the path of the API. A path or query is kept as a secret: it is never returned, and hasPath says that there is one. On a change, an address without a path keeps the stored one, and one that ends with / after the host and port removes it. Another host or port needs it again. */
+            /** @description Webhook: the https address. Splunk and Elasticsearch: the https address of the server, without the path of the API. A path or query is kept as a secret: it is never returned, and hasPath says that there is one. On a change, an address without a path keeps the stored one, and one that ends with / after the host and port removes it. Another host or port needs it again. Whoever enters a path, the stored one too, or removes it enters the other secrets again. */
             url?: string;
             /** @description Elasticsearch: the index or data stream. */
             index?: string;
@@ -6789,7 +6789,7 @@ export interface components {
             username?: string;
             /** @description Splunk: the source type of the events. A new destination gets rahdar:audit when it is left out, and one that is changed keeps the one it has. */
             sourceType?: string;
-            /** @description Certificate authorities to trust besides the well-known ones, as PEM. */
+            /** @description Certificate authorities to trust besides the well-known ones, as PEM. Only certificates are kept, and a private key is refused. */
             caPem?: string;
         };
         AuditDestinationDeliveryView: {
@@ -6807,7 +6807,7 @@ export interface components {
             waitingEntries: number;
             /**
              * Format: date-time
-             * @description When the oldest audit record it does not have was written; null when there is none.
+             * @description When the oldest entry it does not have was written; null when there is none.
              */
             waitingSince?: string | null;
             /**
@@ -6833,7 +6833,7 @@ export interface components {
             nextAttemptAt?: string | null;
             /**
              * Format: int64
-             * @description The entry the receiver refused when it was sent alone. Everything after it waits until the receiver takes it or it is left out.
+             * @description The entry the receiver refused when it was sent alone, with an answer that blames its content. Everything after it waits until the receiver takes it or it is left out. Null when the receiver is not well or refuses the credentials.
              */
             refusedEntry?: number | null;
         };

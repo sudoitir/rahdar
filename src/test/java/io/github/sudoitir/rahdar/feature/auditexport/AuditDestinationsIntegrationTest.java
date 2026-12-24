@@ -357,9 +357,10 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
         when(late.open(any())).thenThrow(new StalePreviewException("changed"));
         delivery = new DestinationDelivery(store, chainStore, followers, late, transactionManager, clock);
         run(id);
-        assertThat(status(id).delivery()).hasValueSatisfying(d -> assertThat(d.failures())
-                .as("it is no failure of the receiver")
-                .isZero());
+        assertThat(status(id).delivery())
+                .hasValueSatisfying(d -> assertThat(d.failures())
+                        .as("it is no failure of the receiver")
+                        .isZero());
     }
 
     @Test
@@ -458,7 +459,8 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
     @Test
     void theRecordOfAChangeSaysAllThatChanged() {
         UUID id = destinations
-                .create(new Request("elastic", AuditDestinationKind.ELASTIC, false, index("audit"), Map.of("apiKey", TOKEN)))
+                .create(new Request(
+                        "elastic", AuditDestinationKind.ELASTIC, false, index("audit"), Map.of("apiKey", TOKEN)))
                 .destination()
                 .id();
         destinations.update(id, new Request("renamed", AuditDestinationKind.ELASTIC, false, index("elsewhere"), null));
@@ -606,8 +608,7 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
             assertThat(d.lastError()).startsWith("REFUSED at entry " + waiting.getFirst() + ": ");
         });
         assertThat(status(id).refusedEntry()).isNull();
-        assertProblem(
-                () -> destinations.skip(id, waiting.getFirst()), AuditExportProblems.AUDIT_ENTRY_NOT_REFUSED);
+        assertProblem(() -> destinations.skip(id, waiting.getFirst()), AuditExportProblems.AUDIT_ENTRY_NOT_REFUSED);
 
         receiver.refuses = _ -> false;
         run(id);
@@ -705,7 +706,9 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
         olderReleaseRemoves(waiting.get(1));
         receiver.gone = true;
         run(id);
-        assertThat(notedLosses(id)).as("it is alerted on until the receiver knows").isEqualTo(1);
+        assertThat(notedLosses(id))
+                .as("it is alerted on until the receiver knows")
+                .isEqualTo(1);
 
         receiver.gone = false;
         run(id);

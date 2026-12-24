@@ -65,8 +65,9 @@ public record AuditDestinationSettings(
 
         @Schema(
                 requiredMode = NOT_REQUIRED,
-                description = "Certificate authorities to trust besides the well-known ones, as PEM. Only certificates are"
-                        + " kept, and a private key is refused.")
+                description =
+                        "Certificate authorities to trust besides the well-known ones, as PEM. Only certificates are"
+                                + " kept, and a private key is refused.")
         String caPem) {
 
     /** It is stored with each destination, so searches there go on working when it changes here. */
