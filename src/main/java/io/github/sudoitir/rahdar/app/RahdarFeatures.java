@@ -6,6 +6,8 @@ import io.github.sudoitir.rahdar.feature.apitokens.ApiTokensFeature;
 import io.github.sudoitir.rahdar.feature.apitokens.ApiTokensModule;
 import io.github.sudoitir.rahdar.feature.auditexport.AuditExportFeature;
 import io.github.sudoitir.rahdar.feature.auditexport.AuditExportModule;
+import io.github.sudoitir.rahdar.feature.boards.BoardsFeature;
+import io.github.sudoitir.rahdar.feature.boards.BoardsModule;
 import io.github.sudoitir.rahdar.feature.brokerconfig.BrokerConfigFeature;
 import io.github.sudoitir.rahdar.feature.brokerconfig.BrokerConfigModule;
 import io.github.sudoitir.rahdar.feature.bulk.BulkFeature;
@@ -99,6 +101,7 @@ import org.springframework.context.annotation.Import;
     SetupReviewFeature.class,
     UnusedFeature.class,
     RequestsFeature.class,
+    BoardsFeature.class,
     DiagnosticsFeature.class,
     AuditExportFeature.class,
     ApiTokensFeature.class,
@@ -148,6 +151,7 @@ public class RahdarFeatures {
                 SetupReviewModule.DESCRIPTOR,
                 UnusedModule.DESCRIPTOR,
                 RequestsModule.DESCRIPTOR,
+                BoardsModule.DESCRIPTOR,
                 DiagnosticsModule.DESCRIPTOR,
                 AuditExportModule.DESCRIPTOR,
                 ApiTokensModule.DESCRIPTOR,

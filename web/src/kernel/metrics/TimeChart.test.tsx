@@ -1,9 +1,10 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { renderWithProviders } from '../../test/render.tsx';
 import { setDisplayZone } from '../time/timezone.ts';
+import { ChartCursorContext, chartCursor } from './chartCursor.ts';
 import { TimeChart } from './TimeChart.tsx';
 
 const MINUTE = 60_000;
@@ -154,5 +155,55 @@ describe('TimeChart', () => {
     expect(screen.getByText('no sample')).toBeInTheDocument();
     await user.keyboard('{Escape}');
     expect(screen.queryByText('14:01')).not.toBeInTheDocument();
+  });
+
+  it('draws a limit the values come near, and leaves out one that would flatten them', async () => {
+    await chart([4, 5, 6], {
+      limits: [
+        { at: 8, tone: 'warning', label: 'Warning 8' },
+        { at: 900, tone: 'danger', label: 'Critical 900' },
+      ],
+    });
+    expect(screen.getByText('Warning 8')).toBeInTheDocument();
+    expect(screen.queryByText('Critical 900')).not.toBeInTheDocument();
+  });
+
+  it('is only its line when it is bare', async () => {
+    const { container } = await chart([4, 5, 6], { bare: true, limits: [{ at: 5, tone: 'warning', label: 'Warn' }] });
+    expect([...container.querySelectorAll('svg text')].map((t) => t.textContent).join('')).toBe('');
+    expect(container.querySelector('path[data-weight="strong"]')).toBeInTheDocument();
+  });
+
+  it('asks for a stretch chosen with Shift, the arrows and Enter', async () => {
+    const user = userEvent.setup();
+    const onWindow = vi.fn();
+    await chart([4, 5, 6, 7], { onWindow });
+    await user.tab();
+    await user.keyboard('{End}{Shift>}{ArrowLeft}{ArrowLeft}{/Shift}{Enter}');
+    expect(onWindow).toHaveBeenCalledExactlyOnceWith(at(1), at(3));
+  });
+
+  it('marks the moment another chart is read at, and leaves the reading to that one', async () => {
+    const user = userEvent.setup();
+    const one = (label: string) => (
+      <TimeChart
+        label={label}
+        times={[at(0), at(1), at(2)]}
+        series={[{ key: 'in', label: '', values: [4, 5, 6], weight: 'strong' }]}
+        format={String}
+        height={200}
+      />
+    );
+    renderWithProviders(
+      <ChartCursorContext value={chartCursor()}>
+        {one('First')}
+        {one('Second')}
+      </ChartCursorContext>,
+    );
+    const second = await screen.findByRole('img', { name: 'Second' });
+    await user.tab();
+    await user.keyboard('{Home}');
+    expect(second.querySelectorAll('circle')).toHaveLength(1);
+    expect(screen.getAllByText('14:00', { selector: 'b' })).toHaveLength(1);
   });
 });
