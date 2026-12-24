@@ -176,6 +176,7 @@ class GateCoverageTest extends PostgresIntegrationTest {
             Map.entry("feature.sql.web.SavedQueryController.update", OWN),
             Map.entry("kernel.inbox.web.InboxController.delete", OWN),
             Map.entry("kernel.inbox.web.InboxController.read", OWN),
+            Map.entry("kernel.preferences.web.PreferenceController.change", OWN),
             Map.entry("kernel.security.web.AuthSessionController.endOtherOwnSessions", OWN),
             Map.entry("kernel.security.web.AuthSessionController.endOwnSession", OWN),
             Map.entry("kernel.security.web.AuthSessionController.login", OWN),
