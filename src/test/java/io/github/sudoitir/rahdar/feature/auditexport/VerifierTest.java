@@ -204,7 +204,7 @@ class VerifierTest extends PostgresIntegrationTest {
     }
 
     private void removeEntriesBefore(long id) {
-        tx.executeWithoutResult(_ -> store.removeOldest(T0.plusSeconds(id), 100, Instant.now()));
+        tx.executeWithoutResult(_ -> store.removeOldest(T0.plusSeconds(id), 100, Instant.now(), _ -> false));
     }
 
     private void purgeBefore(long id) {

@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
 /**
  * {@code AUDIT_DELIVERY} (ADR-0190): an audit receiver that lost records to retention, or whose
  * oldest unacknowledged record is older than {@code audit.delivery.alert-after}. The subject is
- * the receiver's plugin id; the value is the age of that record in seconds.
+ * the receiver's plugin id, or its title when it has one; the value is the age of that record in seconds.
  */
 @Component
 @RequiredArgsConstructor
@@ -30,9 +30,9 @@ class AuditDeliverySignal implements InstallationSignalSource {
         Set<String> universe = new HashSet<>();
         Map<String, Double> active = new HashMap<>();
         for (Receiver receiver : health.receivers()) {
-            universe.add(receiver.pluginId());
+            universe.add(receiver.subject());
             if (receiver.behind()) {
-                active.put(receiver.pluginId(), receiver.behindSeconds());
+                active.put(receiver.subject(), receiver.behindSeconds());
             }
         }
         return new AlertCondition.Evaluation(Set.copyOf(universe), Map.copyOf(active));

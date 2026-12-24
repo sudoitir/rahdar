@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Button, Fieldset, Select, Stack, TextInput, VisuallyHidden } from '@mantine/core';
 import { useForm } from '@mantine/form';
 
+import { useCan } from '../../kernel/auth/useCan.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { FieldRow } from '../../ui/FieldRow.tsx';
@@ -39,6 +40,7 @@ const rowKey = (s: ShareView) => s.id;
 export function TeamShares({ team }: Readonly<{ team: TeamView }>) {
   const clusters = useClusters();
   const { userAdmin } = useTeamAccess();
+  const { can } = useCan();
   const [removing, setRemoving] = useState<ShareView | null>(null);
   const [removeOpen, setRemoveOpen] = useState(false);
 
@@ -46,7 +48,7 @@ export function TeamShares({ team }: Readonly<{ team: TeamView }>) {
   const out = shareColumns({
     clusterName,
     direction: 'out',
-    editable: userAdmin,
+    editable: userAdmin || can('team:admin'),
     onRemove: (s) => {
       setRemoving(s);
       setRemoveOpen(true);
@@ -89,8 +91,8 @@ export function TeamShares({ team }: Readonly<{ team: TeamView }>) {
       <Section title="Share a pattern" headingLevel={3}>
         {userAdmin ? null : (
           <Notice title="Needs user:admin">
-            Sharing a team&apos;s patterns, and removing a share, needs the user:admin permission. Ask a user
-            administrator.
+            Choosing another team needs the user:admin permission. To share a single name, answer that team&apos;s
+            request for access.
           </Notice>
         )}
         <Fieldset

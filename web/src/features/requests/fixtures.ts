@@ -30,4 +30,15 @@ export const ASKED: RequestView = {
   state: 'OPEN',
   mine: false,
   mayAnswer: true,
+  access: false,
+};
+
+export const ACCESS_ASKED: RequestView = {
+  ...ASKED,
+  id: 8,
+  name: 'orders.events',
+  reason: 'Billing reads every order to invoice it.',
+  access: true,
+  team: { id: 't-billing', name: 'Billing' },
+  owner: { id: 't-orders', name: 'Orders' },
 };

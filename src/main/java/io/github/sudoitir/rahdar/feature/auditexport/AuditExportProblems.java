@@ -4,7 +4,7 @@ import static org.springframework.http.HttpStatus.CONFLICT;
 
 import io.github.sudoitir.rahdar.kernel.core.ProblemType;
 
-/** The problem types of the audit chain (ADR-0260, ADR-0306). */
+/** The problem types of the audit chain and its destinations (ADR-0260, ADR-0306, ADR-0307). */
 public final class AuditExportProblems {
 
     public static final ProblemType AUDIT_CHAIN_ON = ProblemType.define(
@@ -41,6 +41,36 @@ public final class AuditExportProblems {
             "audit-verification-ended",
             "The verification has ended",
             "Only a running verification can be cancelled. Read this one to see how it ended.",
+            CONFLICT);
+
+    public static final ProblemType AUDIT_CHAIN_NEEDED = ProblemType.define(
+            "audit-chain-needed",
+            "The audit chain is needed",
+            "Audit destinations receive the entries of the chain, so it cannot be turned off while there is one. Delete the destinations first.",
+            CONFLICT);
+
+    public static final ProblemType DUPLICATE_AUDIT_DESTINATION_NAME = ProblemType.define(
+            "duplicate-audit-destination-name",
+            "The name is taken",
+            "Another audit destination has this name. Choose another one.",
+            CONFLICT);
+
+    public static final ProblemType AUDIT_DESTINATION_LIMIT = ProblemType.define(
+            "audit-destination-limit",
+            "Too many audit destinations",
+            "There are as many audit destinations as an installation may add. Delete one first.",
+            CONFLICT);
+
+    public static final ProblemType AUDIT_DESTINATION_RELEASES_DIFFER = ProblemType.define(
+            "audit-destination-releases-differ",
+            "An older release still runs",
+            "A replica of a release that does not know audit destinations is still running, so none can be added. Finish the upgrade first.",
+            CONFLICT);
+
+    public static final ProblemType AUDIT_ENTRY_NOT_REFUSED = ProblemType.define(
+            "audit-entry-not-refused",
+            "The destination does not refuse this entry",
+            "Only the entry that a destination refuses now, sent alone, can be left out. Read the destination again: it may have accepted the entry since, or be unreachable, which leaving out an entry does not help.",
             CONFLICT);
 
     private AuditExportProblems() {}
