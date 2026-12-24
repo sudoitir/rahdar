@@ -39,7 +39,9 @@ import {
   type Trouble,
 } from '../../kernel/lanes/trouble.ts';
 import { formatCount } from '../../kernel/metrics/axis.ts';
-import { TimeChart } from '../../kernel/metrics/TimeChart.tsx';
+import { ChartActions } from '../../kernel/metrics/ChartActions.tsx';
+import { useChartMoments } from '../../kernel/metrics/useChartMoments.ts';
+import { TimeChart, type ChartMoment } from '../../kernel/metrics/TimeChart.tsx';
 import { clockLabel, serverNow } from '../../kernel/time/time.ts';
 import { TimeControl } from '../../kernel/time/TimeControl.tsx';
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
@@ -292,6 +294,12 @@ function Charts({
   const left = added && leftOutWords(added);
   const waiting = series && find(series, BACKLOG);
   const unlike = waiting && leftOutWords(waiting);
+  const moments = useChartMoments({
+    from: time.from!,
+    to: time.to!,
+    live: time.live,
+    enabled: Boolean(time.from && time.to),
+  });
   // A chart that could not be read says so in its own place, under its own name, and the rest of the page stays.
   const failed = unreadable(history);
   const instead = failed ? (
@@ -309,8 +317,15 @@ function Charts({
               <Reasoned words={`${includedClusters(series, added)} of ${series.clusters} clusters`} reason={left} />
             </span>
           ) : null}
+          <span className={classes.range}>
+            <ChartActions title="Messages a second" charts={[{ metric: ADDED }, { metric: ACKED }]} />
+          </span>
         </div>
-        {series && !failed ? <RateChart series={series} overview={overview} silent={silent} /> : instead}
+        {series && !failed ? (
+          <RateChart series={series} overview={overview} silent={silent} moments={moments} />
+        ) : (
+          instead
+        )}
       </section>
       <section aria-labelledby="dash-waiting">
         <div className={classes.chartHead}>
@@ -331,9 +346,10 @@ function Charts({
           <span className={classes.range}>
             <TimeControl shown={time} exact={false} />
           </span>
+          <ChartActions title="Messages waiting" charts={[{ metric: BACKLOG }]} />
         </div>
         {series && !failed ? (
-          <WaitingChart series={series} overview={overview} silent={silent} />
+          <WaitingChart series={series} overview={overview} silent={silent} moments={moments} />
         ) : failed ? (
           <p className={classes.dim}>The history could not be read.</p>
         ) : (
@@ -366,11 +382,14 @@ function markOf(silent: Trouble | undefined, from: number) {
   return at !== null && at >= from ? { at, label: `${silent!.name} ${silenceBegan(silent!.sinceKind)}` } : undefined;
 }
 
-function RateChart({
-  series,
-  overview,
-  silent,
-}: Readonly<{ series: EstateSeries; overview: Overview; silent: Trouble | undefined }>) {
+type ChartProps = Readonly<{
+  series: EstateSeries;
+  overview: Overview;
+  silent: Trouble | undefined;
+  moments: readonly ChartMoment[];
+}>;
+
+function RateChart({ series, overview, silent, moments }: ChartProps) {
   const { from, ends, values } = onGrid(series, ADDED, ACKED);
   const reported = [ADDED, ACKED].some((name) => (find(series, name)?.total.length ?? 0) > 0);
   if (!reported) {
@@ -388,6 +407,7 @@ function RateChart({
       fromZero
       between
       mark={markOf(silent, from)}
+      moments={moments}
       series={[
         { key: 'in', label: 'In', values: arriving, end: floorEnd(arriving, partial), weight: 'quiet' },
         { key: 'out', label: 'Out', values: leaving, end: floorEnd(leaving, partial), weight: 'strong' },
@@ -396,11 +416,7 @@ function RateChart({
   );
 }
 
-function WaitingChart({
-  series,
-  overview,
-  silent,
-}: Readonly<{ series: EstateSeries; overview: Overview; silent: Trouble | undefined }>) {
+function WaitingChart({ series, overview, silent, moments }: ChartProps) {
   const { from, ends, values } = onGrid(series, BACKLOG);
   // The backlog goes on to the figure the page shows now, so the line ends on the total it is drawn for. A total of
   // other clusters than the history holds is not its next point: the line would jump by what the two do not share.
@@ -422,6 +438,7 @@ function WaitingChart({
       format={formatCount}
       fromZero
       mark={markOf(silent, from)}
+      moments={moments}
       series={[
         {
           key: 'waiting',

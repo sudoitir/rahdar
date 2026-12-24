@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { clustersOf, panelRead, type Panel } from './api.ts';
 import { boardIn, fileName, fileOf } from './boardFile.ts';
-import { exact, metricOf, short, titleOf, toneOf } from './metrics.ts';
+import { exact, exactly, matcherOf, metricOf, short, titleOf, toneOf } from './metrics.ts';
 import { freeName, panelOf, readyBoards } from './ready.ts';
 import { validateBoardSearch } from './search.ts';
 
@@ -102,6 +102,20 @@ describe('a panel', () => {
     expect(panelRead(split, time, undefined).path).toContain('compare=false');
     expect(panelRead({ ...panel, clusters: ['r1'] }, time, 'k1').enabled).toBe(false);
   });
+});
+
+describe('the name a panel asks for', () => {
+  it.each([
+    ['order', 'eu.Orders.in', true],
+    ['eu.*', 'us.eu.orders', false],
+    ['*.in', 'eu.orders.in', true],
+    ['ab*ba', 'aba', false],
+    [exactly('orders'), 'orders', true],
+    [exactly('orders'), 'orders.eu', false],
+  ])('%s against %s is %s', (wanted, name, fits) => {
+    expect(matcherOf(wanted)?.(name)).toBe(fits);
+  });
+  it('asks for nothing without a name', () => expect(matcherOf(' ')).toBeUndefined());
 });
 
 describe("a board's address", () => {

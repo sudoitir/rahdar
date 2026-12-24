@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import type { SeriesAnswer } from './api.ts';
-import { csvOf, huesOf, linesOf, meanOf, secondsOf } from './series.ts';
+import { csvOf, huesOf, linesOf, meanOf } from './series.ts';
+import { secondsOf } from '../../kernel/metrics/axis.ts';
 
 const cluster = { id: 'c1', name: 'eu-west', system: 'kafka' };
 

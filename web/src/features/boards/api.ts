@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 
+import { turns } from '../../kernel/api/inTurn.ts';
 import { requestAll } from '../../kernel/api/paging.ts';
 import { request, type ApiError } from '../../kernel/api/request.ts';
 import type { components } from '../../kernel/api/schema.d.ts';
@@ -52,7 +53,8 @@ export function useSaveBoard() {
       void qc.invalidateQueries({ queryKey: [...keys.all, 'list'] });
     },
     onError: (error, { id }) => {
-      if (id && isChanged(error)) void qc.invalidateQueries({ queryKey: keys.one(id) });
+      // The one board, and the list it is in.
+      if (id && isChanged(error)) void qc.invalidateQueries({ queryKey: keys.all });
     },
   });
 }
@@ -89,22 +91,7 @@ export const isSplit = (panel: Panel) => panel.kind === 'TOP' || (panel.splitBy 
 export const isKnown = (panel: Panel) => panel.kind !== 'UNKNOWN' && (panel.kind !== 'CHART' || Boolean(panel.splitBy));
 
 /** A user's reads wait for each other on the server, for a time that ends: a board asks a few at once and the rest after. */
-const AT_ONCE = 4;
-let asking = 0;
-const waiting: (() => void)[] = [];
-
-async function inTurn<T>(read: () => Promise<T>): Promise<T> {
-  if (asking >= AT_ONCE) await new Promise<void>((resolve) => waiting.push(resolve));
-  else asking++;
-  try {
-    return await read();
-  } finally {
-    // The turn goes to the next one, so nobody else takes it in between.
-    const next = waiting.shift();
-    if (next) next();
-    else asking--;
-  }
-}
+const inTurn = turns(4);
 
 /** What a panel asks, over the page's window: the address it reads, and the key its answer is kept under. */
 export function panelRead(panel: Panel, time: ShownWindow, cluster: string | undefined) {

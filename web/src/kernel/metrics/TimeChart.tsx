@@ -6,6 +6,7 @@ import {
   useState,
   useSyncExternalStore,
   type KeyboardEvent,
+  type MouseEvent,
   type PointerEvent,
 } from 'react';
 import { useElementSize } from '@mantine/hooks';
@@ -35,6 +36,20 @@ export interface ChartLimit {
   label: string;
 }
 
+/** Something that happened, marked on the time axis and told in the readout beside it. */
+export interface ChartMoment {
+  key: string;
+  /** In ms. */
+  at: number;
+  /** An alert is a filled mark with a line up the chart; a change somebody made is an open one. */
+  kind: 'alert' | 'change';
+  tone?: 'warning' | 'danger';
+  /** What it was, in words. */
+  label: string;
+  /** Opens its page: by a click on its mark, or by Enter while it is read. */
+  open?: () => void;
+}
+
 const MARGIN = { top: 18, end: 80, bottom: 24 };
 /** Around a chart without axes: the width of its line. */
 const BARE = { top: 3, end: 3, bottom: 2 };
@@ -52,12 +67,18 @@ const NOTE = 66;
 const MARK_GAP = 6;
 /** About how wide one character of the words at a mark is. */
 const LETTER = 6.2;
+/** About how wide one character of a name at the end of its line is. */
+const NAME_LETTER = 6.6;
 /** The room the values beside the pointer need. */
 const READOUT = 150;
 /** A shorter drag is a click that slipped. */
 const DRAG = 8;
 /** The most values the readout lists: the largest. */
 const READ = 8;
+/** The most moments the readout tells: the ones nearest to it. */
+const TOLD = 4;
+/** How near to a mark the pointer reads it, and how near two marks are drawn as one. */
+const NEAR = 7;
 
 /** Round steps of 1, 2, 2.5 and 5 that cut a span in about `parts`. */
 function ticksOf(min: number, max: number, parts: number): number[] {
@@ -111,6 +132,9 @@ function besideMark(x: number, words: string, width: number): { x: number; textA
 /** The last value there is, or null for a series with none. */
 const lastOf = (values: readonly (number | null)[]) => values.filter((v): v is number => v !== null).at(-1) ?? null;
 
+/** Whether a series ended before its chart did: its last value then says nothing about now. */
+const stopped = (values: readonly (number | null)[]) => values.slice(-2).every((v) => v === null);
+
 /** How a moment is written beside its values: with its day over more than one day, with seconds under short buckets. */
 function momentPattern(span: number, bucket: number): string {
   const clock = bucket < 60_000 ? 'HH:mm:ss' : 'HH:mm';
@@ -150,6 +174,9 @@ export function TimeChart({
   limits = [],
   named = true,
   bare = false,
+  moments: happened = [],
+  most,
+  integral = false,
   onWindow,
 }: Readonly<{
   /** Names the chart for a reader who does not see it. */
@@ -176,13 +203,31 @@ export function TimeChart({
   named?: boolean;
   /** Only the line, for the course of a figure that is written beside it: no axes, no names, no limits. */
   bare?: boolean;
+  /** What happened in this time. One outside the axis is not drawn. */
+  moments?: readonly ChartMoment[];
+  /** The top of the value axis, where charts beside each other share one. */
+  most?: number;
+  /** It counts what cannot be halved, so the axis names whole numbers only, even over averages. */
+  integral?: boolean;
   /** Dragging over a stretch of the chart, or Shift with the arrows and then Enter, asks for that window. */
   onWindow?: (from: number, to: number) => void;
 }>) {
   const { ref, width } = useElementSize();
   const [from, to] = window ?? [times[0] ?? 0, times.at(-1) ?? 1];
   // The zone is written after the axis, so without names there the margin is as wide as that.
-  const margin = bare ? BARE : { ...MARGIN, end: named ? MARGIN.end : 12 + zoneSuffix(to).length * FIGURE };
+  // As wide as the longest name with its value, and no more than a chart can give.
+  const longest = Math.max(
+    0,
+    ...series
+      .filter((s) => s.weight !== 'before')
+      .map((s) => `${s.label} ${s.end ?? format(lastOf(s.values) ?? 0)}`.length * NAME_LETTER),
+  );
+  const margin = bare
+    ? BARE
+    : {
+        ...MARGIN,
+        end: named ? Math.min(140, Math.max(MARGIN.end, 12 + longest)) : 12 + zoneSuffix(to).length * FIGURE,
+      };
   const shared = useContext(ChartCursorContext);
   const [own] = useState(chartCursor);
   const cursor = shared ?? own;
@@ -197,16 +242,19 @@ export function TimeChart({
   const [reading, setReading] = useState(false);
   const [drag, setDrag] = useState<readonly [from: number, to: number] | null>(null);
   const pressed = useRef<number | null>(null);
+  const dragged = useRef(false);
   const clip = useId();
   const known = series.flatMap((s) => s.values.filter((v): v is number => v !== null));
   const near = (bare ? [] : limits).filter((limit) => limit.at <= 2 * Math.max(...known));
-  const highest = Math.max(...known, ...near.map((limit) => limit.at));
+  const highest = most ?? Math.max(...known, ...near.map((limit) => limit.at));
   const low = fromZero ? Math.min(0, ...known) : Math.min(...known);
   // With nothing but zeros, or one even value, the axis still has a height.
   const high = highest > low ? highest : low + (Math.abs(low) || 1);
   const pad = (high - low) * (fromZero ? 0.06 : 0.18);
   const [min, max] = [fromZero && low === 0 ? 0 : low - pad, high + pad];
-  const values = known.length > 0 && !bare ? ticksOf(min, max, 4) : [];
+  const whole = integral || known.every(Number.isInteger);
+  // Between one consumer and two there is none.
+  const values = known.length > 0 && !bare ? ticksOf(min, max, 4).filter((v) => !whole || Number.isInteger(v)) : [];
   const start = bare ? BARE.end : Math.max(AXIS, ...values.map((v) => format(v).length * FIGURE + 8));
   const inner = {
     w: Math.max(0, width - start - margin.end),
@@ -257,6 +305,26 @@ export function TimeChart({
   // oxlint-disable-next-line react-hooks/exhaustive-deps -- the moments are written in the display zone
   const moments = useMemo(() => momentsOf(from, to, step), [from, to, step, zone]);
 
+  const marks = (bare ? [] : happened).filter((m) => m.at >= from && m.at <= to).sort((a, b) => a.at - b.at);
+  // Marks that would lie on each other are one, as bad as the worst of them.
+  const drawn: ChartMoment[] = [];
+  for (const m of marks) {
+    const last = drawn.at(-1);
+    if (last?.kind === m.kind && x(m.at) - x(last.at) < NEAR) {
+      if (m.tone && last.tone !== 'danger') drawn[drawn.length - 1] = { ...last, tone: m.tone };
+    } else drawn.push(m);
+  }
+  const base = margin.top + inner.h;
+  const nearest = (ms: number) =>
+    times.reduce((best, t, i) => (Math.abs(t - ms) < Math.abs(times[best] - ms) ? i : best), 0);
+  // Each is told with the sample nearest to it, so that the keyboard reaches every one, and with those it is drawn beside.
+  const told =
+    at === null
+      ? []
+      : marks
+          .filter((m) => nearest(m.at) === at || Math.abs(x(m.at) - x(times[at])) <= NEAR)
+          .sort((a, b) => Math.abs(a.at - times[at]) - Math.abs(b.at - times[at]));
+
   // The names at the ends of the lines, pushed apart where the lines end together.
   const names = (named && !bare ? series : [])
     .filter((s) => s.weight !== 'before')
@@ -295,14 +363,25 @@ export function TimeChart({
   };
   const down = (event: PointerEvent<SVGSVGElement>) => {
     if (!onWindow || event.button !== 0 || event.pointerType === 'touch') return;
+    dragged.current = false;
     pressed.current = momentAt(event);
     event.currentTarget.setPointerCapture?.(event.pointerId);
   };
   const choose = () => {
     pressed.current = null;
     if (!drag) return;
+    dragged.current = true;
     setDrag(null);
     onWindow?.(...drag);
+  };
+  /** The mark under the pointer, which is by the axis and not anywhere in the chart. */
+  const markAt = (event: MouseEvent<SVGSVGElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    if (Math.abs(event.clientY - box.top - base) > NEAR + 3) return undefined;
+    const ms = from + ((event.clientX - box.left - start) / Math.max(1, inner.w)) * (to - from);
+    return marks
+      .filter((m) => m.open && Math.abs(x(m.at) - x(ms)) <= NEAR + 3)
+      .sort((a, b) => Math.abs(a.at - ms) - Math.abs(b.at - ms))[0];
   };
   const leave = () => {
     if (pressed.current !== null) return;
@@ -322,6 +401,12 @@ export function TimeChart({
     if (event.key === 'Enter' && drag) {
       event.preventDefault();
       choose();
+      return;
+    }
+    const opened = event.key === 'Enter' ? told.find((m) => m.open) : undefined;
+    if (opened) {
+      event.preventDefault();
+      opened.open?.();
       return;
     }
     if (!(event.key in to) || (event.key === 'Escape' && at === null)) return;
@@ -360,6 +445,11 @@ export function TimeChart({
           onPointerMove={move}
           onPointerDown={down}
           onPointerUp={choose}
+          onClick={(event) => {
+            // The click that ends a drag is not one on what lies under it.
+            if (!dragged.current) markAt(event)?.open?.();
+            dragged.current = false;
+          }}
           onPointerLeave={leave}
           onPointerCancel={() => {
             pressed.current = null;
@@ -446,6 +536,16 @@ export function TimeChart({
                 no samples
               </text>
             ))}
+          {drawn.map((m) => (
+            <g key={m.key} data-moment={m.kind} data-tone={m.tone} className={classes.moment}>
+              {m.kind === 'alert' ? <line x1={x(m.at)} x2={x(m.at)} y1={margin.top} y2={base} /> : null}
+              {m.kind === 'alert' ? (
+                <path d={`M${x(m.at)} ${base - 5}l5.5 9.5h-11Z`} />
+              ) : (
+                <path d={`M${x(m.at)} ${base - 4.5}l4.5 4.5l-4.5 4.5l-4.5 -4.5Z`} />
+              )}
+            </g>
+          ))}
           {mark ? (
             <g>
               <line x1={x(mark.at)} x2={x(mark.at)} y1={0} y2={margin.top + inner.h} className={classes.mark} />
@@ -460,7 +560,7 @@ export function TimeChart({
             <text key={s.key} x={start + inner.w + 8} y={top + 4} data-weight={s.weight} className={classes.name}>
               {s.label ? <tspan className={classes.word}>{s.label} </tspan> : null}
               {/* A line that ended before the window did has no figure for now. */}
-              {s.end ?? (latest < times.length - 2 ? '' : format(lastOf(s.values)!))}
+              {s.end ?? (stopped(s.values) ? '' : format(lastOf(s.values)!))}
             </text>
           ))}
           {at !== null && times[at] !== undefined ? (
@@ -491,7 +591,18 @@ export function TimeChart({
       {known.length === 0 ? <p className={classes.none}>No samples</p> : null}
       <div aria-live="polite">
         {reading && at !== null && times[at] !== undefined ? (
-          <div className={classes.readout} style={{ insetInlineStart: Math.min(x(times[at]) + 10, width - READOUT) }}>
+          <div
+            className={classes.readout}
+            style={
+              // Words are longer than values, so they go to the side that has the room.
+              told.length > 0 && x(times[at]) > width / 2
+                ? { insetInlineEnd: width - x(times[at]) + 10 }
+                : {
+                    insetInlineStart:
+                      told.length > 0 ? x(times[at]) + 10 : Math.min(x(times[at]) + 10, width - READOUT),
+                  }
+            }
+          >
             <b>{formatInZone(times[at], pattern)}</b>
             {listed.map((s) => (
               <span key={s.key}>
@@ -501,6 +612,16 @@ export function TimeChart({
               </span>
             ))}
             {read.length > listed.length ? <span>and {read.length - listed.length} more</span> : null}
+            {told.length > 0 ? (
+              <ul className={classes.told}>
+                {told.slice(0, TOLD).map((m) => (
+                  <li key={m.key} data-moment={m.kind} data-tone={m.tone}>
+                    {m.label}
+                  </li>
+                ))}
+                {told.length > TOLD ? <li>and {told.length - TOLD} more</li> : null}
+              </ul>
+            ) : null}
           </div>
         ) : null}
       </div>

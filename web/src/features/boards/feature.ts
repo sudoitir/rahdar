@@ -2,7 +2,7 @@ import { IconLayoutGrid } from '@tabler/icons-react';
 import { createRoute } from '@tanstack/react-router';
 
 import { CONTRACT, defineFeature } from '../../kernel/feature.ts';
-import { lazyFeatureView } from '../../kernel/routing/lazy.tsx';
+import { lazyFeatureView, lazySlot } from '../../kernel/routing/lazy.tsx';
 import { rootRoute } from '../../kernel/routing/roots.ts';
 import { validateBoardSearch } from './search.ts';
 
@@ -25,5 +25,10 @@ export const boardsFeature = defineFeature({
   contract: CONTRACT,
   id: 'boards',
   routes: { root: [boardsRoute, boardRoute] },
+  slots: {
+    'chart.actions': [
+      { id: 'boards.add', order: 10, Component: lazySlot(() => import('./AddToBoard.tsx'), 'AddToBoard') },
+    ],
+  },
   estateNav: [{ group: 'overview', order: 15, label: 'Boards', icon: IconLayoutGrid, path: 'boards' }],
 });
