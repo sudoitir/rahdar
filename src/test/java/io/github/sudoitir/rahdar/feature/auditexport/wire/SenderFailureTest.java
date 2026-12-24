@@ -89,7 +89,7 @@ class SenderFailureTest {
                         identity,
                         "HTTP/1.1 307 Temporary Redirect\r\nLocation: " + target.uri("/")
                                 + "\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")) {
-            SendException e = failure(senders.splunk(receiver.uri("/"), SECRET, identity.pem()));
+            SendException e = failure(senders.splunk(receiver.uri("/"), SECRET, "rahdar:audit", identity.pem()));
 
             assertThat(e.reason()).isEqualTo(Reason.REFUSED);
             assertThat(e).hasMessageContaining("307");
@@ -118,9 +118,21 @@ class SenderFailureTest {
     void splunkHasToSayThatItTookTheEvents() throws Exception {
         for (String answer : List.of("{\"text\":\"" + ANSWER + "\",\"code\":6}", "{}", ANSWER)) {
             try (TlsReceiver receiver = new TlsReceiver(identity, TlsReceiver.http("200 OK", answer))) {
-                assertThat(failure(senders.splunk(receiver.uri("/"), SECRET, identity.pem()))
+                assertThat(failure(senders.splunk(receiver.uri("/"), SECRET, "rahdar:audit", identity.pem()))
                                 .reason())
                         .isEqualTo(Reason.REFUSED);
+            }
+        }
+    }
+
+    /** Splunk warns in the code of a success when its queue is nearly full. Sent again, the events would be there twice. */
+    @Test
+    void splunkMayWarnAndHaveTakenTheEvents() throws Exception {
+        for (int code : new int[] {24, 25}) {
+            String answer = TlsReceiver.http("200 OK", "{\"text\":\"" + ANSWER + "\",\"code\":" + code + "}");
+            try (TlsReceiver receiver = new TlsReceiver(identity, answer);
+                    Sender sender = senders.splunk(receiver.uri("/"), SECRET, "rahdar:audit", identity.pem())) {
+                assertThatCode(() -> Senders.send(sender, BATCH)).doesNotThrowAnyException();
             }
         }
     }
@@ -178,7 +190,7 @@ class SenderFailureTest {
         try (TlsReceiver receiver = new TlsReceiver(identity, TlsReceiver.http("200 OK", ""))) {
             for (Sender sender : List.of(
                     real.webhook(receiver.uri("/"), SECRET, identity.pem()),
-                    real.splunk(receiver.uri("/"), SECRET, identity.pem()),
+                    real.splunk(receiver.uri("/"), SECRET, "rahdar:audit", identity.pem()),
                     real.elasticWithApiKey(receiver.uri("/"), "audit", SECRET, identity.pem()),
                     real.syslog("localhost", receiver.port(), 13, "audit@32473", null, identity.pem()),
                     real.syslog("::ffff:127.0.0.1", receiver.port(), 13, "audit@32473", null, identity.pem()))) {

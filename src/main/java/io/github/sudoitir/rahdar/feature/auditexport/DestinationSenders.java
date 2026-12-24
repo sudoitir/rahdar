@@ -28,7 +28,7 @@ class DestinationSenders {
                         s.hostname(),
                         s.caPem());
             case WEBHOOK -> senders.webhook(s.address(path), secrets.get("signingKey"), s.caPem());
-            case SPLUNK_HEC -> senders.splunk(s.address(path), secrets.get("token"), s.caPem());
+            case SPLUNK_HEC -> senders.splunk(s.address(path), secrets.get("token"), s.sourceType(), s.caPem());
             case ELASTIC ->
                 secrets.containsKey("apiKey")
                         ? senders.elasticWithApiKey(s.address(path), s.index(), secrets.get("apiKey"), s.caPem())

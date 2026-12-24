@@ -23,6 +23,7 @@ import io.github.sudoitir.rahdar.support.AuditChainFixture;
 import io.github.sudoitir.rahdar.support.GateProbe;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -240,6 +241,7 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
         assertThat(user.recorded()).containsExactly("audit-destination.create SUCCEEDED");
         user.signIn(AuditExportPermissions.CHAIN, AuditExportPermissions.FORWARD);
         assertProblem(() -> chain.stop(), AuditExportProblems.AUDIT_CHAIN_NEEDED);
+        assertProblem(() -> chain.stateNow(), AuditExportProblems.AUDIT_CHAIN_NEEDED);
 
         destinations.delete(id);
 
@@ -357,11 +359,25 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void aSourceTypeThatIsLeftOutStaysAsItIs() {
+        UUID id = created();
+        assertThat(destination(id).settings().sourceType()).isEqualTo("rahdar:audit");
+        jdbc.update(
+                "UPDATE audit_destination SET settings = settings || '{\"sourceType\": \"artemis:audit\"}' WHERE id = ?",
+                id);
+
+        destinations.update(id, splunk("renamed", "https://10.1.2.3:8088", null));
+
+        assertThat(destination(id).name()).isEqualTo("renamed");
+        assertThat(destination(id).settings().sourceType()).isEqualTo("artemis:audit");
+    }
+
+    @Test
     void ofTwoWaysToSignInTheNewOneCounts() {
         AuditDestinationSettings withKey = new AuditDestinationSettings(
-                null, null, null, null, null, "https://10.1.2.3:9200", "audit", null, null);
+                null, null, null, null, null, "https://10.1.2.3:9200", "audit", null, null, null);
         AuditDestinationSettings withUser = new AuditDestinationSettings(
-                null, null, null, null, null, "https://10.1.2.3:9200", "audit", "writer", null);
+                null, null, null, null, null, "https://10.1.2.3:9200", "audit", "writer", null, null);
         UUID id = destinations
                 .create(new Request("elastic", AuditDestinationKind.ELASTIC, false, withKey, Map.of("apiKey", TOKEN)))
                 .destination()
@@ -549,6 +565,21 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
         assertThat(receiver.numbers()).containsExactly(0L, waiting.getLast());
         assertThat(receiver.got.getFirst().kind()).isEqualTo(Kind.GAP);
         assertThat(followers.untold(AuditDestinations.follower(id))).isEmpty();
+    }
+
+    /** Entries are kept for 90 days, which is longer than somebody is waited for. */
+    @Test
+    void itSaysWhenTheOldestThatWaitsIsLost() throws Exception {
+        UUID id = created();
+        waiting(id, 1);
+        run(id);
+        assertThat(status(id).keptUntil()).isNull();
+
+        waiting(id, 1);
+
+        Status status = status(id);
+        Instant written = status.delivery().orElseThrow().waitingSince();
+        assertThat(status.keptUntil()).isEqualTo(written.plus(Duration.ofDays(90)));
     }
 
     @Test

@@ -25953,16 +25953,30 @@
       "get" : {
         "tags" : [ "Audit destination" ],
         "operationId" : "auditDestinationList",
+        "parameters" : [ {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
         "responses" : {
           "200" : {
             "description" : "OK",
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "type" : "array",
-                  "items" : {
-                    "$ref" : "#/components/schemas/AuditDestinationView"
-                  }
+                  "$ref" : "#/components/schemas/PagedViewAuditDestinationView"
                 }
               }
             }
@@ -49837,6 +49851,10 @@
             "type" : "string",
             "description" : "Elasticsearch: the user, when it signs in with a password and not with an API key."
           },
+          "sourceType" : {
+            "type" : "string",
+            "description" : "Splunk: the source type of the events. A new destination gets rahdar:audit when it is left out, and one that is changed keeps the one it has."
+          },
           "caPem" : {
             "type" : "string",
             "description" : "Certificate authorities to trust besides the well-known ones, as PEM."
@@ -49864,6 +49882,11 @@
             "type" : [ "string", "null" ],
             "format" : "date-time",
             "description" : "When the oldest audit record it does not have was written; null when there is none."
+          },
+          "keptUntil" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "When retention may remove the oldest entry it does not have, which is then lost for it; null when none waits or entries are kept for ever."
           },
           "deliveredAt" : {
             "type" : [ "string", "null" ],
@@ -70590,6 +70613,41 @@
           }
         },
         "required" : [ "available" ]
+      },
+      "PagedViewAuditDestinationView" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AuditDestinationView"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "count" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "The total across all pages; null when it is not known."
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
+          }
+        },
+        "required" : [ "data", "hasNext", "page", "pageSize" ]
       },
       "CursorPageAuditChainVerificationView" : {
         "type" : "object",

@@ -44,7 +44,7 @@ class AuditDestinationControllerTest {
                 "siem",
                 AuditDestinationKind.SYSLOG,
                 true,
-                new AuditDestinationSettings("siem.example", 6514, null, null, null, null, null, null, null),
+                new AuditDestinationSettings("siem.example", 6514, null, null, null, null, null, null, null, null),
                 List.of(),
                 null,
                 7,
@@ -55,6 +55,7 @@ class AuditDestinationControllerTest {
                 destination,
                 10,
                 Optional.of(new Delivery(failures, "REFUSED entry 8: no", Instant.EPOCH, null, Instant.EPOCH)),
+                Instant.EPOCH.plusSeconds(60),
                 refused);
     }
 
@@ -70,6 +71,7 @@ class AuditDestinationControllerTest {
                 .andExpect(jsonPath("$.delivery.confirmed").value(false))
                 .andExpect(jsonPath("$.delivery.deliveredEntry").value(7))
                 .andExpect(jsonPath("$.delivery.waitingEntries").value(3))
+                .andExpect(jsonPath("$.delivery.keptUntil").value("1970-01-01T00:01:00Z"))
                 .andExpect(jsonPath("$.delivery.failures").value(3))
                 .andExpect(jsonPath("$.delivery.nextAttemptAt").exists())
                 .andExpect(jsonPath("$.delivery.refusedEntry").value(8));
