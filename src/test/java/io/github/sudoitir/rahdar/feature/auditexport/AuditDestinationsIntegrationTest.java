@@ -41,6 +41,8 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.concurrent.DelegatingSecurityContextRunnable;
+import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.PlatformTransactionManager;
 
@@ -549,10 +551,11 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
         UUID id = created();
         List<Long> numbers = delivered(id, 4);
         List<Long> next = waiting(id, 2);
+        SecurityContext somebody = SecurityContextHolder.getContext();
         receiver.refuses = e -> {
             // The first time the batch arrives, somebody asks for older ones.
             if (receiver.sizes.getLast() == next.size() && destination(id).cursor() == numbers.getLast()) {
-                destinations.resend(id, daysAgo(1));
+                new DelegatingSecurityContextRunnable(() -> destinations.resend(id, daysAgo(1)), somebody).run();
             }
             return false;
         };
