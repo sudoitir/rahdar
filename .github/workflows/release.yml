@@ -308,6 +308,45 @@ jobs:
             echo "\`\`\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
+  # The site serves the index of the Helm repository, so a failed deploy would leave the last release as the newest chart
+  # and nobody would know. This waits for the chart as a user finds it, and turns the release red when it does not come.
+  chart-live:
+    needs: release
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/helm
+      - name: Install command of the guide, against rahdar.dev
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ needs.release.outputs.version }}
+        run: |
+          set -euo pipefail
+          chart=$(echo "$V" | awk -F. '{ printf "%d.%d.%d", $1, $2, $3 }')
+          found=
+          for _ in {1..60}; do
+            helm repo add rahdar https://rahdar.dev/charts --force-update > /dev/null || true
+            newest=$(helm search repo rahdar/rahdar -o json | jq -r '.[0].version // empty') || newest=
+            if [ "$newest" = "$chart" ]; then found=1; break; fi
+            sleep 30
+          done
+          if [ -z "$found" ]; then
+            echo "::error::rahdar.dev/charts still offers ${newest:-nothing} and not $chart after 30 minutes. See the Pages run of this release, fix it and run it again: gh workflow run pages.yml"
+            exit 1
+          fi
+          # helm compares the file with the digest in the index; this compares it with what the release attached.
+          helm pull rahdar/rahdar
+          gh release download "$V" -R "$GITHUB_REPOSITORY" -p "rahdar-chart-$V.tgz.sha256" -O expected
+          file=$(ls ./*.tgz)
+          [ "$(sha256sum "$file" | cut -d' ' -f1)" = "$(cut -d' ' -f1 expected)" ] || { echo "::error::The chart on rahdar.dev is not the one of the release"; exit 1; }
+          helm template rahdar rahdar/rahdar -f deploy/helm/rahdar/ci/minimal.yaml | grep -F "sudoit1/rahdar:$V\"" \
+            || { echo "::error::Chart $chart does not install Rahdar $V"; exit 1; }
+
   # The plugin SDK on npm (ADR-0102), versioned like Rahdar (2026.09.0 is npm 2026.9.0). Only when
   # what the SDK is built from changed since the newest version on npm (ADR-0126). Trusted
   # publishing through GitHub's OIDC: npmjs.com trusts this workflow file, so no npm token is stored.
