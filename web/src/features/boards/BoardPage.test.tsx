@@ -1,3 +1,4 @@
+import { Notifications } from '@mantine/notifications';
 import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -7,10 +8,11 @@ import { paged } from '../../kernel/api/paging.ts';
 import { ledger } from '../../test/features.ts';
 import { holdByKeyboard } from '../../test/hold.ts';
 import { manifestHandler } from '../../test/manifest.ts';
-import { renderAppAt } from '../../test/render.tsx';
+import { renderAppAt, renderWithProviders } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
 import { ARTEMIS_KINDS, ARTEMIS_SYSTEM } from '../../test/wire.ts';
 import { notify } from '../../ui/notify.ts';
+import { AddToBoard } from './AddToBoard.tsx';
 import type { Board, BoardRequest, Panel } from './api.ts';
 import { panelOf } from './ready.ts';
 
@@ -340,5 +342,42 @@ describe('a board', () => {
     serve([board({ panels: [{ ...panelOf({ id: 'n', kind: 'CHART' }), kind: 'UNKNOWN' }] })]);
     renderAppAt(`/boards/${ID}`);
     expect(await screen.findByText(/A newer release made this panel/)).toBeInTheDocument();
+  });
+});
+
+describe('a chart of another page', () => {
+  beforeEach(() => {
+    saved = [];
+    server.use(http.get('*/api/v1/clusters', () => HttpResponse.json(paged([CLUSTER]))));
+  });
+
+  it('goes to the end of a board of your own, saying what it is about', async () => {
+    serve([board(), board({ id: 'b2', name: 'Of somebody else', mine: false })]);
+    renderWithProviders(
+      <>
+        <Notifications />
+        <AddToBoard
+          title="Messages waiting"
+          charts={[{ metric: 'openbroker.backlog', clusterId: 'c1', subscription: 'orders' }]}
+        />
+      </>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Add Messages waiting to a board' }));
+    const choice = await screen.findByRole('menuitem', { name: 'Order flow' });
+    expect(screen.queryByRole('menuitem', { name: 'Of somebody else' })).not.toBeInTheDocument();
+    await userEvent.click(choice);
+
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0].panels.slice(0, -1)).toEqual(PANELS);
+    expect(saved[0].updatedAt).toBe('2026-01-01T00:00:00Z');
+    expect(saved[0].panels.at(-1)).toMatchObject({
+      kind: 'CHART',
+      metric: 'openbroker.backlog',
+      clusters: ['c1'],
+      name: '"orders"',
+      title: 'Messages waiting · orders',
+    });
+    // The menu is gone by then, and the answer is still told.
+    expect(await screen.findByText(/Messages waiting to board "Order flow"/)).toBeInTheDocument();
   });
 });

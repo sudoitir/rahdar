@@ -31,7 +31,10 @@ public record Panel(
         @Schema(description = "The clusters it reads; empty for every cluster the reader sees.")
         List<UUID> clusters,
 
-        @Schema(nullable = true, description = "A part of a subscription's name, or a pattern when it holds a *.")
+        @Schema(
+                nullable = true,
+                description =
+                        "A part of a subscription's name, a pattern when it holds a *, or one whole name in double quotes.")
         String name,
 
         @Schema(nullable = true, description = "What gets a line or a row of its own.")

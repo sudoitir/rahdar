@@ -5813,6 +5813,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/alerts/started": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["alertSummaryStarted"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/alerts/firing": {
         parameters: {
             query?: never;
@@ -7231,7 +7247,7 @@ export interface components {
             metric?: string | null;
             /** @description The clusters it reads; empty for every cluster the reader sees. */
             clusters?: string[];
-            /** @description A part of a subscription's name, or a pattern when it holds a *. */
+            /** @description A part of a subscription's name, a pattern when it holds a *, or one whole name in double quotes. */
             name?: string | null;
             /**
              * @description What gets a line or a row of its own.
@@ -16747,6 +16763,24 @@ export interface components {
             comparable: boolean;
             more: boolean;
             rows: components["schemas"]["AlertWeekRow"][];
+        };
+        AlertStartView: {
+            /** Format: int64 */
+            seq: number;
+            /**
+             * Format: uuid
+             * @description Null for an installation-scoped rule
+             */
+            clusterId?: string | null;
+            ruleName: string;
+            subscription?: string | null;
+            severity: string;
+            /** Format: date-time */
+            startedAt: string;
+        };
+        AlertStartsView: {
+            more: boolean;
+            alerts: components["schemas"]["AlertStartView"][];
         };
         ClusterFiringCountView: {
             /**
@@ -38685,7 +38719,7 @@ export interface operations {
                 metric: string;
                 /** @description Every cluster the caller sees when left out. */
                 cluster?: string[];
-                /** @description A part of a subscription's name, or a pattern when it holds a *. */
+                /** @description A part of a subscription's name, a pattern when it holds a *, or one whole name in double quotes. */
                 name?: string;
                 splitBy?: "TOTAL" | "CLUSTER" | "SUBSCRIPTION";
                 top?: number;
@@ -45728,6 +45762,66 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["AlertWeekView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    alertSummaryStarted: {
+        parameters: {
+            query: {
+                cluster?: string[];
+                subscription?: string;
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AlertStartsView"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */

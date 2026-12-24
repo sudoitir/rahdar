@@ -47,6 +47,7 @@ export function ChartPanel({
   isEmpty,
   emptyLabel,
   note,
+  actions,
   bare = false,
   children,
 }: Readonly<{
@@ -59,6 +60,8 @@ export function ChartPanel({
   emptyLabel: string;
   /** A coverage caveat that belongs beside the title, not inside a tooltip. */
   note?: React.ReactNode;
+  /** At the end of the title row. */
+  actions?: React.ReactNode;
   /** The plot and its states without the card and title row, for a panel that supplies its own chrome. */
   bare?: boolean;
   children: React.ReactNode;
@@ -80,13 +83,16 @@ export function ChartPanel({
   return (
     <Card withBorder padding="var(--as-space-card)" radius="md">
       <Stack gap="var(--as-space-heading)">
-        <Group justify="space-between" align="baseline" wrap="nowrap">
+        <Group justify="space-between" align="center" wrap="nowrap">
           <Text size="sm" fw="strong">
             {title}
           </Text>
-          <Text size="xs" c="dimmed">
-            {unit}
-          </Text>
+          <Group gap="xs" wrap="nowrap">
+            <Text size="xs" c="dimmed">
+              {unit}
+            </Text>
+            {actions}
+          </Group>
         </Group>
         {noted}
         {plot}

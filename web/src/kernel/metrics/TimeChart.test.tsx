@@ -60,6 +60,25 @@ describe('TimeChart', () => {
     expect(names).not.toContain('In 77');
   });
 
+  it('gives no figure for now for the one of two series that stopped', async () => {
+    const { container } = await chart([], {
+      times: [0, 1, 2, 3, 4].map(at),
+      series: [
+        { key: 'in', label: 'In', values: [1, 1, 1, 1, 8], weight: 'quiet' },
+        { key: 'out', label: 'Out', values: [1, 77, null, null, null], weight: 'strong' },
+      ],
+    });
+    const names = [...container.querySelectorAll('text')].map((text) => text.textContent);
+    expect(names).toContain('In 8');
+    expect(names).not.toContain('Out 77');
+  });
+
+  it('counts in whole numbers, over averages too', async () => {
+    const { container } = await chart([1, 0.5, 0], { integral: true, format: (v) => String(Math.round(v)) });
+    const figures = [...container.querySelectorAll('text')].map((t) => t.textContent).filter((t) => /^\d+$/.test(t));
+    expect(new Set(figures).size).toBe(figures.length);
+  });
+
   it('draws a sample that stands alone between two gaps', async () => {
     const { container } = await chart([4, null, 9, null, 5, 6]);
     const line = container.querySelector('path[data-weight="strong"]')?.getAttribute('d') ?? '';
@@ -205,5 +224,44 @@ describe('TimeChart', () => {
     await user.keyboard('{Home}');
     expect(second.querySelectorAll('circle')).toHaveLength(1);
     expect(screen.getAllByText('14:00', { selector: 'b' })).toHaveLength(1);
+  });
+
+  describe('what happened in its time', () => {
+    const alert = (minutes: number, label: string, more: object = {}) => ({
+      key: label,
+      at: at(minutes),
+      kind: 'alert' as const,
+      tone: 'danger' as const,
+      label,
+      ...more,
+    });
+
+    it('is told with the values of its moment, and Enter opens it', async () => {
+      const open = vi.fn();
+      await chart([1, 2, 3, 4], { moments: [alert(1, 'Backlog too deep', { open })] });
+      await userEvent.tab();
+      await userEvent.keyboard('{Home}');
+      expect(screen.queryByText('Backlog too deep')).not.toBeInTheDocument();
+      await userEvent.keyboard('{ArrowRight}');
+      expect(screen.getByText('Backlog too deep')).toBeInTheDocument();
+      await userEvent.keyboard('{Enter}');
+      expect(open).toHaveBeenCalledOnce();
+    });
+
+    it('is not drawn outside the axis, and what falls together is one mark', async () => {
+      const { container } = await chart([1, 2, 3, 4], {
+        moments: [alert(-5, 'Before'), alert(2, 'One'), alert(2, 'Two'), { ...alert(2, 'Purge'), kind: 'change' }],
+      });
+      expect(container.querySelectorAll('g[data-moment="alert"]')).toHaveLength(1);
+      expect(container.querySelectorAll('g[data-moment="change"]')).toHaveLength(1);
+    });
+
+    it('is told a few at a time, with how many there are more', async () => {
+      await chart([1, 2, 3, 4], { moments: ['a', 'b', 'c', 'd', 'e', 'f'].map((name) => alert(3, `Rule ${name}`)) });
+      await userEvent.tab();
+      await userEvent.keyboard('{End}');
+      expect(screen.getAllByText(/^Rule /)).toHaveLength(4);
+      expect(screen.getByText('and 2 more')).toBeInTheDocument();
+    });
   });
 });

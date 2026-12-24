@@ -1,10 +1,11 @@
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useElementSize } from '@mantine/hooks';
 import { Link } from '@tanstack/react-router';
 
 import { subscriptionRef } from '../../kernel/api/resourceId.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { TimeChart, type ChartLimit, type TimeSeries } from '../../kernel/metrics/TimeChart.tsx';
+import { useChartMoments } from '../../kernel/metrics/useChartMoments.ts';
 import { Ago } from '../../kernel/time/Ago.tsx';
 import { clockLabel, useServerNow } from '../../kernel/time/time.ts';
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
@@ -14,7 +15,7 @@ import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import { useClusters } from '../clusters/index.ts';
 import { clustersOf, isKnown, useFiring, usePanelSeries, type Panel, type SeriesAnswer } from './api.ts';
 import classes from './Board.module.css';
-import { exact, metricOf, short, titleOf, toneOf } from './metrics.ts';
+import { exact, matcherOf, metricOf, short, titleOf, toneOf } from './metrics.ts';
 import { huesOf, linesOf, meanOf, type Line } from './series.ts';
 
 /** The plot of a chart and of a figure; the rest of a panel fits what it says. */
@@ -81,12 +82,21 @@ function gapsOf(panel: Panel, answer: SeriesAnswer, now: number): string[] {
 }
 
 /** `alone`: the panel is about one cluster, so no row says which. */
-type Drawn = Readonly<{ panel: Panel; answer: SeriesAnswer; time: ShownWindow; alone: boolean }>;
+type Drawn = Readonly<{
+  panel: Panel;
+  answer: SeriesAnswer;
+  time: ShownWindow;
+  alone: boolean;
+  /** The clusters it is about; none for all. */
+  clusters: string[];
+}>;
 
-function Chart({ panel, answer, time, alone }: Drawn) {
+function Chart({ panel, answer, time, alone, clusters: about }: Drawn) {
   const metric = metricOf(panel.metric);
   const { ends, from, to, lines } = linesOf(answer);
   const many = answer.splitBy !== 'TOTAL';
+  const matches = useMemo(() => matcherOf(panel.name), [panel.name]);
+  const moments = useChartMoments({ clusters: about, matches, from: answer.from, to: answer.to, live: time.live });
   const [held, setHeld] = useState<Record<string, number>>({});
   const clusters = useClusters().data ?? [];
   const hues = huesOf(held, many ? lines.map((l) => l.key) : [], (key) =>
@@ -116,6 +126,7 @@ function Chart({ panel, answer, time, alone }: Drawn) {
         window={[from, to]}
         limits={limitsOf(panel)}
         named={!many}
+        moments={moments}
         onWindow={(a, b) => time.choose({ from: new Date(a).toISOString(), to: new Date(b).toISOString() })}
       />
       {many && lines.length > 0 ? (
@@ -292,10 +303,11 @@ function Measured({
   if (!query.data) return <div className={classes.waiting} aria-busy />;
   const gaps = gapsOf(panel, query.data, now);
   if (query.isError) gaps.unshift('Could not be read again; this is the last answer');
+  const clusters = clustersOf(panel, cluster) ?? [];
   const Body = { CHART: Chart, FIGURE: Figure, TOP: Top, ALERTS: Chart, UNKNOWN: Chart }[panel.kind];
   return (
     <>
-      <Body panel={panel} answer={query.data} time={time} alone={clustersOf(panel, cluster)?.length === 1} />
+      <Body panel={panel} answer={query.data} time={time} alone={clusters.length === 1} clusters={clusters} />
       {gaps.length > 0 ? <p className={classes.gaps}>{gaps.join(' · ')}</p> : null}
     </>
   );

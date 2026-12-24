@@ -28,8 +28,6 @@ export const metricOf = (id: string | null | undefined): BoardMetric =>
 /** On an axis and at a line's end. */
 export const short = (metric: BoardMetric) => (value: number) => {
   if (!metric.unit) return formatCount(value);
-  // A slow trickle is not nothing, and a quarter is not 0.3.
-  if (value > 0 && value < 1) return String(Number(value.toFixed(value < 0.01 ? 3 : 2)));
   return value >= 1_000 ? formatCount(value) : formatRate(value);
 };
 
@@ -60,4 +58,28 @@ export function toneOf(panel: Panel, value: number | null | undefined): 'warning
     limit != null && (fewerIsWorse ? value <= limit : value >= limit);
   if (reached(panel.criticalAt)) return 'danger';
   return reached(panel.warnAt) ? 'warning' : undefined;
+}
+
+/** The name of one subscription and no other, as a panel keeps it. */
+export const exactly = (name: string) => `"${name}"`;
+
+/** Which subscriptions a panel's name means, as the server reads it: a quoted one whole, a part, or a pattern with *. */
+export function matcherOf(name: string | null | undefined): ((of: string) => boolean) | undefined {
+  const wanted = name?.trim();
+  if (!wanted) return undefined;
+  if (wanted.length > 2 && wanted.startsWith('"') && wanted.endsWith('"')) return (of) => of === wanted.slice(1, -1);
+  const parts = wanted.toLowerCase().split(/\*+/);
+  if (parts.length === 1) return (of) => of.toLowerCase().includes(parts[0]);
+  return (of) => {
+    const text = of.toLowerCase();
+    const last = parts[parts.length - 1];
+    if (!text.startsWith(parts[0])) return false;
+    let at = parts[0].length;
+    for (const part of parts.slice(1, -1)) {
+      const found = text.indexOf(part, at);
+      if (found < 0) return false;
+      at = found + part.length;
+    }
+    return text.length - last.length >= at && text.endsWith(last);
+  };
 }

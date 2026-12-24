@@ -8,6 +8,7 @@ import { useSubscriptionHour, type FiringAlert } from '../../kernel/lanes/api.ts
 import { LaneFigures } from '../../kernel/lanes/LaneFigures.tsx';
 import { count, laneWords, rate, signOf, type SubscriptionHealth } from '../../kernel/lanes/readings.ts';
 import { formatCount } from '../../kernel/metrics/axis.ts';
+import { useChartMoments } from '../../kernel/metrics/useChartMoments.ts';
 import { TimeChart } from '../../kernel/metrics/TimeChart.tsx';
 import { clockLabel, serverNow } from '../../kernel/time/time.ts';
 import { DetailHead } from '../../ui/DetailHead.tsx';
@@ -31,6 +32,15 @@ const kindWords = (s: SubscriptionView) =>
 /** The last hour of what waits, ending on the figure the pane leads with. */
 function Hour({ clusterId, subscription: s }: Readonly<{ clusterId: string; subscription: SubscriptionView }>) {
   const hour = useSubscriptionHour(clusterId, s.id);
+  const [first, last] = [hour?.times[0] ?? 0, hour?.times.at(-1) ?? 0];
+  const moments = useChartMoments({
+    clusters: [clusterId],
+    subscription: s.name,
+    from: new Date(first).toISOString(),
+    to: new Date(last).toISOString(),
+    live: true,
+    enabled: hour !== undefined,
+  });
   if (!hour) return null;
   const now = s.backlog.value;
   const live = now != null;
@@ -40,6 +50,7 @@ function Hour({ clusterId, subscription: s }: Readonly<{ clusterId: string; subs
       <TimeChart
         label={`Messages waiting in ${s.name}, last hour`}
         height={128}
+        moments={moments}
         times={live ? [...hour.times, serverNow()] : hour.times}
         format={formatCount}
         fromZero

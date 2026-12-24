@@ -1,12 +1,5 @@
-import { bucketGrid } from '../../kernel/metrics/axis.ts';
+import { bucketGrid, secondsOf } from '../../kernel/metrics/axis.ts';
 import type { QueriedSeries, SeriesAnswer } from './api.ts';
-
-/** `PT1M`, `PT1H30M`, `PT24H`: a bucket's width as the server writes it, in seconds. */
-export function secondsOf(step: string): number {
-  const [, days, hours, minutes, seconds] =
-    /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$/.exec(step) ?? [];
-  return Number(days ?? 0) * 86_400 + Number(hours ?? 0) * 3_600 + Number(minutes ?? 0) * 60 + Number(seconds ?? 0);
-}
 
 export interface Line {
   key: string;

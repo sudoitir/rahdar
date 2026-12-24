@@ -140,7 +140,7 @@ export function PanelEditor({
           <Typed
             key={panel.id}
             label="Subscriptions"
-            placeholder="All, or part of a name, or orders.*"
+            placeholder={'orders, orders.* or "orders"'}
             value={panel.name ?? ''}
             onChange={(name) => set({ name })}
           />

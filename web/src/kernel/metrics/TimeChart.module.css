@@ -195,3 +195,58 @@
   white-space: nowrap;
   pointer-events: none;
 }
+
+/* On the axis, so what happened never hides what was measured. The shapes differ, not only the colours. */
+.moment line {
+  stroke: var(--as-text-dimmed);
+  stroke-width: 1;
+  opacity: 0.4;
+}
+
+.moment path {
+  fill: var(--as-text-dimmed);
+  stroke: var(--as-surface);
+  stroke-width: 1.5;
+}
+
+.moment[data-moment='change'] path {
+  fill: var(--as-surface);
+  stroke: var(--as-text-dimmed);
+}
+
+.moment[data-tone='warning'] line {
+  stroke: var(--as-warning);
+}
+
+.moment[data-tone='warning'] path {
+  fill: var(--as-warning);
+}
+
+.moment[data-tone='danger'] line {
+  stroke: var(--as-danger);
+}
+
+.moment[data-tone='danger'] path {
+  fill: var(--as-danger);
+}
+
+.told {
+  max-inline-size: 18rem;
+  margin: 0.25rem 0 0;
+  padding: 0.25rem 0 0;
+  border-block-start: var(--as-border-w) solid var(--as-border);
+  list-style: none;
+}
+
+.told li {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.told li[data-tone='warning'] {
+  color: var(--as-warning);
+}
+
+.told li[data-tone='danger'] {
+  color: var(--as-danger);
+}

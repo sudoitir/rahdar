@@ -32,7 +32,9 @@ public class SeriesQueryController {
             @RequestParam(required = false) @Parameter(description = "Every cluster the caller sees when left out.")
                     List<UUID> cluster,
             @RequestParam(required = false)
-                    @Parameter(description = "A part of a subscription's name, or a pattern when it holds a *.")
+                    @Parameter(
+                            description =
+                                    "A part of a subscription's name, a pattern when it holds a *, or one whole name in double quotes.")
                     String name,
             @RequestParam(defaultValue = "CLUSTER") Split splitBy,
             @RequestParam(defaultValue = "8") int top,
