@@ -35,7 +35,10 @@ export type TeamRoleLookup = Schemas['TeamRoleLookup'];
 export type TeamSummary = Schemas['TeamSummary'];
 export type TeamView = Schemas['TeamView'];
 export type UnownedView = Schemas['UnownedView'];
+export type ServiceAccountView = Schemas['ServiceAccountView'];
 export type UserLookup = Schemas['UserLookup'];
+/** What roles are given to and what is disabled: a person or a service account. */
+export type AccountRow = Pick<UserView, 'id' | 'username' | 'disabled' | 'grants'>;
 export type UserView = Schemas['UserView'];
 export type PatternKind = PatternRequest['kind'];
 
@@ -44,6 +47,8 @@ export const keys = {
   permissions: ['permissions'] as const,
   roles: ['roles'] as const,
   users: ['users'] as const,
+  // Under the users: a role given or an account disabled through the users' endpoints refreshes these too.
+  serviceAccounts: ['users', 'service-accounts'] as const,
   /** The caller's own sessions, or a user's when an administrator looks at theirs. */
   sessions: (userId?: string) => (userId ? (['users', userId, 'sessions'] as const) : (['auth', 'sessions'] as const)),
   effectivePermissions: (userId: string) => ['users', userId, 'effective-permissions'] as const,
@@ -67,6 +72,24 @@ export function useUsers(enabled = true): UseQueryResult<UserView[], ApiError> {
     enabled,
   });
 }
+
+/** The accounts of pipelines and scripts, for holders of `user:admin`. */
+export function useServiceAccounts(enabled = true): UseQueryResult<ServiceAccountView[], ApiError> {
+  return useQuery({
+    queryKey: keys.serviceAccounts,
+    queryFn: () => requestAll<ServiceAccountView>('/service-accounts'),
+    enabled,
+  });
+}
+
+/** Every name the audit trail can hold: the users', then the service accounts'. */
+export function useAccountNames(enabled: boolean): string[] {
+  const users = useUsers(enabled).data ?? [];
+  const services = useServiceAccounts(enabled).data ?? [];
+  return [...users.map((u) => u.username), ...services.map((a) => a.name)];
+}
+
+export const serviceAccountsKey = keys.serviceAccounts;
 
 export function useEffectivePermissions(userId: string | null): UseQueryResult<EffectivePermissionView[], ApiError> {
   return useQuery({

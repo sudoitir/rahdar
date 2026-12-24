@@ -20,7 +20,8 @@ the tools are shaped like the questions instead
 
 Sign in → avatar menu → **Account** → **API keys** → **New key** → choose when
 it expires, the scope and permissions it carries, and optionally the **MCP tools**
-it may call → copy the value. It is shown once.
+it may call → copy the value. It is shown once. For something that belongs to no person, use the key of a
+[service account](./teams-and-permissions.md#service-accounts).
 
 - **Expiry.** Every key expires, at most the installation's maximum lifetime
   after it was minted (90 days by default, *Settings → API tokens → Maximum

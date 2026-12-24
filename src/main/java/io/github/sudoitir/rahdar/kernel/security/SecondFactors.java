@@ -20,9 +20,13 @@ public interface SecondFactors {
     /**
      * Whether the user must hold one: their provider checks a password (the local provider, or a
      * plugin's sign-in, ADR-0156) and they hold a role that requires it. A user of a redirect provider
-     * is never required, because that provider does its own MFA.
+     * is never required, because that provider does its own MFA. For a service account it says that whoever creates its
+     * tokens must have verified theirs.
      */
     boolean required(UUID userId);
+
+    /** Whether the user signs in with a password, so that only Rahdar can ask them for a second factor. */
+    boolean passwordAccount(UUID userId);
 
     /** The ways the user can prove a second factor now, best first. Empty when they are not enrolled. */
     List<SessionFacts.Method> methods(UUID userId);

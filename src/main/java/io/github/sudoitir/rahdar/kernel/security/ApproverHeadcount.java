@@ -31,7 +31,7 @@ public class ApproverHeadcount {
     }
 
     /**
-     * Enabled users with a global grant of a role that covers {@code permission}. A permission of cluster scope is held
+     * Enabled people with a global grant of a role that covers {@code permission}. A permission of cluster scope is held
      * for the whole installation in no other way. Accounts with one email address count as one person, because none of
      * them may approve what another asks for.
      */
@@ -68,7 +68,7 @@ public class ApproverHeadcount {
                         FROM (SELECT u.id, coalesce(lower(btrim(u.email)), u.id::text) AS person
                               FROM app_user u
                               JOIN user_role r ON r.user_id = u.id
-                              WHERE NOT u.disabled AND r.scope_type = 'GLOBAL' AND r.role_id = ANY (?)) approver
+                              WHERE NOT u.disabled AND u.provider_id <> '#service' AND r.scope_type = 'GLOBAL' AND r.role_id = ANY (?)) approver
                         ORDER BY person, id""").param(covering).query(UUID.class).list();
     }
 }

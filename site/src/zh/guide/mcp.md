@@ -20,7 +20,7 @@ Rahdar 提供的是**面向意图**的工具，例如 `diagnose`、
 
 登录 → 头像菜单 → **Account** → **API keys** → **New key** → 选择过期时间、
 密钥携带的范围和权限，也可以限定它能调用的 **MCP tools** → 复制密钥值。
-密钥值只显示一次。
+密钥值只显示一次。不属于任何人的用途，请使用[服务账号](./teams-and-permissions.md#service-accounts)的密钥。
 
 - **过期。** 每个密钥都会过期，有效期最长不超过本安装设置的最大生命周期
   （默认 90 天，见 *Settings → API tokens → Maximum lifetime*）。调低最大值后，

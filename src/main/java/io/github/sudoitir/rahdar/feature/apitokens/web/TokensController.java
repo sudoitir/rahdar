@@ -141,7 +141,7 @@ public class TokensController {
                 ResourcePattern.parse(g.resourcePattern()));
     }
 
-    private static void requireSession(RahdarPrincipal principal) {
+    static void requireSession(RahdarPrincipal principal) {
         if (principal instanceof TokenPrincipal) {
             throw new SessionRequiredException(
                     "Sign in to Rahdar in your browser to manage API keys; a key cannot manage keys.");

@@ -123,6 +123,8 @@ const WORDS: Readonly<Record<Area, Readonly<Record<string, string>>>> = {
     'team.share.add': 'Share between teams',
     'team.share.remove': 'Stop sharing between teams',
     'token.create': 'Create an API key',
+    'token.rotate-service': 'Rotate an API key of a service account',
+    'service-account.create': 'Create a service account',
   },
   alerts: {
     'alert-rule.create': 'Create an alert rule',

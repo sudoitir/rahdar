@@ -237,7 +237,7 @@ public class TeamService {
         }
         return users.findTop20ByDisabledFalseAndUsernameStartingWithIgnoreCaseOrderByUsername(stripped).stream()
                 .limit(LOOKUP_LIMIT)
-                .map(u -> new UserLookup(u.getId(), u.getUsername()))
+                .map(u -> new UserLookup(u.getId(), u.getUsername(), u.isService()))
                 .toList();
     }
 

@@ -20,7 +20,7 @@ import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { Section } from '../../ui/Section.tsx';
 import { useClusters } from '../clusters/index.ts';
-import { useUsers } from '../security/index.ts';
+import { useAccountNames } from '../security/index.ts';
 import { HOLD, holdPath, useCovers, usePlaceHold, type HoldRecords } from './api.ts';
 import classes from './Holds.module.css';
 import { dayEnd, dayOf, dayStart, exactText, records, sentence, shortReason, type HoldSearch } from './holds.ts';
@@ -140,7 +140,7 @@ function HoldForm({ search }: Readonly<{ search: HoldSearch }>) {
   const place = usePlaceHold();
   const clusters = useClusters();
   const { can } = useCan();
-  const users = useUsers(can('user:admin'));
+  const names = useAccountNames(can('user:admin'));
   const leaving = useRef(false);
   const form = useForm<Values>({
     initialValues: valuesOf(search),
@@ -232,7 +232,7 @@ function HoldForm({ search }: Readonly<{ search: HoldSearch }>) {
               label="Person"
               description="Also what they did with an API token."
               placeholder="Anybody"
-              data={(users.data ?? []).map(({ username }) => username)}
+              data={names}
               {...form.getInputProps('username')}
             />
           </FieldRow>

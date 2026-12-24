@@ -13,7 +13,7 @@ import {
   type AuditFilter,
 } from './api.ts';
 import { HOLD, HoldLink, keeps, useActiveHolds, type Hold, type HoldSearch } from '../auditfeed/index.ts';
-import { useUsers } from '../security/index.ts';
+import { useAccountNames } from '../security/index.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { useActionHost } from '../../kernel/actions/hostContext.ts';
 import { absoluteHref, clusterHref } from '../../kernel/routing/href.ts';
@@ -108,7 +108,7 @@ function AuditFilters({
   useFilterShortcut(filterRef);
   const { can } = useCan();
   const canListUsers = can('user:admin');
-  const users = useUsers(canListUsers);
+  const names = useAccountNames(canListUsers);
 
   const [user, setUser] = useState(search.user ?? '');
   const [debouncedUser] = useDebouncedValue(user, 250);
@@ -135,7 +135,7 @@ function AuditFilters({
           value={search.user ?? null}
           onChange={(v) => setParam({ user: v || undefined })}
           data={withHeld(
-            (users.data ?? []).map((u) => ({ value: u.username, label: u.username })),
+            names.map((name) => ({ value: name, label: name })),
             search.user,
           )}
         />
