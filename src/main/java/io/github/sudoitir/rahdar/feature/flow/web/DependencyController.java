@@ -31,7 +31,7 @@ public class DependencyController {
 
     /**
      * @param type what the question starts from; left out, it is the whole cluster
-     * @param clusterId where the start is; not needed for an application known by its client id or user
+     * @param clusterId where the start is; not needed for an application with a client id of its own
      * @param namedBy what the application's name was taken from
      * @param direction {@code AFTER} for what stops without it, {@code BEFORE} for what it needs
      */
@@ -45,6 +45,6 @@ public class DependencyController {
         return heavy.run(
                 READ,
                 actors.resolve().displayName(),
-                _ -> dependencies.view(type, clusterId, name, namedBy, direction));
+                run -> dependencies.view(type, clusterId, name, namedBy, direction, run));
     }
 }

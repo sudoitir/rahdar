@@ -26,7 +26,7 @@ class LinkMapTest {
 
     @Test
     void followsMessagesFromTheWriterToTheReader() {
-        LinkMap map = map(new Known(
+        LinkMap map = map(known(
                 EU,
                 List.of(produces("shop", "orders"), consumes("billing", "orders", "orders.billing")),
                 List.of(route(RouteKind.DIVERT, "orders", "orders.copy"))));
@@ -44,7 +44,7 @@ class LinkMapTest {
     @Test
     void followsAShovelIntoTheOtherRegisteredCluster() {
         LinkMap map = map(
-                new Known(
+                known(
                         EU,
                         List.of(consumes("audit", null, "shop/other")),
                         List.of(
@@ -53,7 +53,7 @@ class LinkMapTest {
                                         RouteKind.SHOVEL,
                                         "shop/orders.eu",
                                         "amqp://rabbit-us.example:5672/shop orders.us"))),
-                new Known(US, List.of(consumes("billing", null, "shop/orders.us")), List.of()));
+                known(US, List.of(consumes("billing", null, "shop/orders.us")), List.of()));
 
         assertThat(map.after(List.of(destination(EU, "shop/orders"))))
                 .containsExactly(
@@ -63,8 +63,8 @@ class LinkMapTest {
     @Test
     void aFederatedExchangeGetsItsMessagesFromTheOtherCluster() {
         LinkMap map = map(
-                new Known(EU, List.of(produces("shop", "%2F/orders")), List.of()),
-                new Known(
+                known(EU, List.of(produces("shop", "%2F/orders")), List.of()),
+                known(
                         US,
                         List.of(),
                         List.of(route(RouteKind.FEDERATION, "amqp://rabbit-eu.example orders", "%2F/orders"))));
@@ -75,7 +75,7 @@ class LinkMapTest {
 
     @Test
     void stopsAtAFarEndItDoesNotKnow() {
-        LinkMap map = map(new Known(
+        LinkMap map = map(known(
                 EU,
                 List.of(),
                 List.of(
@@ -83,45 +83,93 @@ class LinkMapTest {
                         route(RouteKind.BRIDGE, "stock", "stock"))));
 
         assertThat(map.after(List.of(destination(EU, "shop/orders"))))
-                .containsExactly(new Node(Type.ELSEWHERE, null, "amqp://elsewhere.example/shop orders"));
+                .containsExactly(new Node(Type.ELSEWHERE, EU, "amqp://elsewhere.example/shop orders"));
         assertThat(map.after(List.of(destination(EU, "stock"))))
-                .containsExactly(new Node(Type.ELSEWHERE, null, "r stock"));
+                .containsExactly(new Node(Type.ELSEWHERE, EU, "r stock"));
     }
 
     @Test
     void endsWhenMessagesGoInACircle() {
-        LinkMap map =
-                map(new Known(EU, List.of(produces("shop", "orders"), consumes("shop", "orders", null)), List.of()));
+        LinkMap map = map(known(EU, List.of(produces("shop", "orders"), consumes("shop", "orders", null)), List.of()));
 
         assertThat(map.after(List.of(app("shop")))).containsExactly(destination(EU, "orders"));
     }
 
     @Test
     void whatFailedOrExpiredIsNobodysInput() {
-        LinkMap map = map(new Known(EU, List.of(), List.of(route(RouteKind.DEAD_LETTER, "orders", "DLQ"))));
+        LinkMap map = map(known(EU, List.of(), List.of(route(RouteKind.DEAD_LETTER, "orders", "DLQ"))));
 
         assertThat(map.links()).isEmpty();
     }
 
     @Test
-    void oneApplicationOnTwoClustersIsOneUnlessOnlyItsHostIsKnown() {
+    void oneApplicationOnTwoClustersIsOneOnlyByAClientIdOfItsOwn() {
         assertThat(LinkMap.application(EU, new ApplicationName("billing", By.CLIENT_ID)))
                 .isEqualTo(LinkMap.application(US, new ApplicationName("billing", By.CLIENT_ID)));
+        assertThat(LinkMap.application(EU, new ApplicationName("rabbitConnectionFactory", By.CLIENT_ID)))
+                .isNotEqualTo(LinkMap.application(US, new ApplicationName("rabbitConnectionFactory", By.CLIENT_ID)));
+        assertThat(LinkMap.application(EU, new ApplicationName("admin", By.USER)))
+                .isNotEqualTo(LinkMap.application(US, new ApplicationName("admin", By.USER)));
         assertThat(LinkMap.application(EU, new ApplicationName("10.0.0.5", By.HOST)))
                 .isNotEqualTo(LinkMap.application(US, new ApplicationName("10.0.0.5", By.HOST)));
     }
 
     @Test
-    void aClustersPartIsWhatIsOnItAndWhoUsesIt() {
+    void aClustersPartIsWhatIsOnItWithoutTheApplicationsThatUseIt() {
         LinkMap map = map(
-                new Known(EU, List.of(produces("shop", "orders")), List.of()),
-                new Known(US, List.of(produces("stock", "items")), List.of()));
+                known(EU, List.of(produces("shop", "orders")), List.of()),
+                known(US, List.of(produces("stock", "items")), List.of()));
 
-        assertThat(map.of(EU)).containsExactlyInAnyOrder(app("shop"), destination(EU, "orders"));
+        assertThat(map.of(EU)).containsExactly(destination(EU, "orders"));
+    }
+
+    @Test
+    void aConsumerOnAWildcardGetsWhatIsSentToTheAddressesItCovers() {
+        List<KnownClient> clients = List.of(produces("shop", "orders.eu"), consumes("audit", "orders.#", null));
+
+        assertThat(map(new Known(EU, clients, List.of(), true)).after(List.of(app("shop"))))
+                .containsExactly(destination(EU, "orders.eu"), destination(EU, "orders.#"), app("audit"));
+        assertThat(map(new Known(EU, clients, List.of(), false)).after(List.of(app("shop"))))
+                .containsExactly(destination(EU, "orders.eu"));
+    }
+
+    @Test
+    void theSameUnknownAddressOnTwoClustersJoinsNothing() {
+        LinkMap map = map(
+                known(EU, List.of(), List.of(route(RouteKind.SHOVEL, "v/a", "amqp://localhost:5672 relay"))),
+                known(US, List.of(), List.of(route(RouteKind.SHOVEL, "amqp://localhost:5672 relay", "v/b"))));
+
+        assertThat(map.after(List.of(destination(EU, "v/a"))))
+                .containsExactly(new Node(Type.ELSEWHERE, EU, "amqp://localhost:5672 relay"));
+    }
+
+    @Test
+    void federationWithoutAVirtualHostMeansTheOneItIsSetUpIn() {
+        LinkMap map = map(known(
+                US, List.of(), List.of(route(RouteKind.FEDERATION, "amqp://rabbit-eu.example orders", "shop/orders"))));
+
+        assertThat(map.before(List.of(destination(US, "shop/orders")))).containsExactly(destination(EU, "shop/orders"));
+    }
+
+    @Test
+    void aNameThatIsAQueueAndAnExchangeIsFollowedAsBoth() {
+        LinkMap map = map(
+                known(EU, List.of(), List.of(route(RouteKind.SHOVEL, "v/a", "amqp://rabbit-us.example/v orders"))),
+                known(
+                        US,
+                        List.of(consumes("billing", null, "v/orders")),
+                        List.of(route(RouteKind.BINDING, "v/orders", "v/copy"))));
+
+        assertThat(map.after(List.of(destination(EU, "v/a"))))
+                .contains(subscription(US, "v/orders"), destination(US, "v/orders"), subscription(US, "v/copy"));
     }
 
     private static LinkMap map(Known... clusters) {
-        return LinkMap.of(List.of(clusters), ENDS);
+        return LinkMap.of(List.of(clusters), ENDS, (type, cluster, name) -> true);
+    }
+
+    private static Known known(UUID cluster, List<KnownClient> clients, List<KnownRoute> routes) {
+        return new Known(cluster, clients, routes, false);
     }
 
     private static Node app(String name) {

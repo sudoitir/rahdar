@@ -18,26 +18,32 @@ final class WildcardMatcher {
         if (pattern == null || address == null) {
             return false;
         }
-        return match(pattern.split("\\.", -1), 0, address.split("\\.", -1), 0);
+        return match(pattern.split("\\.", -1), address.split("\\.", -1));
     }
 
-    // ponytail: backtracking on '#', exponential only for patterns with several '#'; addresses carry
-    // one at most in practice. Memoise on (i, j) if a pathological pattern ever shows up.
-    private static boolean match(String[] pattern, int i, String[] words, int j) {
-        if (i == pattern.length) {
-            return j == words.length;
-        }
-        if (pattern[i].equals("#")) {
-            for (int k = j; k <= words.length; k++) {
-                if (match(pattern, i + 1, words, k)) {
-                    return true;
-                }
+    /** Going back only to the last {@code #} is enough, so a pattern with many of them stays cheap. */
+    private static boolean match(String[] pattern, String[] words) {
+        int i = 0;
+        int j = 0;
+        int hash = -1;
+        int resume = 0;
+        while (j < words.length) {
+            if (i < pattern.length && pattern[i].equals("#")) {
+                hash = i++;
+                resume = j;
+            } else if (i < pattern.length && (pattern[i].equals("*") || pattern[i].equals(words[j]))) {
+                i++;
+                j++;
+            } else if (hash >= 0) {
+                i = hash + 1;
+                j = ++resume;
+            } else {
+                return false;
             }
-            return false;
         }
-        if (j == words.length) {
-            return false;
+        while (i < pattern.length && pattern[i].equals("#")) {
+            i++;
         }
-        return (pattern[i].equals("*") || pattern[i].equals(words[j])) && match(pattern, i + 1, words, j + 1);
+        return i == pattern.length;
     }
 }

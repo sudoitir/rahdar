@@ -228,16 +228,17 @@ class KnownLinks {
         return found;
     }
 
-    /** The clusters among {@code clusterIds} where a client of one of these names was seen. */
-    Set<UUID> clustersOf(Collection<String> applications, Collection<UUID> clusterIds) {
-        if (applications.isEmpty() || clusterIds.isEmpty()) {
+    /** The clusters among {@code clusterIds} where a client that gave one of these names itself was seen. */
+    Set<UUID> clustersOf(Collection<String> clientIds, Collection<UUID> clusterIds) {
+        if (clientIds.isEmpty() || clusterIds.isEmpty()) {
             return Set.of();
         }
-        return new HashSet<>(
-                jdbc.queryForList("""
-                SELECT DISTINCT cluster_id FROM flow_known_client
-                 WHERE application IN (:applications) AND cluster_id IN (:clusterIds)
-                """, Map.of("applications", applications, "clusterIds", clusterIds), UUID.class));
+        // Arrays, because a list becomes one parameter per name and a statement takes 65,535 of them.
+        return new HashSet<>(jdbc.getJdbcOperations()
+                .queryForList("""
+                        SELECT DISTINCT cluster_id FROM flow_known_client
+                         WHERE application = ANY (?::text[]) AND cluster_id = ANY (?) AND named_by = 'CLIENT_ID'
+                        """, UUID.class, clientIds.toArray(String[]::new), clusterIds.toArray(UUID[]::new)));
     }
 
     List<Read> reads(UUID clusterId) {

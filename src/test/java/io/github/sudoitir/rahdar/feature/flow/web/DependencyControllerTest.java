@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.feature.flow.web;
 
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -9,9 +10,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup;
 
+import io.github.sudoitir.rahdar.kernel.security.PatternKind;
 import io.github.sudoitir.rahdar.kernel.security.internal.TeamService;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.AppUserRepository;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.RoleRepository;
+import io.github.sudoitir.rahdar.kernel.security.web.TeamViews.PatternRequest;
 import io.github.sudoitir.rahdar.support.AdminAuthenticationExtension;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import io.github.sudoitir.rahdar.support.TeamAccessFixture;
@@ -100,7 +103,8 @@ class DependencyControllerTest extends PostgresIntegrationTest {
     void aClusterThatGoesStopsWhatReadsFromItElsewhere() throws Exception {
         ask("clusterId", eu.toString())
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.things[?(@.start == false)].name").value(contains("shop/orders.us", "billing")));
+                .andExpect(jsonPath("$.things[?(@.start == false)].name")
+                        .value(containsInAnyOrder("audit", "shop/orders.us", "billing")));
     }
 
     @Test
@@ -132,6 +136,54 @@ class DependencyControllerTest extends PostgresIntegrationTest {
         ask("clusterId", eu.toString())
                 .andExpect(status().isOk())
                 .andExpect(content().string(not(containsString("payroll"))));
+    }
+
+    @Test
+    void aClusterThatGoesDoesNotStopWhatItsApplicationsDoElsewhere() throws Exception {
+        client(us, "PRODUCE", "shop", "shop/invoices", "");
+
+        ask("clusterId", eu.toString())
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("invoices"))));
+    }
+
+    @Test
+    void theFarEndOfALinkIsNamedOnlyToWhoMayReadItThere() throws Exception {
+        client(us, "CONSUME", "stock", "", "shop/stock");
+        TeamAccessFixture access = new TeamAccessFixture(teams, roles, users);
+        UUID member = access.member(access.team("relay", us, "shop/stock"), "TEAM_OPERATOR");
+        jdbc.update("""
+                INSERT INTO user_role (scope_type, user_id, role_id, scope_id)
+                SELECT 'CLUSTER', :user, id, :eu FROM role WHERE name = 'ADMIN'
+                """, Map.of("user", member, "eu", eu));
+        SecurityContextHolder.getContext().setAuthentication(access.session(member));
+
+        ask("type", "APPLICATION", "name", "shop")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.things[?(@.type == 'ELSEWHERE')]").isNotEmpty())
+                .andExpect(content().string(not(containsString("billing"))))
+                .andExpect(content().string(not(containsString("\"" + us))));
+    }
+
+    @Test
+    void aHiddenUseOfAClusterIsNotTold() throws Exception {
+        client(us, "CONSUME", "audit", "", "shop/secret");
+        TeamAccessFixture access = new TeamAccessFixture(teams, roles, users);
+        UUID team = access.team("audit", eu, "shop/orders", "shop/orders.audit");
+        teams.addPattern(team, new PatternRequest(us, PatternKind.ANY, "shop/other"));
+        UUID member = access.member(team, "TEAM_OPERATOR");
+        SecurityContextHolder.getContext().setAuthentication(access.session(member));
+
+        ask("type", "APPLICATION", "name", "audit", "direction", "BEFORE")
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString(us.toString()))));
+    }
+
+    @Test
+    void aLinkWithoutAVirtualHostBreaksNoAnswer() throws Exception {
+        route(eu, "SHOVEL", "shop/orders", "amqp://" + usHost + ":5672/ orders.us");
+
+        ask("type", "APPLICATION", "name", "shop").andExpect(status().isOk());
     }
 
     @Test

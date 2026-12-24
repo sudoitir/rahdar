@@ -25,7 +25,7 @@ final class FarEnds {
     /**
      * A link's far end as the sampler gives it: an address, then the name there after a space.
      *
-     * @param vhost the virtual host the address names; {@code /} when it names none, as the brokers take it
+     * @param vhost the virtual host the address names, else the one its kind of link takes
      * @param name the queue or exchange at the far end; empty when the link names none
      */
     record FarEnd(String hostAndPort, String vhost, String name) {}
@@ -42,8 +42,12 @@ final class FarEnds {
         }
     }
 
-    /** The far end that {@code end} describes, or empty when it is a name on the link's own cluster. */
-    static Optional<FarEnd> read(String end) {
+    /**
+     * The far end that {@code end} describes, or empty when it is a name on the link's own cluster.
+     *
+     * @param defaultVhost the virtual host of an address that names none
+     */
+    static Optional<FarEnd> read(String end, String defaultVhost) {
         if (end == null) {
             return Optional.empty();
         }
@@ -52,13 +56,15 @@ final class FarEnds {
         if (!address.contains("://")) {
             return Optional.empty();
         }
-        return Optional.of(
-                new FarEnd(hostAndPort(address).orElse(""), vhost(address), space < 0 ? "" : end.substring(space + 1)));
+        return Optional.of(new FarEnd(
+                hostAndPort(address).orElse(""),
+                vhost(address, defaultVhost),
+                space < 0 ? "" : end.substring(space + 1)));
     }
 
-    private static String vhost(String address) {
+    private static String vhost(String address, String defaultVhost) {
         int path = address.indexOf('/', address.indexOf("://") + 3);
-        return path < 0 ? "/" : UriUtils.decode(address.substring(path + 1), StandardCharsets.UTF_8);
+        return path < 0 ? defaultVhost : UriUtils.decode(address.substring(path + 1), StandardCharsets.UTF_8);
     }
 
     /** The one registered cluster at {@code end}, or empty when none or more than one is. */

@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.feature.flow;
 
 import io.github.sudoitir.openbroker.Plane;
 import io.github.sudoitir.rahdar.feature.flow.ApplicationName.By;
+import io.github.sudoitir.rahdar.feature.flow.ClientEdges.Kind;
 import io.github.sudoitir.rahdar.feature.flow.FarEnds.Address;
 import io.github.sudoitir.rahdar.feature.flow.KnownLinks.Client;
 import io.github.sudoitir.rahdar.feature.flow.KnownLinks.KnownClient;
@@ -11,6 +12,7 @@ import io.github.sudoitir.rahdar.feature.flow.LinkMap.Known;
 import io.github.sudoitir.rahdar.feature.flow.LinkMap.Link;
 import io.github.sudoitir.rahdar.feature.flow.LinkMap.Node;
 import io.github.sudoitir.rahdar.feature.flow.LinkMap.Type;
+import io.github.sudoitir.rahdar.kernel.core.HeavyRequests;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
@@ -25,6 +27,7 @@ import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
 import io.github.sudoitir.rahdar.platform.clusters.RegisteredCluster;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -49,8 +52,11 @@ public class DependencyService {
     /** The most clusters one answer reads; each may hold tens of thousands of connections. */
     static final int MAX_CLUSTERS = 25;
 
-    /** The most things one answer lists. */
+    /** The most things one answer lists, and as many again of a cluster that it starts from. */
     static final int MAX_NODES = 500;
+
+    /** The most links one answer lists. */
+    static final int MAX_LINKS = 2_000;
 
     public enum Direction {
         /** What gets its messages from the start. */
@@ -83,13 +89,13 @@ public class DependencyService {
     private final TeamIndex teams;
 
     /** The answer for one application, destination or subscription; not found when the caller cannot read it. */
-    Answer of(Node start, Direction direction) {
-        return new Trail(direction).follow(start);
+    Answer of(Node start, Direction direction, HeavyRequests.Run run) {
+        return new Trail(direction, run).follow(start);
     }
 
-    /** The answer for a whole cluster: everything on it, as far as the caller may read it, and who uses it. */
-    Answer ofCluster(UUID clusterId, Direction direction) {
-        return new Trail(direction).follow(clusterId);
+    /** The answer for a whole cluster: everything on it, as far as the caller may read it. */
+    Answer ofCluster(UUID clusterId, Direction direction, HeavyRequests.Run run) {
+        return new Trail(direction, run).follow(clusterId);
     }
 
     /** One caller's one question. */
@@ -99,26 +105,32 @@ public class DependencyService {
         private final Set<UUID> visible = new LinkedHashSet<>();
         private final Map<UUID, Known> read = new LinkedHashMap<>();
         private final Map<UUID, List<KnownRoute>> between;
+        private final Map<UUID, Boolean> readWhole = new HashMap<>();
+        private final HeavyRequests.Run run;
+        private final Set<String> asked = new HashSet<>();
+        private int counted;
         private final FarEnds ends;
         private boolean cut;
         private final boolean hidden;
 
-        Trail(Direction direction) {
+        Trail(Direction direction, HeavyRequests.Run run) {
             this.direction = direction;
+            this.run = run;
             directory.clusters().stream()
                     .map(RegisteredCluster::getId)
                     .filter(permissions::canSeeCluster)
                     .forEach(visible::add);
+            visible.forEach(id -> readWhole.put(id, readsAll(id)));
             // Told from the caller's rights alone, so that it never tells whether something hidden is there.
-            hidden = directory.clusters().size() > visible.size()
-                    || visible.stream().anyMatch(id -> !readsAll(id));
+            hidden = directory.clusters().size() > visible.size() || readWhole.containsValue(false);
             // Only the clusters the caller sees can be recognised: the far end of a link never tells of another one.
             ends = new FarEnds(directory.allNodes().stream()
                     .filter(n -> visible.contains(n.getClusterId()))
                     .flatMap(Trail::addresses)
                     .toList());
-            between = links.linksBetweenClusters(visible).entrySet().stream()
-                    .collect(Collectors.toMap(Map.Entry::getKey, e -> readableRoutes(e.getKey(), e.getValue())));
+            // A link between clusters is shown only to who reads the whole cluster it is on.
+            between = links.linksBetweenClusters(
+                    visible.stream().filter(readWhole::get).toList());
         }
 
         private static Stream<Address> addresses(ClusterNode node) {
@@ -128,23 +140,32 @@ public class DependencyService {
                     .map(url -> new Address(node.getClusterId(), url));
         }
 
-        Answer follow(Node start) {
-            if (start.clusterId() == null) {
-                links.clustersOf(List.of(start.name()), visible).forEach(this::readIfRoom);
+        Answer follow(Node asked) {
+            if (asked.clusterId() == null) {
+                readMore(Set.of(asked));
             } else {
-                requireVisible(start.clusterId());
-                readIfRoom(start.clusterId());
+                requireVisible(asked.clusterId());
+                readIfRoom(asked.clusterId(), Set.of());
             }
             LinkMap map = map();
-            if (map.linksFrom(start).isEmpty() && map.linksTo(start).isEmpty()) {
-                throw new NotFoundException("dependency", start.name());
-            }
-            return follow(Set.of(start));
+            return follow(Set.of(Stream.of(asked, otherKind(asked))
+                    .filter(map::has)
+                    .findFirst()
+                    .orElseThrow(() -> new NotFoundException("dependency", asked.name()))));
+        }
+
+        /** The far end of a link does not always tell a queue from an exchange, so either name finds it. */
+        private static Node otherKind(Node node) {
+            return switch (node.type()) {
+                case DESTINATION -> new Node(Type.SUBSCRIPTION, node.clusterId(), node.name());
+                case SUBSCRIPTION -> new Node(Type.DESTINATION, node.clusterId(), node.name());
+                case APPLICATION, ELSEWHERE -> node;
+            };
         }
 
         Answer follow(UUID clusterId) {
             requireVisible(clusterId);
-            readIfRoom(clusterId);
+            readIfRoom(clusterId, Set.of());
             return follow(map().of(clusterId));
         }
 
@@ -156,20 +177,25 @@ public class DependencyService {
                 map = map();
                 reached = reach(map, start);
             }
-            cut |= reached.size() > MAX_NODES;
+            cut |= start.size() > MAX_NODES || reached.size() > MAX_NODES;
+            Set<Node> from = start.stream().limit(MAX_NODES).collect(Collectors.toCollection(LinkedHashSet::new));
             List<Node> listed = reached.stream().limit(MAX_NODES).toList();
-            Set<Node> drawn = new HashSet<>(listed);
-            drawn.addAll(start);
-            List<Link> between = map.links().stream()
+            Set<Node> drawn = new LinkedHashSet<>(from);
+            drawn.addAll(listed);
+            List<Link> drawnLinks = map.links().stream()
                     .filter(l -> drawn.contains(l.from()) && drawn.contains(l.to()))
+                    .limit(MAX_LINKS + 1L)
                     .toList();
-            Set<UUID> onTheWay = Stream.concat(drawn.stream().map(Node::clusterId), read.keySet().stream())
+            cut |= drawnLinks.size() > MAX_LINKS;
+            // Only what is listed is spoken of: a cluster that was read for nothing would tell of a hidden use.
+            Set<UUID> onTheWay = drawn.stream()
+                    .map(Node::clusterId)
                     .filter(Objects::nonNull)
                     .collect(Collectors.toCollection(LinkedHashSet::new));
             return new Answer(
-                    start,
+                    from,
                     listed,
-                    between,
+                    drawnLinks.stream().limit(MAX_LINKS).toList(),
                     cut,
                     hidden,
                     onTheWay.stream()
@@ -186,22 +212,31 @@ public class DependencyService {
             Set<String> applications = nodes.stream()
                     .filter(n -> n.type() == Type.APPLICATION && n.clusterId() == null)
                     .map(Node::name)
+                    .filter(asked::add)
                     .collect(Collectors.toSet());
-            Set<UUID> next = new LinkedHashSet<>(links.clustersOf(applications, visible));
-            nodes.stream().map(Node::clusterId).filter(Objects::nonNull).forEach(next::add);
-            next.removeAll(read.keySet());
             boolean more = false;
-            for (UUID clusterId : next) {
-                more |= readIfRoom(clusterId);
+            for (Node n : nodes) {
+                if (n.clusterId() != null) {
+                    more |= readIfRoom(n.clusterId(), Set.of());
+                }
+            }
+            for (UUID clusterId : links.clustersOf(applications, visible)) {
+                more |= readIfRoom(clusterId, applications);
             }
             return more;
         }
 
-        private boolean readIfRoom(UUID clusterId) {
+        /**
+         * Reads a cluster once, while there is time and room.
+         *
+         * @param applications why it is read; empty when the trail is on it already. One where the caller may read none
+         *     of their uses takes no room, or the room left would tell of it.
+         */
+        private boolean readIfRoom(UUID clusterId, Set<String> applications) {
             if (read.containsKey(clusterId)) {
                 return false;
             }
-            if (read.size() == MAX_CLUSTERS) {
+            if (counted == MAX_CLUSTERS || !run.timeLeft().isPositive()) {
                 cut = true;
                 return false;
             }
@@ -210,6 +245,16 @@ public class DependencyService {
             List<KnownClient> clients = new ArrayList<>();
             for (KnownClient known : links.clients(clusterId)) {
                 Client c = known.client();
+                if (FlowGraphService.internal(c.destination())
+                        || FlowGraphService.internal(c.subscription())
+                        || FlowGraphService.captureOwned(c.destination())
+                        || FlowGraphService.captureOwned(c.subscription())) {
+                    continue;
+                }
+                if (c.kind() == Kind.CONSUME && c.subscription().isEmpty() && !subscriptions.everything()) {
+                    // On a temporary queue, whose name was not kept to be checked.
+                    continue;
+                }
                 boolean subscription = subscriptions.readable(c.subscription());
                 boolean destination = destinations.readable(c.destination());
                 // A log's subscription carries the log's name, so it is shown only to a caller who may read both.
@@ -224,15 +269,37 @@ public class DependencyService {
                                             known.lastSeen()));
                 }
             }
-            read.put(clusterId, new Known(clusterId, clients, readableRoutes(clusterId, links.routes(clusterId))));
+            if (applications.isEmpty()
+                    || clients.stream()
+                            .anyMatch(k -> applications.contains(
+                                    k.client().application().name()))) {
+                counted++;
+            }
+            read.put(
+                    clusterId,
+                    new Known(
+                            clusterId,
+                            clients,
+                            readableRoutes(clusterId, links.routes(clusterId)),
+                            extensions
+                                    .forCluster(clusterId, FlowSampler.class)
+                                    .map(FlowSampler::wildcardAddresses)
+                                    .orElse(false)));
             return true;
         }
 
         private LinkMap map() {
             Map<UUID, Known> all = new LinkedHashMap<>();
-            between.forEach((id, routes) -> all.put(id, new Known(id, List.of(), routes)));
+            between.forEach((id, routes) -> all.put(id, new Known(id, List.of(), routes, false)));
             all.putAll(read);
-            return LinkMap.of(all.values(), ends);
+            return LinkMap.of(
+                    all.values(),
+                    ends,
+                    (type, clusterId, name) -> permissions
+                            .filter(
+                                    clusterId,
+                                    type == Type.SUBSCRIPTION ? ResourceType.SUBSCRIPTION : ResourceType.DESTINATION)
+                            .readable(name));
         }
 
         private void requireVisible(UUID clusterId) {
@@ -247,6 +314,9 @@ public class DependencyService {
         ResourceFilter subscriptions = permissions.filter(clusterId, ResourceType.SUBSCRIPTION);
         ResourceFilter destinations = permissions.filter(clusterId, ResourceType.DESTINATION);
         return routes.stream()
+                .filter(r -> !FlowGraphService.captureOwned(r.name())
+                        && !FlowGraphService.captureOwned(r.source())
+                        && !FlowGraphService.captureOwned(r.target()))
                 .filter(r -> switch (r.kind()) {
                     case BINDING -> destinations.readable(r.source()) && subscriptions.readable(r.target());
                     case DIVERT, EXCHANGE_BINDING, DEAD_LETTER, EXPIRY ->
@@ -281,12 +351,13 @@ public class DependencyService {
      * @param type what the question starts from; null asks for the whole cluster
      * @param namedBy what an application's name was taken from
      */
-    public DependencyView view(StartType type, UUID clusterId, String name, NamedBy namedBy, Direction direction) {
+    public DependencyView view(
+            StartType type, UUID clusterId, String name, NamedBy namedBy, Direction direction, HeavyRequests.Run run) {
         if (type == null) {
             if (clusterId == null) {
                 throw new IllegalArgumentException("A cluster is needed when nothing on it is named.");
             }
-            return view(ofCluster(clusterId, direction));
+            return view(ofCluster(clusterId, direction, run));
         }
         if (name == null || name.isBlank()) {
             throw new IllegalArgumentException("A name is needed.");
@@ -295,33 +366,29 @@ public class DependencyService {
             throw new IllegalArgumentException("A cluster is needed for a destination or a subscription.");
         }
         By by = namedBy == null ? By.CLIENT_ID : By.valueOf(namedBy.name());
-        if (type == StartType.APPLICATION && clusterId == null && by != By.CLIENT_ID && by != By.USER) {
-            throw new IllegalArgumentException("A cluster is needed for an application known only by its host.");
+        if (type == StartType.APPLICATION && clusterId == null && !LinkMap.everywhere(new ApplicationName(name, by))) {
+            throw new IllegalArgumentException(
+                    "A cluster is needed for an application without a client id of its own.");
         }
         Node start = type == StartType.APPLICATION
                 ? LinkMap.application(clusterId, new ApplicationName(name, by))
                 : new Node(Type.valueOf(type.name()), clusterId, name);
-        return view(of(start, direction));
+        return view(of(start, direction, run));
     }
 
     private DependencyView view(Answer answer) {
         Map<Node, Integer> ids = new LinkedHashMap<>();
         Stream.concat(answer.start().stream(), answer.nodes().stream()).forEach(n -> ids.putIfAbsent(n, ids.size()));
-        Set<UUID> clusters = Stream.of(
-                        ids.keySet().stream().map(Node::clusterId).filter(Objects::nonNull),
-                        answer.writersUnknown().stream(),
-                        answer.unread().stream())
-                .flatMap(s -> s)
-                .collect(Collectors.toCollection(LinkedHashSet::new));
+        Set<UUID> clusters = ids.keySet().stream()
+                .map(Node::clusterId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
         return new DependencyView(
                 ids.entrySet().stream()
                         .map(e -> thing(e.getValue(), e.getKey(), answer.start().contains(e.getKey())))
                         .toList(),
                 answer.links().stream()
-                        .map(l -> new DependencyView.DependencyLink(
-                                ids.get(l.from()),
-                                ids.get(l.to()),
-                                l.via() == null ? null : l.via().name()))
+                        .map(l -> new DependencyView.DependencyLink(ids.get(l.from()), ids.get(l.to()), l.via()))
                         .toList(),
                 directory.clusters().stream()
                         .filter(c -> clusters.contains(c.getId()))

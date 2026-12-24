@@ -12969,7 +12969,7 @@ export interface components {
             namedBy?: "CLIENT_ID" | "USER" | "HOST" | "NOTHING" | null;
             /**
              * Format: uuid
-             * @description Null for an application known on every cluster, and for what is elsewhere.
+             * @description Null for an application known on every cluster. For what is elsewhere, the cluster whose link leads there.
              */
             clusterId?: string | null;
             owner?: components["schemas"]["TeamRef"] | null;

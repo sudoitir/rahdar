@@ -10,6 +10,7 @@ import io.github.sudoitir.rahdar.feature.flow.FlowStore.RouteKind;
 import io.github.sudoitir.rahdar.feature.flow.KnownLinks.Client;
 import io.github.sudoitir.rahdar.feature.flow.KnownLinks.KnownClient;
 import io.github.sudoitir.rahdar.feature.flow.KnownLinks.KnownRoute;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.Collection;
 import java.util.Deque;
@@ -21,6 +22,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import org.springframework.web.util.UriUtils;
 
 /**
  * Who depends on whom, following messages from the application that writes them to the one that reads them, through
@@ -40,7 +44,8 @@ final class LinkMap {
     /**
      * One thing on the map.
      *
-     * @param clusterId where it is; null for an application, which may use several clusters, and for what is elsewhere
+     * @param clusterId where it is; null for an application known on every cluster; for what is elsewhere,
+     *     the cluster whose link leads there
      * @param namedBy what an application's name was taken from; null for anything else
      */
     record Node(Type type, UUID clusterId, String name, By namedBy) {
@@ -53,9 +58,9 @@ final class LinkMap {
     /**
      * Messages go from {@code from} to {@code to}.
      *
-     * @param via the route that takes them there, or null for a client's own use
+     * @param via the kind of route that takes them there, or null for a client's own use
      */
-    record Link(Node from, Node to, RouteKind via) {}
+    record Link(Node from, Node to, String via) {}
 
     /** An id needs a kind to be written; it is taken off again. */
     private static final KindId ANY_KIND = KindId.of("any.any");
@@ -64,12 +69,42 @@ final class LinkMap {
     private final Map<Node, Set<Link>> in = new LinkedHashMap<>();
     private final Set<Node> subscriptions = new HashSet<>();
 
-    /** What is known of one cluster. */
-    record Known(UUID clusterId, Collection<KnownClient> clients, Collection<KnownRoute> routes) {}
+    /** How the link from an address to a wildcard that covers it is called. */
+    static final String WILDCARD = "WILDCARD";
 
-    /** The map of these clusters; {@code ends} finds the ones their links lead to. */
-    static LinkMap of(Collection<Known> clusters, FarEnds ends) {
-        LinkMap map = new LinkMap();
+    /** Names that client libraries give when the application gives none: sharing one says nothing. */
+    private static final Set<String> LIBRARY_NAMES = Set.of("rabbitConnectionFactory", "rdkafka", "sarama");
+
+    /**
+     * What is known of one cluster.
+     *
+     * @param wildcards whether a consumer on an address such as {@code orders.#} gets what is sent to those it covers
+     */
+    record Known(UUID clusterId, Collection<KnownClient> clients, Collection<KnownRoute> routes, boolean wildcards) {}
+
+    /** Whether the reader may read a destination or subscription of a cluster. */
+    @FunctionalInterface
+    interface Readable {
+        boolean test(Type type, UUID clusterId, String name);
+    }
+
+    private final Set<Node> destinations = new LinkedHashSet<>();
+    private final FarEnds ends;
+    private final Readable readable;
+
+    private LinkMap(FarEnds ends, Readable readable) {
+        this.ends = ends;
+        this.readable = readable;
+    }
+
+    /**
+     * The map of these clusters.
+     *
+     * @param ends finds the clusters their links lead to
+     * @param readable what may be named on the cluster a link leads to; the clusters' own content is taken as given
+     */
+    static LinkMap of(Collection<Known> clusters, FarEnds ends, Readable readable) {
+        LinkMap map = new LinkMap(ends, readable);
         // Queues first, on every cluster: a link names a queue and an exchange alike.
         for (Known k : clusters) {
             k.clients().forEach(c -> map.addQueue(k.clusterId(), c.client().subscription()));
@@ -78,9 +113,17 @@ final class LinkMap {
                     .forEach(r -> map.addQueue(k.clusterId(), r.target()));
         }
         for (Known k : clusters) {
-            k.clients().forEach(c -> map.addClient(k.clusterId(), c.client()));
-            k.routes().forEach(r -> map.addRoute(k.clusterId(), r, ends));
+            k.clients()
+                    .forEach(c -> map.addDestination(k.clusterId(), c.client().destination()));
+            k.routes().stream()
+                    .filter(r -> r.kind() == RouteKind.BINDING || r.kind() == RouteKind.EXCHANGE_BINDING)
+                    .forEach(r -> map.addDestination(k.clusterId(), r.source()));
         }
+        for (Known k : clusters) {
+            k.clients().forEach(c -> map.addClient(k.clusterId(), c.client()));
+            k.routes().forEach(r -> map.addRoute(k.clusterId(), r));
+        }
+        clusters.stream().filter(Known::wildcards).forEach(k -> map.addWildcards(k.clusterId()));
         return map;
     }
 
@@ -88,6 +131,30 @@ final class LinkMap {
         Node queue = node(Type.SUBSCRIPTION, clusterId, name);
         if (queue != null) {
             subscriptions.add(queue);
+        }
+    }
+
+    private void addDestination(UUID clusterId, String name) {
+        Node destination = node(Type.DESTINATION, clusterId, name);
+        if (destination != null) {
+            destinations.add(destination);
+        }
+    }
+
+    private void addWildcards(UUID clusterId) {
+        List<Node> here = Stream.concat(out.keySet().stream(), in.keySet().stream())
+                .filter(n -> n.type() == Type.DESTINATION && clusterId.equals(n.clusterId()))
+                .distinct()
+                .toList();
+        List<Node> wildcards =
+                here.stream().filter(n -> WildcardMatcher.isWildcard(n.name())).toList();
+        for (Node wildcard : wildcards) {
+            for (Node address : here) {
+                if (!WildcardMatcher.isWildcard(address.name())
+                        && WildcardMatcher.matches(wildcard.name(), address.name())) {
+                    link(address, wildcard, WILDCARD);
+                }
+            }
         }
     }
 
@@ -103,22 +170,30 @@ final class LinkMap {
         link(subscription == null ? destination : subscription, application, null);
     }
 
-    private void addRoute(UUID clusterId, KnownRoute r, FarEnds ends) {
+    private void addRoute(UUID clusterId, KnownRoute r) {
         switch (r.kind()) {
             case DIVERT, EXCHANGE_BINDING ->
                 link(
                         node(Type.DESTINATION, clusterId, r.source()),
                         node(Type.DESTINATION, clusterId, r.target()),
-                        r.kind());
+                        r.kind().name());
             case BINDING ->
                 link(
                         node(Type.DESTINATION, clusterId, r.source()),
                         node(Type.SUBSCRIPTION, clusterId, r.target()),
-                        r.kind());
+                        r.kind().name());
             // The broker names a bridge's connector, not the broker behind it.
-            case BRIDGE -> link(local(clusterId, r.source()), new Node(Type.ELSEWHERE, null, label(r)), r.kind());
-            case SHOVEL, FEDERATION ->
-                link(end(clusterId, r.source(), ends), end(clusterId, r.target(), ends), r.kind());
+            case BRIDGE -> {
+                Node elsewhere = new Node(Type.ELSEWHERE, clusterId, label(r));
+                local(clusterId, r.source())
+                        .forEach(n -> link(n, elsewhere, r.kind().name()));
+            }
+            case SHOVEL, FEDERATION -> {
+                List<Node> targets = end(clusterId, r, r.target());
+                for (Node source : end(clusterId, r, r.source())) {
+                    targets.forEach(target -> link(source, target, r.kind().name()));
+                }
+            }
             // A message that failed or expired is not what anyone waits for.
             case DEAD_LETTER, EXPIRY, STORE_AND_FORWARD, TEMPORARY_QUEUE, QUEUE_FILTER -> {}
         }
@@ -134,27 +209,16 @@ final class LinkMap {
         return reach(start, in, false);
     }
 
-    Set<Link> linksFrom(Node node) {
-        return out.getOrDefault(node, Set.of());
-    }
-
-    Set<Link> linksTo(Node node) {
-        return in.getOrDefault(node, Set.of());
-    }
-
-    /** Everything on the map that is on this cluster, and the applications that use it. */
+    /** The destinations and subscriptions of a cluster. */
     Set<Node> of(UUID clusterId) {
-        Set<Node> found = new LinkedHashSet<>();
-        for (Set<Link> links : out.values()) {
-            for (Link l : links) {
-                if (clusterId.equals(l.from().clusterId()) || clusterId.equals(l.to().clusterId())) {
-                    found.add(l.from());
-                    found.add(l.to());
-                }
-            }
-        }
-        found.removeIf(n -> n.type() != Type.APPLICATION && !clusterId.equals(n.clusterId()));
-        return found;
+        return Stream.concat(out.keySet().stream(), in.keySet().stream())
+                .filter(n -> clusterId.equals(n.clusterId())
+                        && (n.type() == Type.DESTINATION || n.type() == Type.SUBSCRIPTION))
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+    }
+
+    boolean has(Node node) {
+        return out.containsKey(node) || in.containsKey(node);
     }
 
     private static Set<Node> reach(Collection<Node> start, Map<Node, Set<Link>> links, boolean forward) {
@@ -173,24 +237,45 @@ final class LinkMap {
     }
 
     /**
-     * An application known by its client id or user is one application wherever it connects. One known only by its host,
-     * or by nothing, is kept apart per cluster: the same address in two networks is not the same machine.
+     * An application is one wherever it connects only when it gives a client id of its own. A user such as
+     * {@code admin}, a host or a library's own name may stand for another application on another cluster.
      */
     static Node application(UUID clusterId, ApplicationName name) {
-        boolean everywhere = name.by() == By.CLIENT_ID || name.by() == By.USER;
-        return new Node(Type.APPLICATION, everywhere ? null : clusterId, name.name(), name.by());
+        return new Node(Type.APPLICATION, everywhere(name) ? null : clusterId, name.name(), name.by());
     }
 
-    private Node end(UUID clusterId, String end, FarEnds ends) {
-        Optional<FarEnd> far = FarEnds.read(end);
+    static boolean everywhere(ApplicationName name) {
+        return name.by() == By.CLIENT_ID && !LIBRARY_NAMES.contains(name.name());
+    }
+
+    /** One end of a link between clusters; more than one when the name is both a queue and an exchange. */
+    private List<Node> end(UUID clusterId, KnownRoute r, String end) {
+        // Federation takes the virtual host it is set up in when the address names none, a shovel the default one.
+        String defaultVhost = r.kind() == RouteKind.FEDERATION ? vhostOf(r.target()) : "/";
+        Optional<FarEnd> far = FarEnds.read(end, defaultVhost);
         if (far.isEmpty()) {
             return local(clusterId, end);
         }
-        Optional<UUID> other = ends.cluster(far.get());
-        if (other.isEmpty() || far.get().name().isEmpty()) {
-            return new Node(Type.ELSEWHERE, other.orElse(null), end);
+        String vhost = far.get().vhost();
+        String name = far.get().name();
+        if (!vhost.isEmpty() && !name.isEmpty()) {
+            Optional<UUID> other = ends.cluster(far.get());
+            if (other.isPresent()) {
+                List<Node> there = local(other.get(), path(vhost, name)).stream()
+                        .filter(n -> readable.test(n.type(), n.clusterId(), n.name()))
+                        .toList();
+                if (!there.isEmpty()) {
+                    return there;
+                }
+            }
         }
-        return local(other.get(), path(far.get().vhost(), far.get().name()));
+        // As the link's own cluster has it, whether or not something hidden stands there.
+        return List.of(new Node(Type.ELSEWHERE, clusterId, end));
+    }
+
+    private static String vhostOf(String path) {
+        int slash = path.indexOf('/');
+        return slash < 0 ? "/" : UriUtils.decode(path.substring(0, slash), StandardCharsets.UTF_8);
     }
 
     /** A queue or exchange as its own cluster's listing names it: the virtual host and the name, as an id writes them. */
@@ -199,10 +284,20 @@ final class LinkMap {
         return id.format().substring(ANY_KIND.value().length() + 1);
     }
 
-    /** A name on the cluster itself: a queue when something reads it as one, else an address. */
-    private Node local(UUID clusterId, String name) {
+    /**
+     * A name on the cluster itself: the queue, the address or exchange, or both, because the broker does not say which
+     * of two with one name a link uses. A name nothing else mentions is taken as an address.
+     */
+    private List<Node> local(UUID clusterId, String name) {
         Node queue = node(Type.SUBSCRIPTION, clusterId, name);
-        return queue != null && subscriptions.contains(queue) ? queue : node(Type.DESTINATION, clusterId, name);
+        Node destination = node(Type.DESTINATION, clusterId, name);
+        if (queue == null) {
+            return List.of();
+        }
+        if (!subscriptions.contains(queue)) {
+            return List.of(destination);
+        }
+        return destinations.contains(destination) ? List.of(queue, destination) : List.of(queue);
     }
 
     private static String label(KnownRoute r) {
@@ -213,7 +308,7 @@ final class LinkMap {
         return name == null || name.isEmpty() ? null : new Node(type, clusterId, name);
     }
 
-    private void link(Node from, Node to, RouteKind via) {
+    private void link(Node from, Node to, String via) {
         if (from == null || to == null || from.equals(to)) {
             return;
         }

@@ -30,7 +30,7 @@ class FarEndsTest {
                 "amqp://rabbit-eu.example orders"
             })
     void findsTheClusterAtItsHostAndPort(String end) {
-        FarEnd read = FarEnds.read(end).orElseThrow();
+        FarEnd read = FarEnds.read(end, "/").orElseThrow();
 
         assertThat(ends.cluster(read)).contains(EU);
         assertThat(read.name()).isEqualTo("orders");
@@ -48,13 +48,13 @@ class FarEndsTest {
                 "amqp:// orders"
             })
     void namesNoClusterWhenItIsNotCertain(String end) {
-        assertThat(ends.cluster(FarEnds.read(end).orElseThrow())).isEmpty();
+        assertThat(ends.cluster(FarEnds.read(end, "/").orElseThrow())).isEmpty();
     }
 
     @Test
     void aNameOnTheLinksOwnClusterIsNoFarEnd() {
-        assertThat(FarEnds.read("shop/orders")).isEmpty();
-        assertThat(FarEnds.read("orders of today")).isEmpty();
-        assertThat(FarEnds.read(null)).isEmpty();
+        assertThat(FarEnds.read("shop/orders", "/")).isEmpty();
+        assertThat(FarEnds.read("orders of today", "/")).isEmpty();
+        assertThat(FarEnds.read(null, "/")).isEmpty();
     }
 }
