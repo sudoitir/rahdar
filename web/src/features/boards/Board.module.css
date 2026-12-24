@@ -259,18 +259,24 @@ a.name:focus-visible {
   --line: var(--as-line-5);
 }
 
+/* The name and the cluster give way; the value never leaves the line. */
 .top li {
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: fit-content(60%) minmax(0, 1fr) auto;
   row-gap: 0;
   padding-block-end: var(--as-space-label);
 }
 
-.top .name {
-  max-inline-size: 50%;
+.top .place {
+  max-inline-size: none;
+}
+
+.top .value {
+  grid-column: 3;
 }
 
 .bar {
-  flex: 1 0 100%;
+  grid-column: 1 / -1;
   block-size: 0.1875rem;
   border-radius: 0.0625rem;
   background: var(--as-border);

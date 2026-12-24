@@ -68,7 +68,7 @@ function gapsOf(panel: Panel, answer: SeriesAnswer, now: number): string[] {
   const said: string[] = [];
   const to = Date.parse(answer.to);
   // A chart has its time on the axis.
-  if (panel.kind !== 'CHART' && now - to > FRESH_MS) said.push(`As of ${clockLabel(to, now)}`);
+  if (panel.kind !== 'CHART' && now - to > FRESH_MS) said.push(`As of ${clockLabel(to, now).replace(/:00$/, '')}`);
   if (answer.more > 0) said.push(`${answer.more} more not drawn`);
   const silent = answer.notReported.map((c) => c.name);
   if (silent.length > 0)
@@ -237,13 +237,14 @@ function Alerts({ panel, cluster }: Readonly<{ panel: Panel; cluster: string | u
   const said = gaps.length > 0 ? <p className={classes.gaps}>{gaps.join(' · ')}</p> : null;
   const firing = query.data.filter((a) => clusters.length === 0 || clusters.includes(a.clusterId ?? ''));
   if (firing.length === 0) {
-    return (
+    const known = clusters.length === 0 || gone + closed.length < clusters.length;
+    return known ? (
       <>
-        {clusters.length === 0 || gone + closed.length < clusters.length ? (
-          <p className={classes.none}>Nothing fires.</p>
-        ) : null}
+        <p className={classes.none}>Nothing fires.</p>
         {said}
       </>
+    ) : (
+      <p className={classes.none}>{gaps.join(' · ')}</p>
     );
   }
   const shown = firing.slice(0, panel.top ?? 8);

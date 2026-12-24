@@ -100,6 +100,9 @@ describe('a board in a window', () => {
         expect(figure.getBoundingClientRect().right).toBeLessThanOrEqual(edge);
       }
     }
+    const row = panels[2].querySelector('li')!;
+    const [name, value] = [row.firstElementChild!, row.querySelector('[class*="value"]')!];
+    expect(value.getBoundingClientRect().top).toBeLessThan(name.getBoundingClientRect().bottom);
     const [first, second] = panels.map((panel) => panel.getBoundingClientRect().top);
     expect(first === second).toBe(beside);
   });
