@@ -239,7 +239,12 @@ class GateCoverageTest extends PostgresIntegrationTest {
             "a definition as RabbitMQ lists it to any administrator; Rahdar writes no kind whose definition holds one";
 
     /** Parameters whose name says credential, or whose keys are not fixed, that hold no credential, and why. */
+    private static final String OAUTH_EXTENSIONS =
+            "names such as a logical cluster, sent beside a token; an approver should see them";
+
     private static final Map<String, String> NOT_SECRET = Map.ofEntries(
+            Map.entry("cluster.register /connection/credentials/oauth/extensions", OAUTH_EXTENSIONS),
+            Map.entry("cluster.update /connection/credentials/oauth/extensions", OAUTH_EXTENSIONS),
             Map.entry("access-rule.clear /attributes", RABBITMQ_ATTRIBUTES),
             Map.entry("access-rule.set /attributes", RABBITMQ_ATTRIBUTES),
             Map.entry("namespace.create /attributes", RABBITMQ_ATTRIBUTES),
