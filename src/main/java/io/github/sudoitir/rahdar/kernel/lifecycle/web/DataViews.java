@@ -167,7 +167,7 @@ public final class DataViews {
 
             @Schema(
                     requiredMode = REQUIRED,
-                    description = "Some records that are old enough stay, or may stay. It does not say why.")
+                    description = "Some records that are old enough may stay. It does not say why.")
             boolean keptLonger) {
         /** @param mayKnowHolds whether the reader may be told of legal holds */
         static PreviewResponse of(Preview preview, boolean mayKnowHolds) {
