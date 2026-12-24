@@ -92,8 +92,9 @@ public class Sharing {
     }
 
     /** Records a write before it is made and its outcome after (ADR-0078). */
-    public <T> T audited(String action, String target, String name, Map<String, Object> details, Supplier<T> write) {
-        AuditEvent event = audit.begin(actors.resolve(), action, target, name, null, null, details, false);
+    public <T> T audited(
+            String action, String targetType, String name, Map<String, Object> details, Supplier<T> write) {
+        AuditEvent event = audit.begin(actors.resolve(), action, targetType, name, null, null, details, false);
         try {
             T result = write.get();
             audit.succeed(event, 1);
