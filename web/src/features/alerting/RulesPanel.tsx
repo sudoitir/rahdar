@@ -127,7 +127,12 @@ export function RulesPanel({ clusterId }: Readonly<{ clusterId: string }>) {
     update.mutate(
       { ruleId: rule.id, body: withEnabled(rule, !rule.enabled) },
       {
-        onSuccess: () => notify.succeeded({ action, subject }),
+        onSuccess: (stored) =>
+          notify.undoable({
+            message: `${action.past} ${subject}`,
+            subject,
+            onUndo: () => update.mutateAsync({ ruleId: rule.id, body: withEnabled(stored, rule.enabled) }),
+          }),
         onError: (error) => {
           const changed = changedMeanwhile(error);
           if (changed) readAgain(rule.id);

@@ -254,6 +254,17 @@ describe('Setup review', () => {
     expect(body).toMatchObject({ code: 'HA_SINGLE_PAIR_QUORUM', subject: 'cluster', reason: 'dev only' });
     expect((body as unknown as { expiresAt: string }).expiresAt).toBeTruthy();
     expect(await screen.findByText('Accepted HA_SINGLE_PAIR_QUORUM as a known risk')).toBeInTheDocument();
+
+    let revoked = '';
+    server.use(
+      http.delete(`*/api/v1/clusters/${CLUSTER}/setup-review/acceptances`, ({ request }) => {
+        revoked = new URL(request.url).search;
+        return HttpResponse.json(review());
+      }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(await screen.findByText('Put back the finding HA_SINGLE_PAIR_QUORUM')).toBeInTheDocument();
+    expect(revoked).toBe('?code=HA_SINGLE_PAIR_QUORUM&subject=cluster');
   });
 
   it('reports a review that was too soon as one that did not run, in words', async () => {
