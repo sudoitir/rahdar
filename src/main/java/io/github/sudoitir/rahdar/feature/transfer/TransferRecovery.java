@@ -48,7 +48,7 @@ class TransferRecovery {
     private final TransactionTemplate tx;
 
     /** The runs of this replica that it was not executing at the last look: a run that is starting is one for a moment. */
-    private volatile Set<UUID> idle = Set.of();
+    private Set<UUID> idle = Set.of();
 
     @EventListener(ApplicationReadyEvent.class)
     synchronized void recover() {
