@@ -150,6 +150,7 @@ describe('the list', () => {
     expect(first).toHaveTextContent('Not delivering');
     expect(first).toHaveTextContent('The receiver answered 401.');
     expect(first).toHaveTextContent('26,834 entries waiting');
+    expect(first).toHaveTextContent('Waiting for 84d');
     expect(first).toHaveTextContent('Lost in 5d');
   });
 
