@@ -9,6 +9,8 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Supplier;
 import javax.net.ssl.HttpsURLConnection;
 
 /**
@@ -21,6 +23,17 @@ final class HttpPost {
 
     /** The most of an answer that is read. The answer to 200 entries is far below it. */
     static final int MAX_ANSWER = 1024 * 1024;
+
+    /** Decides whether an answer that is no success blames what was sent. */
+    @FunctionalInterface
+    interface Blame {
+
+        /** @param answer reads what the receiver said, which is not shown to anybody */
+        boolean isOnContent(int status, Supplier<String> answer);
+    }
+
+    /** Bad request, too large, and not processable. */
+    private static final Set<Integer> ON_CONTENT = Set.of(400, 413, 422);
 
     private final URI address;
     private final GuardedConnections connections;
@@ -37,7 +50,7 @@ final class HttpPost {
      *
      * @throws SendException also when the answer is not 2xx
      */
-    String post(String contentType, Map<String, String> headers, String body) throws SendException {
+    String post(String contentType, Map<String, String> headers, String body, Blame blame) throws SendException {
         byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
         HttpsURLConnection connection = null;
         try {
@@ -57,7 +70,7 @@ final class HttpPost {
             try (OutputStream out = connection.getOutputStream()) {
                 out.write(bytes);
             }
-            requireAccepted(status(connection));
+            requireAccepted(connection, blame);
             return answer(connection);
         } catch (IOException e) {
             throw SendException.of(e);
@@ -88,12 +101,29 @@ final class HttpPost {
         }
     }
 
-    private static void requireAccepted(int status) throws SendException {
+    static boolean isOnContent(int status) {
+        return ON_CONTENT.contains(status);
+    }
+
+    private static void requireAccepted(HttpsURLConnection connection, Blame blame) throws IOException, SendException {
+        int status = status(connection);
         if (status / 100 == 3) {
             throw SendException.refused("The receiver answered " + status + ", a redirect, which is not followed.");
         }
         if (status / 100 != 2) {
-            throw SendException.refused("The receiver answered " + (status > 0 ? status : "with no status") + ".");
+            String message = "The receiver answered " + (status > 0 ? status : "with no status") + ".";
+            throw blame.isOnContent(status, () -> refusal(connection))
+                    ? SendException.contentRefused(message)
+                    : SendException.refused(message);
+        }
+    }
+
+    /** What the receiver says about a refusal; empty when that cannot be read. */
+    private static String refusal(HttpsURLConnection connection) {
+        try (InputStream in = connection.getErrorStream()) {
+            return in == null ? "" : new String(in.readNBytes(MAX_ANSWER), StandardCharsets.UTF_8);
+        } catch (IOException _) {
+            return "";
         }
     }
 

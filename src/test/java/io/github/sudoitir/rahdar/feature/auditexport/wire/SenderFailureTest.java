@@ -15,6 +15,8 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /** What does not count as delivered, and that no failure says a secret, a record or what the receiver answered. */
 class SenderFailureTest {
@@ -97,13 +99,70 @@ class SenderFailureTest {
         }
     }
 
-    @Test
-    void anAnswerThatIsNoSuccessIsRefusedByItsStatusAlone() throws Exception {
-        for (String status : List.of("400 Bad Request", "401 Unauthorized", "413 Too Large", "503 Unavailable")) {
-            SendException e = webhookAnswered(status, ANSWER);
+    @ParameterizedTest
+    @CsvSource({
+        "400 Bad Request, true",
+        "413 Too Large, true",
+        "422 Unprocessable, true",
+        "401 Unauthorized, false",
+        "403 Forbidden, false",
+        "404 Not Found, false",
+        "429 Too Many Requests, false",
+        "500 Error, false",
+        "503 Unavailable, false"
+    })
+    void anAnswerThatIsNoSuccessIsRefusedByItsStatusAlone(String status, boolean content) throws Exception {
+        SendException e = webhookAnswered(status, ANSWER);
+
+        assertThat(e.reason()).isEqualTo(Reason.REFUSED);
+        assertThat(e).hasMessageContaining(status.substring(0, 3));
+        assertThat(e.isContentRefused()).isEqualTo(content);
+    }
+
+    /** The collector says 400 for much that is not wrong with the events, and tells it apart by a number. */
+    @ParameterizedTest
+    @CsvSource({
+        "400 Bad Request, 6, true",
+        "400 Bad Request, 12, true",
+        "400 Bad Request, 7, false",
+        "400 Bad Request, 10, false",
+        "400 Bad Request, 21, false",
+        "400 Bad Request, 22, false",
+        "413 Too Large, 0, true",
+        "403 Forbidden, 4, false",
+        "503 Unavailable, 9, false",
+        "200 OK, 6, true",
+        "200 OK, 9, false"
+    })
+    void splunkBlamesTheEventsByANumber(String status, int code, boolean content) throws Exception {
+        String answer = TlsReceiver.http(status, "{\"text\":\"" + ANSWER + "\",\"code\":" + code + "}");
+        try (TlsReceiver receiver = new TlsReceiver(identity, answer)) {
+            SendException e = failure(senders.splunk(receiver.uri("/"), SECRET, "rahdar:audit", identity.pem()));
 
             assertThat(e.reason()).isEqualTo(Reason.REFUSED);
-            assertThat(e).hasMessageContaining(status.substring(0, 3));
+            assertThat(e.isContentRefused()).isEqualTo(content);
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "400, document_parsing_exception, true",
+        "413, too_large, true",
+        "400, invalid_index_name_exception, false",
+        "400, validation_exception, false",
+        "401, security_exception, false",
+        "403, security_exception, false",
+        "404, index_not_found_exception, false",
+        "429, es_rejected_execution_exception, false",
+        "503, unavailable_shards_exception, false"
+    })
+    void elasticsearchBlamesAnEntryByItsStatus(int status, String type, boolean content) throws Exception {
+        String item = "{\"create\":{\"status\":" + status + ",\"error\":{\"type\":\"" + type + "\"}}}";
+        String answer = TlsReceiver.http("200 OK", "{\"errors\":true,\"items\":[" + item + "]}");
+        try (TlsReceiver receiver = new TlsReceiver(identity, answer)) {
+            SendException e = failure(senders.elasticWithApiKey(receiver.uri("/"), "audit", SECRET, identity.pem()));
+
+            assertThat(e.isContentRefused()).isEqualTo(content);
         }
     }
 

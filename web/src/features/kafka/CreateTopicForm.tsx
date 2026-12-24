@@ -112,12 +112,14 @@ export function CreateTopicForm({
   onClose,
   brokersReached = null,
   permissionReason = null,
+  name = '',
 }: Readonly<{
   clusterId: string;
   opened: boolean;
   onClose: () => void;
   brokersReached?: number | null;
   permissionReason?: string | null;
+  name?: string;
 }>) {
   const listed = useTopologyGraph(clusterId, opened);
   // The factor is bounded by the roster. brokersReached is only what the last read answered.
@@ -139,7 +141,7 @@ export function CreateTopicForm({
   };
   const form = useForm<FormValues>({
     initialValues: {
-      name: '',
+      name,
       partitions: '',
       replicationFactor: '',
       cleanupPolicy: 'delete',

@@ -269,6 +269,16 @@ public class AuditFollowers {
         jdbc.update("UPDATE audit_receiver SET next_attempt_at = now() WHERE plugin_id = ?", PREFIX + featureId);
     }
 
+    /**
+     * {@code featureId} is due now, and what was said about its last failure is not true any more: it goes somewhere else. It
+     * stays behind and is alerted on until something arrives.
+     */
+    public void retryElsewhere(String featureId) {
+        jdbc.update(
+                "UPDATE audit_receiver SET next_attempt_at = now(), last_error = NULL WHERE plugin_id = ?",
+                PREFIX + featureId);
+    }
+
     /** Where {@code featureId} is; empty when it does not follow. */
     public Optional<AuditPosition> position(String featureId) {
         return jdbc
@@ -276,6 +286,18 @@ public class AuditFollowers {
                         "SELECT pos_txid::text, pos_seq FROM audit_receiver WHERE plugin_id = ?",
                         (rs, _) -> new AuditPosition(Long.parseLong(rs.getString(1)), rs.getLong(2)),
                         PREFIX + featureId)
+                .stream()
+                .findFirst();
+    }
+
+    /** When the record at this position was written; empty when there is none, or none any more. */
+    public Optional<Instant> writtenAt(AuditPosition position) {
+        return jdbc
+                .query(
+                        "SELECT ts FROM audit_event WHERE pos_txid = ?::text::xid8 AND pos_seq = ?",
+                        (rs, _) -> rs.getTimestamp(1).toInstant(),
+                        Long.toString(position.txid()),
+                        position.seq())
                 .stream()
                 .findFirst();
     }

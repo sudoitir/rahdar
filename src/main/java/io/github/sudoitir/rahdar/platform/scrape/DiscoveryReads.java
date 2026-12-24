@@ -13,6 +13,7 @@ import io.github.sudoitir.rahdar.platform.broker.DeadLetterTopics;
 import io.github.sudoitir.rahdar.platform.broker.LogBounds;
 import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
+import io.github.sudoitir.rahdar.platform.broker.UnreadExpiry;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
@@ -54,6 +55,7 @@ class DiscoveryReads {
     private final DestinationNames destinationNames;
     private final LogEnds logEnds;
     private final LastUse lastUse;
+    private final UnreadLosses unreadLosses;
     private final Clock clock;
 
     /** When each cluster was last asked for the ends of its topics, so that one that cannot say is not asked every time. */
@@ -74,6 +76,16 @@ class DiscoveryReads {
         readDestinations(clusterId);
         readLogEnds(clusterId);
         recordUse(clusterId);
+        readUnreadLosses(clusterId);
+    }
+
+    private void readUnreadLosses(UUID clusterId) {
+        try {
+            Optional<UnreadExpiry> source = extensions.forCluster(clusterId, UnreadExpiry.class);
+            source.ifPresent(expiry -> unreadLosses.read(clusterId, expiry));
+        } catch (RuntimeException e) {
+            log.warn("What cluster {} deletes unread not recorded: {}", clusterId, e.toString());
+        }
     }
 
     /** Asks no broker: it compares what the sweeps stored. */

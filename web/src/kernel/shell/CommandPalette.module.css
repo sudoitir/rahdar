@@ -31,8 +31,18 @@
   background: var(--as-grid-row-hover);
 }
 
+/* Mantine sets a heading in capitals, which changes a name: a subscription's stands here as it is spelled. */
+.group::before {
+  text-transform: none;
+}
+
 .label {
   color: var(--as-text);
+}
+
+/* An action that destroys something; its words carry it too. */
+.label.danger {
+  color: var(--as-danger);
 }
 
 .description,

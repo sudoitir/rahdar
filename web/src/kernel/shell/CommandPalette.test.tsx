@@ -3,7 +3,7 @@ import { ledger } from '../../test/features.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { spotlight } from '@mantine/spotlight';
 import { http, HttpResponse } from 'msw';
-import { screen, within } from '@testing-library/react';
+import { screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { renderWithProviders } from '../../test/render.tsx';
@@ -13,13 +13,16 @@ import { paged } from '../api/paging.ts';
 
 const navigate = vi.fn();
 /** Where the mocked router says the address is: a cluster's page unless a test moves it to the estate. */
-const place = vi.hoisted(() => ({ clusterId: 'c1' as string | undefined }));
+const place = vi.hoisted(() => ({ clusterId: 'c1' as string | undefined, open: undefined as string | undefined }));
 
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@tanstack/react-router')>()),
   useNavigate: () => navigate,
   useParams: () => (place.clusterId ? { clusterId: place.clusterId } : {}),
-  useLocation: () => ({ pathname: place.clusterId ? '/clusters/c1/topology' : '/', search: {} }),
+  useLocation: () =>
+    place.open
+      ? { pathname: '/clusters/c1/subscriptions', search: { subscription: place.open } }
+      : { pathname: place.clusterId ? '/clusters/c1/topology' : '/', search: {} },
 }));
 
 // Imported after the mock is registered.
@@ -47,7 +50,9 @@ function mockKafkaLedger(states: Parameters<typeof ledger>[0]) {
   );
 }
 
-function mockApi(permissions: string[] = ['*']) {
+const EVERY_ACTION = ['subscription:delete', 'subscription:update', 'subscription:pause', 'message:read'];
+
+function mockApi(permissions: string[] = ['*'], allowedActions = EVERY_ACTION) {
   subscriptionRequests.length = 0;
   server.use(
     manifestHandler(),
@@ -75,11 +80,15 @@ function mockApi(permissions: string[] = ['*']) {
       ),
     ),
     http.get('*/api/v1/clusters/c1/subscriptions', ({ request }) => {
-      subscriptionRequests.push(new URL(request.url).search);
+      const url = new URL(request.url);
+      subscriptionRequests.push(url.search);
+      // As the server does: a name with a space in it is nobody's here.
+      if (/\s/.test(url.searchParams.get('q') ?? '')) return HttpResponse.json(paged([]));
       return HttpResponse.json({
         data: [
           {
             ...subscriptionIdentity('ORDERS', 'ORDERS'),
+            allowedActions,
             durable: true,
             backlog: { value: 7, accuracy: 'EXACT', reason: null, breakdown: false },
             totalConsumerCount: 1,
@@ -98,6 +107,58 @@ function mockApi(permissions: string[] = ['*']) {
   );
 }
 
+describe('acting from the palette', () => {
+  afterEach(() => {
+    place.open = undefined;
+  });
+
+  it("opens an action's own dialog for the subscription typed after it, and changes nothing itself", async () => {
+    mockApi();
+    const changed = vi.fn();
+    server.use(http.post('*/api/v1/*', changed));
+    const user = userEvent.setup();
+    renderWithProviders(<CommandPalette />);
+    await user.keyboard('{Control>}k{/Control}');
+    await user.type(await screen.findByRole('textbox', { name: /Search views/ }), 'del ord');
+
+    const row = await screen.findByRole('button', { name: /Delete subscription….*ORDERS/ });
+    expect(screen.queryByRole('button', { name: /Edit configuration/ })).toBeNull();
+    expect(subscriptionRequests.some((q) => q.includes('q=ord&') || q.endsWith('q=ord'))).toBe(true);
+
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(row).not.toBeInTheDocument());
+    expect(await screen.findByRole('dialog', { name: /ORDERS/ })).toBeInTheDocument();
+    expect(changed).not.toHaveBeenCalled();
+  });
+
+  it('offers what can be done to the open subscription before anything is typed', async () => {
+    mockApi();
+    place.open = subscriptionId('ORDERS');
+    const user = userEvent.setup();
+    renderWithProviders(<CommandPalette />);
+    await user.keyboard('{Control>}k{/Control}');
+
+    expect(await screen.findByRole('button', { name: /Delete subscription/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Copy subscription name/ })).toBeNull();
+    await user.type(screen.getByRole('textbox', { name: /Search views/ }), 'copy');
+    expect(await screen.findByRole('button', { name: /subscription name/ })).toBeInTheDocument();
+  });
+
+  it('shows an action the operator may not take with why, and explains it when chosen', async () => {
+    mockApi(['*'], ['message:read']);
+    const user = userEvent.setup();
+    renderWithProviders(<CommandPalette />);
+    await user.keyboard('{Control>}k{/Control}');
+    await user.type(await screen.findByRole('textbox', { name: /Search views/ }), 'del ord');
+
+    const row = await screen.findByRole('button', { name: /Delete subscription….*ORDERS · .+/ });
+    await user.click(row);
+    expect(
+      await screen.findByRole('dialog', { name: /Why deleting this subscription is unavailable/ }),
+    ).toBeInTheDocument();
+  });
+});
+
 describe('CommandPalette', () => {
   it('opens on mod+K, filters, and navigates when an action is invoked', async () => {
     navigate.mockClear();
@@ -107,7 +168,7 @@ describe('CommandPalette', () => {
 
     await user.keyboard('{Control>}k{/Control}');
 
-    const search = await screen.findByPlaceholderText(/jump to a view/i);
+    const search = await screen.findByRole('textbox', { name: /Search views/ });
     await user.type(search, 'prod-eu');
 
     const action = await screen.findByRole('button', { name: /prod-eu/i });
@@ -128,7 +189,7 @@ describe('CommandPalette', () => {
     expect(subscriptionRequests).toEqual([]);
 
     await user.keyboard('{Control>}k{/Control}');
-    const search = await screen.findByPlaceholderText(/jump to a view/i);
+    const search = await screen.findByRole('textbox', { name: /Search views/ });
     await user.type(search, 'O');
     await new Promise((r) => setTimeout(r, 300));
     expect(subscriptionRequests).toEqual([]);
@@ -151,7 +212,7 @@ describe('CommandPalette', () => {
     renderWithProviders(<CommandPalette />);
 
     await user.keyboard('{Control>}k{/Control}');
-    await user.type(await screen.findByPlaceholderText(/jump to a view/i), '10.4.2');
+    await user.type(await screen.findByRole('textbox', { name: /Search views/ }), '10.4.2');
     await user.click(await screen.findByRole('button', { name: /Search connections for "10.4.2"/ }));
     expect(navigate).toHaveBeenCalledWith({ to: '/clusters/c1/connections', search: { q: '10.4.2' } });
   });
@@ -162,7 +223,7 @@ describe('CommandPalette', () => {
     renderWithProviders(<CommandPalette />);
 
     await user.keyboard('{Control>}k{/Control}');
-    await user.type(await screen.findByPlaceholderText(/jump to a view/i), 'Audit');
+    await user.type(await screen.findByRole('textbox', { name: /Search views/ }), 'Audit');
     await screen.findByRole('button', { name: /Audit/ });
     await user.clear(screen.getByPlaceholderText(/jump to a view/i));
     await user.type(screen.getByPlaceholderText(/jump to a view/i), 'Transfers');
@@ -181,7 +242,7 @@ describe('CommandPalette', () => {
     renderWithProviders(<CommandPalette />);
 
     await user.keyboard('{Control>}k{/Control}');
-    await user.type(await screen.findByPlaceholderText(/jump to a view/i), 'sche');
+    await user.type(await screen.findByRole('textbox', { name: /Search views/ }), 'sche');
 
     const schemas = await screen.findByRole('button', { name: /Schemas/ });
     expect(schemas).toHaveTextContent('Not on this cluster');
@@ -202,7 +263,7 @@ describe('CommandPalette', () => {
     renderWithProviders(<CommandPalette />);
 
     await user.keyboard('{Control>}k{/Control}');
-    await user.type(await screen.findByPlaceholderText(/jump to a view/i), 'tra');
+    await user.type(await screen.findByRole('textbox', { name: /Search views/ }), 'tra');
 
     const transfers = await screen.findByRole('button', { name: /^Transfers/ });
     const transactions = await screen.findByRole('button', { name: /^Transactions/ });
@@ -217,7 +278,7 @@ describe('CommandPalette', () => {
     renderWithProviders(<CommandPalette />);
 
     await user.keyboard('{Control>}k{/Control}');
-    await user.type(await screen.findByPlaceholderText(/jump to a view/i), 's');
+    await user.type(await screen.findByRole('textbox', { name: /Search views/ }), 's');
 
     expect(screen.queryByRole('button', { name: /Schemas/ })).toBeNull();
     expect(screen.getAllByRole('button', { name: /Settings/ }).length).toBeGreaterThan(0);
@@ -242,7 +303,7 @@ describe('CommandPalette', () => {
     renderWithProviders(<CommandPalette />);
 
     await user.keyboard('{Control>}k{/Control}');
-    await user.type(await screen.findByPlaceholderText(/jump to a view/i), 'qqqqq');
+    await user.type(await screen.findByRole('textbox', { name: /Search views/ }), 'qqqqq');
 
     expect(await screen.findByText(/Nothing matches "qqqqq"/)).toBeInTheDocument();
   });

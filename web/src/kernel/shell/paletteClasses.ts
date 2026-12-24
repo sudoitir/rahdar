@@ -7,8 +7,12 @@ import styles from './CommandPalette.module.css';
  */
 export const PALETTE_CLASSES = {
   content: styles.content,
+  actionsGroup: styles.group,
   action: styles.action,
   actionLabel: styles.label,
   actionDescription: styles.description,
   actionSection: styles.section,
 } as const;
+
+/** The label of a row whose action destroys something. */
+export const PALETTE_ROW = { danger: styles.danger } as const;

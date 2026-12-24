@@ -16,6 +16,7 @@ import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.Ids;
 import io.github.sudoitir.rahdar.kernel.core.LockTimeouts;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
 import io.github.sudoitir.rahdar.kernel.gate.Operation;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
@@ -26,9 +27,11 @@ import io.github.sudoitir.rahdar.kernel.replica.ReplicaRegistry;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
@@ -36,6 +39,7 @@ import java.util.TreeSet;
 import java.util.UUID;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataAccessException;
@@ -111,6 +115,7 @@ public class AuditDestinations {
      * A destination and how far it is.
      *
      * @param head the newest entry of the chain
+     * @param waitingSince when the oldest of what it does not have was written; null when it has all
      * @param keptUntil when retention may remove the oldest entry it does not have; null when none waits or entries are kept
      *     for ever
      * @param refusedEntry the entry it refused when that was sent alone, which can be left out; null when there is none
@@ -119,6 +124,7 @@ public class AuditDestinations {
             AuditDestination destination,
             long head,
             Optional<Delivery> delivery,
+            Instant waitingSince,
             Instant keptUntil,
             Long refusedEntry) {}
 
@@ -200,12 +206,24 @@ public class AuditDestinations {
 
     private Status status(AuditDestination destination, long head) {
         Optional<Delivery> delivery = followers.delivery(follower(destination.id()));
+        Optional<ChainEntry> next = next(destination);
+        // The trail and the chain have a retention each, so either can still have what the other has not.
+        Optional<Instant> waitingSince = Stream.concat(
+                        next.map(ChainEntry::ts).stream(), delivery.map(Delivery::waitingSince).stream())
+                .min(Comparator.naturalOrder());
         return new Status(
                 destination,
                 head,
                 delivery,
-                delivery.map(Delivery::waitingSince).flatMap(this::keptUntil).orElse(null),
-                refused(destination, delivery).map(ChainEntry::seq).orElse(null));
+                waitingSince.orElse(null),
+                waitingSince.flatMap(this::keptUntil).orElse(null),
+                refused(next, delivery).map(ChainEntry::seq).orElse(null));
+    }
+
+    /** The first entry it does not have. */
+    private Optional<ChainEntry> next(AuditDestination destination) {
+        AuditPosition position = followers.position(follower(destination.id())).orElse(AuditPosition.START);
+        return chainStore.after(destination.cursor(), position, 1).stream().findFirst();
     }
 
     /** An entry goes when it is past the retention of the chain, and nobody is waited for any longer. */
@@ -324,10 +342,12 @@ public class AuditDestinations {
         AuditDestinationSettings asked = settingsOf(request, before.kind());
         AuditDestinationSettings settings = asked.withoutPath().withSourceType(before.kind(), before.settings());
         Map<String, String> secrets = given(request, before.kind());
-        if (settings.isElsewhere(before.settings())) {
-            requireGivenAgain(before, secrets, asked.path());
+        // What takes away a path that is not there is no change of it.
+        String path = NO_PATH.equals(asked.path()) && !before.hasPath() ? null : asked.path();
+        if (path != null || settings.isElsewhere(before.settings())) {
+            requireGivenAgain(before, secrets, path);
         }
-        withPath(secrets, asked.path());
+        withPath(secrets, path);
         requireComplete(
                 before.kind(),
                 settings,
@@ -347,8 +367,8 @@ public class AuditDestinations {
     /** What was given for one address is not sent to another by somebody who may not know it. */
     private static void requireGivenAgain(AuditDestination before, Map<String, String> secrets, String path) {
         String why =
-                ", because the host, the port or the trusted certificates change and what is stored was given for the"
-                        + " address before";
+                ", because the host, the port, the path or the trusted certificates change and what is stored was given for"
+                        + " the address before";
         if (!before.credentialNames().isEmpty() && secrets.isEmpty()) {
             throw new IllegalArgumentException("secrets: enter them again" + why);
         }
@@ -419,8 +439,10 @@ public class AuditDestinations {
             Map<String, String> secrets = unpacked(p.secrets());
             addresses.requireAllowed("settings", p.settings().target());
             chain.turnOnForDestination();
-            AuditEvent event =
-                    begin("CREATE_AUDIT_DESTINATION", p.name(), recorded(p.kind(), p.enabled(), p.settings(), secrets));
+            AuditEvent event = begin(
+                    "CREATE_AUDIT_DESTINATION",
+                    p.name(),
+                    recorded(p.name(), p.kind(), p.enabled(), p.settings(), secrets));
             UUID id = run(event, () -> {
                 ChainState state = chainStore.lock();
                 if (!state.running()) {
@@ -444,10 +466,9 @@ public class AuditDestinations {
         return gate.run(Operation.of(p), () -> {
             Map<String, String> given = p.secrets() == null ? Map.of() : unpacked(p.secrets());
             addresses.requireAllowed("settings", p.settings().target());
-            AuditEvent event = begin(
-                    "UPDATE_AUDIT_DESTINATION",
-                    p.before().name(),
-                    recorded(p.before().kind(), p.enabled(), p.settings(), given));
+            Map<String, Object> params = recorded(p.name(), p.before().kind(), p.enabled(), p.settings(), given);
+            params.put("before", recorded(p.before()));
+            AuditEvent event = begin("UPDATE_AUDIT_DESTINATION", p.before().name(), params);
             return run(event, () -> {
                 AuditDestination before = requireUnchanged(p.id(), p.before());
                 requireNameFree(p.name(), p.id());
@@ -458,7 +479,7 @@ public class AuditDestinations {
                         p.settings(),
                         given.isEmpty() ? null : combined(before, p.settings(), store.secrets(p.id()), given));
                 followers.name(follower(p.id()), title(p.name()));
-                followers.retry(follower(p.id()));
+                followers.retryElsewhere(follower(p.id()));
                 return p.id();
             });
         });
@@ -467,10 +488,7 @@ public class AuditDestinations {
     @Gated(DELETE)
     private UUID gatedDelete(DestinationDeleteParams p) {
         return gate.run(Operation.of(p), () -> {
-            AuditEvent event = begin(
-                    "DELETE_AUDIT_DESTINATION",
-                    p.before().name(),
-                    recorded(p.before().kind(), p.before().enabled(), p.before().settings(), Map.of()));
+            AuditEvent event = begin("DELETE_AUDIT_DESTINATION", p.before().name(), recorded(p.before()));
             return run(event, () -> {
                 requireUnchanged(p.id(), p.before());
                 store.delete(p.id());
@@ -551,6 +569,9 @@ public class AuditDestinations {
             Thread.currentThread().interrupt();
             audit.fail(event, "Interrupted");
             return new TestResult(false, SendException.Reason.TIMEOUT.name(), "The test was interrupted.");
+        } catch (StalePreviewException e) {
+            audit.fail(event, "Changed in the meantime");
+            throw e;
         } catch (RuntimeException e) {
             // Its message, or that of a cause, could quote the address.
             audit.fail(event, e.getClass().getSimpleName());
@@ -578,7 +599,7 @@ public class AuditDestinations {
     }
 
     private void requireRefused(AuditDestination destination, long entry) {
-        Optional<ChainEntry> refused = refused(destination, followers.delivery(follower(destination.id())));
+        Optional<ChainEntry> refused = refused(next(destination), followers.delivery(follower(destination.id())));
         if (refused.isEmpty() || refused.get().seq() != entry) {
             throw new ConflictException(
                     AuditExportProblems.AUDIT_ENTRY_NOT_REFUSED,
@@ -596,16 +617,13 @@ public class AuditDestinations {
         }
     }
 
-    /** The entry that is next, when the receiver refused it alone. Behind an outage no entry is to blame. */
-    private Optional<ChainEntry> refused(AuditDestination destination, Optional<Delivery> delivery) {
+    /** The entry that is next, when the receiver refused it alone and its answer blames what was sent. */
+    private static Optional<ChainEntry> refused(Optional<ChainEntry> next, Optional<Delivery> delivery) {
         String error = delivery.map(Delivery::lastError).orElse(null);
         if (error == null || !error.startsWith(DestinationDelivery.REFUSED_ENTRY)) {
             return Optional.empty();
         }
-        AuditPosition position = followers.position(follower(destination.id())).orElse(AuditPosition.START);
-        return chainStore.after(destination.cursor(), position, 1).stream()
-                .findFirst()
-                .filter(next -> error.startsWith(DestinationDelivery.REFUSED_ENTRY + next.seq() + ":"));
+        return next.filter(entry -> error.startsWith(DestinationDelivery.REFUSED_ENTRY + entry.seq() + ":"));
     }
 
     private void requireRoomFor(String name) {
@@ -656,7 +674,7 @@ public class AuditDestinations {
         AuditDestinationSettings settings = request.settings().tidied();
         settings.requireValid(kind);
         addresses.requireAllowed("settings", settings.target());
-        return settings;
+        return settings.withCertificatesOnly();
     }
 
     /** The secrets of a request, in the order of their names. */
@@ -680,7 +698,7 @@ public class AuditDestinations {
     }
 
     /**
-     * The secrets after a change. The ones that were given for another address stay behind, and of two ways to sign in the new
+     * The secrets after a change. The ones that were given for another address or path stay behind, and of two ways to sign in the new
      * one counts.
      */
     private static Map<String, String> combined(
@@ -688,7 +706,8 @@ public class AuditDestinations {
             AuditDestinationSettings settings,
             Map<String, String> stored,
             Map<String, String> given) {
-        Map<String, String> combined = new TreeMap<>(settings.isElsewhere(before.settings()) ? Map.of() : stored);
+        boolean elsewhere = given.containsKey(AuditDestination.URL_PATH) || settings.isElsewhere(before.settings());
+        Map<String, String> combined = new TreeMap<>(elsewhere ? Map.of() : stored);
         if (given.containsKey(API_KEY)) {
             combined.remove(PASSWORD);
         }
@@ -747,17 +766,33 @@ public class AuditDestinations {
         return audit.begin(actors.resolve(), action, TARGET_TYPE, name, null, null, params, false);
     }
 
+    private static Map<String, Object> recorded(Facts facts) {
+        return recorded(facts.name(), facts.kind(), facts.enabled(), facts.settings(), Map.of());
+    }
+
+    /** All that an approver is shown. */
     private static Map<String, Object> recorded(
+            String name,
             AuditDestinationKind kind,
             boolean enabled,
             AuditDestinationSettings settings,
             Map<String, String> secrets) {
         Map<String, Object> params = new LinkedHashMap<>();
+        params.put("name", name);
         params.put("kind", kind.name());
         params.put("enabled", enabled);
         params.put("address", settings.shownAddress());
+        params.put("facility", settings.facility());
+        params.put("structuredDataId", settings.structuredDataId());
+        params.put("hostname", settings.hostname());
+        params.put("index", settings.index());
+        params.put("username", settings.username());
+        params.put("sourceType", settings.sourceType());
+        params.values().removeIf(Objects::isNull);
         params.put("certificates", settings.certificates());
-        params.put("newSecrets", List.copyOf(secrets.keySet()));
+        if (!secrets.isEmpty()) {
+            params.put("newSecrets", List.copyOf(secrets.keySet()));
+        }
         return params;
     }
 }

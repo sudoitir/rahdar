@@ -1075,6 +1075,24 @@
     "statuses" : [ 403 ],
     "title" : "Confirm it is you"
   }, {
+    "description" : "Someone answered or withdrew the request first. Read it again to see the answer.",
+    "module" : "feature.requests",
+    "slug" : "request-closed",
+    "statuses" : [ 409 ],
+    "title" : "Request already closed"
+  }, {
+    "description" : "You already asked for this name on this cluster, or have too many open requests. Withdraw one, or wait for its answer.",
+    "module" : "feature.requests",
+    "slug" : "request-repeated",
+    "statuses" : [ 409 ],
+    "title" : "Request already open"
+  }, {
+    "description" : "No other user may create the name on this cluster, so nobody would hear of the request. Ask an administrator for access.",
+    "module" : "feature.requests",
+    "slug" : "request-unanswerable",
+    "statuses" : [ 409 ],
+    "title" : "Nobody can answer the request"
+  }, {
     "description" : "The caller has the permission, but not on this cluster or resource. The problem's permission and resource properties say which.",
     "module" : "kernel.core",
     "slug" : "resource-forbidden",

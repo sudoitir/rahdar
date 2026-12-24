@@ -4,6 +4,12 @@ function isApplePlatform(): boolean {
   return /mac|iphone|ipad/i.test(nav.userAgentData?.platform ?? nav.platform ?? '');
 }
 
+/** A key as it is printed on this platform's keyboard: `mod` is ⌘ on a Mac and Ctrl everywhere else. */
+export function keyName(key: string): string {
+  if (key !== 'mod') return key;
+  return isApplePlatform() ? '⌘' : 'Ctrl';
+}
+
 /** A modified shortcut as this platform names it: `⌘K` on a Mac, `Ctrl+K` everywhere else. */
 export function modShortcut(key: string): string {
   return isApplePlatform() ? `⌘${key}` : `Ctrl+${key}`;
@@ -31,7 +37,12 @@ export function latinKey(event: KeyboardEvent): string {
  * anything inside a dialog or a menu — a confirmation is never navigated away from by a stray key.
  */
 export function ignoredForShortcuts(event: KeyboardEvent): boolean {
-  if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return true;
+  return event.ctrlKey || event.metaKey || event.altKey || belongsElsewhere(event);
+}
+
+/** Whether a key press, modified or not, is somebody else's: handled already, typed into a field, or in a dialog. */
+export function belongsElsewhere(event: KeyboardEvent): boolean {
+  if (event.defaultPrevented || event.isComposing) return true;
   const target = event.target;
   if (!(target instanceof Element)) return false;
   if (target.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"], [role="textbox"]')) {

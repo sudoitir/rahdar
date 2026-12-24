@@ -3,12 +3,14 @@ package io.github.sudoitir.rahdar.feature.estate.web;
 import io.github.sudoitir.rahdar.feature.estate.EstateCatalogService;
 import io.github.sudoitir.rahdar.feature.estate.EstateCatalogService.Wanted;
 import io.github.sudoitir.rahdar.feature.estate.EstateFindService;
+import io.github.sudoitir.rahdar.feature.estate.EstateOutlookService;
 import io.github.sudoitir.rahdar.feature.estate.EstateOverviewService;
 import io.github.sudoitir.rahdar.feature.estate.EstateRange;
 import io.github.sudoitir.rahdar.feature.estate.EstateSeriesService;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.CatalogPage;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.EstateSeries;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.FindResult;
+import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.OutlookView;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.Overview;
 import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
 import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
@@ -33,6 +35,7 @@ public class EstateController {
     private final EstateSeriesService series;
     private final EstateFindService find;
     private final EstateCatalogService catalog;
+    private final EstateOutlookService outlook;
 
     /** Everything the Dashboard shows, in one bounded read of the scrape cache. */
     @GetMapping("/overview")
@@ -44,6 +47,12 @@ public class EstateController {
     @GetMapping("/series")
     public EstateSeries series(@RequestParam(defaultValue = "1h") EstateRange range) {
         return series.series(range);
+    }
+
+    /** What loses messages or runs out of storage, the most urgent first. */
+    @GetMapping("/outlook")
+    public OutlookView outlook() {
+        return outlook.outlook();
     }
 
     /** Destinations and subscriptions across the visible clusters whose name matches {@code q}. */

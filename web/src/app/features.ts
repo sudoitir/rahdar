@@ -27,6 +27,7 @@ import { routingFeature } from '../features/routing/feature.ts';
 import { rrFeature } from '../features/rr/feature.ts';
 import { securityFeature } from '../features/security/feature.ts';
 import { setupreviewFeature } from '../features/setupreview/feature.ts';
+import { requestsFeature } from '../features/requests/feature.ts';
 import { unusedFeature } from '../features/unused/feature.ts';
 import { settingsFeature } from '../features/settings/feature.ts';
 import { sqlFeature } from '../features/sql/feature.ts';
@@ -42,6 +43,7 @@ import type { RahdarFeature } from '../kernel/feature.ts';
 export const FEATURES: RahdarFeature[] = [
   clustersFeature,
   estateFeature,
+  requestsFeature,
   overviewFeature,
   metricsFeature,
   alertingFeature,

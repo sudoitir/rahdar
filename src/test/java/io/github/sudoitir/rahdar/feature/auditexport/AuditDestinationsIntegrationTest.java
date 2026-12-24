@@ -8,8 +8,10 @@ import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.rahdar.feature.auditexport.AuditDestinations.Request;
 import io.github.sudoitir.rahdar.feature.auditexport.AuditDestinations.Status;
+import io.github.sudoitir.rahdar.feature.auditexport.wire.DestinationAddresses;
 import io.github.sudoitir.rahdar.feature.auditexport.wire.SendException;
 import io.github.sudoitir.rahdar.feature.auditexport.wire.Sender;
+import io.github.sudoitir.rahdar.feature.auditexport.wire.Senders;
 import io.github.sudoitir.rahdar.feature.auditexport.wire.WireEvent;
 import io.github.sudoitir.rahdar.feature.auditexport.wire.WireEvent.Kind;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
@@ -18,6 +20,7 @@ import io.github.sudoitir.rahdar.kernel.auditfeed.AuditDeliveryHealth;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditFollowers;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.ProblemType;
+import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
 import io.github.sudoitir.rahdar.kernel.security.Actor;
 import io.github.sudoitir.rahdar.support.AuditChainFixture;
 import io.github.sudoitir.rahdar.support.GateProbe;
@@ -41,6 +44,8 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.concurrent.DelegatingSecurityContextRunnable;
+import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.PlatformTransactionManager;
 
@@ -56,6 +61,22 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
     private static final String TOKEN = "hec-token-that-nobody-sees";
     private static final String PATH = "path-token-that-nobody-sees";
     private static final String CONTENT = "name-that-is-in-a-record";
+
+    private static final String KEY =
+            "-----BEGIN PRIVATE" + " KEY-----\nc2VjcmV0\n-----END PRIVATE" + " KEY-----\n"; // the word secret
+
+    private static final String CA = """
+            -----BEGIN CERTIFICATE-----
+            MIIBejCCASGgAwIBAgIUA30BWA6g+iavszT8XLr8GE7jpW4wCgYIKoZIzj0EAwIw
+            EjEQMA4GA1UEAwwHdGVzdC1jYTAgFw0yNjEyMjQwNTI3MzNaGA8yMTI2MTEzMDA1
+            MjczM1owEjEQMA4GA1UEAwwHdGVzdC1jYTBZMBMGByqGSM49AgEGCCqGSM49AwEH
+            A0IABL9jKjKcu+yoOvXL9NmUaCHqBTlZF9w4srYvIoXeQiD8xcoSTGAIEsubdABX
+            ArECwrJEDn3vmmavCjZxQDxYdlWjUzBRMB0GA1UdDgQWBBQiwLliFc2Q7uPB/jRJ
+            5r1AP2aZBTAfBgNVHSMEGDAWgBQiwLliFc2Q7uPB/jRJ5r1AP2aZBTAPBgNVHRMB
+            Af8EBTADAQH/MAoGCCqGSM49BAMCA0cAMEQCIQD6fQFkEl0GHwK7PDR4pdps6c3p
+            tpKtugEqFiOHTr4sKAIfBv2cS3kDhs6CbM9wPm5nySW6brPYyNWxHKMc/6XQLg==
+            -----END CERTIFICATE-----
+            """;
 
     @Autowired
     AuditDestinations destinations;
@@ -105,6 +126,7 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
         final List<WireEvent> got = new ArrayList<>();
         final List<Integer> sizes = new ArrayList<>();
         Predicate<WireEvent> refuses = _ -> false;
+        boolean blames = true;
         boolean gone;
 
         @Override
@@ -114,7 +136,9 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
                 throw SendException.timeout();
             }
             if (batch.stream().anyMatch(refuses)) {
-                throw SendException.refused("The receiver answered 400.");
+                throw blames
+                        ? SendException.contentRefused("The receiver answered 400.")
+                        : SendException.refused("The receiver answered 503.");
             }
             got.addAll(batch);
         }
@@ -310,20 +334,53 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageStartingWith("secrets: ");
         }
-        destinations.update(id, splunk("renamed", "https://10.1.2.3:8088/collector", null));
-        assertThat(store.secrets(id)).containsEntry("token", TOKEN);
+        destinations.update(id, splunk("renamed", "https://10.1.2.3:8088/", null));
+        assertThat(store.secrets(id)).as("there was no path").isEqualTo(Map.of("token", TOKEN));
 
         destinations.update(id, splunk("renamed", "https://10.1.2.4:8088/", "another-token"));
         assertThat(store.secrets(id)).isEqualTo(Map.of("token", "another-token"));
         assertThat(destination(id).name()).isEqualTo("renamed");
     }
 
+    /** Whoever sends read the destination a moment ago, and it was moved since. */
+    @Test
+    void aNewSecretIsNeverSentToTheAddressBefore() throws Exception {
+        UUID id = created();
+        AuditDestination before = destination(id);
+        destinations.update(id, splunk("splunk", "https://10.1.2.4:8088", "another-token"));
+
+        Senders wire = new Senders(new DestinationAddresses(), clock);
+        DestinationSenders senders = new DestinationSenders(store, wire);
+        assertThatThrownBy(() -> senders.open(before)).isInstanceOf(StalePreviewException.class);
+        try (Sender sender = senders.open(destination(id))) {
+            assertThat(sender).hasToString("SplunkHecSender[10.1.2.4]");
+        }
+
+        waiting(id, 1);
+        DestinationSenders late = mock(DestinationSenders.class);
+        when(late.open(any())).thenThrow(new StalePreviewException("changed"));
+        delivery = new DestinationDelivery(store, chainStore, followers, late, transactionManager, clock);
+        run(id);
+        assertThat(status(id).delivery())
+                .hasValueSatisfying(d -> assertThat(d.failures())
+                        .as("it is no failure of the receiver")
+                        .isZero());
+    }
+
     @Test
     void thePathOfAnAddressIsKeptReplacedRemovedAndGivenAgainLikeASecret() {
         UUID id = created();
         String at = "https://10.1.2.3:8088";
-        destinations.update(id, splunk("splunk", at + "/" + PATH, null));
+        assertThatThrownBy(() -> destinations.update(id, splunk("splunk", at + "/" + PATH, null)))
+                .as("another application can stand behind another path")
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageStartingWith("secrets: ")
+                .hasMessageNotContaining(PATH);
+        destinations.update(id, splunk("splunk", at + "/" + PATH, TOKEN));
         assertThat(store.secrets(id)).containsEntry("urlPath", "/" + PATH);
+        assertThatThrownBy(() -> destinations.update(id, splunk("splunk", at + "/" + PATH, null)))
+                .as("nobody learns that it is the stored one")
+                .hasMessageStartingWith("secrets: ");
 
         destinations.update(id, splunk("renamed", at, null));
         assertThat(store.secrets(id))
@@ -339,7 +396,9 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageStartingWith("secrets: ");
 
-        destinations.update(id, splunk("renamed", at + "/", null));
+        assertThatThrownBy(() -> destinations.update(id, splunk("renamed", at + "/", null)))
+                .hasMessageStartingWith("secrets: ");
+        destinations.update(id, splunk("renamed", at + "/", TOKEN));
         assertThat(destination(id).hasPath()).isFalse();
         assertThat(store.secrets(id)).isEqualTo(Map.of("token", TOKEN));
     }
@@ -365,13 +424,13 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
         UUID id = created();
         assertThat(destination(id).settings().sourceType()).isEqualTo("rahdar:audit");
         jdbc.update(
-                "UPDATE audit_destination SET settings = settings || '{\"sourceType\": \"artemis:audit\"}' WHERE id = ?",
+                "UPDATE audit_destination SET settings = settings || '{\"sourceType\": \"custom:audit\"}' WHERE id = ?",
                 id);
 
         destinations.update(id, splunk("renamed", "https://10.1.2.3:8088", null));
 
         assertThat(destination(id).name()).isEqualTo("renamed");
-        assertThat(destination(id).settings().sourceType()).isEqualTo("artemis:audit");
+        assertThat(destination(id).settings().sourceType()).isEqualTo("custom:audit");
     }
 
     @Test
@@ -398,6 +457,45 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
                 id, new Request("elastic", AuditDestinationKind.ELASTIC, false, withUser, Map.of("password", "pass")));
 
         assertThat(store.secrets(id)).isEqualTo(Map.of("password", "pass"));
+    }
+
+    /** Another index is another place, although the address stays. */
+    @Test
+    void theRecordOfAChangeSaysAllThatChanged() {
+        UUID id = destinations
+                .create(new Request(
+                        "elastic", AuditDestinationKind.ELASTIC, false, index("audit"), Map.of("apiKey", TOKEN)))
+                .destination()
+                .id();
+        destinations.update(id, new Request("renamed", AuditDestinationKind.ELASTIC, false, index("elsewhere"), null));
+
+        assertThat(jdbc.queryForMap("SELECT params ->> 'name' AS name, params ->> 'index' AS index,"
+                        + " params -> 'before' ->> 'name' AS name_before, params -> 'before' ->> 'index' AS index_before,"
+                        + " params ->> 'newSecrets' AS secrets"
+                        + " FROM audit_event WHERE action = 'UPDATE_AUDIT_DESTINATION'"))
+                .containsEntry("name", "renamed")
+                .containsEntry("index", "elsewhere")
+                .containsEntry("name_before", "elastic")
+                .containsEntry("index_before", "audit")
+                .containsEntry("secrets", null);
+    }
+
+    private static AuditDestinationSettings index(String index) {
+        return new AuditDestinationSettings(
+                null, null, null, null, null, "https://10.1.2.3:9200", index, null, null, null);
+    }
+
+    @Test
+    void aPrivateKeyAmongTheCertificatesIsRefused() {
+        AuditDestinationSettings settings = new AuditDestinationSettings(
+                null, null, null, null, null, "https://10.1.2.3:8088", null, null, null, CA + KEY);
+
+        assertThatThrownBy(() -> destinations.create(new Request(
+                        "splunk", AuditDestinationKind.SPLUNK_HEC, false, settings, Map.of("token", TOKEN))))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageStartingWith("settings.caPem: ")
+                .hasMessageNotContaining("c2VjcmV0");
+        assertThat(destinations.list()).isEmpty();
     }
 
     @Test
@@ -499,6 +597,36 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
         assertProblem(() -> destinations.skip(id, bad), AuditExportProblems.AUDIT_ENTRY_NOT_REFUSED);
     }
 
+    /** The receiver it has now never saw that entry, so nobody may leave it out. */
+    @Test
+    void whatTheReceiverBeforeRefusedIsForgottenWhenItChanges() throws Exception {
+        UUID id = created();
+        List<Long> waiting = waiting(id, 1);
+        receiver.refuses = _ -> true;
+        run(id);
+        run(id);
+        assertThat(status(id).refusedEntry()).isEqualTo(waiting.getFirst());
+
+        destinations.update(id, splunk("splunk", "https://10.1.2.4:8088", "another-token"));
+
+        assertThat(status(id).refusedEntry()).isNull();
+        assertProblem(() -> destinations.skip(id, waiting.getFirst()), AuditExportProblems.AUDIT_ENTRY_NOT_REFUSED);
+        assertThat(status(id).delivery())
+                .hasValueSatisfying(d -> assertThat(d.failures()).as("still behind").isEqualTo(2));
+
+        SecurityContext somebody = SecurityContextHolder.getContext();
+        receiver.refuses = _ -> {
+            // It is changed again while the one before answers.
+            new DelegatingSecurityContextRunnable(
+                            () -> destinations.update(id, splunk("splunk", "https://10.1.2.5:8088", "a-third-token")),
+                            somebody)
+                    .run();
+            return true;
+        };
+        run(id);
+        assertThat(status(id).refusedEntry()).isNull();
+    }
+
     // ---- sending again ---------------------------------------------------------------------------------
 
     /** Delivers {@code records} records that are one day apart, the last one today, and returns their numbers. */
@@ -549,10 +677,11 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
         UUID id = created();
         List<Long> numbers = delivered(id, 4);
         List<Long> next = waiting(id, 2);
+        SecurityContext somebody = SecurityContextHolder.getContext();
         receiver.refuses = e -> {
             // The first time the batch arrives, somebody asks for older ones.
             if (receiver.sizes.getLast() == next.size() && destination(id).cursor() == numbers.getLast()) {
-                destinations.resend(id, daysAgo(1));
+                new DelegatingSecurityContextRunnable(() -> destinations.resend(id, daysAgo(1)), somebody).run();
             }
             return false;
         };
@@ -585,6 +714,28 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
         assertThat(preview.firstEntry()).isEqualTo(numbers.get(2));
         assertThat(preview.complete()).as("older ones were removed").isFalse();
         assertThat(destinations.previewResend(id, daysAgo(0)).complete()).isTrue();
+    }
+
+    /** A receiver that is not well, or does not know the credentials, refuses good entries, one by one too. */
+    @Test
+    void anEntryThatMetAnOutageCannotBeLeftOut() throws Exception {
+        UUID id = created();
+        List<Long> waiting = waiting(id, 2);
+        receiver.refuses = _ -> true;
+        receiver.blames = false;
+        run(id);
+        run(id);
+
+        assertThat(status(id).delivery()).hasValueSatisfying(d -> {
+            assertThat(d.failures()).isEqualTo(2);
+            assertThat(d.lastError()).startsWith("REFUSED at entry " + waiting.getFirst() + ": ");
+        });
+        assertThat(status(id).refusedEntry()).isNull();
+        assertProblem(() -> destinations.skip(id, waiting.getFirst()), AuditExportProblems.AUDIT_ENTRY_NOT_REFUSED);
+
+        receiver.refuses = _ -> false;
+        run(id);
+        assertThat(receiver.numbers()).containsExactlyElementsOf(waiting);
     }
 
     @Test
@@ -657,6 +808,86 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
         assertThat(followers.untold(AuditDestinations.follower(id))).isEmpty();
     }
 
+    /** What the retention of a release does that has a chain and knows no destinations. */
+    private void olderReleaseRemoves(long through) {
+        jdbc.update("DELETE FROM audit_chain_entry WHERE seq <= ?", through);
+        jdbc.update("UPDATE audit_chain SET first_seq = ?", through + 1);
+    }
+
+    private long notedLosses(UUID id) {
+        Long noted = jdbc.queryForObject(
+                "SELECT count(*) FROM audit_receiver_gap WHERE plugin_id = ? AND delivered_at IS NULL",
+                Long.class,
+                "feature:" + AuditDestinations.follower(id));
+        return noted == null ? 0 : noted;
+    }
+
+    @Test
+    void whatAnOlderReleaseRemovedIsNotedAndTold() throws Exception {
+        UUID id = created();
+        List<Long> waiting = waiting(id, 4);
+        olderReleaseRemoves(waiting.get(1));
+        receiver.gone = true;
+        run(id);
+        assertThat(notedLosses(id))
+                .as("it is alerted on until the receiver knows")
+                .isEqualTo(1);
+
+        receiver.gone = false;
+        run(id);
+        run(id);
+
+        assertThat(receiver.numbers()).containsExactly(0L, waiting.get(2), waiting.get(3));
+        assertThat(receiver.got.getFirst().kind()).isEqualTo(Kind.GAP);
+        assertThat(notedLosses(id)).isZero();
+        assertThat(destination(id).cursor()).isEqualTo(chainStore.state().headSeq());
+    }
+
+    /** A replica that starts with the feature off removes its place in the trail, and what it was not told goes with it. */
+    @Test
+    void aLossWhoseNoteIsGoneIsToldAllTheSame() throws Exception {
+        UUID id = created();
+        List<Long> waiting = waiting(id, 3);
+        makeOld("40 days");
+        retention.purgeBatch(Instant.now().minusSeconds(8 * 86_400), 10_000);
+        assertThat(notedLosses(id)).isEqualTo(1);
+        followers.unfollow(AuditDestinations.follower(id));
+        assertThat(notedLosses(id)).isZero();
+
+        delivery.tick();
+        run(id);
+
+        assertThat(receiver.numbers()).containsExactly(0L, waiting.getLast());
+        assertThat(receiver.got.getFirst().kind()).isEqualTo(Kind.GAP);
+    }
+
+    @Test
+    void entriesFromBeforeItWasAddedAreNoLossWhenTheyGo() throws Exception {
+        UUID id = destinations
+                .create(splunk("splunk", "https://10.1.2.3:8088", TOKEN))
+                .destination()
+                .id();
+        record();
+        record();
+        chainAll();
+        jdbc.update("""
+                UPDATE audit_receiver SET pos_txid = head.txid, pos_seq = head.seq
+                FROM (SELECT pos_txid AS txid, pos_seq AS seq FROM audit_event e
+                      ORDER BY e.pos_txid DESC, e.pos_seq DESC LIMIT 1) head
+                WHERE plugin_id = ?""", "feature:" + AuditDestinations.follower(id));
+        makeOld("40 days");
+        long last = chainStore.state().headSeq();
+        record();
+        chainAll();
+
+        retention.purgeBatch(Instant.now().minusSeconds(8 * 86_400), 10_000);
+        assertThat(chainStore.state().firstSeq()).isEqualTo(last + 1);
+        run(id);
+
+        assertThat(receiver.got).isNotEmpty().noneMatch(e -> e.kind() == Kind.GAP);
+        assertThat(receiver.numbers().getFirst()).isEqualTo(last + 1);
+    }
+
     /** Entries are kept for 90 days, which is longer than somebody is waited for. */
     @Test
     void itSaysWhenTheOldestThatWaitsIsLost() throws Exception {
@@ -669,6 +900,25 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
 
         Status status = status(id);
         Instant written = status.delivery().orElseThrow().waitingSince();
+        assertThat(status.waitingSince()).isEqualTo(written);
+        assertThat(status.keptUntil()).isEqualTo(written.plus(Duration.ofDays(90)));
+    }
+
+    /** The trail can have a shorter retention than the chain. */
+    @Test
+    void itSaysSoWhenTheTrailHasLostTheRecordAlready() {
+        UUID id = created();
+        waiting(id, 2);
+        Instant written = chainStore
+                .after(destination(id).cursor(), Long.MAX_VALUE, 1)
+                .getFirst()
+                .ts();
+        jdbc.update("DELETE FROM audit_event");
+
+        Status status = status(id);
+
+        assertThat(status.delivery().orElseThrow().waitingSince()).isNull();
+        assertThat(status.waitingSince()).isEqualTo(written);
         assertThat(status.keptUntil()).isEqualTo(written.plus(Duration.ofDays(90)));
     }
 
@@ -703,7 +953,7 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
     @Test
     void aTestThatDoesNotArriveIsRecordedWithItsReasonAlone() {
         UUID id = created();
-        destinations.update(id, splunk("splunk", "https://10.1.2.3:8088/" + PATH, null));
+        destinations.update(id, splunk("splunk", "https://10.1.2.3:8088/" + PATH, TOKEN));
         // An address that was allowed when it was saved.
         jdbc.update("UPDATE audit_destination SET settings = jsonb_set(settings, '{url}', '\"https://127.0.0.1:1\"')");
 
