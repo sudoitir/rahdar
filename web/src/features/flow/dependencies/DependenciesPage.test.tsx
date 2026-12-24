@@ -122,6 +122,19 @@ describe('the Dependencies page', () => {
     expect(screen.getByText(/You may not read everything/)).toBeVisible();
   });
 
+  it('names an application that gives no name, and offers no question about it', async () => {
+    const user = userEvent.setup();
+    const things = VIEW.things.map((t) =>
+      t.type === 'APPLICATION' && !t.start ? { ...t, name: '', namedBy: 'NOTHING', clusterId: 'c1' } : t,
+    );
+    answer({ ...VIEW, things });
+    renderAppAt(`${SHOP}&view=table`);
+    const grid = await screen.findByRole('grid', { name: 'Dependencies' });
+    await user.click(within(grid).getAllByRole('link', { name: 'Unnamed application' })[0]);
+    const pane = await screen.findByRole('region', { name: 'Selected' });
+    expect(within(pane).queryByRole('button', { name: 'Start from this' })).toBeNull();
+  });
+
   it('shows a refusal with a way to ask again', async () => {
     server.use(
       http.get('*/api/v1/dependencies', () =>

@@ -12,6 +12,7 @@ export function flowName(target: ResourceRef): string {
 
 /** A path as people read it: its segments are percent-encoded, a plain name is not. */
 export function shownName(thing: Pick<DependencyThing, 'type' | 'name'>): string {
+  if (thing.type === 'APPLICATION' && !thing.name) return 'Unnamed application';
   if (thing.type === 'APPLICATION' || thing.type === 'ELSEWHERE' || !thing.name.includes('/')) return thing.name;
   try {
     const segments = thing.name.split('/').map(decodeURIComponent);

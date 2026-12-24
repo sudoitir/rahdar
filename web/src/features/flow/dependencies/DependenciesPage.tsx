@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Button, SegmentedControl } from '@mantine/core';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 
+import { NotRefreshed } from '../../../kernel/api/NotRefreshed.tsx';
 import { nameOf } from '../../../kernel/api/resourceId.ts';
 import { OwnerChip } from '../../../kernel/auth/OwnerChip.tsx';
 import { clusterHref } from '../../../kernel/routing/href.ts';
@@ -159,7 +160,7 @@ function ThingPane({
         onClose={onClose}
         actions={
           <>
-            {!thing.start && thing.type !== 'ELSEWHERE' ? (
+            {!thing.start && thing.type !== 'ELSEWHERE' && thing.name ? (
               <Button size="xs" variant="default" onClick={onStart}>
                 Start from this
               </Button>
@@ -348,6 +349,7 @@ export function DependenciesPage() {
           </>
         }
       />
+      {started ? <NotRefreshed query={answer} /> : null}
       {started && found ? (
         <Section title={needs ? `${startName} needs ${found}` : `Without ${startName}: ${found}`}>{body}</Section>
       ) : (

@@ -11,8 +11,8 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -188,7 +188,10 @@ class KnownLinks {
 
     List<KnownClient> clients(UUID clusterId) {
         return jdbc.query(
-                "SELECT * FROM flow_known_client WHERE cluster_id = :clusterId",
+                """
+                SELECT * FROM flow_known_client WHERE cluster_id = :clusterId
+                 ORDER BY kind, named_by, application, destination, subscription
+                """,
                 Map.of(CLUSTER_ID, clusterId),
                 (rs, i) -> new KnownClient(
                         client(rs),
@@ -222,10 +225,10 @@ class KnownLinks {
     }
 
     List<KnownRoute> routes(UUID clusterId) {
-        return jdbc.query(
-                "SELECT * FROM flow_known_route WHERE cluster_id = :clusterId",
-                Map.of(CLUSTER_ID, clusterId),
-                (rs, i) -> route(rs));
+        return jdbc.query("""
+                SELECT * FROM flow_known_route WHERE cluster_id = :clusterId
+                 ORDER BY node_id, native_kind, name, source, target
+                """, Map.of(CLUSTER_ID, clusterId), (rs, i) -> route(rs));
     }
 
     private static KnownRoute route(ResultSet rs) throws SQLException {
@@ -242,11 +245,12 @@ class KnownLinks {
 
     /** The links to other clusters that these clusters have, {@link #MAX_LINKS_BETWEEN} at most. */
     Map<UUID, List<KnownRoute>> linksBetweenClusters(Collection<UUID> clusterIds) {
-        Map<UUID, List<KnownRoute>> found = new HashMap<>();
+        Map<UUID, List<KnownRoute>> found = new LinkedHashMap<>();
         if (!clusterIds.isEmpty()) {
             jdbc.query("""
                     SELECT * FROM flow_known_route
                      WHERE cluster_id IN (:clusterIds) AND native_kind IN ('SHOVEL', 'FEDERATION')
+                     ORDER BY node_id, native_kind, name, source, target
                      LIMIT :limit
                     """, Map.of("clusterIds", clusterIds, "limit", MAX_LINKS_BETWEEN), rs -> {
                 found.computeIfAbsent(rs.getObject("cluster_id", UUID.class), k -> new ArrayList<>())

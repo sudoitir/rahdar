@@ -1,5 +1,5 @@
 import { IconAffiliate, IconChartSankey, IconPlugConnected } from '@tabler/icons-react';
-import { useNavigate } from '@tanstack/react-router';
+import { defaultStringifySearch, useNavigate } from '@tanstack/react-router';
 
 import type {
   ActionProps,
@@ -39,12 +39,11 @@ function ShowInFlow({
 /** "What depends on this": the estate's Dependencies page, started from one resource. */
 function Dependencies({ search }: Readonly<{ search: DependencySearch }>) {
   const navigate = useNavigate();
-  const query = new URLSearchParams(Object.entries(search) as [string, string][]);
   return (
     <ActionMenuItem
       label="What depends on this"
       icon={<IconAffiliate size="1rem" aria-hidden />}
-      href={`/dependencies?${query}`}
+      href={`/dependencies${defaultStringifySearch(search)}`}
       onSelect={() => navigate({ to: '/dependencies', search: search as never })}
     />
   );

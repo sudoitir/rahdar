@@ -258,7 +258,8 @@ final class LinkMap {
 
     private static Set<Node> reach(Collection<Node> start, Map<Node, Set<Link>> links, boolean forward) {
         Set<Node> seen = new LinkedHashSet<>();
-        Set<Node> origin = Set.copyOf(start);
+        // In the order given, so that every replica numbers and lists an answer the same way.
+        Set<Node> origin = new LinkedHashSet<>(start);
         Deque<Node> next = new ArrayDeque<>(origin);
         while (!next.isEmpty()) {
             for (Link l : links.getOrDefault(next.poll(), Set.of())) {
@@ -294,7 +295,7 @@ final class LinkMap {
         String vhost = far.get().vhost();
         String name = far.get().name();
         if (!vhost.isEmpty() && !name.isEmpty()) {
-            Optional<UUID> other = ends.cluster(far.get(), clusterId);
+            Optional<UUID> other = ends.cluster(far.get(), clusterId, r.kind() == RouteKind.FEDERATION);
             if (other.isPresent()) {
                 List<Node> there = local(other.get(), path(vhost, name)).stream()
                         .filter(n -> readable.test(n.type(), n.clusterId(), n.name()))

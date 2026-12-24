@@ -208,6 +208,11 @@ class RabbitMqRoutesTest {
                 .isEqualTo("amqp://");
         assertThat(RabbitMqShovels.withoutCredentials(URI.create("amqps://u:p@host:5671/v")))
                 .isEqualTo("amqps://host:5671/v");
+        // Hosts that java.net.URI does not take for one.
+        assertThat(RabbitMqShovels.withoutCredentials(URI.create("amqp://u:p@rabbit_us:5672/shop")))
+                .isEqualTo("amqp://rabbit_us:5672/shop");
+        assertThat(RabbitMqShovels.withoutCredentials(URI.create("amqp://user_a:secret/v")))
+                .isEqualTo("amqp://unknown/v");
     }
 
     @Test

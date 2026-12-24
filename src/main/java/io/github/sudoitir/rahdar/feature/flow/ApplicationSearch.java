@@ -80,7 +80,7 @@ public class ApplicationSearch {
             }
             // One application's uses are read together, so past the limit the ones to list are complete.
             boolean enough = found.size() > MAX_ITEMS;
-            if (page.size() < PAGE || enough || !run.timeLeft().isPositive()) {
+            if (page.size() < PAGE || enough) {
                 return new ApplicationMatches(
                         found.entrySet().stream()
                                 .limit(MAX_ITEMS)
@@ -90,7 +90,11 @@ public class ApplicationSearch {
                                         e.getKey().clusterId(),
                                         List.copyOf(e.getValue())))
                                 .toList(),
-                        enough || page.size() == PAGE);
+                        enough);
+            }
+            // Not a shorter list: that there is more to read would tell of matches the caller may not see.
+            if (!run.timeLeft().isPositive()) {
+                throw run.outOfTime();
             }
         }
     }

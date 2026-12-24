@@ -1,6 +1,6 @@
 package io.github.sudoitir.rahdar.feature.flow;
 
-import java.net.URI;
+import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.Collection;
 import java.util.HashMap;
@@ -10,13 +10,15 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.springframework.web.util.UriUtils;
 
 /**
  * Which registered cluster stands at the other end of a link. A wrong answer is worse than none: only an address that
  * names one cluster and no other counts, by host and port as they are written. A host with another port may be another
- * broker. An address without a host, and a loopback address on a port the link's own cluster uses, mean the broker the
- * link runs on.
+ * broker. A loopback address on a port the link's own cluster uses means the broker the link runs on, and so
+ * does a federation link's address without a host.
  */
 final class FarEnds {
 
@@ -36,6 +38,8 @@ final class FarEnds {
     record FarEnd(At at, String vhost, String name) {}
 
     private static final Map<String, Integer> PORTS = Map.of("amqp", 5672, "amqps", 5671);
+
+    private static final Pattern AUTHORITY = Pattern.compile("(?<host>[\\w.-]+|\\[[^\\]]+])(:(?<port>\\d{1,5}))?");
 
     private final Map<At, Set<UUID>> clusters = new HashMap<>();
     private final Map<UUID, Set<Integer>> ports = new HashMap<>();
@@ -84,14 +88,18 @@ final class FarEnds {
      * The one registered cluster at {@code end}, or empty when none or more than one is.
      *
      * @param own the cluster the link runs on
+     * @param hostless whether an address without a host means that cluster. A shovel to its own broker is given by
+     *     name instead, so one without a host has lost it.
      */
-    Optional<UUID> cluster(FarEnd end, UUID own) {
+    Optional<UUID> cluster(FarEnd end, UUID own, boolean hostless) {
         At at = end.at();
         if (at == null) {
             return Optional.empty();
         }
-        if (at.host().isEmpty()
-                || loopback(at.host()) && ports.getOrDefault(own, Set.of()).contains(at.port())) {
+        if (at.host().isEmpty()) {
+            return hostless ? Optional.of(own) : Optional.empty();
+        }
+        if (loopback(at.host()) && ports.getOrDefault(own, Set.of()).contains(at.port())) {
             return Optional.of(own);
         }
         Set<UUID> found = clusters.getOrDefault(at, Set.of());
@@ -105,31 +113,46 @@ final class FarEnds {
         if (from >= 0 && (rest.isEmpty() || rest.startsWith("/"))) {
             return Optional.of(new At("", 0));
         }
-        URI uri;
-        try {
-            uri = URI.create(url);
-        } catch (IllegalArgumentException _) {
+        if (from < 0) {
             return Optional.empty();
         }
-        if (uri.getHost() == null || uri.getScheme() == null) {
+        int path = rest.indexOf('/');
+        String authority = path < 0 ? rest : rest.substring(0, path);
+        // Not read as a URI, which knows no host such as rabbit_us.
+        Matcher read = AUTHORITY.matcher(authority.substring(authority.lastIndexOf('@') + 1));
+        if (!read.matches()) {
             return Optional.empty();
         }
-        String host = uri.getHost().toLowerCase(Locale.ROOT);
+        String host = read.group("host").toLowerCase(Locale.ROOT);
         if (host.endsWith(".")) {
             host = host.substring(0, host.length() - 1);
         }
-        int port = uri.getPort() >= 0
-                ? uri.getPort()
-                : PORTS.getOrDefault(uri.getScheme().toLowerCase(Locale.ROOT), -1);
-        return port < 0 ? Optional.empty() : Optional.of(new At(host, port));
+        int port = read.group("port") != null
+                ? Integer.parseInt(read.group("port"))
+                : PORTS.getOrDefault(url.substring(0, from).toLowerCase(Locale.ROOT), -1);
+        return port < 0 ? Optional.empty() : literal(host).map(h -> new At(h, port));
+    }
+
+    /** One way to write an IPv6 address, which has many; any other host as it is. */
+    private static Optional<String> literal(String host) {
+        if (!host.startsWith("[")) {
+            return Optional.of(host);
+        }
+        try {
+            InetAddress address = InetAddress.ofLiteral(host.substring(1, host.length() - 1));
+            return Optional.of(
+                    address.isLoopbackAddress() || address.isAnyLocalAddress()
+                            ? "localhost"
+                            : address.getHostAddress());
+        } catch (IllegalArgumentException _) {
+            return Optional.empty();
+        }
     }
 
     private static boolean loopback(String host) {
         return host.equals("localhost")
                 || host.endsWith(".localhost")
                 || host.startsWith("127.")
-                || host.equals("0.0.0.0")
-                || host.equals("[::1]")
-                || host.equals("[::]");
+                || host.equals("0.0.0.0");
     }
 }

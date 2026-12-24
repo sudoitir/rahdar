@@ -33,6 +33,7 @@ const CANVAS = 'xyflow and ELK take numbers in their own coordinate space, which
 export const EXEMPTIONS: readonly Exemption[] = [
   { path: 'src/features/flow/FlowCanvas.tsx', rule: 'tsx-numeric-prop', reason: CANVAS },
   { path: 'src/features/flow/FlowCanvas.module.css', rule: 'css-px-length', reason: CANVAS },
+  { path: 'src/features/flow/dependencies/DependencyDiagram.tsx', rule: 'tsx-numeric-prop', reason: CANVAS },
   { path: 'src/features/brokerconfig/routing/RoutingCanvas.tsx', rule: 'tsx-numeric-prop', reason: CANVAS },
   { path: 'src/features/brokerconfig/routing/RoutingCanvas.module.css', rule: 'css-px-length', reason: CANVAS },
   { path: 'src/ui/DiagramView.tsx', rule: 'tsx-numeric-prop', reason: CANVAS },

@@ -82,7 +82,7 @@ class LinkMapTest {
     /** As a real broker lists it: the source by loopback, the default virtual host left out. */
     @Test
     void aShovelsOwnBrokerIsTheClusterItRunsOn() {
-        for (String own : List.of("amqp://localhost:5672", "amqp://127.0.0.1", "amqp://", "amqp:///%2F")) {
+        for (String own : List.of("amqp://localhost:5672", "amqp://127.0.0.1", "amqp://localhost/%2F")) {
             LinkMap map = map(
                     known(
                             EU,
