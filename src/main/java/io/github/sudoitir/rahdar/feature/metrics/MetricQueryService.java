@@ -89,7 +89,7 @@ public class MetricQueryService {
         // difference between a 400 and a 404 to probe which clusters exist.
         requireReadable(clusterId, query);
         requireValid(metrics, query.resource(), splitBy);
-        String subjectName = query.resource() == null ? null : query.resource().name();
+        String subjectName = query.series();
 
         Window requested = history.window(query.from(), to, query.requestedStep());
         List<ClusterNode> nodes = splitBy == null ? List.of() : directory.nodes(clusterId);

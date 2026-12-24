@@ -97,6 +97,38 @@ public final class ResourceIds {
                 : subscription.path().segments().getFirst();
     }
 
+    /**
+     * A subscription as people name it.
+     *
+     * @param name what lists show and permissions are checked against
+     * @param within the topic a group reads, or the namespace a queue is in; null for a system that has neither
+     */
+    public record SubjectName(String name, String within) {}
+
+    /** The name behind a {@link #subjectOf} text, which is all that a sample keeps, from the cluster's kind list. */
+    public static SubjectName subjectName(List<KindInfo> kinds, String subject) {
+        List<KindInfo> subscriptions = kinds.stream()
+                .filter(k -> k.resourceClass() == ResourceClass.SUBSCRIPTION)
+                .toList();
+        boolean namespaced = subscriptions.stream()
+                .anyMatch(k -> kinds.stream()
+                        .anyMatch(p -> p.id().equals(k.parent()) && p.resourceClass() == ResourceClass.NAMESPACE));
+        // Only these systems name a subscription by a path. Elsewhere a slash is a part of the queue's name.
+        if (subject.indexOf('/') < 0
+                || !namespaced && kinds.stream().noneMatch(k -> k.resourceClass() == ResourceClass.PARTITION)) {
+            return new SubjectName(subject, null);
+        }
+        try {
+            List<String> segments =
+                    ResourceId.parse("any.subscription/" + subject).path().segments();
+            return namespaced
+                    ? new SubjectName(segments.getLast(), segments.getFirst())
+                    : new SubjectName(segments.getFirst(), segments.getLast());
+        } catch (RuntimeException _) {
+            return new SubjectName(subject, null);
+        }
+    }
+
     /** The id of a resource of this class named by these segments, outermost first. */
     public static ResourceId of(ClusterConnection connection, ResourceClass resourceClass, String... segments) {
         return new ResourceId(kind(connection, resourceClass), ResourcePath.of(segments));

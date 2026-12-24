@@ -703,7 +703,7 @@ class ResourceEnforcementIntegrationTest extends PostgresIntegrationTest {
         JsonNode split = body(call(get(query + "SUBSCRIPTION"), ordersViewer));
         assertThat(split.get("series")
                         .valueStream()
-                        .map(s -> s.get("subscription").asString()))
+                        .map(s -> s.at("/subscription/name").asString()))
                 .containsExactly("orders.in");
         assertThat(split.get("more").asInt()).isZero();
 

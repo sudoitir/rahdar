@@ -21,12 +21,24 @@ public final class MetricViews {
             @Schema(requiredMode = REQUIRED, description = "The name of the system the cluster runs.")
             String system) {}
 
+    public record SeriesSubscription(
+            @Schema(requiredMode = REQUIRED) String name,
+
+            @Schema(
+                    nullable = true,
+                    description = "The topic a consumer group reads, or the namespace a queue is in, such as a virtual"
+                            + " host; null on a system that has neither.")
+            String within,
+
+            @Schema(nullable = true, description = "Its resource id; null when the subscription is gone.")
+            String id) {}
+
     public record QueriedSeries(
             @Schema(nullable = true, description = "Null for all clusters together.")
             SeriesCluster cluster,
 
             @Schema(nullable = true, description = "The subscription, when the split is by subscription.")
-            String subscription,
+            SeriesSubscription subscription,
 
             @Schema(
                     requiredMode = REQUIRED,

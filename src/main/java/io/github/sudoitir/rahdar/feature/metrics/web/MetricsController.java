@@ -5,6 +5,8 @@ import io.github.sudoitir.rahdar.feature.metrics.MetricQuery;
 import io.github.sudoitir.rahdar.feature.metrics.MetricQueryService;
 import io.github.sudoitir.rahdar.feature.metrics.web.MetricViews.MetricSeriesResponse;
 import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
+import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -24,6 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class MetricsController {
 
     private final MetricQueryService metricQuery;
+    private final ClusterKinds kinds;
 
     @GetMapping
     public MetricSeriesResponse metrics(
@@ -37,16 +40,20 @@ public class MetricsController {
         Instant effectiveTo = to != null ? to : Instant.now();
         Instant effectiveFrom = from != null ? from : effectiveTo.minus(Duration.ofHours(1));
         Duration requestedStep = step != null ? MetricSteps.parse(step) : null;
+        // No resource asks for the cluster's totals.
+        ResourceId id = resource == null || resource.isBlank() ? null : ResourceId.parse(resource);
         return metricQuery.query(
                 clusterId,
-                new MetricQuery(metric, subscriptionOf(resource), effectiveFrom, effectiveTo, requestedStep, splitBy));
-    }
-
-    /** The subscription a resource id names; null for none, which asks for the cluster's totals. */
-    private static ResourceRef subscriptionOf(String resource) {
-        return resource == null || resource.isBlank()
-                ? null
-                : ResourceRef.subscription(ResourceId.parse(resource).name());
+                new MetricQuery(
+                        metric,
+                        id == null
+                                ? null
+                                : ResourceRef.subscription(ResourceIds.ownerName(kinds.registered(clusterId), id)),
+                        id == null ? null : ResourceIds.subjectOf(id),
+                        effectiveFrom,
+                        effectiveTo,
+                        requestedStep,
+                        splitBy));
     }
 
     /** A plugin metric's series for one subject (ADR-0113). */

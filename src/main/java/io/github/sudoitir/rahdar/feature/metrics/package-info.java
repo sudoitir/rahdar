@@ -9,6 +9,7 @@
             "kernel.plugin",
             "kernel.plugin :: descriptor",
             "kernel.security",
+            "platform.broker",
             "platform.clusters",
             "platform.mcp",
             "platform.scrape"
