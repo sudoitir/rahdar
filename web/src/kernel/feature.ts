@@ -49,6 +49,7 @@ export const FEATURE_IDS = [
   'auditexport',
   'apitokens',
   'plugins',
+  'preferences',
   'identity-local',
   'identity-oidc',
   'rabbitmq',

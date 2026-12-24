@@ -8,6 +8,7 @@ import { Link, Outlet, useLocation, useNavigate, useParams } from '@tanstack/rea
 import styles from './RootLayout.module.css';
 import { branding } from '../../branding.ts';
 import { useMe } from '../auth/api.ts';
+import { usePreferences } from '../preferences/usePreferences.ts';
 import { usePluginsChanged } from '../plugins/usePluginsChanged.tsx';
 import { useSlot } from '../slots.ts';
 import { BreakGlassBanner } from '../approvals/BreakGlassBanner.tsx';
@@ -79,6 +80,9 @@ export function RootLayout() {
   // Asked beside the session, not after it: the break-glass banner above every page is then in the first paint
   // instead of pushing the page down when it arrives.
   const gate = useGateStatus({ enabled: !isPublicRoute });
+  const preferences = usePreferences(
+    isPublicRoute || me.data?.mustChangePassword || me.data?.secondFactorEnrolmentRequired ? undefined : me.data?.id,
+  );
   const header = useSlot('shell.header');
   const context = useSlot('shell.context');
   const navbar = useSlot('shell.navbar');
@@ -173,7 +177,7 @@ export function RootLayout() {
     return <Outlet />;
   }
 
-  if (me.isLoading || gate.isLoading) {
+  if (me.isLoading || gate.isLoading || preferences.isLoading) {
     return <LoadingState label="Loading Rahdar" blockSize="100dvh" />;
   }
 

@@ -1,9 +1,10 @@
 import { useCallback, useState } from 'react';
 
+import { announceStored } from '../stored.ts';
+
 /**
  * What a viewer has done to one table (ADR-0161): the widths they set, the columns they hid or chose
- * to show, and their order. Stored per browser, never in the URL. It is the shape a saved view would
- * persist.
+ * to show, and their order. Stored in the browser and with the account, never in the URL.
  */
 export interface TableState {
   v: 1;
@@ -23,7 +24,9 @@ export const EMPTY_TABLE_STATE: TableState = { v: 1, widths: {}, hidden: [], sho
 export const MIN_COLUMN_WIDTH = 48;
 const MAX_COLUMN_WIDTH = 4000;
 
-const storageName = (storageKey: string) => `as.table.${storageKey}`;
+/** What every table's storage key starts with. */
+export const TABLE_PREFIX = 'as.table.';
+const storageName = (storageKey: string) => TABLE_PREFIX + storageKey;
 
 function idList(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : [];
@@ -68,6 +71,7 @@ function writeTableState(storageKey: string | undefined, state: TableState) {
   if (!storageKey) return;
   try {
     localStorage.setItem(storageName(storageKey), JSON.stringify(state));
+    announceStored(storageName(storageKey));
   } catch {
     // Storage full or blocked: the state still holds for this visit.
   }

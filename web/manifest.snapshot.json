@@ -108,6 +108,10 @@
     "kind" : "FEATURE",
     "required" : false
   }, {
+    "id" : "preferences",
+    "kind" : "KERNEL",
+    "required" : true
+  }, {
     "id" : "rabbitmq",
     "kind" : "PLATFORM",
     "required" : true

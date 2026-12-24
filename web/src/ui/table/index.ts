@@ -2,5 +2,6 @@ export { DataTable, STATIC_ROW_LIMIT, type DataTableProps, type TableToolbar } f
 export { KIND_PRESETS, kindColumn, type Column, type ColumnKind, type ColumnPriority } from './columns.ts';
 export { DENSITY_KEY, densityToggleLabel, useDensity, type Density } from './density.ts';
 export { focusList } from './focusList.ts';
+export { TABLE_PREFIX } from './tableState.ts';
 export type { RowMenu, RowMenuContext } from './GridTable.tsx';
 export { MiddleTruncate } from './MiddleTruncate.tsx';
