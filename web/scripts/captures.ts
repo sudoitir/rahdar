@@ -395,6 +395,11 @@ const STATES: Record<string, State> = {
     more: (page) => page.getByRole('button', { name: /^Show all/ }).click(),
   }),
   many200: stopping('Uninstall', 'many', { zoom: 2 }),
+  // The pages below Administration in a wide window, where a page that ends early shows.
+  wide: {
+    screens: [...APPROVALS, ...HOLDS, ...DESTINATIONS, 'integrity'],
+    window: { width: 1920, height: 1080 },
+  },
   // Legal holds: the list, one hold, placing and releasing.
   'h-narrow': holds(HOLDS),
   'h-zoomed': holds(HOLDS, undefined, undefined, { screens: HOLDS, ...ZOOMED }),

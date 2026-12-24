@@ -207,6 +207,8 @@ it honest.
 | --- | --- |
 | `Page` | The frame of a page: parts in one column, on the one rhythm. |
 | `PageHeader` | One line: the way back to the cluster, the page's one h1, what qualifies it, what is wrong with the cluster, and the actions at the end. A description only where the title does not say what the page is. |
+| `WithSide`, `FieldGroups`, `FormFoot` | A main column and a panel that stays in view, together exactly as wide as the page: a form and what it adds up to, a record and its facts. Fields go in groups, side by side when there is room, never one field across the page; the buttons that end the form stay in the window, with what stopped it over them. |
+| `AdminPage` | A page below a section of Administration: the list of sections stays, with its own marked. |
 | `Split`, `DetailHead` | A list and, beside it, what its open row holds; each scrolls on its own. Escape closes it, and moving in the list takes it along. |
 | `Section` | A titled region named by its heading, h2 by default and h3 inside another; `card` is a raised bordered panel. |
 | `Toolbar` | The labelled row of controls above a view: `start`, `end`, and `primary` last. A table right under it adds its count and Columns to the row. `arrowNavigation` only for a row of several. |
@@ -220,8 +222,9 @@ it honest.
 | `Lane`, `WideLane`, `LaneAxis` | What arrives, waits and leaves, on one scale. |
 | `NodeGlyph` | A node as a tile: full, an outline or crossed out, with its words beside it. |
 | `Stat` | A labelled figure in tabular numerals; `null` reads Unavailable with its reason, never 0. |
-| `DescriptionList` | Terms and values in a native description list, never a key and value table; `aligned` where a page stacks several. |
+| `DescriptionList` | Terms and values in a native description list, never a key and value table; `aligned` where a page stacks several, `across` for the few facts that lead a page. |
 | `FieldRow` | Fields that belong on one line keep their input boxes aligned. |
+| `ChoiceCards` | A choice among things that differ in kind, each with its mark and what it is; `KindField` for short words. |
 | `ConfirmDialog` | States the consequence first and names the action on its button; `danger` renders `HoldToConfirm`. |
 | `HoldToConfirm` | An irreversible action is armed by pressing and holding. |
 | `DataTable` | The one table, grid or static, with its states in place of its rows and columns from a kind and a priority. Its `toolbar` holds the page's own filters, count and action, so one row is enough. |

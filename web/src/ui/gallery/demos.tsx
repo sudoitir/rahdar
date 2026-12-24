@@ -13,10 +13,11 @@ import {
   Textarea,
   TextInput,
 } from '@mantine/core';
-import { IconTrash } from '@tabler/icons-react';
+import { IconBroadcast, IconStack2, IconTrash } from '@tabler/icons-react';
 
 import { ActionMenuItem } from '../ActionMenuItem.tsx';
 import { BacklogCell } from '../BacklogCell.tsx';
+import { ChoiceCards } from '../ChoiceCards.tsx';
 import { PermissionGate } from '../PermissionGate.tsx';
 import { RemedyBlock } from '../RemedyBlock.tsx';
 import { CodeEditor } from '../CodeEditor.tsx';
@@ -64,6 +65,7 @@ import { DataTable, type Column } from '../table/index.ts';
 import { TabsRow } from '../TabsRow.tsx';
 import { Mark, ToastLine, type ToastMark } from '../ToastParts.tsx';
 import { Toolbar } from '../Toolbar.tsx';
+import { FieldGroups, FormFoot, WithSide } from '../WithSide.tsx';
 import {
   APPLIED,
   BLOCKED,
@@ -350,6 +352,48 @@ function KindDemo({ disabled = false }: Readonly<{ disabled?: boolean }>) {
   );
 }
 
+function CardsDemo() {
+  const [kind, setKind] = useState<'queue' | 'topic'>('queue');
+  return (
+    <ChoiceCards
+      label="Kind"
+      value={kind}
+      onChange={setKind}
+      choices={[
+        { value: 'queue', label: 'Queue', about: 'One consumer gets each message', icon: <IconStack2 /> },
+        { value: 'topic', label: 'Topic', about: 'Every subscriber gets its own', icon: <IconBroadcast /> },
+      ]}
+    />
+  );
+}
+
+function SideDemo({ refused = false }: Readonly<{ refused?: boolean }>) {
+  return (
+    <WithSide sideLabel="What it adds up to" side={<Section title="What it adds up to">{sample}</Section>}>
+      <FieldGroups>
+        <Section title="What it is">
+          <TextInput label="Name" defaultValue="ORDERS" />
+        </Section>
+        <Section title="Where it is">
+          <TextInput label="Address" defaultValue="orders.eu-west" />
+        </Section>
+      </FieldGroups>
+      <FormFoot
+        notice={
+          refused ? (
+            <Notice title="Not created" tone="danger">
+              The name is taken.
+            </Notice>
+          ) : null
+        }
+      >
+        <Button>Create queue</Button>
+        <Button variant="default">Cancel</Button>
+      </FormFoot>
+    </WithSide>
+  );
+}
+
 const grid = (props: Partial<Parameters<typeof DataTable<Queue>>[0]> = {}) => (
   <DataTable<Queue>
     label="Queues"
@@ -495,6 +539,13 @@ export const UI_DEMOS = {
     default: () => <KindDemo />,
     disabled: () => <KindDemo disabled />,
   },
+  'choice-cards': {
+    default: () => <CardsDemo />,
+  },
+  'with-side': {
+    default: () => <SideDemo />,
+    refused: () => <SideDemo refused />,
+  },
   page: {
     default: () => (
       <Page>
@@ -633,6 +684,17 @@ export const UI_DEMOS = {
           { term: 'Address', value: 'orders.eu-west' },
           { term: 'Durable', value: 'Yes' },
           { term: 'Consumers', value: '4' },
+        ]}
+      />
+    ),
+    across: () => (
+      <DescriptionList
+        label="Queue"
+        across
+        items={[
+          { term: 'Name', value: 'ORDERS' },
+          { term: 'Address', value: 'orders.eu-west' },
+          { term: 'Consumers', value: '4', hint: 'On 2 nodes.' },
         ]}
       />
     ),

@@ -29,10 +29,7 @@ export function AdminView() {
   return (
     <div className={classes.page}>
       <Page>
-        <PageHeader
-          title="Administration"
-          description="Access, data, plugins and support for the whole installation."
-        />
+        <PageHeader title="Administration" />
         <GateNotices />
         <SectionNav label="Administration sections" groups={groups} />
       </Page>

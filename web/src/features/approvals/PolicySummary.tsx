@@ -103,7 +103,7 @@ export function PolicySummary({
   const missing = gaps(draft, places);
   const changed = base ? differences(draftOf(base), draft, places) : [];
   return (
-    <div className={classes.sum}>
+    <>
       <Section title="What this policy does">
         <DescriptionList
           stacked
@@ -141,6 +141,6 @@ export function PolicySummary({
           </output>
         </Section>
       )}
-    </div>
+    </>
   );
 }

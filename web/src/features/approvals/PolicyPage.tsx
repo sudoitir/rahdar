@@ -6,6 +6,7 @@ import { GateNotices } from '../../kernel/approvals/GateNotices.tsx';
 import { waitLabel } from '../../kernel/approvals/words.ts';
 import type { ApiError } from '../../kernel/api/request.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
+import { AdminPage } from '../../kernel/shell/AdminPage.tsx';
 import { Ago } from '../../kernel/time/Ago.tsx';
 import { useServerNow } from '../../kernel/time/time.ts';
 import { DescriptionList } from '../../ui/DescriptionList.tsx';
@@ -14,8 +15,6 @@ import { ErrorState } from '../../ui/ErrorState.tsx';
 import { operationPath } from '../../ui/held.ts';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { Notice } from '../../ui/Notice.tsx';
-import { Page } from '../../ui/Page.tsx';
-import { PageHeader } from '../../ui/PageHeader.tsx';
 import { Section } from '../../ui/Section.tsx';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import {
@@ -30,7 +29,7 @@ import {
 } from './api.ts';
 import { policyPath } from './columns.tsx';
 import { DeletePolicy } from './DeletePolicy.tsx';
-import { AllPolicies, NotAllowed, PluginDecides } from './parts.tsx';
+import { NotAllowed, PluginDecides } from './parts.tsx';
 import { gaps, draftOf, sizeText, whatText, whereText } from './policy.ts';
 import { PolicyHistory } from './PolicyHistory.tsx';
 
@@ -86,8 +85,7 @@ export function PolicyPage() {
   if (!policy) {
     const gone = query.isError && (query.error as ApiError).status === 404;
     return (
-      <Page>
-        <PageHeader title="Approval policy" parent={<AllPolicies />} />
+      <AdminPage section="approvals" title="Approval policy">
         {!loading && !allowed ? <NotAllowed /> : null}
         {(loading || allowed) && query.isPending ? <LoadingState label="Loading the policy" blockSize="24rem" /> : null}
         {gone ? (
@@ -98,37 +96,36 @@ export function PolicyPage() {
           />
         ) : null}
         {query.isError && !gone ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : null}
-      </Page>
+      </AdminPage>
     );
   }
 
   const change = pending.data?.find((waiting) => waiting.policyId === policyId);
   return (
-    <Page>
-      <PageHeader
-        title={policy.name}
-        parent={<AllPolicies />}
-        meta={
-          <>
-            {policy.deleted ? <StatusBadge>Deleted</StatusBadge> : null}
-            <span>
-              Version {policy.version}, by {policy.changedBy}, <Ago at={policy.changedAt} now={now} />
-            </span>
-          </>
-        }
-        actions={
-          policy.deleted ? null : (
-            <Group gap="xs">
-              <Button component={Link} to={`${policyPath(policyId)}/edit`} variant="default">
-                Edit
-              </Button>
-              <Button variant="danger" onClick={() => setDeleting(true)}>
-                Delete…
-              </Button>
-            </Group>
-          )
-        }
-      />
+    <AdminPage
+      section="approvals"
+      title={policy.name}
+      meta={
+        <>
+          {policy.deleted ? <StatusBadge>Deleted</StatusBadge> : null}
+          <span>
+            Version {policy.version}, by {policy.changedBy}, <Ago at={policy.changedAt} now={now} />
+          </span>
+        </>
+      }
+      actions={
+        policy.deleted ? null : (
+          <Group gap="xs">
+            <Button component={Link} to={`${policyPath(policyId)}/edit`} variant="default">
+              Edit
+            </Button>
+            <Button variant="danger" onClick={() => setDeleting(true)}>
+              Delete…
+            </Button>
+          </Group>
+        )
+      }
+    >
       <GateNotices />
       {plugin ? <PluginDecides plugin={plugin} /> : null}
       {query.isError ? (
@@ -159,7 +156,7 @@ export function PolicyPage() {
       ) : null}
       {change ? <WaitingChange change={change} /> : null}
       <Section title={policy.deleted ? 'What it did' : 'What it does'}>
-        <DescriptionList items={facts(policy, places)} aligned />
+        <DescriptionList items={facts(policy, places)} across />
       </Section>
       <PolicyHistory
         versions={versions}
@@ -169,6 +166,6 @@ export function PolicyPage() {
         }
       />
       {policy.deleted ? null : <DeletePolicy policy={policy} opened={deleting} onClose={() => setDeleting(false)} />}
-    </Page>
+    </AdminPage>
   );
 }

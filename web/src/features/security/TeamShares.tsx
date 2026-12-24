@@ -10,6 +10,7 @@ import { focusFirstInvalid, serverFieldErrors } from '../../ui/formErrors.ts';
 import { Notice } from '../../ui/Notice.tsx';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { Section } from '../../ui/Section.tsx';
+import { WithSide } from '../../ui/WithSide.tsx';
 import { DataTable } from '../../ui/table/index.ts';
 import { useClusters } from '../clusters/index.ts';
 import {
@@ -23,7 +24,6 @@ import {
 } from './api.ts';
 import { KindField } from '../../ui/KindField.tsx';
 import { withNotice } from './outcomes.ts';
-import classes from './Security.module.css';
 import { useTeamAccess } from './teamAccess.ts';
 import { shareColumns } from './teamColumns.tsx';
 import { KIND_OPTIONS, patternFault, teamProblem } from './teamWords.ts';
@@ -58,73 +58,77 @@ export function TeamShares({ team }: Readonly<{ team: TeamView }>) {
   const uncovered = team.sharesOut.filter((s) => !s.covered);
 
   return (
-    <Stack gap="var(--as-space-group)">
-      <Section
-        title="Shared with other teams"
-        headingLevel={3}
-        description="What other teams may use, each at a team role."
+    <>
+      <WithSide
+        sideLabel="Share a pattern"
+        side={
+          <Section title="Share a pattern" headingLevel={3}>
+            {userAdmin ? null : (
+              <Notice title="Needs user:admin">
+                Choosing another team needs the user:admin permission. To share a single name, answer that team&apos;s
+                request for access.
+              </Notice>
+            )}
+            <Fieldset
+              variant="unstyled"
+              bd={0}
+              p={0}
+              m={0}
+              legend={<VisuallyHidden>New share</VisuallyHidden>}
+              disabled={!userAdmin}
+            >
+              <AddShare team={team} />
+            </Fieldset>
+          </Section>
+        }
       >
-        {uncovered.length === 0 ? null : (
-          <Notice title="Not covered" tone="warning">
-            {uncovered.length === 1 ? 'One share grants' : `${uncovered.length} shares grant`} nothing because this
-            team&apos;s patterns no longer contain {uncovered.length === 1 ? 'its' : 'their'} pattern. Add the pattern
-            back, or remove the share.
-          </Notice>
-        )}
-        <DataTable
-          variant="static"
-          label={`Shares of ${team.name} with other teams`}
-          storageKey="security.team-shares-out"
-          columns={out}
-          data={team.sharesOut}
-          rowKey={rowKey}
-          empty={
-            <EmptyState
-              kind="empty"
-              title="Nothing shared"
-              description="A share lets another team use part of what this team owns. Share a pattern below."
-            />
-          }
-        />
-      </Section>
-
-      <Section title="Share a pattern" headingLevel={3}>
-        {userAdmin ? null : (
-          <Notice title="Needs user:admin">
-            Choosing another team needs the user:admin permission. To share a single name, answer that team&apos;s
-            request for access.
-          </Notice>
-        )}
-        <Fieldset
-          variant="unstyled"
-          bd={0}
-          p={0}
-          m={0}
-          legend={<VisuallyHidden>New share</VisuallyHidden>}
-          disabled={!userAdmin}
-          className={classes.form}
+        <Section
+          title="Shared with other teams"
+          headingLevel={3}
+          description="What other teams may use, each at a team role."
         >
-          <AddShare team={team} />
-        </Fieldset>
-      </Section>
+          {uncovered.length === 0 ? null : (
+            <Notice title="Not covered" tone="warning">
+              {uncovered.length === 1 ? 'One share grants' : `${uncovered.length} shares grant`} nothing because this
+              team&apos;s patterns no longer contain {uncovered.length === 1 ? 'its' : 'their'} pattern. Add the pattern
+              back, or remove the share.
+            </Notice>
+          )}
+          <DataTable
+            variant="static"
+            label={`Shares of ${team.name} with other teams`}
+            storageKey="security.team-shares-out"
+            columns={out}
+            data={team.sharesOut}
+            rowKey={rowKey}
+            empty={
+              <EmptyState
+                kind="empty"
+                title="Nothing shared"
+                description="A share lets another team use part of what this team owns."
+              />
+            }
+          />
+        </Section>
 
-      <Section title="Shared with this team" headingLevel={3} description="Only the owning team can change a share.">
-        <DataTable
-          variant="static"
-          label={`Shares with ${team.name} from other teams`}
-          storageKey="security.team-shares-in"
-          columns={incoming}
-          data={team.sharesIn}
-          rowKey={rowKey}
-          empty={
-            <EmptyState
-              kind="empty"
-              title="Nothing shared with this team"
-              description="No other team has shared part of what it owns with this team."
-            />
-          }
-        />
-      </Section>
+        <Section title="Shared with this team" headingLevel={3} description="Only the owning team can change a share.">
+          <DataTable
+            variant="static"
+            label={`Shares with ${team.name} from other teams`}
+            storageKey="security.team-shares-in"
+            columns={incoming}
+            data={team.sharesIn}
+            rowKey={rowKey}
+            empty={
+              <EmptyState
+                kind="empty"
+                title="Nothing shared with this team"
+                description="No other team has shared part of what it owns with this team."
+              />
+            }
+          />
+        </Section>
+      </WithSide>
 
       <RemoveShare
         team={team}
@@ -133,7 +137,7 @@ export function TeamShares({ team }: Readonly<{ team: TeamView }>) {
         onClose={() => setRemoveOpen(false)}
         clusterName={clusterName}
       />
-    </Stack>
+    </>
   );
 }
 
