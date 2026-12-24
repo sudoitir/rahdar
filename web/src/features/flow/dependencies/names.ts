@@ -14,7 +14,9 @@ export function flowName(target: ResourceRef): string {
 export function shownName(thing: Pick<DependencyThing, 'type' | 'name'>): string {
   if (thing.type === 'APPLICATION' || thing.type === 'ELSEWHERE' || !thing.name.includes('/')) return thing.name;
   try {
-    return thing.name.split('/').map(decodeURIComponent).join('/');
+    const segments = thing.name.split('/').map(decodeURIComponent);
+    // RabbitMQ's default virtual host is named by a slash, which says nothing in front of every name.
+    return (segments[0] === '/' ? segments.slice(1) : segments).join('/');
   } catch {
     return thing.name;
   }

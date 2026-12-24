@@ -6,11 +6,13 @@ import { keyOf } from './names.ts';
 
 /** The diagram's geometry: messages flow left to right, and what is on one cluster stands in that cluster's frame. */
 
-export const SIZE = { width: 216, height: 58 };
-const FRAME = { top: 40, side: 16 };
+export const SIZE = { width: 184, height: 56 };
+const FRAME = { top: 36, side: 12 };
 
 export interface ThingData extends Record<string, unknown> {
   thing: DependencyThing;
+  /** What its own broker calls it. */
+  what: string;
   selected: boolean;
   dimmed: boolean;
 }
@@ -46,7 +48,7 @@ export function toElk(view: DependencyView): ElkNode {
       // One layout through the frames, so that a link from one cluster to the next still goes to the right.
       'elk.hierarchyHandling': 'INCLUDE_CHILDREN',
       'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES',
-      'elk.layered.spacing.nodeNodeBetweenLayers': '72',
+      'elk.layered.spacing.nodeNodeBetweenLayers': '44',
       'elk.spacing.nodeNode': '18',
     },
     children: [
@@ -54,7 +56,7 @@ export function toElk(view: DependencyView): ElkNode {
         id: frameOf(id),
         layoutOptions: {
           'elk.padding': `[top=${FRAME.top},left=${FRAME.side},bottom=${FRAME.side},right=${FRAME.side}]`,
-          'elk.layered.spacing.nodeNodeBetweenLayers': '72',
+          'elk.layered.spacing.nodeNodeBetweenLayers': '44',
           'elk.spacing.nodeNode': '18',
         },
         children: view.things.filter((t) => homeOf(t) === id).map(box),
@@ -104,6 +106,7 @@ export function toReactFlow(
   view: DependencyView,
   places: Places,
   openKey: string | undefined,
+  whatOf: (t: DependencyThing) => string,
 ): { nodes: Node[]; edges: Edge[] } {
   const open = view.things.find((t) => keyOf(t) === openKey);
   const lit = open ? throughOf(view, open.id) : null;
@@ -137,6 +140,7 @@ export function toReactFlow(
         parentId,
         data: {
           thing: t,
+          what: whatOf(t),
           selected: t === open,
           dimmed: lit !== null && !lit.has(t.id),
         } satisfies ThingData,

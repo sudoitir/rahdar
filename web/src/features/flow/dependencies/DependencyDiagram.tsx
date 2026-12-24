@@ -6,6 +6,7 @@ import {
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
+  useViewportStore,
   type NodeProps,
 } from '@xyflow/react';
 import { useComputedColorScheme } from '@mantine/core';
@@ -15,10 +16,10 @@ import { LoadingState } from '../../../ui/LoadingState.tsx';
 import { runLayout } from '../../../ui/graph/elk.ts';
 import { ViewControls } from '../../../ui/graph/ViewControls.tsx';
 import { MiddleTruncate } from '../../../ui/table/index.ts';
-import type { DependencyView } from './api.ts';
+import type { DependencyThing, DependencyView } from './api.ts';
 import classes from './Dependencies.module.css';
-import { placesOf, signatureOf, toElk, toReactFlow, type Places, type ThingData } from './layout.ts';
-import { keyOf, shownName, TYPE_WORD } from './names.ts';
+import { placesOf, signatureOf, SIZE, toElk, toReactFlow, type Places, type ThingData } from './layout.ts';
+import { keyOf, shownName } from './names.ts';
 
 const FIT = { padding: '4%', maxZoom: 1, minZoom: 0.5 } as const;
 
@@ -28,7 +29,7 @@ const DENSE = 80;
 const OpenContext = createContext<(key: string) => void>(() => {});
 
 const ThingNode = memo(function ThingNode({ data }: NodeProps) {
-  const { thing, selected, dimmed } = data as ThingData;
+  const { thing, what, selected, dimmed } = data as ThingData;
   const open = useContext(OpenContext);
   return (
     <button
@@ -41,9 +42,7 @@ const ThingNode = memo(function ThingNode({ data }: NodeProps) {
       onClick={() => open(keyOf(thing))}
     >
       <Handle type="target" position={Position.Left} className={classes.handle} isConnectable={false} />
-      <span className={classes.what}>
-        {thing.start ? `${TYPE_WORD[thing.type]}, the start` : TYPE_WORD[thing.type]}
-      </span>
+      <span className={classes.what}>{thing.start ? `${what}, the start` : what}</span>
       <span className={classes.name}>
         <MiddleTruncate text={shownName(thing)} />
       </span>
@@ -69,12 +68,43 @@ function FitOnLayout({ signature }: Readonly<{ signature: string }>) {
   return null;
 }
 
+/** Keeps the open thing in sight when it was opened from elsewhere, or when the pane beside the diagram takes its place. */
+function ShowOpen({ id }: Readonly<{ id: string | undefined }>) {
+  const flow = useReactFlow();
+  const width = useViewportStore((s) => s.width);
+  const height = useViewportStore((s) => s.height);
+  useEffect(() => {
+    if (!id) return;
+    const frame = requestAnimationFrame(() => {
+      const node = flow.getInternalNode(id);
+      if (!node) return;
+      const { x, y, zoom } = flow.getViewport();
+      const at = node.internals.positionAbsolute;
+      const [w, h] = [SIZE.width, SIZE.height];
+      const inside =
+        at.x * zoom + x >= 0 &&
+        at.y * zoom + y >= 0 &&
+        (at.x + w) * zoom + x <= width &&
+        (at.y + h) * zoom + y <= height;
+      if (!inside) void flow.setCenter(at.x + w / 2, at.y + h / 2, { zoom, duration: 0 });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [flow, id, width, height]);
+  return null;
+}
+
 /** The answer as a diagram: messages flow from left to right, each cluster in its own frame. */
 export function DependencyDiagram({
   view,
   open,
+  whatOf,
   onOpen,
-}: Readonly<{ view: DependencyView; open: string | undefined; onOpen: (key: string | undefined) => void }>) {
+}: Readonly<{
+  view: DependencyView;
+  whatOf: (t: DependencyThing) => string;
+  open: string | undefined;
+  onOpen: (key: string | undefined) => void;
+}>) {
   const colorMode = useComputedColorScheme('dark', { getInitialValueInEffect: false });
   const signature = signatureOf(view);
   const latest = useRef(view);
@@ -98,8 +128,8 @@ export function DependencyDiagram({
   // The numbers belong to one answer, so places of another would put a name where something else stood.
   const ready = laid.signature === signature;
   const model = useMemo(
-    () => (ready ? toReactFlow(view, laid.places, open) : { nodes: [], edges: [] }),
-    [ready, view, laid.places, open],
+    () => (ready ? toReactFlow(view, laid.places, open, whatOf) : { nodes: [], edges: [] }),
+    [ready, view, laid.places, open, whatOf],
   );
 
   if (error) return <ErrorState error={error} onRetry={() => setAttempt((n) => n + 1)} />;
@@ -130,6 +160,7 @@ export function DependencyDiagram({
           >
             <Background gap={24} />
             <FitOnLayout signature={laid.signature} />
+            <ShowOpen id={model.nodes.find((n) => n.data.selected)?.id} />
           </ReactFlow>
           <ViewControls fit={FIT} />
         </ReactFlowProvider>

@@ -38,12 +38,12 @@ function useOptions(q: string) {
         option(
           { type: 'APPLICATION', cluster: a.clusterId ?? undefined, name: a.name, by: a.namedBy },
           a.name,
-          [NAMED_BY_WORD[a.namedBy], a.clusters.join(', ')].join(' · '),
+          [...(a.namedBy === 'CLIENT_ID' ? [] : [NAMED_BY_WORD[a.namedBy]]), a.clusters.join(', ')].join(' · '),
         ),
       ),
     },
     {
-      label: 'On a cluster',
+      label: 'Topics, queues and groups',
       options: (long ? (resources.data?.items.data ?? []) : []).map((r) =>
         option(
           { type: r.type, cluster: r.cluster.id, name: flowName(refOf(r.id)) },
@@ -124,7 +124,7 @@ export function StartPicker({ onPick }: Readonly<{ onPick: (start: Start) => voi
         />
       </Combobox.Target>
       <Combobox.Dropdown>
-        <Combobox.Options mah="22rem" style={{ overflowY: 'auto' }}>
+        <Combobox.Options aria-label="Places to start from" tabIndex={0} mah="22rem" style={{ overflowY: 'auto' }}>
           {groups.map((g) => (
             <Combobox.Group key={g.label} label={g.label}>
               {g.options.map((o) => (

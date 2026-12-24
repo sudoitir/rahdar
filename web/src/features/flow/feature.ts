@@ -41,7 +41,7 @@ export const flowFeature = defineFeature({
   contract: CONTRACT,
   id: 'flow',
   routes: { cluster: [flowRoute], root: [dependenciesRoute] },
-  estateNav: [{ group: 'messaging', order: 25, label: 'Dependencies', icon: IconAffiliate, path: 'dependencies' }],
+  estateNav: [{ group: 'messaging', order: 22, label: 'Dependencies', icon: IconAffiliate, path: 'dependencies' }],
   nav: [
     {
       group: 'observe',

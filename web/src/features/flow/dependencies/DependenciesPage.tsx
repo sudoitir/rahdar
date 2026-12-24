@@ -27,8 +27,26 @@ import { StartPicker } from './StartPicker.tsx';
 
 const LIST = 'Dependencies';
 
-const typeOf = (t: DependencyThing) =>
-  t.namedBy && t.namedBy !== 'CLIENT_ID' ? `${TYPE_WORD[t.type]} (${NAMED_BY_WORD[t.namedBy]})` : TYPE_WORD[t.type];
+type WhatOf = (t: DependencyThing) => string;
+
+/** What each thing is, in the words of the broker it is on. */
+function useWhatOf(): WhatOf {
+  const clusters = useClusters();
+  return useMemo(() => {
+    const kinds = new Map((clusters.data ?? []).map((c) => [c.id, c.kinds]));
+    return (t) => {
+      if (t.namedBy && t.namedBy !== 'CLIENT_ID') return `${TYPE_WORD[t.type]} (${NAMED_BY_WORD[t.namedBy]})`;
+      // Where a broker has several, such as classic and quorum queues, the answer does not say which it is.
+      const words = new Set(
+        kinds
+          .get(t.clusterId ?? '')
+          ?.filter((k) => k.resourceClass === t.type)
+          .map((k) => k.label.singular),
+      );
+      return words.size === 1 ? [...words][0] : TYPE_WORD[t.type];
+    };
+  }, [clusters.data]);
+}
 
 /** What messages reach it from, or go to from it, one link away. */
 function nearOf(view: DependencyView, t: DependencyThing, side: 'from' | 'to') {
@@ -42,7 +60,11 @@ function nearOf(view: DependencyView, t: DependencyThing, side: 'from' | 'to') {
     });
 }
 
-function columnsOf(view: DependencyView, clusterName: (t: DependencyThing) => string): Column<DependencyThing>[] {
+function columnsOf(
+  view: DependencyView,
+  clusterName: (t: DependencyThing) => string,
+  whatOf: WhatOf,
+): Column<DependencyThing>[] {
   const near = (t: DependencyThing, side: 'from' | 'to') =>
     nearOf(view, t, side)
       .map((n) => shownName(n.thing))
@@ -64,7 +86,7 @@ function columnsOf(view: DependencyView, clusterName: (t: DependencyThing) => st
       kind: 'identifier',
       priority: 'essential',
     },
-    { id: 'type', header: 'What', accessor: typeOf, kind: 'status', priority: 'high', groupable: true },
+    { id: 'type', header: 'What', accessor: whatOf, kind: 'status', priority: 'high', groupable: true },
     { id: 'from', header: 'Gets from', accessor: (t) => near(t, 'from'), kind: 'text', priority: 'high' },
     { id: 'to', header: 'Sends to', accessor: (t) => near(t, 'to'), kind: 'text', priority: 'low' },
     {
@@ -113,12 +135,14 @@ function ThingPane({
   view,
   thing,
   cluster,
+  what,
   onStart,
   onClose,
 }: Readonly<{
   view: DependencyView;
   thing: DependencyThing;
   cluster: string;
+  what: string;
   onStart: () => void;
   onClose: () => void;
 }>) {
@@ -130,7 +154,7 @@ function ThingPane({
     <>
       <DetailHead
         title={name}
-        meta={`${typeOf(thing)}, ${cluster}`}
+        meta={`${what}, ${cluster}`}
         closeLabel={`Close ${name}`}
         onClose={onClose}
         actions={
@@ -170,6 +194,7 @@ export function DependenciesPage() {
   const clusters = useClusters();
   const answer = useDependencies(search);
   const view = answer.data;
+  const whatOf = useWhatOf();
   const started = hasStart(search);
   const needs = search.way === 'needs';
 
@@ -185,10 +210,16 @@ export function DependenciesPage() {
     [clusters.data, view],
   );
   const columns = useMemo(() => {
-    const clusterName = (t: DependencyThing) =>
-      t.type === 'ELSEWHERE' ? 'Not registered' : t.clusterId ? (names.get(t.clusterId) ?? '') : 'Every cluster';
-    return { clusterName, list: view ? columnsOf(view, clusterName) : [] };
-  }, [view, names]);
+    const nameOfCluster = (id: string | null | undefined) => names.get(id ?? '') ?? '';
+    const clusterName = (t: DependencyThing) => {
+      if (t.type === 'ELSEWHERE') return 'Not registered';
+      if (t.clusterId || !view) return nameOfCluster(t.clusterId);
+      // One application wherever it connects: the clusters of what it uses here.
+      const used = [...nearOf(view, t, 'from'), ...nearOf(view, t, 'to')].map((n) => nameOfCluster(n.thing.clusterId));
+      return [...new Set(used)].filter(Boolean).sort().join(', ');
+    };
+    return { clusterName, list: view ? columnsOf(view, clusterName, whatOf) : [] };
+  }, [view, names, whatOf]);
 
   const opened = view?.things.find((t) => keyOf(t) === search.open);
   const isCluster = search.type === 'CLUSTER';
@@ -242,6 +273,7 @@ export function DependenciesPage() {
                 view={view}
                 thing={opened}
                 cluster={columns.clusterName(opened)}
+                what={whatOf(opened)}
                 onClose={close}
                 onStart={() =>
                   write({
@@ -269,7 +301,7 @@ export function DependenciesPage() {
                 onFollow={(t) => write({ open: keyOf(t) }, true)}
               />
             ) : (
-              <DependencyDiagram view={view} open={search.open} onOpen={(open) => write({ open })} />
+              <DependencyDiagram view={view} whatOf={whatOf} open={search.open} onOpen={(open) => write({ open })} />
             )
           }
         />

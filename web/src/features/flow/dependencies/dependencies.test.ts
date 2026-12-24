@@ -31,7 +31,8 @@ describe('names', () => {
   it('names a resource as the server keeps it, and shows it as people write it', () => {
     const queue = { id: 'rabbitmq.queue/%2F/a%20b', kind: 'rabbitmq.queue', name: 'a b' };
     expect(flowName(queue)).toBe('%2F/a%20b');
-    expect(shownName({ type: 'DESTINATION', name: '%2F/a%20b' })).toBe('//a b');
+    expect(shownName({ type: 'DESTINATION', name: '%2F/a%20b' })).toBe('a b');
+    expect(shownName({ type: 'DESTINATION', name: 'pay%2Fments/a' })).toBe('pay/ments/a');
     expect(flowName({ id: 'kafka.topic/a%20b', kind: 'kafka.topic', name: 'a b' })).toBe('a b');
     expect(shownName({ type: 'APPLICATION', name: 'a%20b/c' })).toBe('a%20b/c');
   });
@@ -61,7 +62,7 @@ describe('names', () => {
 describe('the diagram', () => {
   it('sends every link to the right, through the frames of the clusters', async () => {
     const places = placesOf(await runLayout(toElk(VIEW)));
-    const { nodes, edges } = toReactFlow(VIEW, places, undefined);
+    const { nodes, edges } = toReactFlow(VIEW, places, undefined, (t) => t.type);
     const byId = new Map(nodes.map((n) => [n.id, n]));
     const x = (id: string): number => {
       const node = byId.get(id)!;
@@ -77,7 +78,7 @@ describe('the diagram', () => {
   it('keeps the ways through the open thing lit, and dims the rest', async () => {
     expect([...throughOf(VIEW, 2)].sort()).toEqual([0, 1, 2, 4]);
     const places = placesOf(await runLayout(toElk(VIEW)));
-    const { nodes, edges } = toReactFlow(VIEW, places, keyOf(VIEW.things[2]));
+    const { nodes, edges } = toReactFlow(VIEW, places, keyOf(VIEW.things[2]), (t) => t.type);
     expect(nodes.filter((n) => n.data.dimmed).map((n) => n.id)).toEqual(['t3']);
     expect(edges.filter((e) => e.className === 'dimmed').map((e) => e.target)).toEqual(['t3']);
   });
