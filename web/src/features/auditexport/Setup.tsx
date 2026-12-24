@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Snippet } from '../../ui/RemedyBlock.tsx';
 import { Section } from '../../ui/Section.tsx';
 import classes from './Destinations.module.css';
+import { splunkSearch } from './destinations.ts';
 import type { Kind } from './destinationsApi.ts';
 
 const Path = ({ children }: Readonly<{ children: ReactNode }>) => <strong>{children}</strong>;
@@ -36,6 +37,25 @@ expected = hmac.new(
 ok = (hmac.compare_digest(v1, expected)
       and abs(time.time() - int(t)) < 300)`;
 
+/** Every action has parameters of its own, and one field cannot have two types: the first record would decide. */
+const indexTemplate = (index: string) => `PUT /_index_template/${index}
+{
+  "index_patterns": [${JSON.stringify(index)}],
+  "priority": 500,
+  "template": { "mappings": { "properties": {
+    "body": { "properties": {
+      "params": {
+        "type": "flattened",
+        "ignore_above": 1024
+      },
+      "outcomeDetail": {
+        "type": "object",
+        "enabled": false
+      }
+    } }
+  } } }
+}`;
+
 const apiKey = (index: string) => `POST /_security/api_key
 {
   "name": "audit-trail",
@@ -51,7 +71,10 @@ const apiKey = (index: string) => `POST /_security/api_key
   }
 }`;
 
-function Steps({ kind, index }: Readonly<{ kind: Kind; index: string }>) {
+type SetupProps = Readonly<{ kind: Kind; index: string; sourceType: string }>;
+
+function Steps({ kind, index, sourceType }: SetupProps) {
+  const name = index.trim() || 'audit-trail';
   switch (kind) {
     case 'SYSLOG':
       return (
@@ -62,7 +85,10 @@ function Steps({ kind, index }: Readonly<{ kind: Kind; index: string }>) {
           </li>
           <li>Its certificate has to name the host you enter here. A client certificate is not sent.</li>
           <li>
-            <p>Let it accept messages of 64 KiB. Many receivers cut them at 8 KiB. In rsyslog, for example:</p>
+            <p>
+              Let it accept messages of 64 KiB. Many receivers cut them at 8 KiB. In rsyslog, which needs the package
+              rsyslog-gnutls:
+            </p>
             <Snippet code={RSYSLOG} label="Example for rsyslog" />
           </li>
         </>
@@ -98,20 +124,27 @@ function Steps({ kind, index }: Readonly<{ kind: Kind; index: string }>) {
           </li>
           <li>
             <p>Later, find the records with:</p>
-            <Snippet code={'sourcetype="artemis:audit"'} label="Search for the records" />
+            <Snippet code={splunkSearch(sourceType)} label="Search for the records" />
           </li>
         </>
       );
     case 'ELASTIC':
       return (
         <>
+          <li>Choose the name of a new index or data stream that receives nothing else.</li>
           <li>
-            Choose an index or data stream that receives nothing else. The key below lets it be made with the first
-            record.
+            <p>
+              Create its index template <strong>before the first record</strong>. Without it, records whose parameters
+              differ are refused:
+            </p>
+            <Snippet code={indexTemplate(name)} label="Request for the index template" />
+            <p>
+              For a data stream, add <code>{'"data_stream": {}'}</code> beside <code>&quot;priority&quot;</code>.
+            </p>
           </li>
           <li>
-            <p>Create an API key that can add documents and change none:</p>
-            <Snippet code={apiKey(index.trim() || 'audit-trail')} label="Request for an API key" />
+            <p>Create an API key that can create the index and add documents, but change none:</p>
+            <Snippet code={apiKey(name)} label="Request for an API key" />
           </li>
           <li>
             Enter the value named <code>encoded</code> of the answer as the API key.
@@ -122,12 +155,12 @@ function Steps({ kind, index }: Readonly<{ kind: Kind; index: string }>) {
 }
 
 /** What to do in the tool itself, beside the form. */
-export function Setup({ kind, index }: Readonly<{ kind: Kind; index: string }>) {
+export function Setup(props: SetupProps) {
   return (
     <aside className={classes.other} aria-label="On the other side">
       <Section title="On the other side">
         <ol className={classes.steps}>
-          <Steps kind={kind} index={index} />
+          <Steps {...props} />
         </ol>
       </Section>
     </aside>

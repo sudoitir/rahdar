@@ -35,7 +35,7 @@ a redirect is not followed.
 ### Syslog over TLS {#syslog}
 
 Messages follow RFC 5424 and have their length in front (RFC 5425). The usual port is 6514. Let the receiver accept messages of 64 KiB: many
-cut them at 8 KiB. A client certificate is not sent.
+cut them at 8 KiB. A client certificate is not sent. The example for rsyslog in the form needs the package `rsyslog-gnutls`.
 
 Syslog has no confirmation. So for syslog, **up to date means written to the connection**. What the receiver loses after that, nobody knows.
 
@@ -56,12 +56,41 @@ Compute the signature over the body as it arrived, compare it in constant time, 
 2. Create a token with **New Token** and choose its index. Leave indexer acknowledgment off.
 3. Enter the address of the server with its port, usually 8088, and the token.
 
-Find the records with `sourcetype="artemis:audit"`.
+Find the records with `sourcetype="rahdar:audit"`. If your searches need another source type, enter it under **How events look**. The page of a
+destination shows the one it has.
 
 ### Elasticsearch {#elasticsearch}
 
-Use an index or data stream that receives nothing else. An API key needs `create_doc` for it, and `auto_configure` when it is to be made with
-the first record. Enter the value named `encoded`. A user name and password work too.
+Use a new index or data stream that receives nothing else, and do these steps **before the first record**:
+
+1. Create an index template with the name of your index:
+
+   ```json
+   PUT /_index_template/audit-trail
+   {
+     "index_patterns": ["audit-trail"],
+     "priority": 500,
+     "template": {
+       "mappings": {
+         "properties": {
+           "body": {
+             "properties": {
+               "params": { "type": "flattened", "ignore_above": 1024 },
+               "outcomeDetail": { "type": "object", "enabled": false }
+             }
+           }
+         }
+       }
+     }
+   }
+   ```
+
+   For a data stream, add `"data_stream": {}` beside `"priority"`.
+2. Create an API key with `create_doc` for the index, and with `auto_configure` when the index is to be made with the first record.
+3. Enter the value named `encoded` as the API key. A user name and password work too.
+
+The template is needed because every action has parameters of its own. Without it, Elasticsearch takes the type of a field from the first
+record and refuses later ones whose parameters differ. Then delivery stops.
 
 The number of an entry is the id of its document, so an entry that is sent twice is stored once.
 
@@ -76,7 +105,8 @@ The number of an entry is the id of its document, so an entry that is sent twice
 | `hash`, `prevHash` | The hash of this entry and of the one before |
 | `body` | The audit record |
 
-In syslog, `seq`, `hash` and `prev` are structured data, and the message is the `body`.
+In syslog, `seq`, `hash` and `prev` are structured data, and the message is the `body`. It begins with a byte order mark (`EF BB BF`)
+before the JSON, as RFC 5424 asks for UTF-8. Remove it before you parse the JSON.
 
 An entry can arrive twice, never out of order. Drop it by its `seq`. A test and a gap that only this destination gets have the number 0.
 
@@ -120,6 +150,10 @@ authority to the destination.
 **"The receiver could not be reached".** Check host, port and firewall from the machine the console runs on.
 
 **"The receiver answered 401" or "403".** The token, key or password is wrong, or may not write there.
+
+**"An entry was refused with status 400", from Elasticsearch.** The mapping of the index does not fit. An index that exists keeps its mapping, so
+replace it by a new one: create the [index template](#elasticsearch) for a new name, and a key that may write there, then enter both under
+**Edit**. What already arrived stays in the old index.
 
 **"The upgrade is not finished".** An instance still runs an older release. Upgrade it first.
 

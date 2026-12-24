@@ -128,7 +128,7 @@ export const destination = ({
   name: 'splunk-security',
   kind: 'SPLUNK_HEC',
   enabled: true,
-  settings: settings ?? { url: 'https://splunk.example.com:8088' },
+  settings: settings ?? { url: 'https://splunk.example.com:8088', sourceType: 'rahdar:audit' },
   hasPath: false,
   secretsSet: ['token'],
   createdAt: '2026-10-05T07:12:00Z',

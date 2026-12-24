@@ -31,6 +31,7 @@ import {
   problemOf,
   refusedField,
   requestOf,
+  SOURCE_TYPE,
   valuesOf,
   type Field,
   type Values,
@@ -220,6 +221,18 @@ function Fields({ kind, form, stored }: FieldsProps) {
           </FieldRow>
         </Section>
       ) : null}
+      {kind === 'SPLUNK_HEC' ? (
+        <Section title="How events look" description="Change this only if searches there need it.">
+          <TextInput
+            label="Source type"
+            placeholder={SOURCE_TYPE}
+            maxLength={100}
+            spellCheck={false}
+            autoComplete="off"
+            {...form.getInputProps('sourceType')}
+          />
+        </Section>
+      ) : null}
     </>
   );
 }
@@ -363,7 +376,7 @@ function DestinationForm({
           </Group>
         </Stack>
       </form>
-      <Setup kind={kind} index={form.values.index} />
+      <Setup kind={kind} index={form.values.index} sourceType={form.values.sourceType} />
       <ConfirmDialog
         opened={blocker.status === 'blocked'}
         onClose={() => blocker.reset?.()}

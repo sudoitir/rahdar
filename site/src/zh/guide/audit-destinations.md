@@ -28,7 +28,7 @@ description: "把每条审计记录发送到您的安全工具：基于 TLS 的 
 
 ### 基于 TLS 的 syslog {#syslog}
 
-消息遵循 RFC 5424，前面带有长度（RFC 5425）。常用端口是 6514。请让接收端接受 64 KiB 的消息：许多接收端会在 8 KiB 处截断。不会发送客户端证书。
+消息遵循 RFC 5424，前面带有长度（RFC 5425）。常用端口是 6514。请让接收端接受 64 KiB 的消息：许多接收端会在 8 KiB 处截断。不会发送客户端证书。表单中的 rsyslog 示例需要安装 `rsyslog-gnutls` 软件包。
 
 Syslog 没有确认机制。因此对 syslog 来说，**最新的含义是已写入连接**。接收端此后丢失的内容，没有人会知道。
 
@@ -49,11 +49,39 @@ Syslog 没有确认机制。因此对 syslog 来说，**最新的含义是已写
 2. 用 **New Token** 创建令牌并选择索引。保持 indexer acknowledgment 关闭。
 3. 输入服务器的地址和端口（通常是 8088）以及令牌。
 
-用 `sourcetype="artemis:audit"` 查找记录。
+用 `sourcetype="rahdar:audit"` 查找记录。如果您的搜索需要其他 source type，请在 **How events look** 中输入。每个目标的页面会显示它使用的值。
 
 ### Elasticsearch {#elasticsearch}
 
-请使用不接收其他内容的索引或数据流。API 密钥需要对它拥有 `create_doc`；如果要在收到第一条记录时自动创建，还需要 `auto_configure`。请输入名为 `encoded` 的值。也可以使用用户名和密码。
+请使用一个不接收其他内容的新索引或数据流，并在**收到第一条记录之前**完成以下步骤：
+
+1. 用您的索引名称创建索引模板：
+
+   ```json
+   PUT /_index_template/audit-trail
+   {
+     "index_patterns": ["audit-trail"],
+     "priority": 500,
+     "template": {
+       "mappings": {
+         "properties": {
+           "body": {
+             "properties": {
+               "params": { "type": "flattened", "ignore_above": 1024 },
+               "outcomeDetail": { "type": "object", "enabled": false }
+             }
+           }
+         }
+       }
+     }
+   }
+   ```
+
+   如果是数据流，请在 `"priority"` 旁边加上 `"data_stream": {}`。
+2. 创建对该索引拥有 `create_doc` 的 API 密钥。如果要在收到第一条记录时自动创建索引，还需要 `auto_configure`。
+3. 把名为 `encoded` 的值作为 API 密钥输入。也可以使用用户名和密码。
+
+需要模板是因为每种操作都有自己的参数。没有模板时，Elasticsearch 会根据第一条记录确定字段类型，并拒绝之后参数不同的记录，发送就会停止。
 
 条目的编号就是文档的 ID，因此发送两次的条目只会存储一次。
 
@@ -68,7 +96,7 @@ Syslog 没有确认机制。因此对 syslog 来说，**最新的含义是已写
 | `hash`、`prevHash` | 此条目和前一个条目的哈希 |
 | `body` | 审计记录 |
 
-在 syslog 中，`seq`、`hash` 和 `prev` 是结构化数据，消息内容就是 `body`。
+在 syslog 中，`seq`、`hash` 和 `prev` 是结构化数据，消息内容就是 `body`。JSON 之前有一个字节顺序标记（`EF BB BF`），这是 RFC 5424 对 UTF-8 的要求。解析 JSON 之前请先去掉它。
 
 同一条目可能送达两次，但顺序不会乱。请按 `seq` 去重。测试记录和只发给该目标的 `GAP` 的编号是 0。
 
@@ -107,6 +135,8 @@ Syslog 没有确认机制。因此对 syslog 来说，**最新的含义是已写
 **“The receiver could not be reached”。** 请从运行控制台的机器上检查主机、端口和防火墙。
 
 **“The receiver answered 401” 或 “403”。** 令牌、密钥或密码错误，或无权写入。
+
+**来自 Elasticsearch 的 “An entry was refused with status 400”。** 索引的映射不匹配。已有的索引会保留原来的映射，所以请换用新索引：为新名称创建[索引模板](#elasticsearch)和有权写入的密钥，然后在 **Edit** 中输入两者。已经送达的内容仍留在旧索引中。
 
 **“The upgrade is not finished”。** 仍有实例在运行旧版本。请先升级它。
 

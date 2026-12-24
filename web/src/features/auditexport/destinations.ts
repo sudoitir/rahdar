@@ -1,3 +1,4 @@
+import { branding } from '../../branding.ts';
 import { absoluteLabel, elapsedLabel } from '../../kernel/time/time.ts';
 import { formatNumber } from '../../ui/number.ts';
 import type { Destination, DestinationRequest, Kind } from './destinationsApi.ts';
@@ -11,6 +12,13 @@ export const KINDS: Readonly<Record<Kind, string>> = {
 };
 export const KIND_ORDER = Object.keys(KINDS) as Kind[];
 export const kindOf = (value: unknown): Kind | undefined => KIND_ORDER.find((kind) => kind === value);
+
+/** What the server gives the events of a new Splunk destination when nothing else is asked for. */
+export const SOURCE_TYPE = `${branding.productName.toLowerCase()}:audit`;
+
+/** The search in Splunk for what arrived with this source type. */
+export const splunkSearch = (sourceType: string | null | undefined) =>
+  `sourcetype="${sourceType?.trim() || SOURCE_TYPE}"`;
 
 /** The address without what is kept secret of it. */
 export const addressOf = ({ settings }: Pick<Destination, 'settings'>): string =>
@@ -99,7 +107,9 @@ function refusedAdvice(kind: Kind, status: number, index: string | null | undefi
   if (status >= 500) return 'The receiver has a problem of its own. It is tried again by itself.';
   if (status >= 300 && status < 400) return 'Enter the address it redirects to.';
   if (kind === 'SPLUNK_HEC') return 'Turn indexer acknowledgment off for the token, and check that its index exists.';
-  if (kind === 'ELASTIC') return `The mapping of ${index} may not fit. Use an index that receives nothing else.`;
+  if (kind === 'ELASTIC') {
+    return `The mapping of ${index} may not fit. Create the index template that Edit shows, then replace the index by a new one: one that exists keeps its mapping.`;
+  }
   return 'Look in the log of the receiver for why it refuses.';
 }
 
@@ -193,6 +203,7 @@ export interface Values {
   index: string;
   signIn: 'apiKey' | 'password';
   username: string;
+  sourceType: string;
   secret: string;
   caPem: string;
 }
@@ -202,7 +213,7 @@ export type Field = keyof Values;
 export const FIELDS: Readonly<Record<Kind, readonly Field[]>> = {
   SYSLOG: ['name', 'host', 'port', 'caPem', 'facility', 'structuredDataId', 'hostname'],
   WEBHOOK: ['name', 'url', 'secret', 'caPem'],
-  SPLUNK_HEC: ['name', 'url', 'secret', 'caPem'],
+  SPLUNK_HEC: ['name', 'url', 'secret', 'caPem', 'sourceType'],
   ELASTIC: ['name', 'url', 'index', 'username', 'secret', 'caPem'],
 };
 
@@ -217,6 +228,7 @@ export const valuesOf = (stored?: Destination): Values => ({
   index: stored?.settings.index ?? '',
   signIn: stored?.secretsSet.includes('password') ? 'password' : 'apiKey',
   username: stored?.settings.username ?? '',
+  sourceType: stored?.settings.sourceType ?? '',
   secret: '',
   caPem: stored?.settings.caPem ?? '',
 });
@@ -294,6 +306,10 @@ export function problemOf(kind: Kind, field: Field, values: Values, stored?: Des
       if (values.signIn === 'apiKey') return null;
       if (!text) return 'Enter the user name.';
       return text.includes(':') ? 'A user name has no colon.' : null;
+    case 'sourceType':
+      // Left out it would stay as it is, so an empty field must not look as if it went back to the usual one.
+      if (stored && !text) return 'Enter the source type.';
+      return /^[A-Za-z0-9_:.-]{0,100}$/.test(text) ? null : 'Use up to 100 letters, digits and _ : . -';
     case 'secret': {
       const name = secretName(kind, values);
       if (name && !values.secret && needsSecret(kind, values, stored)) return NEEDED[name];
@@ -326,7 +342,8 @@ export function requestOf(kind: Kind, values: Values, enabled: boolean): Destina
   } else if (kind === 'ELASTIC') {
     const username = values.signIn === 'password' ? text('username') : undefined;
     settings = { url: text('url'), index: text('index'), username, caPem };
-  } else settings = { url: text('url'), caPem };
+  } else if (kind === 'SPLUNK_HEC') settings = { url: text('url'), sourceType: text('sourceType'), caPem };
+  else settings = { url: text('url'), caPem };
   const name = secretName(kind, values);
   // A password keeps the spaces somebody gave it.
   const secret = name === 'password' ? values.secret : values.secret.trim();

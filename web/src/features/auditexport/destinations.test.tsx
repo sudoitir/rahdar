@@ -254,6 +254,51 @@ describe('adding one', () => {
     expect(screen.getByRole('textbox', { name: 'Request for an API key' })).toHaveTextContent('"security-audit"');
   });
 
+  it('has the index template of Elasticsearch created before the key and the first record', async () => {
+    serve();
+    renderAppAt(`${NEW}?kind=ELASTIC`);
+    await userEvent.type(await field('Index or data stream'), 'security-audit');
+    const template = screen.getByRole('textbox', { name: 'Request for the index template' });
+    const [request, ...body] = (template.textContent ?? '').split('\n');
+    expect(request).toBe('PUT /_index_template/security-audit');
+    expect(JSON.parse(body.join('\n'))).toEqual({
+      index_patterns: ['security-audit'],
+      priority: 500,
+      template: {
+        mappings: {
+          properties: {
+            body: {
+              properties: {
+                params: { type: 'flattened', ignore_above: 1024 },
+                outcomeDetail: { type: 'object', enabled: false },
+              },
+            },
+          },
+        },
+      },
+    });
+    const key = screen.getByRole('textbox', { name: 'Request for an API key' });
+    expect(template.compareDocumentPosition(key) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('gives Splunk another source type when one is wanted, and searches for that one', async () => {
+    const sent = serve({ all: [], one: destination() });
+    renderAppAt(`${NEW}?kind=SPLUNK_HEC`);
+    const search = await screen.findByRole('textbox', { name: 'Search for the records' });
+    expect(search).toHaveTextContent('sourcetype="rahdar:audit"');
+    await userEvent.type(await field('Source type'), 'two words');
+    await press('Add and send a test');
+    expect(screen.getByText('Use up to 100 letters, digits and _ : . -')).toBeInTheDocument();
+    await userEvent.clear(await field('Source type'));
+    await userEvent.type(await field('Source type'), 'soc:audit');
+    expect(search).toHaveTextContent('sourcetype="soc:audit"');
+    await userEvent.type(await field('Name'), 'splunk-security');
+    await userEvent.type(await field('Address'), 'https://splunk.example.com:8088');
+    await userEvent.type(screen.getByLabelText('Token'), 'secret-token');
+    await press('Add and send a test');
+    await waitFor(() => expect(sent['POST ']).toMatchObject({ settings: { sourceType: 'soc:audit' } }));
+  });
+
   it('leads to the first field that is wrong and sends nothing', async () => {
     const sent = serve();
     renderAppAt(NEW);
@@ -339,6 +384,21 @@ describe('changing one', () => {
       settings: { url: 'https://other.example.com/audit' },
       secrets: { signingKey: 'another key' },
     });
+  });
+
+  it('keeps the source type that searches in Splunk use, and does not let it be emptied', async () => {
+    const settings = { url: 'https://splunk.example.com:8088', sourceType: 'artemis:audit' };
+    const sent = serve({ one: destination({ settings }) });
+    renderAppAt(EDIT);
+    expect(await field('Source type')).toHaveValue('artemis:audit');
+    await userEvent.clear(await field('Source type'));
+    await press('Save');
+    expect(screen.getByText('Enter the source type.')).toBeInTheDocument();
+    expect(sent).toEqual({});
+    await userEvent.type(await field('Source type'), 'artemis:audit');
+    await userEvent.type(await field('Name'), '-2');
+    await press('Save');
+    await waitFor(() => expect(sent['PUT /one']).toMatchObject({ settings }));
   });
 
   it('asks before what was typed is lost', async () => {
@@ -439,6 +499,25 @@ describe('one destination', () => {
     renderAppAt(ONE);
     await press('Resume');
     await waitFor(() => expect(sent['PUT /one']).toMatchObject({ enabled: true }));
+  });
+});
+
+describe('what to look for in the tool', () => {
+  it('searches Splunk by the source type the destination has', async () => {
+    serve({ one: destination({ settings: { url: 'https://splunk.example.com:8088', sourceType: 'artemis:audit' } }) });
+    renderAppAt(ONE);
+    await press('Send a test');
+    expect(await screen.findByRole('textbox', { name: 'Search for the test record' })).toHaveTextContent(
+      'sourcetype="artemis:audit" body.test=true',
+    );
+  });
+
+  it('names the index template when Elasticsearch refuses an entry', async () => {
+    serve({ one: elastic({ id: DESTINATION_ID, delivery: TROUBLE.refused }) });
+    renderAppAt(ONE);
+    expect(await screen.findByText(/The mapping of audit-trail may not fit/)).toHaveTextContent(
+      'Create the index template that Edit shows, then replace the index by a new one',
+    );
   });
 });
 

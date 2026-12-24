@@ -29,6 +29,7 @@ import {
   causeText,
   entries,
   KINDS,
+  splunkSearch,
   stateOf,
   stateWords,
   switched,
@@ -64,7 +65,10 @@ function Arrived({ destination }: Readonly<{ destination: Destination }>) {
       return (
         <div className={classes.found}>
           <p>Find it with:</p>
-          <Snippet code={'sourcetype="artemis:audit" body.test=true'} label="Search for the test record" />
+          <Snippet
+            code={`${splunkSearch(destination.settings.sourceType)} body.test=true`}
+            label="Search for the test record"
+          />
         </div>
       );
     case 'ELASTIC':
@@ -187,6 +191,7 @@ function connection(destination: Destination): DescriptionItem[] {
       hint: hasPath ? 'With a path, which is not shown' : undefined,
     },
     ...(settings.index ? [{ term: 'Index', value: settings.index }] : []),
+    ...(settings.sourceType ? [{ term: 'Source type', value: settings.sourceType }] : []),
     ...(settings.username ? [{ term: 'User name', value: settings.username }] : []),
     ...secretsSet.map((name) => ({ term: names[name] ?? name, value: 'Stored, not shown' })),
     {
