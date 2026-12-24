@@ -222,7 +222,8 @@ class MaskingGateTest extends PostgresIntegrationTest {
         assertThat(off.display())
                 .contains(new DisplayRow("Rule", "on", "off"))
                 .extracting(DisplayRow::label)
-                .contains("Exposes data");
+                .contains("Exposes data")
+                .doesNotContain("Destinations", "Field", "Data", "Values");
 
         OperationTypes.Plan gone = types.preview("masking-rule.delete", Map.of("ruleId", id.toString()));
         assertThat(gone.traits()).containsExactlyInAnyOrder(Trait.SETTINGS, Trait.ACCESS_CONTROL, Trait.DESTRUCTIVE);

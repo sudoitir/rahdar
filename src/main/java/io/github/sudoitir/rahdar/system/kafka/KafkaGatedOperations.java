@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.system.kafka;
 
+import io.github.sudoitir.rahdar.kernel.gate.ChangedRows;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
 import io.github.sudoitir.rahdar.kernel.gate.Trait;
@@ -146,13 +147,14 @@ class KafkaGatedOperations {
         List<DisplayRow> rows = new ArrayList<>();
         rows.add(DisplayRow.of(CLUSTER, clusters.labelOf(p.clusterId())));
         rows.add(DisplayRow.of("Entity", KafkaQuotas.entity(p.entity()).label()));
+        // By the number and not by its words, which round it.
         p.set()
-                .forEach((key, value) -> rows.add(new DisplayRow(
+                .forEach((key, value) -> ChangedRows.add(
+                        rows,
                         KafkaQuotaWords.name(key),
-                        p.before().containsKey(key)
-                                ? KafkaQuotaWords.value(key, p.before().get(key))
-                                : null,
-                        KafkaQuotaWords.value(key, value))));
+                        p.before().get(key),
+                        value,
+                        limit -> KafkaQuotaWords.value(key, limit)));
         p.remove()
                 .forEach(key -> rows.add(new DisplayRow(
                         KafkaQuotaWords.name(key),
@@ -188,7 +190,7 @@ class KafkaGatedOperations {
         p.set().forEach((key, value) -> rows.add(new DisplayRow(key, p.before().get(key), value)));
         p.secretSet().keySet().forEach(key -> rows.add(new DisplayRow(key, null, "a secret, not shown")));
         p.remove().forEach(key -> rows.add(new DisplayRow(key, p.before().get(key), null)));
-        return rows;
+        return ChangedRows.of(rows);
     }
 
     @Bean

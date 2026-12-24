@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.platform.clusters;
 
 import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
+import io.github.sudoitir.rahdar.kernel.gate.ChangedRows;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.AccountUpdate;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.ActiveMqNode;
@@ -174,15 +175,17 @@ final class ClusterDisplays {
         } else {
             account(rows, LABEL_CORE_ACCOUNT, now.coreUsername(), p.core());
         }
-        return rows;
+        // An address that changed only in what is left out of it says so, and is kept.
+        return ChangedRows.of(rows);
     }
 
     /** An address before and after, without an account or secret that is written into it. */
     static DisplayRow address(String label, String before, String after) {
         String from = withoutSecrets(before);
         String to = withoutSecrets(after);
-        boolean hidden = from != null && from.equals(to) && !before.equals(after);
-        return new DisplayRow(label, from, hidden ? to + " (changed in a part that is not shown)" : to);
+        return before != null && before.equals(after)
+                ? new DisplayRow(label, from, to)
+                : ChangedRows.differing(label, from, to);
     }
 
     private static String withoutSecrets(String url) {

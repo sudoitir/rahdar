@@ -33,6 +33,16 @@ class KafkaConfigRowsTest {
     }
 
     @Test
+    void anOverrideWithTheValueItHasNowIsStillAChange() {
+        ConfigPreview preview = new ConfigPreview(
+                List.of(new ConfigChangeRow("retention.ms", "604800000", "604800000", null, null)), true, "etag");
+
+        assertThat(KafkaConfigRows.of(REQUEST, () -> preview))
+                .containsExactly(new DisplayRow(
+                        "retention.ms", "604800000 (7 days)", "604800000 (7 days), whatever the default becomes"));
+    }
+
+    @Test
     void whenTheSettingsCannotBeReadOnlyTheirNamesAreSaid() {
         assertThat(KafkaConfigRows.of(REQUEST, () -> {
                     throw new IllegalStateException("no answer");

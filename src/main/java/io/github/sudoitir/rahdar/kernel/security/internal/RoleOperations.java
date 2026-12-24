@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.kernel.security.internal;
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
 import io.github.sudoitir.rahdar.kernel.core.Counts;
+import io.github.sudoitir.rahdar.kernel.gate.ChangedRows;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
@@ -108,17 +109,10 @@ class RoleOperations {
             public List<DisplayRow> display(UpdateRole p) {
                 RoleEntity now = words.role(p.roleId());
                 List<DisplayRow> rows = new ArrayList<>();
-                if (!now.getName().equals(p.name())) {
-                    rows.add(new DisplayRow("Role", now.getName(), p.name()));
-                }
+                ChangedRows.add(rows, "Role", now.getName(), p.name());
                 rows.addAll(words.permissionRows(words.permissions(p.roleId()), p.permissions()));
-                if (now.isRequiresMfa() != p.requiresMfa()) {
-                    rows.add(
-                            new DisplayRow("Requires a second factor", yes(now.isRequiresMfa()), yes(p.requiresMfa())));
-                }
-                if (now.isTeamAssignable() != p.teamAssignable()) {
-                    rows.add(new DisplayRow("Team role", yes(now.isTeamAssignable()), yes(p.teamAssignable())));
-                }
+                ChangedRows.add(rows, "Requires a second factor", yes(now.isRequiresMfa()), yes(p.requiresMfa()));
+                ChangedRows.add(rows, "Team role", yes(now.isTeamAssignable()), yes(p.teamAssignable()));
                 return rows;
             }
 

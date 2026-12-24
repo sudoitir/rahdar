@@ -264,6 +264,9 @@ class ClusterGateTest extends PostgresIntegrationTest {
                         new DisplayRow("Name", name, name + "-b"),
                         new DisplayRow("Colour", "teal", "red"),
                         new DisplayRow("Order", "3", "9"));
+        assertThat(environmentUpdateOperation.display(new EnvironmentUpdateParams(env.id(), name, "red", 3, null)))
+                .as("what stays as it is is not sent")
+                .containsExactly(new DisplayRow("Colour", "teal", "red"));
         environmentService.update(env.id(), new EnvironmentRequest(name, "blue", 3));
 
         assertThat(environmentUpdateOperation.estimate(params).etag()).isNotEqualTo(before);

@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.kernel.approval.policy;
 
+import io.github.sudoitir.rahdar.kernel.gate.ChangedRows;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Trait;
 import io.github.sudoitir.rahdar.kernel.security.ScopeHierarchy;
@@ -33,8 +34,7 @@ class PolicyRows {
      * those, only what the policy sets is listed.
      */
     List<DisplayRow> changed(PolicyDraft before, PolicyDraft after) {
-        return rows(before == null ? UNSET : before, after == null ? UNSET : after).stream()
-                .filter(row -> !row.from().equals(row.to()))
+        return ChangedRows.of(rows(before == null ? UNSET : before, after == null ? UNSET : after)).stream()
                 .map(row -> new DisplayRow(
                         row.label(), before == null ? null : row.from(), after == null ? null : row.to()))
                 .toList();

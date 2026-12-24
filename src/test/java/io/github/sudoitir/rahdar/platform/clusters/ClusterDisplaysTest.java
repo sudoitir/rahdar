@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import io.github.sudoitir.rahdar.kernel.gate.ChangedRows;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterService.ClusterUpdateParams;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.ActiveMqNode;
@@ -114,9 +115,10 @@ class ClusterDisplaysTest {
                 stored(null, KAFKA, null, null), clusters, environments, edit("confluent", "https://r", "  "));
 
         assertThat(given)
+                .as("the kind stays as it is")
                 .extracting(DisplayRow::label, DisplayRow::to)
-                .contains(
-                        tuple("Schema registry", "confluent"),
+                .containsExactly(
+                        tuple("Cluster", "prod-eu"),
                         tuple("Schema registry URL", "https://r"),
                         tuple("Schema registry credential", "(a new password)"));
         assertThat(given).extracting(DisplayRow::to).doesNotContain(SECRET);
@@ -264,6 +266,6 @@ class ClusterDisplaysTest {
 
         assertThat(row.from()).isEqualTo("tcp://a:61616?x=1");
         assertThat(row.to()).startsWith("tcp://a:61616?x=1&trustStorePassword=").doesNotContain(hidden);
-        assertThat(same.to()).isEqualTo("tcp://a:1 (changed in a part that is not shown)");
+        assertThat(same.to()).isEqualTo(ChangedRows.NOT_SHOWN);
     }
 }

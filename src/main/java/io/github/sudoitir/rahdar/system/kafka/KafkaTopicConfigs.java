@@ -5,6 +5,7 @@ import io.github.sudoitir.openbroker.model.Resource;
 import io.github.sudoitir.openbroker.model.ResourceQuery;
 import io.github.sudoitir.rahdar.feature.resources.ResourcePermissions;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.gate.ChangedRows;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
@@ -40,8 +41,6 @@ public class KafkaTopicConfigs {
 
     /** What stands for the value of a sensitive setting, old or new, wherever one would be shown or recorded. */
     static final String MASKED = "set, sensitive";
-    /** Stands for the value a sensitive setting gets: unlike {@link #MASKED}, or nothing would seem to change. */
-    static final String CHANGED = "a new value, not shown";
 
     private final KafkaAdminReads admin;
     private final BrokerGateway gateway;
@@ -212,7 +211,7 @@ public class KafkaTopicConfigs {
             rows.add(new ConfigChangeRow(
                     change.getKey(),
                     shown(before),
-                    before.sensitive() ? CHANGED : change.getValue(),
+                    before.sensitive() ? ChangedRows.NOT_SHOWN : change.getValue(),
                     null,
                     refusal(error, before)));
         }

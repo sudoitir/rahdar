@@ -15,6 +15,7 @@ import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.RoleGrant;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.RouteResult;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry.Armed;
+import io.github.sudoitir.rahdar.kernel.gate.ChangedRows;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
 import io.github.sudoitir.rahdar.kernel.gate.Operation;
@@ -307,9 +308,18 @@ public class PolicyFiles {
         }
         PolicyTransfer.newest(p.versions()).forEach((id, version) -> {
             PolicyVersion now = before.get(id);
-            boolean decides = now == null || now.version() < version.version();
-            rows.add(new DisplayRow(
-                    "Policy \"" + version.policy().name() + "\"", said(now), decides ? said(version) : said(now)));
+            // A version that is not newer than the one here decides nothing.
+            if (now == null || now.version() < version.version()) {
+                String name = "Policy \"" + version.policy().name() + "\"";
+                if (now != null && !now.deleted() && !version.deleted()) {
+                    ChangedRows.add(
+                            rows,
+                            name + " is called",
+                            now.policy().name(),
+                            version.policy().name());
+                }
+                ChangedRows.add(rows, name, said(now), said(version));
+            }
         });
         rows.add(DisplayRow.of(
                 "Versions added, with the authors and times the file names",

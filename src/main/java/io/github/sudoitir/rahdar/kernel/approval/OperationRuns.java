@@ -6,6 +6,7 @@ import io.github.sudoitir.rahdar.kernel.audit.AuditParamsFilter;
 import io.github.sudoitir.rahdar.kernel.core.FailureText;
 import io.github.sudoitir.rahdar.kernel.core.Ids;
 import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
+import io.github.sudoitir.rahdar.kernel.gate.ChangedRows;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
@@ -141,11 +142,7 @@ class OperationRuns {
                 requester == null ? null : requester.tokenId(),
                 tokenName,
                 summary.length() <= MAX_SUMMARY ? summary : summary.substring(0, MAX_SUMMARY - 1) + "…",
-                display.stream()
-                        .map(row -> SecretRedactor.isCredentialKey(row.label())
-                                ? new DisplayRow(row.label(), masked(row.from()), masked(row.to()))
-                                : new DisplayRow(row.label(), readable(row.from()), readable(row.to())))
-                        .toList(),
+                display.stream().map(this::kept).toList(),
                 approval,
                 scope.clusterId(),
                 scope.environmentId(),
@@ -304,6 +301,16 @@ class OperationRuns {
             log.warn("operation type={} could not be described: {}", type.type(), e.toString());
             return Optional.empty();
         }
+    }
+
+    /** The row as it may be kept. A value that changes still reads as a change when both sides are masked. */
+    private DisplayRow kept(DisplayRow row) {
+        boolean credential = SecretRedactor.isCredentialKey(row.label());
+        String from = credential ? masked(row.from()) : readable(row.from());
+        String to = credential ? masked(row.to()) : readable(row.to());
+        return Objects.equals(row.from(), row.to())
+                ? new DisplayRow(row.label(), from, to)
+                : ChangedRows.differing(row.label(), from, to);
     }
 
     private static String masked(String value) {

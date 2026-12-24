@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.feature.setupreview;
 import io.github.sudoitir.rahdar.feature.setupreview.SetupReviewService.Acceptance;
 import io.github.sudoitir.rahdar.feature.setupreview.SetupReviewService.SetupRiskAcceptParams;
 import io.github.sudoitir.rahdar.feature.setupreview.SetupReviewService.SetupRiskRevokeParams;
+import io.github.sudoitir.rahdar.kernel.gate.ChangedRows;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
@@ -36,7 +37,7 @@ class SetupRiskGatedOperations {
                         + clusters.labelOf(p.clusterId()),
                 p -> {
                     Acceptance before = p.before();
-                    return List.of(
+                    return ChangedRows.of(
                             DisplayRow.of("Cluster", clusters.labelOf(p.clusterId())),
                             DisplayRow.of("Finding", p.title()),
                             DisplayRow.of("On", reviews.subjectLabel(p.clusterId(), p.subject())),

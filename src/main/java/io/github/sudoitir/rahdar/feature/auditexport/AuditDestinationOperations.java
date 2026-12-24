@@ -6,6 +6,7 @@ import io.github.sudoitir.rahdar.feature.auditexport.AuditDestinations.Destinati
 import io.github.sudoitir.rahdar.feature.auditexport.AuditDestinations.DestinationResendParams;
 import io.github.sudoitir.rahdar.feature.auditexport.AuditDestinations.DestinationSkipParams;
 import io.github.sudoitir.rahdar.feature.auditexport.AuditDestinations.DestinationUpdateParams;
+import io.github.sudoitir.rahdar.kernel.gate.ChangedRows;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
@@ -14,7 +15,6 @@ import io.github.sudoitir.rahdar.kernel.gate.OperationScope;
 import io.github.sudoitir.rahdar.kernel.gate.Trait;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -158,18 +158,19 @@ class AuditDestinationOperations {
             List<String> newSecrets) {
         AuditDestinationSettings was = before == null ? null : before.settings();
         List<DisplayRow> rows = new ArrayList<>();
-        changed(rows, "Destination", before == null ? null : before.name(), name);
-        changed(rows, "Kind", before == null ? null : before.kind().label(), kind.label());
-        changed(rows, "Sends", before == null ? null : onOff(before.enabled()), onOff(enabled));
+        ChangedRows.add(rows, "Destination", before == null ? null : before.name(), name);
+        ChangedRows.add(rows, "Kind", before == null ? null : before.kind().label(), kind.label());
+        ChangedRows.add(rows, "Sends", before == null ? null : onOff(before.enabled()), onOff(enabled));
         String from = was == null ? null : was.shownAddress();
-        changed(rows, "Address", from, settings.shownAddress());
-        changed(rows, "Facility", was == null ? null : text(was.facility()), text(settings.facility()));
-        changed(rows, "Structured data id", was == null ? null : was.structuredDataId(), settings.structuredDataId());
-        changed(rows, "Own host name", was == null ? null : was.hostname(), settings.hostname());
-        changed(rows, "Index", was == null ? null : was.index(), settings.index());
-        changed(rows, "User name", was == null ? null : was.username(), settings.username());
-        changed(rows, "Source type", was == null ? null : was.sourceType(), settings.sourceType());
-        changed(rows, "Also trusts", was == null ? null : certificates(was), certificates(settings));
+        ChangedRows.add(rows, "Address", from, settings.shownAddress());
+        ChangedRows.add(rows, "Facility", was == null ? null : text(was.facility()), text(settings.facility()));
+        ChangedRows.add(
+                rows, "Structured data id", was == null ? null : was.structuredDataId(), settings.structuredDataId());
+        ChangedRows.add(rows, "Own host name", was == null ? null : was.hostname(), settings.hostname());
+        ChangedRows.add(rows, "Index", was == null ? null : was.index(), settings.index());
+        ChangedRows.add(rows, "User name", was == null ? null : was.username(), settings.username());
+        ChangedRows.add(rows, "Source type", was == null ? null : was.sourceType(), settings.sourceType());
+        ChangedRows.add(rows, "Also trusts", was == null ? null : certificates(was), certificates(settings));
         newSecrets.forEach(secret -> rows.add(
                 AuditDestination.URL_PATH.equals(secret)
                         ? DisplayRow.of("Path of the address", "set anew, not shown")
@@ -178,12 +179,6 @@ class AuditDestinationOperations {
             rows.add(DisplayRow.of("Settings", "saved again, unchanged"));
         }
         return rows;
-    }
-
-    private static void changed(List<DisplayRow> rows, String label, String from, String to) {
-        if (!Objects.equals(from, to)) {
-            rows.add(new DisplayRow(label, from, to));
-        }
     }
 
     private static String certificates(AuditDestinationSettings settings) {

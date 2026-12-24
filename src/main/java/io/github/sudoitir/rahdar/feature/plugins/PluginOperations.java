@@ -8,6 +8,7 @@ import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalSwitch;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalSwitch.Outlook;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalUnavailableException;
+import io.github.sudoitir.rahdar.kernel.gate.ChangedRows;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
@@ -181,7 +182,7 @@ class PluginOperations {
 
             @Override
             public List<DisplayRow> display(EnablePlugin p) {
-                return List.of(
+                return ChangedRows.of(
                         DisplayRow.of(LABEL_PLUGIN, p.id()), new DisplayRow(LABEL_STATUS, statusOf(p.id()), "enabled"));
             }
 
@@ -244,7 +245,7 @@ class PluginOperations {
 
             @Override
             public List<DisplayRow> display(DisablePlugin p) {
-                List<DisplayRow> rows = new ArrayList<>(List.of(
+                List<DisplayRow> rows = new ArrayList<>(ChangedRows.of(
                         DisplayRow.of(LABEL_PLUGIN, p.id()),
                         new DisplayRow(LABEL_STATUS, statusOf(p.id()), "disabled"),
                         DisplayRow.of("Also its dependents", String.valueOf(p.cascade()))));

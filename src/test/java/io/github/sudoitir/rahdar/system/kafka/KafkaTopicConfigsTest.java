@@ -20,6 +20,7 @@ import io.github.sudoitir.openbroker.model.ResourceQuery;
 import io.github.sudoitir.openbroker.model.Resources;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.gate.ChangedRows;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.gate.WayBack;
@@ -155,7 +156,7 @@ class KafkaTopicConfigsTest {
         assertThat(changes.rows(params))
                 .extracting(DisplayRow::label, DisplayRow::to)
                 .containsExactlyInAnyOrder(
-                        tuple("ssl.key.password", KafkaTopicConfigs.CHANGED), tuple("retention.ms", "5"));
+                        tuple("ssl.key.password", ChangedRows.NOT_SHOWN), tuple("retention.ms", "5"));
 
         // The preview's etag is what a real run must carry; the audit row records the masked changes.
         ConfigPreview preview = configs.preview(CLUSTER, "orders", new ConfigChangeRequest(params.set(), null, null));

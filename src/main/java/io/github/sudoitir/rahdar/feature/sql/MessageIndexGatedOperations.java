@@ -5,6 +5,7 @@ import io.github.sudoitir.rahdar.feature.sql.MessageIndexService.IndexDeletePara
 import io.github.sudoitir.rahdar.feature.sql.MessageIndexService.IndexUpdateParams;
 import io.github.sudoitir.rahdar.feature.sql.MessageIndexService.Indexing;
 import io.github.sudoitir.rahdar.feature.sql.MessageIndexService.Standing;
+import io.github.sudoitir.rahdar.kernel.gate.ChangedRows;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
@@ -152,7 +153,7 @@ class MessageIndexGatedOperations {
         }
         rows.add(row("Bytes stored at most", before, after, i -> String.valueOf(i.maxBytes())));
         rows.add(row("Bytes of each body at most", before, after, i -> String.valueOf(i.bodyCapBytes())));
-        return rows;
+        return ChangedRows.of(rows);
     }
 
     /** That there is a filter, and not its text, which can quote message values. */

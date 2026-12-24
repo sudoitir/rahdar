@@ -35,9 +35,11 @@ final class KafkaConfigRows {
                 .toList();
     }
 
+    /** An override with the value it has now is a change too: a later change of the default no longer reaches it. */
     private static String after(ConfigChangeRow row) {
         if (row.after() != null) {
-            return said(row.name(), row.after());
+            String after = said(row.name(), row.after());
+            return row.after().equals(row.before()) ? after + ", whatever the default becomes" : after;
         }
         return row.fallback() == null ? null : said(row.name(), row.fallback()) + ", the default";
     }

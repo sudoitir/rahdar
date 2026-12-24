@@ -8,6 +8,7 @@ import io.github.sudoitir.rahdar.feature.resources.QueueLifecycleService.Subscri
 import io.github.sudoitir.rahdar.feature.resources.QueueLifecycleService.SubscriptionUpdateParams;
 import io.github.sudoitir.rahdar.feature.resources.QuietMarkService.QuietMarkParams;
 import io.github.sudoitir.rahdar.feature.resources.QuietMarkService.Said;
+import io.github.sudoitir.rahdar.kernel.gate.ChangedRows;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
 import io.github.sudoitir.rahdar.kernel.gate.Trait;
@@ -123,7 +124,7 @@ class SubscriptionGatedOperations {
                 .changed()
                 .forEach((name, value) -> rows.add(
                         new DisplayRow(LABELS.get(name), shown(p.before().get(name)), shown(String.valueOf(value)))));
-        return rows;
+        return ChangedRows.of(rows);
     }
 
     private static String shown(String value) {
@@ -156,12 +157,10 @@ class SubscriptionGatedOperations {
     private static List<DisplayRow> marked(QuietMarkParams p) {
         List<DisplayRow> rows = new ArrayList<>();
         rows.add(DisplayRow.of(SUBSCRIPTION, p.subject()));
-        rows.add(new DisplayRow("May wait without consumers", mayWait(p.before()), mayWait(p.after())));
+        ChangedRows.add(rows, "May wait without consumers", mayWait(p.before()), mayWait(p.after()));
         String noteBefore = p.before() == null ? null : p.before().note();
         String noteAfter = p.after() == null ? null : p.after().note();
-        if (noteBefore != null || noteAfter != null) {
-            rows.add(new DisplayRow("Note", noteBefore, noteAfter));
-        }
+        ChangedRows.add(rows, "Note", noteBefore, noteAfter);
         return rows;
     }
 
