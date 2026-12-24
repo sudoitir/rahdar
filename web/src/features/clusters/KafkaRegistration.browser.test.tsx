@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { useForm } from '@mantine/form';
@@ -196,10 +198,13 @@ function Fields() {
     validateInputOnBlur: true,
     validate: (values) => kafkaProblems(values),
   });
+  const [queryClient] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false } } }));
   return (
-    <form noValidate>
-      <KafkaConnectionFields form={form} />
-    </form>
+    <QueryClientProvider client={queryClient}>
+      <form noValidate>
+        <KafkaConnectionFields form={form} />
+      </form>
+    </QueryClientProvider>
   );
 }
 

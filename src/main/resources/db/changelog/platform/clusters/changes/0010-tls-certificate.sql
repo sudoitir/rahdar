@@ -10,7 +10,7 @@ CREATE TABLE tls_certificate (
     authorities text,
     client_chain text,
     sealed bytea,
-    id uuid NOT NULL,
+    id uuid DEFAULT uuidv7() NOT NULL,
     CONSTRAINT pk_tls_certificate PRIMARY KEY (id),
     CONSTRAINT uq_tls_certificate_name UNIQUE (name),
     CONSTRAINT ck_tls_certificate_holds CHECK (authorities IS NOT NULL OR client_chain IS NOT NULL),

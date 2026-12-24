@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.platform.clusters;
 
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
+import io.github.sudoitir.rahdar.kernel.core.Ids;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
 import io.github.sudoitir.rahdar.kernel.gate.Operation;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
@@ -86,7 +87,7 @@ public class CertificateService {
         return gate.run(Operation.of(p), () -> {
             CertificateView created = transactions.execute(status -> {
                 requireFree(p.name());
-                return save(new TlsCertificateEntity(UUID.randomUUID(), p.name()), p.content(), "CERTIFICATE_CREATE");
+                return save(new TlsCertificateEntity(Ids.v7(), p.name()), p.content(), "CERTIFICATE_CREATE");
             });
             bundles.reload();
             return created;
