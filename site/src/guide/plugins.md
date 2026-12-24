@@ -107,7 +107,7 @@ Purge shows its reach first: each table with its approximate rows and size. You 
 plugin's id. If another plugin requires the one you are disabling, Rahdar says which and offers to
 disable them together.
 
-### A plugin that keeps the audit trail
+### A plugin that keeps the audit trail {#a-plugin-that-keeps-the-audit-trail}
 
 Some plugins keep a chain of audit records, legal holds and the destinations they are sent to. Such a plugin can hand
 that over, and Rahdar goes on with it.
@@ -798,7 +798,7 @@ A plugin that works with the audit log declares what it needs in `plugin.json`. 
 The administrator sees each flag in the install review, and a plugin that newly declares one, on install
 or in an update, is activated only after they acknowledge `audit-access-added`.
 
-#### Hand the audit records over
+#### Hand the audit records over {#hand-the-audit-records-over}
 
 A plugin that keeps a chain, holds or destinations of its own may provide one `AuditKeeper` bean besides its
 `AuditReceiver`. It answers questions and never starts anything:
