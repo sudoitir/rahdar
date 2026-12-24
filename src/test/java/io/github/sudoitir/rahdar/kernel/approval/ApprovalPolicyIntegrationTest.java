@@ -21,6 +21,7 @@ import io.github.sudoitir.rahdar.kernel.approval.policy.PolicyVersion;
 import io.github.sudoitir.rahdar.kernel.approval.policy.PolicyViolation;
 import io.github.sudoitir.rahdar.kernel.approval.policy.UngatedReplicas;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
+import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.core.ProblemType;
 import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalUnavailableException;
@@ -37,6 +38,7 @@ import io.github.sudoitir.rahdar.kernel.gate.Trait;
 import io.github.sudoitir.rahdar.kernel.gate.Vote;
 import io.github.sudoitir.rahdar.kernel.security.ApproverHeadcount;
 import io.github.sudoitir.rahdar.kernel.security.Grant;
+import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.kernel.security.SecondFactors;
 import io.github.sudoitir.rahdar.kernel.security.internal.SessionService;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.AppUserEntity;
@@ -54,6 +56,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -210,6 +213,123 @@ class ApprovalPolicyIntegrationTest extends GatedAccessTestBase {
                 state,
                 id);
         return id;
+    }
+
+    // ---- what the page of a request says ---------------------------------------------------------------
+
+    /** The requester, an approver and a reader of the audit get the same names and nothing more; anyone else gets nothing. */
+    @Test
+    void whoMaySeeARequestSeesWhoMayApproveItByNameAndNobodyElseDoes() {
+        Person dave = newUser();
+        mayDecide(bob, carol, dave);
+        turnOn(purges());
+        UUID id = holdPurge();
+        List<String> names =
+                Stream.of(bob, carol, dave).map(Person::username).sorted().toList();
+
+        for (Person reader : List.of(alice, bob, newUser(Permissions.USER_ADMIN))) {
+            signIn(reader);
+            assertThat(approvals.get(id).approvers()).isEqualTo(new Approvals.Approvers(names, false));
+        }
+        signIn(newUser(GateTestKit.SERVICE_PERMISSION));
+        assertThatThrownBy(() -> approvals.get(id)).isInstanceOf(NotFoundException.class);
+
+        change(dave, true);
+        signIn(alice);
+        assertThat(approvals.get(id).approvers().usernames())
+                .as("whose account is disabled may not")
+                .doesNotContain(dave.username())
+                .hasSize(2);
+        approve(bob, id);
+        awaitState(id, HeldState.SUCCEEDED);
+        assertThat(approvals.get(id).approvers()).as("nobody is asked any more").isNull();
+    }
+
+    @Test
+    void moreThanTenApproversAreNotAllNamed() {
+        turnOn(purges());
+        UUID id = holdPurge();
+        Person[] many = Stream.generate(this::newUser).limit(11).toArray(Person[]::new);
+        mayDecide(Stream.concat(Stream.of(bob, carol), Arrays.stream(many)).toArray(Person[]::new));
+        // Whose account is younger than the request may not decide it.
+        jdbc.update("UPDATE app_user SET created_at = now() - interval '1 day'");
+
+        signIn(alice);
+        assertThat(approvals.get(id).approvers()).satisfies(who -> {
+            assertThat(who.usernames()).hasSize(10).isSorted();
+            assertThat(who.more()).isTrue();
+        });
+    }
+
+    @Test
+    void aNewPolicyIsTriedOnWhatPeopleAskedForLately() {
+        turnOn(policy("Tokens", "test.token", 0, false));
+        PolicyDraft purges = purges();
+        UUID create = hold(bob, () -> policies.create(purges));
+        Approvals.Hindsight before = approvals.get(create).hindsight();
+
+        signIn(alice);
+        service.purge(ORDERS);
+        hold(alice, () -> service.createToken(new TokenParams("held-by-the-other")));
+
+        signIn(bob);
+        Approvals.Hindsight after = approvals.get(create).hindsight();
+        assertThat(after.heldBefore()).as("there is no policy yet").isNull();
+        assertThat(after.changes() - before.changes()).isEqualTo(2);
+        assertThat(after.held() - before.held()).isEqualTo(1);
+        assertThat(after.untold()).isEqualTo(before.untold());
+        assertThat(after.examples())
+                .as("bob may not read what alice did")
+                .extracting(Approvals.Example::summary)
+                .doesNotContain("Purge queue orders");
+        signIn(newUser(Permissions.USER_ADMIN));
+        assertThat(approvals.get(create).hindsight().examples())
+                .hasSizeLessThanOrEqualTo(3)
+                .first()
+                .extracting(Approvals.Example::summary)
+                .isEqualTo("Purge queue orders");
+
+        jdbc.update(
+                "UPDATE operation_run SET traits = NULL, effect_count = NULL, effect_unit = NULL"
+                        + " WHERE user_id = ?",
+                alice.id());
+        assertThat(approvals.get(create).hindsight().held())
+                .as("a policy by type alone needs neither the kind nor the size")
+                .isEqualTo(after.held());
+        approve(carol, create);
+        awaitState(create, HeldState.SUCCEEDED);
+        assertThat(approvals.get(create).hindsight()).as("it is decided").isNull();
+        assertThat(approvals.get(create).view().effect().detail())
+                .isEqualTo("Changes of test.purge everywhere will wait for a second person.");
+    }
+
+    @Test
+    void aDeletedPolicyIsTriedToo() {
+        turnOn(policy("Tokens", "test.token", 0, false));
+        PolicyVersion second = approvedPolicy(purges());
+        signIn(alice);
+        holdPurge();
+
+        UUID delete = hold(bob, () -> policies.delete(second.policyId(), 1));
+
+        signIn(bob);
+        assertThat(approvals.get(delete).hindsight()).satisfies(tried -> {
+            assertThat(tried.held()).isNull();
+            assertThat(tried.heldBefore()).isPositive();
+        });
+        signIn(alice);
+        assertThat(approvals.get(holdPurge()).hindsight())
+                .as("no change of a policy")
+                .isNull();
+    }
+
+    private PolicyVersion approvedPolicy(PolicyDraft draft) {
+        approved(() -> policies.create(draft));
+        signIn(bob);
+        return policies.list(null, 50).data().stream()
+                .filter(p -> p.policy().name().equals(draft.name()))
+                .findFirst()
+                .orElseThrow();
     }
 
     // ---- turning approvals on --------------------------------------------------------------------------

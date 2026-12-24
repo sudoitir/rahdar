@@ -64,6 +64,7 @@ public class PolicyFiles {
     private final AuditedChange changes;
     private final ActorResolver actors;
     private final Clock clock;
+    private final PolicyRows words;
 
     /**
      * @param staged whether the policies wait for the plugin that decides now to be disabled
@@ -316,7 +317,7 @@ public class PolicyFiles {
         return rows;
     }
 
-    private static String said(PolicyVersion version) {
-        return version == null || version.deleted() ? null : PolicyRows.sentence(version.policy());
+    private String said(PolicyVersion version) {
+        return version == null || version.deleted() ? null : words.sentence(version.policy());
     }
 }

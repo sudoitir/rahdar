@@ -5,6 +5,7 @@ import io.github.sudoitir.rahdar.kernel.gate.OperationScope;
 import io.github.sudoitir.rahdar.kernel.gate.Trait;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -27,16 +28,44 @@ final class PolicyMatcher {
      */
     static boolean matches(
             PolicyVersion version, String type, Set<Trait> traits, Collection<OperationScope> places, Effect effect) {
-        if (version.deleted()) {
-            return false;
-        }
         PolicyDraft policy = version.policy();
-        return reaches(policy.minCount(), effect)
-                && (policy.types().isEmpty() || policy.types().stream().anyMatch(t -> typeMatches(t, type)))
-                && (policy.traits().isEmpty() || policy.traits().stream().anyMatch(traits::contains))
-                && places.stream()
-                        .anyMatch(place -> names(policy.environmentIds(), place.environmentId())
-                                && names(policy.clusterIds(), place.clusterId()));
+        return !version.deleted()
+                && reaches(policy.minCount(), effect)
+                && ofType(policy, type)
+                && ofKind(policy, traits)
+                && in(policy, places);
+    }
+
+    /**
+     * Whether a policy would have covered a change that was made; empty when what is known of the change does not say.
+     *
+     * @param traits {@code null} when they were not recorded
+     * @param effect {@code null} when it was not recorded
+     */
+    static Optional<Boolean> covered(
+            PolicyDraft policy, String type, Set<Trait> traits, Collection<OperationScope> places, Effect effect) {
+        if (!ofType(policy, type)
+                || !in(policy, places)
+                || (traits != null && !ofKind(policy, traits))
+                || (effect != null && !reaches(policy.minCount(), effect))) {
+            return Optional.of(false);
+        }
+        boolean known = (traits != null || policy.traits().isEmpty()) && (effect != null || policy.minCount() == 0);
+        return known ? Optional.of(true) : Optional.empty();
+    }
+
+    private static boolean ofType(PolicyDraft policy, String type) {
+        return policy.types().isEmpty() || policy.types().stream().anyMatch(t -> typeMatches(t, type));
+    }
+
+    private static boolean ofKind(PolicyDraft policy, Set<Trait> traits) {
+        return policy.traits().isEmpty() || policy.traits().stream().anyMatch(traits::contains);
+    }
+
+    private static boolean in(PolicyDraft policy, Collection<OperationScope> places) {
+        return places.stream()
+                .anyMatch(place -> names(policy.environmentIds(), place.environmentId())
+                        && names(policy.clusterIds(), place.clusterId()));
     }
 
     /** An exact type, or {@code prefix*}. */

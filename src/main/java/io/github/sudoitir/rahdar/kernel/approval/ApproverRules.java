@@ -97,8 +97,11 @@ class ApproverRules {
     /**
      * Who may approve a request {@code requesterId} makes now that acts on {@code clusters}: enabled holders of the
      * permission on each of them, other than the requester and anyone linked to them, whose accounts already exist.
+     *
+     * @param most how many to look for; the accounts after them are not read
      */
-    List<UUID> eligible(UUID requesterId, List<UUID> clusters, String approverPermission, Instant requestedAt) {
+    List<UUID> eligible(
+            UUID requesterId, List<UUID> clusters, String approverPermission, Instant requestedAt, int most) {
         Optional<Facts> requester = identities.of(requesterId);
         if (requester.isEmpty()) {
             return Collections.emptyList();
@@ -121,7 +124,7 @@ class ApproverRules {
                         .filter(facts ->
                                 personal(facts, requester.get(), requestedAt).isEmpty())
                         .isPresent())
-                .limit(MAX_APPROVERS)
+                .limit(most)
                 .toList();
     }
 
@@ -161,6 +164,10 @@ class ApproverRules {
             tokens.ifPresent(t -> actors.addAll(t.accountsShownTo(person)));
         }
         return actors.stream().anyMatch(actor -> accessChanges.changedOthersSince(actor, since));
+    }
+
+    List<String> usernames(List<UUID> userIds) {
+        return identities.usernames(userIds);
     }
 
     /** The rules about the two people: not linked by email or external identity, and the approver's account older. */

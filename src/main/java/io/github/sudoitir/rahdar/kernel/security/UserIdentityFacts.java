@@ -3,6 +3,8 @@ package io.github.sudoitir.rahdar.kernel.security;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.AppUserEntity;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.AppUserRepository;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -36,6 +38,15 @@ public class UserIdentityFacts {
     @Transactional(readOnly = true)
     public Set<UUID> createdBy(UUID userId) {
         return users.findByCreatedBy(userId).stream().map(AppUserEntity::getId).collect(Collectors.toSet());
+    }
+
+    /** The usernames of these accounts, sorted. One that is gone is left out. */
+    @Transactional(readOnly = true)
+    public List<String> usernames(Collection<UUID> userIds) {
+        return users.findAllById(userIds).stream()
+                .map(AppUserEntity::getUsername)
+                .sorted(String.CASE_INSENSITIVE_ORDER)
+                .toList();
     }
 
     @Transactional(readOnly = true)

@@ -175,14 +175,14 @@ class GateEngine implements OperationGate, PluginScopedBeans {
                     + "'. Call OperationGate.run outside any transaction: a hold commits on its own.");
         }
         if (EmergencyBrakes.covers(type)) {
-            return covered(type, params, null, action);
+            return covered(type, params, null, null, action);
         }
         if (breakGlass.active()) {
-            return bypasses() ? bypass(type, params, action) : covered(type, params, null, action);
+            return bypasses() ? bypass(type, params, action) : covered(type, params, null, null, action);
         }
         Optional<String> armed = providers.armedProviderId();
         if (armed.isEmpty()) {
-            return covered(type, params, null, action);
+            return covered(type, params, null, null, action);
         }
         AttachedProvider provider = attached(armed.get());
         Requester requester = currentRequester()
@@ -201,7 +201,7 @@ class GateEngine implements OperationGate, PluginScopedBeans {
         return switch (decision) {
             case GateDecision.Allow(var policy) -> {
                 endOpenDuplicate(built);
-                yield covered(type, params, approval(provider.id(), policy), action);
+                yield covered(type, params, built.effect(), approval(provider.id(), policy), action);
             }
             case GateDecision.Deny(var reason) -> throw deny(type, built, reason);
             case GateDecision.Hold hold -> throw hold(built, provider, hold);
@@ -295,11 +295,17 @@ class GateEngine implements OperationGate, PluginScopedBeans {
     /**
      * Runs the action as one recorded operation, whose items pass the gate without being asked about or recorded.
      *
+     * @param effect what it was estimated to do, or null when nobody had to decide
      * @param approval what let it through, or null while approvals are off
      */
     private <R> R covered(
-            GatedOperation<Record> type, Record params, Map<String, String> approval, Supplier<R> action) {
-        UUID operation = runs.start(type, params, currentRequester().orElse(null), currentTokenName(), approval);
+            GatedOperation<Record> type,
+            Record params,
+            Effect effect,
+            Map<String, String> approval,
+            Supplier<R> action) {
+        UUID operation =
+                runs.start(type, params, effect, currentRequester().orElse(null), currentTokenName(), approval);
         OperationHeader.set(operation);
         GateTicket ticket = tickets.covering(type.type(), operation);
         try {
@@ -346,7 +352,7 @@ class GateEngine implements OperationGate, PluginScopedBeans {
                 false);
         audit.succeed(event, 1);
         log.warn("approval-gate bypassed type={} reason=\"break-glass\"", type.type());
-        return covered(type, params, Map.of("bypass", "break-glass"), action);
+        return covered(type, params, null, Map.of("bypass", "break-glass"), action);
     }
 
     /** Break-glass is the way out, so it does not stop because this replica lacks the key a digest needs. */

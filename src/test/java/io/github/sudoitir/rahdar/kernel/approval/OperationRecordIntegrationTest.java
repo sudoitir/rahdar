@@ -278,7 +278,7 @@ class OperationRecordIntegrationTest extends PostgresIntegrationTest {
                 .thenReturn(
                         List.of(new DisplayRow("custom.api-key", null, "s3cret"), DisplayRow.of("Queue", "orders")));
 
-        UUID id = runs.start(type, ORDERS, new Requester(alice, "alice", AuthKind.SESSION, null), null, null);
+        UUID id = runs.start(type, ORDERS, null, new Requester(alice, "alice", AuthKind.SESSION, null), null, null);
         runs.returned(id);
 
         Operations.Detail detail = operations.get(id);

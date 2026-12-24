@@ -8191,6 +8191,12 @@ export interface components {
              */
             version: number;
         };
+        HeldApproversView: {
+            /** @description Up to ten usernames, sorted; none when nobody may. */
+            usernames: string[];
+            /** @description Whether there are more than are named. */
+            more: boolean;
+        };
         HeldByPolicyView: {
             /** @description The policy, or integrity for the built-in rule. */
             id: string;
@@ -8236,6 +8242,14 @@ export interface components {
             /** @description For its requester: why it would wait in vain, when nobody else may approve it now. */
             noApprover?: string | null;
             approverHint?: string | null;
+            /** @description The name of its cluster. */
+            clusterName?: string | null;
+            /** @description The name of its environment. */
+            environmentName?: string | null;
+            /** @description Who may approve it now, while it waits. Null when that is not known, as when a plugin decides. */
+            approvers?: components["schemas"]["HeldApproversView"] | null;
+            /** @description For a change of an approval policy that waits: how many of the latest changes the policy covers. */
+            hindsight?: components["schemas"]["PolicyHindsightView"] | null;
             /** Format: uuid */
             approverId?: string | null;
             decisionReason?: string | null;
@@ -8294,6 +8308,16 @@ export interface components {
             /** @description The versions that held it. A later version does not change what it needs. */
             policies: components["schemas"]["HeldByPolicyView"][];
         };
+        HindsightExampleView: {
+            /**
+             * Format: uuid
+             * @description The operation.
+             */
+            id: string;
+            summary: string;
+            /** Format: date-time */
+            at: string;
+        };
         OtherClusterView: {
             /**
              * Format: uuid
@@ -8301,6 +8325,35 @@ export interface components {
              */
             clusterId?: string | null;
             name?: string | null;
+        };
+        PolicyHindsightView: {
+            /**
+             * Format: date-time
+             * @description From when on changes are counted: 30 days ago, or later when the records start later or there were more than 5,000 changes.
+             */
+            since: string;
+            /**
+             * Format: int32
+             * @description How many changes people asked for since then.
+             */
+            changes: number;
+            /**
+             * Format: int32
+             * @description How many of them the policy covers as it is; null for a new one.
+             */
+            heldBefore?: number | null;
+            /**
+             * Format: int32
+             * @description How many it would cover; null when it is deleted.
+             */
+            held?: number | null;
+            /**
+             * Format: int32
+             * @description How many more there were that cannot be told, because their kind or size was not recorded: those of an earlier release, and those made while nothing decided about changes. They are not in changes.
+             */
+            untold: number;
+            /** @description Up to three of the changes it makes a difference to, the latest first, that the current user may read. */
+            examples: components["schemas"]["HindsightExampleView"][];
         };
         FindingView: {
             /** Format: uuid */

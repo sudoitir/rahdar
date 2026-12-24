@@ -55937,6 +55937,23 @@
         },
         "required" : [ "paramsHash", "version", "vote" ]
       },
+      "HeldApproversView" : {
+        "type" : "object",
+        "properties" : {
+          "usernames" : {
+            "type" : "array",
+            "description" : "Up to ten usernames, sorted; none when nobody may.",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "more" : {
+            "type" : "boolean",
+            "description" : "Whether there are more than are named."
+          }
+        },
+        "required" : [ "more", "usernames" ]
+      },
       "HeldByPolicyView" : {
         "type" : "object",
         "properties" : {
@@ -56054,6 +56071,30 @@
           },
           "approverHint" : {
             "type" : [ "string", "null" ]
+          },
+          "clusterName" : {
+            "type" : [ "string", "null" ],
+            "description" : "The name of its cluster."
+          },
+          "environmentName" : {
+            "type" : [ "string", "null" ],
+            "description" : "The name of its environment."
+          },
+          "approvers" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/HeldApproversView"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "Who may approve it now, while it waits. Null when that is not known, as when a plugin decides."
+          },
+          "hindsight" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/PolicyHindsightView"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "For a change of an approval policy that waits: how many of the latest changes the policy covers."
           },
           "approverId" : {
             "type" : [ "string", "null" ],
@@ -56181,6 +56222,24 @@
         },
         "required" : [ "mfaRequired", "policies", "tolerancePct", "ttlSeconds" ]
       },
+      "HindsightExampleView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "The operation."
+          },
+          "summary" : {
+            "type" : "string"
+          },
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "at", "id", "summary" ]
+      },
       "OtherClusterView" : {
         "type" : "object",
         "properties" : {
@@ -56193,6 +56252,44 @@
             "type" : [ "string", "null" ]
           }
         }
+      },
+      "PolicyHindsightView" : {
+        "type" : "object",
+        "properties" : {
+          "since" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "From when on changes are counted: 30 days ago, or later when the records start later or there were more than 5,000 changes."
+          },
+          "changes" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "How many changes people asked for since then."
+          },
+          "heldBefore" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "How many of them the policy covers as it is; null for a new one."
+          },
+          "held" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "How many it would cover; null when it is deleted."
+          },
+          "untold" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "How many more there were that cannot be told, because their kind or size was not recorded: those of an earlier release, and those made while nothing decided about changes. They are not in changes."
+          },
+          "examples" : {
+            "type" : "array",
+            "description" : "Up to three of the changes it makes a difference to, the latest first, that the current user may read.",
+            "items" : {
+              "$ref" : "#/components/schemas/HindsightExampleView"
+            }
+          }
+        },
+        "required" : [ "changes", "examples", "since", "untold" ]
       },
       "FindingView" : {
         "type" : "object",

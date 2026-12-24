@@ -37,6 +37,9 @@ class RequestApprovers {
     static final String PLACES_UNKNOWN =
             "Which clusters this acts on can no longer be told, so it cannot be approved. Reject it, and they can ask again.";
 
+    /** Up to this many people are named. */
+    private static final int NAMED = 10;
+
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final ApproverRules rules;
@@ -85,13 +88,35 @@ class RequestApprovers {
         if (isBuiltIn(provider)) {
             others(row).ifPresent(clusters::addAll);
         }
-        return eligible(row.requesterId(), clusters, provider, row.requestedAt())
+        return rules.eligible(row.requesterId(), clusters, provider.approverPermission(), row.requestedAt(), 1)
                 .isEmpty();
+    }
+
+    /** People by name, and whether there are more. */
+    record Named(List<String> usernames, boolean more) {}
+
+    /**
+     * Who may approve an open request as things stand, by name. Empty when that cannot be told: a plugin has rules of its
+     * own, and a request that acts on other clusters may no longer say which.
+     */
+    Optional<Named> named(HeldRow row, AttachedProvider provider) {
+        if (!isBuiltIn(provider)) {
+            return Optional.empty();
+        }
+        return others(row).map(others -> {
+            List<UUID> clusters = new ArrayList<>();
+            clusters.add(row.clusterId());
+            clusters.addAll(others);
+            List<UUID> found = rules.eligible(
+                    row.requesterId(), clusters, provider.approverPermission(), row.requestedAt(), NAMED + 1);
+            return new Named(rules.usernames(found.subList(0, Math.min(NAMED, found.size()))), found.size() > NAMED);
+        });
     }
 
     /** Who else may approve a request on all of {@code clusters}. */
     List<UUID> eligible(UUID requesterId, List<UUID> clusters, AttachedProvider provider, Instant requestedAt) {
-        return rules.eligible(requesterId, clusters, provider.approverPermission(), requestedAt);
+        return rules.eligible(
+                requesterId, clusters, provider.approverPermission(), requestedAt, ApproverRules.MAX_APPROVERS);
     }
 
     /**

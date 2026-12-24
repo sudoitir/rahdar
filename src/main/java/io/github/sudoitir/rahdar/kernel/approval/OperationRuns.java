@@ -7,6 +7,7 @@ import io.github.sudoitir.rahdar.kernel.core.FailureText;
 import io.github.sudoitir.rahdar.kernel.core.Ids;
 import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
+import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
 import io.github.sudoitir.rahdar.kernel.gate.OperationScope;
 import io.github.sudoitir.rahdar.kernel.gate.Requester;
@@ -14,6 +15,7 @@ import io.github.sudoitir.rahdar.kernel.replica.ReplicaRegistry;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -71,9 +73,18 @@ class OperationRuns {
 
     // ---- the run -----------------------------------------------------------------------------------
 
-    /** Records that {@code params} is about to run, under a new id. */
+    /**
+     * Records that {@code params} is about to run, under a new id.
+     *
+     * @param effect what it is expected to do, when that was estimated to decide about it; {@code null} otherwise
+     */
     <P extends Record> UUID start(
-            GatedOperation<P> type, P params, Requester requester, String tokenName, Map<String, String> approval) {
+            GatedOperation<P> type,
+            P params,
+            Effect effect,
+            Requester requester,
+            String tokenName,
+            Map<String, String> approval) {
         UUID id = Ids.v7();
         start(
                 id,
@@ -83,7 +94,11 @@ class OperationRuns {
                 described(type, () -> type.display(params)).orElse(List.of()),
                 requester,
                 tokenName,
-                approval);
+                approval,
+                new OperationStore.Kind(
+                        described(type, () -> type.traits(params)).orElse(null),
+                        effect,
+                        described(type, () -> elsewhere(type, params)).orElse(List.of())));
         return id;
     }
 
@@ -97,7 +112,9 @@ class OperationRuns {
                 row.display(),
                 row.requester(),
                 row.tokenName(),
-                approval);
+                approval,
+                new OperationStore.Kind(
+                        row.traits(), row.effect(), row.alsoClusterIds() == null ? List.of() : row.alsoClusterIds()));
     }
 
     private void start(
@@ -108,7 +125,8 @@ class OperationRuns {
             List<DisplayRow> display,
             Requester requester,
             String tokenName,
-            Map<String, String> approval) {
+            Map<String, String> approval,
+            OperationStore.Kind kind) {
         String text = readable(described);
         String summary = text == null || text.isBlank() ? type.type() : text;
         store.insert(new OperationStore.NewRun(
@@ -129,8 +147,17 @@ class OperationRuns {
                 approval,
                 scope.clusterId(),
                 scope.environmentId(),
-                replicas.id()));
+                replicas.id(),
+                kind));
         live.put(id, new Live());
+    }
+
+    private static <P extends Record> List<UUID> elsewhere(GatedOperation<P> type, P params) {
+        return type.alsoActsOn(params).stream()
+                .map(OperationScope::clusterId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
     }
 
     /** Work holds the operation's ticket: it is not over while any does. */
