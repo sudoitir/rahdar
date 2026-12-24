@@ -26,6 +26,7 @@ export function RemoveClusterSection({ clusterId }: Readonly<{ clusterId: string
   const [confirming, setConfirming] = useState(false);
   // While grants load the control is offered; the server is the enforcement point.
   const denied = !loading && !can('cluster:write', clusterId);
+  const declared = cluster.data?.connection?.declared ?? false;
   const name = cluster.data?.name;
   const environment = useEnvironments().data?.find((e) => e.id === cluster.data?.environmentId);
 
@@ -55,9 +56,15 @@ export function RemoveClusterSection({ clusterId }: Readonly<{ clusterId: string
           </Text>
         ) : null}
 
+        {declared && !denied ? (
+          <Text size="sm" c="dimmed">
+            The server&apos;s clusters file declares this cluster. Take it out of the file first.
+          </Text>
+        ) : null}
+
         <Button
           variant="danger"
-          disabled={denied}
+          disabled={denied || declared}
           className={classes.start}
           onClick={() => {
             remove.reset();

@@ -13,6 +13,12 @@ public final class ClustersProblems {
             "The brokers belong to a cluster that is already registered. The problem names that cluster when the caller may read it; use it instead of registering another.",
             CONFLICT);
 
+    public static final ProblemType CLUSTER_DECLARED = ProblemType.define(
+            "cluster-declared",
+            "The cluster is declared in a file",
+            "The server's clusters file declares this cluster, so its connection is not changed and it is not removed here. Change the file, or take the cluster out of it first.",
+            CONFLICT);
+
     public static final ProblemType CLUSTER_IDENTITY_UNKNOWN = ProblemType.define(
             "cluster-identity-unknown",
             "Conflict",

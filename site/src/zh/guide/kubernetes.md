@@ -57,6 +57,24 @@ pod 符合 Kubernetes 的 `restricted` 安全标准：以用户 65532 运行，�
 
 `helm show values rahdar/rahdar` 会列出全部的值。chart 不认识的值会被拒绝，因此拼写错误不会被忽略。
 
+## 声明集群 {#declare-the-clusters}
+
+Rahdar 可以从[文件](./configuration.md#clusters-file)注册集群。将文件放入 ConfigMap，密码放入 Secret：
+
+```yaml
+extraEnv:
+  - name: RAHDAR_CLUSTERS_FILE
+    value: /etc/rahdar/clusters/clusters.yaml
+extraVolumes:
+  - name: clusters
+    configMap: { name: rahdar-clusters }
+  - name: cluster-secrets
+    secret: { secretName: rahdar-cluster-secrets }
+extraVolumeMounts:
+  - { name: clusters, mountPath: /etc/rahdar/clusters, readOnly: true }
+  - { name: cluster-secrets, mountPath: /etc/rahdar/secrets, readOnly: true }
+```
+
 ## Ingress {#ingress}
 
 前置代理不能缓冲 `/api/v1/stream`，并且必须原样传递路径中的 `%2F`。Rahdar 不需要会话保持。见[使用您自己的负载均衡器](./high-availability.md#your-own-load-balancer)。

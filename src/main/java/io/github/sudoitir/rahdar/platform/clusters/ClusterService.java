@@ -157,6 +157,7 @@ public class ClusterService {
     private final ClusterViewMapper viewMapper;
     private final OperationGate gate;
     private final SystemRegistration systemRegistration;
+    private final DeclaredClusterStore declared;
     private final EndpointPolicy endpointPolicy;
     private final List<ClusterHealthEvaluator> healthEvaluators;
 
@@ -416,6 +417,19 @@ public class ClusterService {
     @Gated("cluster.register")
     private Attempt<ClusterDetail> gatedRegister(RegisterClusterRequest request) {
         return gate.run(Operation.of(request), () -> registerNow(request));
+    }
+
+    /** Registers a cluster the clusters file declares: no user asks for it, and whoever writes the file decides. */
+    UUID registerDeclared(RegisterClusterRequest request) {
+        systemRegistration.requireSupported(request);
+        if (systemRegistration.handles(request.system())) {
+            return systemRegistration.register(request);
+        }
+        return switch (registerNow(request)) {
+            case Attempt.Ok<ClusterDetail>(ClusterDetail registered) -> registered.id();
+            case Attempt.Failed<ClusterDetail>(var _, String detail) ->
+                throw new ConflictException(ClustersProblems.CONNECTION_CHECK_FAILED, detail);
+        };
     }
 
     private Attempt<ClusterDetail> registerNow(RegisterClusterRequest request) {
@@ -743,7 +757,8 @@ public class ClusterService {
                         .orElse(null),
                 detail instanceof KafkaConnectionDetail kafka ? kafka : null,
                 detail instanceof RabbitMqConnectionDetail rabbitmq ? rabbitmq : null,
-                detail instanceof ActiveMqConnectionDetail activemq ? activemq : null);
+                detail instanceof ActiveMqConnectionDetail activemq ? activemq : null,
+                declared.isDeclared(clusterId));
     }
 
     /**
@@ -1143,6 +1158,64 @@ public class ClusterService {
         return update(updateParams(clusterId, request, connectionState(clusterId)), request);
     }
 
+    /** Makes a cluster's connection the one the clusters file declares: nothing stored is kept, a secret included. */
+    void replaceDeclared(UUID clusterId, RegisterClusterRequest wanted) {
+        systemRegistration.requireSupported(wanted);
+        ClusterEntity cluster = requireCluster(clusterId);
+        if (!cluster.getSystem().equals(wanted.system())) {
+            throw new IllegalArgumentException("The registered cluster of this name runs " + cluster.getSystem()
+                    + ". Give the entry another name, or remove that cluster first.");
+        }
+        if (systemRegistration.handles(cluster.getSystem())) {
+            systemRegistration.replace(clusterId, wanted);
+            systemUpdated(clusterId, wanted.environmentId());
+            return;
+        }
+        ConnectionInputs inputs = inputsOf(wanted);
+        requireAnswer(inputs);
+        AccountUpdate core = wanted.hasCoreCredentials()
+                ? new AccountUpdate(
+                        wanted.coreCredentials().username(),
+                        wanted.coreCredentials().password())
+                : AccountUpdate.CLEAR;
+        UpdateClusterRequest request = new UpdateClusterRequest(
+                wanted.name(),
+                wanted.description(),
+                wanted.environmentId(),
+                new ArtemisConnectionUpdate(
+                        wanted.system(),
+                        inputs.seedUrls(),
+                        inputs.pattern(),
+                        wanted.tlsBundle(),
+                        new AccountUpdate(
+                                inputs.management().username(),
+                                inputs.management().password()),
+                        core));
+        Edited edited = new Edited(
+                wanted.name(),
+                wanted.description(),
+                inputs.pattern(),
+                blankToNull(wanted.tlsBundle()),
+                inputs.seedUrls(),
+                new Account(inputs.management().username(), inputs.management().password()),
+                core == AccountUpdate.CLEAR ? null : new Account(core.username(), core.password()),
+                true,
+                true);
+        updateNow(updateParams(clusterId, request, connectionState(clusterId)), cluster, edited, request);
+    }
+
+    /** A connection that no broker answers does not replace one that works. */
+    private void requireAnswer(ConnectionInputs inputs) {
+        try (ProbeSession session = gateway.probe(inputs.management())) {
+            List<Probe> probes = connectAll(inputs, session);
+            if (probes.stream().noneMatch(Probe::ok)) {
+                throw new ConflictException(
+                        ClustersProblems.CONNECTION_CHECK_FAILED,
+                        probes.getFirst().error().getMessage());
+            }
+        }
+    }
+
     /** Runs an edit of the connection that was as it was when the edit was asked for. */
     void replay(ClusterUpdateParams p) {
         clusterAccess.requireCluster(p.clusterId(), ClusterPermissions.CLUSTER_WRITE);
@@ -1152,6 +1225,7 @@ public class ClusterService {
     private ClusterConnectionView update(ClusterUpdateParams params, UpdateClusterRequest request) {
         UUID clusterId = params.clusterId();
         ClusterEntity cluster = requireCluster(clusterId);
+        declared.requireNotDeclared(cluster);
         systemRegistration.requireSameSystem(cluster.getSystem(), request);
         if (systemRegistration.handles(cluster.getSystem())) {
             // Refused now rather than after an approval: such as a new address without the password for it.
@@ -1223,10 +1297,7 @@ public class ClusterService {
         return gate.run(Operation.of(params), () -> {
             systemRegistration.update(
                     params.clusterId(), request, () -> requireUnchanged(params.clusterId(), params.seen()));
-            // As for Artemis: an edited connection may be a different account.
-            writeEvidence.reset(params.clusterId());
-            capabilityAssessments.invalidate(params.clusterId());
-            applyEnvironment(params.clusterId(), request.environmentId());
+            systemUpdated(params.clusterId(), request.environmentId());
             ClusterEntity saved = requireCluster(params.clusterId());
             return new ClusterConnectionView(
                     params.clusterId(),
@@ -1234,6 +1305,13 @@ public class ClusterService {
                     saved.getDescription(),
                     connectionView(params.clusterId(), saved));
         });
+    }
+
+    private void systemUpdated(UUID clusterId, UUID environmentId) {
+        // As for Artemis: an edited connection may be a different account.
+        writeEvidence.reset(clusterId);
+        capabilityAssessments.invalidate(clusterId);
+        applyEnvironment(clusterId, environmentId);
     }
 
     @Gated("cluster.update")
@@ -1567,7 +1645,7 @@ public class ClusterService {
 
     public void delete(UUID clusterId) {
         clusterAccess.requireCluster(clusterId, ClusterPermissions.CLUSTER_WRITE);
-        requireCluster(clusterId);
+        declared.requireNotDeclared(requireCluster(clusterId));
         gatedDelete(new ClusterDeleteParams(clusterId));
     }
 

@@ -43,6 +43,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -244,10 +245,41 @@ class SystemRegistration {
         ClusterEntity cluster =
                 clusters.findById(clusterId).orElseThrow(() -> new NotFoundException("cluster", clusterId));
         ClusterRegistrar registrar = registrarOf(clusterId);
-        Resolved resolved = registrar.edited(clusterId, request.connection());
+        update(
+                clusterId,
+                cluster.getName(),
+                request,
+                registrar,
+                registrar.edited(clusterId, request.connection()),
+                requireUnchanged);
+    }
+
+    /** Replaces the whole connection: what the request leaves out is not kept, a stored secret included. */
+    void replace(UUID clusterId, RegisterClusterRequest request) {
+        ClusterEntity cluster =
+                clusters.findById(clusterId).orElseThrow(() -> new NotFoundException("cluster", clusterId));
+        ClusterRegistrar registrar = registrarOf(clusterId);
+        Account account = registrar.accountOf(request.connection());
+        update(
+                clusterId,
+                cluster.getName(),
+                new UpdateClusterRequest(
+                        request.name(), Objects.requireNonNullElse(request.description(), ""), null, null),
+                registrar,
+                new Resolved(request.connection(), account == null ? new Account(null, null) : account),
+                () -> {});
+    }
+
+    private void update(
+            UUID clusterId,
+            String name,
+            UpdateClusterRequest request,
+            ClusterRegistrar registrar,
+            Resolved resolved,
+            Runnable requireUnchanged) {
         requireAllowed(registrar, resolved.connection());
         Map<String, Object> params = registrar.auditParams(resolved.connection());
-        AuditEvent event = begin(UPDATE_CONNECTION, cluster.getName(), clusterId, params);
+        AuditEvent event = begin(UPDATE_CONNECTION, name, clusterId, params);
         Checked checked = checkedOf(registrar, resolved.connection());
         if (!checked.passed()) {
             audit.fail(event, checked.view().failure().message());
