@@ -184,7 +184,11 @@ class LogTransferServiceTest {
             when(bounds.partitions(target, topic)).thenReturn(partitions(count));
         });
         return service.rule(
-                partitions(3), target, request(TransferMode.COPY), new Targets(List.of(), 0, 0, topics), findings);
+                partitions(3),
+                target,
+                request(TransferMode.COPY),
+                new Targets(List.of(), 0, 0, topics, List.of()),
+                findings);
     }
 
     @Test

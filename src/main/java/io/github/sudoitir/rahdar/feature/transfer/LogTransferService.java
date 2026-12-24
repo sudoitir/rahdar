@@ -190,6 +190,7 @@ public class LogTransferService {
         Targets resolved = request.purpose() == LogPurpose.REDRIVE
                 ? redriveTargets(clusterId, targetCluster, source, request, spans, link, mapping, named, findings)
                 : copyTarget(targetCluster, fixedTarget, spans, findings);
+        spans = resolved.spans();
         Rule rule = rule(ends, targetCluster, request, resolved, findings);
         if (source.equals(fixedTarget) && clusterId.equals(targetCluster)) {
             findings.add(new Finding(
@@ -247,7 +248,8 @@ public class LogTransferService {
         return view(run);
     }
 
-    record Targets(List<LogTarget> targets, long unresolved, long headersOnly, Set<ResourceId> topics) {}
+    record Targets(
+            List<LogTarget> targets, long unresolved, long headersOnly, Set<ResourceId> topics, List<LogSpan> spans) {}
 
     record Rule(PartitionRule rule, String words, Map<Integer, Long> targetEnds) {}
 
@@ -270,7 +272,7 @@ public class LogTransferService {
         if (!exists(targetCluster, target)) {
             findings.add(missing(target));
         }
-        return new Targets(List.of(new LogTarget(target.format(), count, null)), 0, 0, Set.of(target));
+        return new Targets(List.of(new LogTarget(target.format(), count, null)), 0, 0, Set.of(target), spans);
     }
 
     private Targets redriveTargets(
@@ -291,7 +293,7 @@ public class LogTransferService {
         long unresolved = 0;
         long headersOnly = 0;
         long scanned = 0;
-        boolean cutShort = false;
+        List<LogSpan> read = new ArrayList<>();
         for (LogSpan span : spans) {
             long next = span.from();
             while (next < span.until() && scanned < SCAN_CAP) {
@@ -324,8 +326,13 @@ public class LogTransferService {
                     }
                 }
             }
-            cutShort |= next < span.until() && scanned >= SCAN_CAP;
+            // At the limit the run ends where the preview did, so it sends nothing whose topic was not checked.
+            long until = scanned >= SCAN_CAP ? next : span.until();
+            if (until > span.from()) {
+                read.add(new LogSpan(span.partition(), span.from(), until));
+            }
         }
+        boolean cutShort = !read.equals(spans);
         List<LogTarget> targets = new ArrayList<>();
         Set<ResourceId> topics = new LinkedHashSet<>();
         List<ClusterRequirement> produce = new ArrayList<>();
@@ -374,24 +381,17 @@ public class LogTransferService {
                             + named.pattern() + ".",
                     null));
         }
-        return new Targets(targets, unresolved, headersOnly, topics);
+        return new Targets(targets, unresolved, headersOnly, topics, read);
     }
 
-    /** What the preview did not read, the run decides: it sends only to the topics listed, whose rights were checked. */
     private static Finding cutShort(boolean nothingToSend) {
         String read = "The preview reads " + SCAN_CAP + " records at most";
         return nothingToSend
-                ? new Finding(
-                        FindingKind.REFUSE,
-                        "preview-limit",
-                        read + " and found none it can send. Start from a later offset.",
-                        null)
+                ? new Finding(FindingKind.REFUSE, "preview-limit", read + ", and none of them can be sent.", null)
                 : new Finding(
                         FindingKind.WARN,
                         "preview-limit",
-                        read
-                                + ". Of the later ones, only those for the topics listed here are sent; the others stay for"
-                                + " another re-drive.",
+                        read + ", so this run covers only those. The later ones need another re-drive.",
                         null);
     }
 

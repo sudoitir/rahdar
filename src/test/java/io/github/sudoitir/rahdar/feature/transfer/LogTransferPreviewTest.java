@@ -321,8 +321,8 @@ class LogTransferPreviewTest {
     }
 
     @Test
-    void aPreviewThatStoppedReadingEarlySaysWhatTheRunDoesWithTheRest() {
-        f.sourceHas(ends(0, 200_005));
+    void aPreviewThatStoppedReadingEarlyLimitsTheRunToWhatItRead() {
+        f.sourceHas(ends(0, 200_005, 0, 10));
         f.withOrigins();
         f.targetHas("kafka.topic/payments", ends(0, 1));
         sourceReads(0);
@@ -332,10 +332,12 @@ class LogTransferPreviewTest {
         assertThat(view.findings())
                 .extracting(Finding::code, Finding::kind)
                 .containsExactly(tuple("preview-limit", FindingKind.WARN));
+        assertThat(view.spans()).containsExactly(new LogSpan(0, 0, 200_000));
+        assertThat(view.estimate()).isEqualTo(200_000);
     }
 
     @Test
-    void aPreviewThatStoppedReadingBeforeAnythingToSendAsksForALaterStart() {
+    void aPreviewThatStoppedReadingBeforeAnythingToSendIsRefused() {
         f.sourceHas(ends(0, 200_005));
         f.withOrigins();
         sourceReads(200_000);
@@ -346,7 +348,7 @@ class LogTransferPreviewTest {
                 .extracting(Finding::code, Finding::kind)
                 .containsExactly(
                         tuple("headers-only-records", FindingKind.WARN), tuple("preview-limit", FindingKind.REFUSE));
-        assertThat(view.findings().getLast().words()).contains("Start from a later offset");
+        assertThat(view.findings().getLast().words()).contains("none of them can be sent");
     }
 
     @Test

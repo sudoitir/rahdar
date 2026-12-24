@@ -16,7 +16,7 @@ On Artemis the dead-letter address comes from the broker's own address settings 
 - An operator may map a dead-letter topic to the topics it collects for (`dead_letter_mapping`, `dead-letter:manage`, audited as `DEAD_LETTER_MAP` and `DEAD_LETTER_UNMAP`). The view lists both sources, each labelled. Names are never guessed: topics that match `*.dlt`, `*.DLT`, `*-dlq` or `dlq.*` are offered only as suggestions.
 - The origin of a record is, in order: the `openbroker.origin.topic` header, `kafka_dlt-original-topic`, `__connect.errors.topic`, `__dlq.errors.topic` (a share group's, from Kafka 4.4), the mapping's origin when it has exactly one; otherwise it is unresolved, counted and not sent.
 - A share group's dead letter without a key and a value holds only headers, which is the broker's default. It is counted and not sent, because an empty record on the origin topic would be a tombstone. It does not hold back the watermark: no later run could send it.
-- A preview reads at most 200,000 records. The run sends only to the topics the preview listed, because the right to publish is checked for those; a later record for another topic is counted, not sent, and holds back the watermark.
+- A preview reads at most 200,000 records, and the run covers only the records it read: the right to publish is checked for the topics found there. The watermark stops there too, so the next re-drive goes on from that point.
 - A re-drive is a copy (ADR-0243) whose targets are resolved per record. Records are never removed from the dead-letter topic. A watermark per partition is advanced only by a run over a whole range; a preview that overlaps it carries the warning `redrive-overlap`, which is acknowledged and is not a refusal.
 
 ## Consequences
