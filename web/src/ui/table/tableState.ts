@@ -129,8 +129,11 @@ export function withPinned(state: TableState, id: string, on: boolean): TableSta
 }
 
 /** The state with rows grouped by `id`, or by nothing. */
-export function withGroup({ group: _, ...state }: TableState, id: string | undefined): TableState {
-  return id ? { ...state, group: id } : state;
+export function withGroup(state: TableState, id: string | undefined): TableState {
+  const next = { ...state };
+  if (id) next.group = id;
+  else delete next.group;
+  return next;
 }
 
 /** The columns with the pinned ones right after the first, each part in the order it had. */
