@@ -19,19 +19,20 @@ import org.springframework.stereotype.Component;
 /**
  * What flow reads from a Kafka cluster: the consumer groups and the topics each one is subscribed to, in one
  * batched read of the group subscriptions however many groups there are. Kafka's admin API does not list
- * producers, so there are none to show, and flow says so. Kafka has no routing objects beyond the topic, so
+ * producers, so only the source connectors of its Kafka Connect are shown, and flow says so. Kafka has no routing objects beyond the topic, so
  * there are no routes. The read answers for the whole cluster, so flow asks it once, through one broker.
  */
 @Component
 @RequiredArgsConstructor
 class KafkaFlowSampler implements FlowSampler {
 
-    static final String PRODUCERS_NOTE =
-            "Kafka does not list producers, so none are shown: only the consumer groups" + " reading each topic are.";
+    static final String PRODUCERS_NOTE = "Kafka does not list producers, so only consumer groups and Kafka Connect"
+            + " source connectors are shown.";
 
     private static final String PROTOCOL = "kafka";
 
     private final BrokerGateway gateway;
+    private final KafkaConnectWriters connectWriters;
 
     @Override
     public String system() {
@@ -75,7 +76,9 @@ class KafkaFlowSampler implements FlowSampler {
             more |= page.continueToken().isPresent();
         }
         long total = (long) consumers.size() + (more ? 1 : 0);
-        return new FlowSample(List.of(), 0, consumers, total, List.of(), null, null);
+        List<FlowMember> connectors = connectWriters.of(clusterId);
+        List<FlowMember> producers = connectors.size() > rowCap ? connectors.subList(0, rowCap) : connectors;
+        return new FlowSample(producers, connectors.size(), consumers, total, List.of(), null, null);
     }
 
     /** A group with no running member is a subscription, not a consumer: it is left to the queue it names. */
