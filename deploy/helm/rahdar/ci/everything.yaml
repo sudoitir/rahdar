@@ -1,0 +1,23 @@
+# Every optional part on: CI renders it, so that none breaks unseen.
+database: { url: "jdbc:postgresql://db:5432/rahdar", existingSecret: rahdar-db }
+secretKey: { provider: kubernetes, existingSecret: rahdar-keys }
+publicUrl: https://rahdar.example.com
+image: { digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000" }
+imagePullSecrets: [{ name: registry }]
+extraEnv: [{ name: RAHDAR_CAPTURE_BROKER_ROLE, value: rahdar }]
+extraEnvFrom: [{ secretRef: { name: rahdar-extra, optional: true } }]
+extraVolumes: [{ name: trust, configMap: { name: trust } }]
+extraVolumeMounts: [{ name: trust, mountPath: /etc/trust, readOnly: true }]
+ingress:
+  enabled: true
+  className: nginx
+  tls: [{ hosts: [rahdar.example.com], secretName: rahdar-tls }]
+httpRoute: { enabled: true, parentRefs: [{ name: gateway }], hostnames: [rahdar.example.com] }
+networkPolicy: { enabled: true, from: [{ namespaceSelector: { matchLabels: { name: ingress } } }] }
+podAnnotations: { example: "yes" }
+podLabels: { team: platform }
+nodeSelector: { kubernetes.io/arch: amd64 }
+tolerations: [{ key: dedicated, operator: Exists }]
+affinity: { podAntiAffinity: {} }
+topologySpreadConstraints: [{ maxSkew: 1, topologyKey: topology.kubernetes.io/zone, whenUnsatisfiable: ScheduleAnyway }]
+priorityClassName: high

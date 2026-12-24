@@ -1,0 +1,24 @@
+name: Helm
+description: Puts pinned helm on the path, and kind and kubectl with it when a test needs a cluster.
+inputs:
+  cluster-tools:
+    description: Also install kind and kubectl
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        CLUSTER_TOOLS: ${{ inputs.cluster-tools }}
+      run: |
+        set -euo pipefail
+        bin="$RUNNER_TEMP/helm-bin"; mkdir -p "$bin"
+        get() { curl -fsSL --retry 5 --retry-all-errors -o "$2" "$1"; echo "$3  $2" | sha256sum -c -; }
+        get https://get.helm.sh/helm-v4.3.3-linux-amd64.tar.gz "$RUNNER_TEMP/helm.tgz" 6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656
+        tar -xzf "$RUNNER_TEMP/helm.tgz" -C "$bin" --strip-components=1 linux-amd64/helm
+        if [ "$CLUSTER_TOOLS" = true ]; then
+          get https://github.com/kubernetes-sigs/kind/releases/download/v0.33.0/kind-linux-amd64 "$bin/kind" aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d
+          get https://dl.k8s.io/release/v1.38.0/bin/linux/amd64/kubectl "$bin/kubectl" 1926169e7cc6b4db41157ea544fb523ef2bf610602d2685839e5628fea9c6cdd
+          chmod +x "$bin/kind" "$bin/kubectl"
+        fi
+        echo "$bin" >> "$GITHUB_PATH"

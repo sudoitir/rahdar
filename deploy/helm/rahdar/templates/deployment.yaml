@@ -1,0 +1,155 @@
+{{- $db := required "database.existingSecret is required: a Secret with the database user and password" .Values.database.existingSecret }}
+{{- if ne .Values.secretKey.provider "vault" }}
+{{- $_ := required "secretKey.existingSecret is required: a Secret whose key kek-1 is base64 of 32 bytes (openssl rand -base64 32)" .Values.secretKey.existingSecret }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "rahdar.fullname" . }}
+  labels:
+    {{- include "rahdar.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      # The new version starts, and migrates, beside the old one; no replica stops before another is ready.
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      {{- include "rahdar.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "rahdar.labels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ include "rahdar.serviceAccountName" . }}
+      automountServiceAccountToken: {{ include "rahdar.needsToken" . }}
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.priorityClassName }}
+      priorityClassName: {{ . }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: rahdar
+          image: {{ include "rahdar.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: RAHDAR_DB_URL
+              value: {{ required "database.url is required, e.g. jdbc:postgresql://postgres.data.svc:5432/rahdar" .Values.database.url | quote }}
+            - name: RAHDAR_DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $db }}
+                  key: {{ .Values.database.userKey }}
+            - name: RAHDAR_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $db }}
+                  key: {{ .Values.database.passwordKey }}
+            - name: RAHDAR_DB_POOL_SIZE
+              value: {{ .Values.database.poolSize | quote }}
+            - name: RAHDAR_SECRETS_PROVIDER
+              value: {{ .Values.secretKey.provider }}
+            {{- if eq .Values.secretKey.provider "file" }}
+            - name: RAHDAR_SECRETS_FILE_DIRECTORY
+              value: /etc/rahdar/keys
+            {{- else if eq .Values.secretKey.provider "kubernetes" }}
+            - name: RAHDAR_SECRETS_KUBERNETES_SECRET_NAME
+              value: {{ .Values.secretKey.existingSecret }}
+            {{- end }}
+            {{- with .Values.publicUrl }}
+            - name: RAHDAR_PUBLIC_URL
+              value: {{ . | quote }}
+            {{- end }}
+            - name: JAVA_OPTS
+              value: {{ .Values.javaOpts | quote }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- with .Values.extraEnvFrom }}
+          envFrom:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          # Neither probe depends on a broker: a broker outage never restarts or unroutes Rahdar.
+          startupProbe:
+            httpGet: { path: /livez, port: http }
+            {{- toYaml .Values.startupProbe | nindent 12 }}
+          livenessProbe:
+            httpGet: { path: /livez, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 2
+            timeoutSeconds: 2
+            failureThreshold: 2
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            {{- if eq .Values.secretKey.provider "file" }}
+            - name: keys
+              mountPath: /etc/rahdar/keys
+              readOnly: true
+            {{- end }}
+            {{- with .Values.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: {{ .Values.tmp.sizeLimit }}
+        {{- if eq .Values.secretKey.provider "file" }}
+        - name: keys
+          secret:
+            secretName: {{ .Values.secretKey.existingSecret }}
+            defaultMode: 0440
+        {{- end }}
+        {{- with .Values.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      topologySpreadConstraints:
+        {{- with .Values.topologySpreadConstraints }}
+        {{- toYaml . | nindent 8 }}
+        {{- else }}
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "rahdar.selectorLabels" . | nindent 14 }}
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

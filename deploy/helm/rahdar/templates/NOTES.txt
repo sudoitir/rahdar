@@ -1,0 +1,21 @@
+Rahdar is starting. The first start migrates the database.
+
+  kubectl -n {{ .Release.Namespace }} rollout status deployment/{{ include "rahdar.fullname" . }}
+
+{{- if .Release.IsInstall }}
+
+On a new database, the first replica logs a one-time password for the user admin:
+
+  kubectl -n {{ .Release.Namespace }} logs --prefix -l app.kubernetes.io/instance={{ .Release.Name }},app.kubernetes.io/name={{ include "rahdar.name" . }} --tail=-1 | grep password:
+{{- end }}
+{{- if .Values.publicUrl }}
+
+Open {{ .Values.publicUrl }}
+{{- else }}
+
+Open it from here, at http://localhost:8080:
+
+  kubectl -n {{ .Release.Namespace }} port-forward service/{{ include "rahdar.fullname" . }} 8080:{{ .Values.service.port }}
+{{- end }}
+
+Back up the key in {{ .Values.secretKey.existingSecret | default "Vault" }} apart from the database. Without it no stored secret can be read again.

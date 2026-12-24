@@ -14,6 +14,7 @@ through [Sigstore](https://www.sigstore.dev/), so the signer is the workflow its
 | --- | --- | --- | --- | --- |
 | Stable image (`:<version>`, `:<YYYY.MM>`, `:latest`) | yes | yes | yes, attached to the image and the release | `release.yml` |
 | Jar on the GitHub release | yes | yes, also as `.intoto.jsonl` | yes, attached to the release | `release.yml` |
+| Helm chart (`rahdar-chart-<version>.tgz`) | yes | yes | no | `release.yml` |
 | Nightly image `:nightly` | yes | yes | yes, attached to the image | `nightly.yml` |
 | Plugin API and Java client on Maven Central | yes (and GPG) | yes | no | `publish-central.yml` |
 | `@rahdar/plugin-sdk` and `@rahdar/client` on npm | yes | yes (npm provenance) | no | `release.yml` |
