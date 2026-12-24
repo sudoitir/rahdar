@@ -7,7 +7,7 @@
 #
 # Everything sensitive comes from .env (see deploy/compose/.env.example). This is
 # a reference, not a turnkey deployment: put Postgres on managed infrastructure
-# and terminate TLS at your ingress for anything serious. Helm chart lands in v1.0.
+# and terminate TLS at your ingress for anything serious. On Kubernetes, use deploy/helm/rahdar.
 #
 # A stable release is :latest plus an immutable CalVer tag such as :2026.12.0, and
 # :nightly is main as it stood last night. Pin the version when the install must

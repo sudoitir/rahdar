@@ -88,6 +88,8 @@ jobs:
               - *build
               # The HA reference stack the image is failed over in.
               - 'deploy/compose/**'
+              # The chart the image is installed and upgraded with.
+              - 'deploy/helm/**'
               - 'site/src/public/try.yaml'
             # The one-command sample of the site.
             sample:
@@ -464,7 +466,7 @@ jobs:
     needs: changes
     if: github.event_name == 'pull_request' && needs.changes.outputs.image == 'true'
     runs-on: ubuntu-26.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       # `just ha-failover` runs the same stack and script.
       COMPOSE: docker compose -p rahdar-ha-test --env-file deploy/compose/dev/ha/test.env -f deploy/compose/compose.ha.yaml -f deploy/compose/dev/compose.ha.test.yaml
@@ -514,6 +516,18 @@ jobs:
         run: .github/ci/try-sample.sh
         env:
           RAHDAR_TRY_IMAGE: rahdar:ci
+      # The chart on a kind cluster: the newest release installed, upgraded to this image under requests, a replica
+      # killed. Its render with every option on is checked too.
+      - uses: ./.github/actions/helm
+        with:
+          cluster-tools: "true"
+      - name: The Helm chart on this image
+        run: |
+          helm lint --strict deploy/helm/rahdar -f deploy/helm/rahdar/ci/everything.yaml
+          helm template rahdar deploy/helm/rahdar -f deploy/helm/rahdar/ci/everything.yaml > /dev/null
+          .github/ci/chart-e2e.sh
+        env:
+          IMAGE: rahdar:ci
       # Grype, pinned by digest like actionlint (ADR-0139). The first run reports every finding,
       # fixed or not; the second fails on a fixable high or critical and names the fixed version.
       - name: Scan the image
