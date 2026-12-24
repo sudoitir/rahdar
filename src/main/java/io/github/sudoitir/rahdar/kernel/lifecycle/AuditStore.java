@@ -163,6 +163,9 @@ class AuditStore implements ManagedStore, HousekeepingContributor, HoldsBack, Pe
             return 0;
         }
         List<Purged> purged = guard.purging(plan, current -> {
+            if (someoneFellBehind(plan, current)) {
+                return List.of(); // the next run waits for them
+            }
             List<Purged> removed = jdbc.query(
                     DELETE,
                     ps -> {
@@ -233,15 +236,15 @@ class AuditStore implements ManagedStore, HousekeepingContributor, HoldsBack, Pe
             return 0;
         }
         long rows = count(month);
-        return unlessHoldsChanged(plan, () -> drops.dropWithin(PARTITIONS, month)) ? rows : 0;
+        return unlessThePlanChanged(plan, () -> drops.dropWithin(PARTITIONS, month)) ? rows : 0;
     }
 
     /**
      * Drops {@code partition} when every row in it is {@link #ELIGIBLE}, and records the gaps for the
      * rows a receiver had not acknowledged, exactly as the row purge would have. Both happen in one
      * transaction, so a record is never gone without its gap, and no gap is told for a record that is there.
-     * The rows are looked through before legal holds have to wait. When one was placed or released since, the
-     * month waits for the next batch.
+     * The rows are looked through before legal holds have to wait. When one was placed or released since, or somebody
+     * who is further behind began to follow the trail, the month waits for the next batch.
      *
      * @return the rows dropped, counted: the purge is audited with this number. 0 when the partition was kept
      */
@@ -262,22 +265,31 @@ class AuditStore implements ManagedStore, HousekeepingContributor, HoldsBack, Pe
             purged.add(new Purged(plan.floor() == null ? AuditPosition.START : plan.floor(), newest));
         }
         long rows = count(partition);
-        boolean dropped = unlessHoldsChanged(plan, () -> {
+        boolean dropped = unlessThePlanChanged(plan, () -> {
             guard.recordPurged(purged);
             drops.dropWithin(PARTITIONS, partition);
         });
         return dropped ? rows : 0;
     }
 
-    /** Runs {@code change} while no legal hold can be placed, if they are still those of {@code plan}; whether it did. */
-    private boolean unlessHoldsChanged(Plan plan, Runnable change) {
+    /**
+     * Runs {@code change} while no legal hold can be placed, if they are still those of {@code plan} and nobody is further
+     * behind than its floor; whether it did.
+     */
+    private boolean unlessThePlanChanged(Plan plan, Runnable change) {
         return Boolean.TRUE.equals(guard.purging(plan, current -> {
-            if (!current.legalHolds().equals(plan.legalHolds())) {
+            if (someoneFellBehind(plan, current) || !current.legalHolds().equals(plan.legalHolds())) {
                 return false;
             }
             change.run();
             return true;
         }));
+    }
+
+    /** Whether somebody follows the trail now who is further behind than the floor of {@code plan}. */
+    private static boolean someoneFellBehind(Plan plan, Plan current) {
+        return current.floor() != null
+                && (plan.floor() == null || current.floor().compareTo(plan.floor()) < 0);
     }
 
     /** Whether {@code partition} has a row that is not {@link #ELIGIBLE}. */

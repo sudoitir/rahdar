@@ -44,6 +44,7 @@ export const FEATURE_IDS = [
   'setupreview',
   'kafka',
   'diagnostics',
+  'auditexport',
   'apitokens',
   'plugins',
   'identity-local',

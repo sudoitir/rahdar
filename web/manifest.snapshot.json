@@ -24,6 +24,10 @@
     "kind" : "KERNEL",
     "required" : true
   }, {
+    "id" : "auditexport",
+    "kind" : "FEATURE",
+    "required" : false
+  }, {
     "id" : "auditfeed",
     "kind" : "KERNEL",
     "required" : true

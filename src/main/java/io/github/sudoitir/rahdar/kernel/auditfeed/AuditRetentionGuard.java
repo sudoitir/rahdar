@@ -59,8 +59,8 @@ public class AuditRetentionGuard {
             return Stream.concat(pluginHolds.stream(), legalHolds.stream()).toList();
         }
 
-        private Plan with(List<AuditHold> legalHoldsNow) {
-            return new Plan(floor, maxAgeCutoff, pluginHolds, legalHoldsNow);
+        private Plan with(AuditPosition floorNow, List<AuditHold> legalHoldsNow) {
+            return new Plan(floorNow, maxAgeCutoff, pluginHolds, legalHoldsNow);
         }
     }
 
@@ -138,15 +138,17 @@ public class AuditRetentionGuard {
     }
 
     /**
-     * Runs {@code batch}, which deletes records, in a transaction in which no legal hold can be placed or released. Keep
-     * it short: placing a hold waits for it, and is refused after some seconds.
+     * Runs {@code batch}, which deletes records, in a transaction in which no legal hold can be placed or released, and no
+     * feature can begin to follow the trail ({@link AuditFollowers}). Keep it short: both wait for it, and are refused
+     * after some seconds.
      *
-     * @param asked what {@link #plan} answered; {@code batch} gets it with the legal holds there are now
+     * @param asked what {@link #plan} answered; {@code batch} gets it with the floor and the legal holds there are now
      */
     public <T> T purging(Plan asked, Function<Plan, T> batch) {
         return transactions.execute(_ -> {
             legalHolds.lock();
-            return batch.apply(asked.with(legalHolds()));
+            jdbc.query("SELECT only_row FROM audit_feed_state FOR UPDATE", _ -> {});
+            return batch.apply(asked.with(floor(), legalHolds()));
         });
     }
 
@@ -219,7 +221,10 @@ public class AuditRetentionGuard {
                 "UPDATE audit_feed_state SET retained_from = greatest(coalesce(retained_from, ?), ?)",
                 Timestamp.from(newest),
                 Timestamp.from(newest));
-        jdbc.query("SELECT plugin_id, pos_txid::text, pos_seq FROM audit_receiver", rs -> {
+        // The lock waits for a feature that is storing what it has read of these records (AuditFollowers): a record it
+        // has
+        // taken is no gap.
+        jdbc.query("SELECT plugin_id, pos_txid::text, pos_seq FROM audit_receiver ORDER BY plugin_id FOR SHARE", rs -> {
             AuditPosition cursor = new AuditPosition(Long.parseLong(rs.getString(2)), rs.getLong(3));
             List<Purged> behind = purged.stream()
                     .filter(p -> p.position().compareTo(cursor) > 0)
