@@ -93,6 +93,70 @@ class MetricsControllerTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void aQueryComparesWithTheWindowBeforeAtTheSameTimes() throws Exception {
+        Instant to = Instant.now().truncatedTo(ChronoUnit.MINUTES);
+        sample(to.minusSeconds(3_600 + 600), 40);
+
+        mvc.perform(get("/api/v1/metrics/query")
+                        .param("metric", "openbroker.backlog")
+                        .param(
+                                "cluster",
+                                clusterId.toString(),
+                                UUID.randomUUID().toString())
+                        .param("from", to.minusSeconds(3_600).toString())
+                        .param("to", to.toString())
+                        .param("step", "PT1M")
+                        .param("compare", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.kind").value("GAUGE"))
+                .andExpect(jsonPath("$.splitBy").value("CLUSTER"))
+                .andExpect(jsonPath("$.unknownClusters").value(1))
+                .andExpect(jsonPath("$.series.length()").value(1))
+                .andExpect(jsonPath("$.series[0].cluster.id").value(clusterId.toString()))
+                .andExpect(jsonPath("$.series[0].partial").value(false))
+                .andExpect(jsonPath("$.series[0].points").isNotEmpty())
+                .andExpect(jsonPath("$.series[0].before").isNotEmpty());
+    }
+
+    @Test
+    void aWeekIsComparedInHoursSoThatTheWeekBeforeCanBeRead() throws Exception {
+        Instant to = Instant.now();
+        String from = to.minus(7, ChronoUnit.DAYS).plusSeconds(60).toString();
+
+        mvc.perform(get("/api/v1/metrics/query")
+                        .param("metric", "openbroker.backlog")
+                        .param("from", from)
+                        .param("to", to.toString())
+                        .param("compare", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.step").value("PT1H"));
+    }
+
+    @Test
+    void aQueryThatMakesNoSenseIsABadRequest() throws Exception {
+        for (String[] wrong : new String[][] {
+            {"metric", "nothing"},
+            {"top", "0"},
+            {"top", "21"},
+            {"step", "soon"},
+            {"step", "PT0S"},
+            {"step", "PT99999999999H"},
+            {"splitBy", "NODE"},
+            {"name", "x".repeat(201)},
+            {"to", "2020-01-01T00:00:00Z"}
+        }) {
+            var request = get("/api/v1/metrics/query").param(wrong[0], wrong[1]);
+            if (!"metric".equals(wrong[0])) {
+                request.param("metric", "openbroker.backlog");
+            }
+            if ("to".equals(wrong[0])) {
+                request.param("from", "2021-01-01T00:00:00Z");
+            }
+            mvc.perform(request).andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
     void anUnsplitQueryCarriesNoSplit() throws Exception {
         mvc.perform(get("/api/v1/clusters/{id}/metrics", clusterId).param("metric", "openbroker.backlog"))
                 .andExpect(status().isOk())

@@ -4,8 +4,9 @@ import io.github.sudoitir.openbroker.model.ResourceClass;
 import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.rahdar.feature.metrics.MetricQuery;
 import io.github.sudoitir.rahdar.feature.metrics.MetricQueryService;
+import io.github.sudoitir.rahdar.feature.metrics.SubscriptionNames;
 import io.github.sudoitir.rahdar.feature.metrics.web.MetricViews;
-import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
+import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
 import io.github.sudoitir.rahdar.platform.mcp.McpArgs;
 import io.github.sudoitir.rahdar.platform.mcp.McpErrors;
 import io.github.sudoitir.rahdar.platform.mcp.McpResources;
@@ -33,6 +34,7 @@ public class MetricsMcpTools {
 
     private final MetricQueryService metrics;
     private final McpResources resources;
+    private final SubscriptionNames names;
 
     @McpTool(
             name = "metric_series",
@@ -67,7 +69,8 @@ public class MetricsMcpTools {
                 clusterId,
                 new MetricQuery(
                         List.of(metric),
-                        perResource ? ResourceRef.subscription(subject.name()) : null,
+                        perResource ? names.require(clusterId, ResourceIds.subjectOf(subject)) : null,
+                        perResource ? ResourceIds.subjectOf(subject) : null,
                         to.minus(window),
                         to,
                         null,

@@ -53,7 +53,7 @@ public final class TestPartitions {
 
     /** The partition of {@code table} that holds {@code day}, daily or monthly as the table is. */
     public static void ensure(JdbcTemplate jdbc, String table, LocalDate day) {
-        boolean monthly = table.equals("audit_event");
+        boolean monthly = table.equals("audit_event") || table.equals("metric_day");
         LocalDate start = monthly ? day.withDayOfMonth(1) : day;
         create(jdbc, table + "_p" + (monthly ? MONTH : DAY).format(start));
     }

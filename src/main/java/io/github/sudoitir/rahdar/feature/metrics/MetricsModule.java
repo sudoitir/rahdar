@@ -13,6 +13,7 @@ public final class MetricsModule {
             .title("Metrics")
             .kind(FeatureDescriptor.Kind.FEATURE)
             .apiPrefix("/api/v1/clusters/{clusterId}/metrics")
+            .apiPrefix("/api/v1/metrics")
             .mcpTool(new McpToolDef(
                     "metric_series",
                     McpToolDef.Posture.READ,

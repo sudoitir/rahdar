@@ -55,6 +55,16 @@ public class MetricQueryService {
     /** The one split there is. */
     public static final String SPLIT_BY_NODE = "NODE";
 
+    /** Whether Rahdar samples a metric of this name. */
+    static boolean isKnown(String metric) {
+        return metric != null && (GAUGE_METRICS.contains(metric) || RATE_METRICS.contains(metric));
+    }
+
+    /** Whether a sampled metric is a level rather than a count that only grows. */
+    static boolean isGauge(String metric) {
+        return GAUGE_METRICS.contains(metric);
+    }
+
     private final SeriesHistory history;
     private final ClusterAccessGuard clusterAccess;
     private final ClusterDirectory directory;
@@ -79,7 +89,7 @@ public class MetricQueryService {
         // difference between a 400 and a 404 to probe which clusters exist.
         requireReadable(clusterId, query);
         requireValid(metrics, query.resource(), splitBy);
-        String subjectName = query.resource() == null ? null : query.resource().name();
+        String subjectName = query.series();
 
         Window requested = history.window(query.from(), to, query.requestedStep());
         List<ClusterNode> nodes = splitBy == null ? List.of() : directory.nodes(clusterId);
@@ -120,7 +130,7 @@ public class MetricQueryService {
             throw new IllegalArgumentException("metric must list between 1 and 4 metric names");
         }
         for (String m : metrics) {
-            if (!GAUGE_METRICS.contains(m) && !RATE_METRICS.contains(m)) {
+            if (!isKnown(m)) {
                 throw new IllegalArgumentException("unknown metric: " + m);
             }
         }
