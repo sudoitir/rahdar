@@ -232,6 +232,8 @@ Details and what happens outside those ranges: [supported broker versions](https
   an investigation, and see what a release deletes before you confirm it.
 - **[Audit integrity](https://rahdar.dev/guide/audit-integrity)**: chain the audit trail, so that a record changed or
   deleted in the database is found, and see how far that is proven.
+- **[Audit destinations](https://rahdar.dev/guide/audit-destinations)**: send every audit record to syslog over TLS, a signed
+  webhook, Splunk or Elasticsearch, and see when one is behind before anything is lost.
 - **[Plugins](https://rahdar.dev/guide/plugins)** — install a
   plugin's `.jar` from the UI: screens, API, assistant tools and data of its own, with
   everything it can do shown before you confirm, and no restart unless it needs one.
