@@ -224,10 +224,15 @@ class DestinationStore {
 
     /**
      * Moves it back, whoever sends to it. That one's batch then does not count, because it began elsewhere, so it is sent
-     * again.
+     * again. An entry that was left out after {@code to} is tried again too: what was wrong may be put right.
      */
     void moveBack(UUID id, long to) {
-        jdbc.update("UPDATE audit_destination SET cursor_seq = ? WHERE id = ?", to, id);
+        jdbc.update(
+                "UPDATE audit_destination SET cursor_seq = ?,"
+                        + " skip_seq = CASE WHEN skip_seq > ? THEN NULL ELSE skip_seq END WHERE id = ?",
+                to,
+                to,
+                id);
     }
 
     /** Moves it past entries that are gone and were not for it. Nothing happens when it moved in the meantime. */

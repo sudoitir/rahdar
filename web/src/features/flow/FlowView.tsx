@@ -1,7 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { NotRefreshed } from '../../kernel/api/NotRefreshed.tsx';
 import { unreadable } from '../../kernel/api/unreadable.ts';
-import type { MetricRange } from '../../kernel/time/ranges.ts';
 import { Button, Chip, Group, SegmentedControl, Select, Splitter, Text, VisuallyHidden } from '@mantine/core';
 import { useLocalStorage, useReducedMotion } from '@mantine/hooks';
 import { IconPlayerPause, IconPlayerPlay } from '@tabler/icons-react';
@@ -585,9 +584,7 @@ function FlowPane({
               clusterId={clusterId}
               graph={data}
               nodeId={selected}
-              range={search.range ?? '1h'}
               breakdownPending={breakdownPending}
-              onRangeChange={(range: MetricRange) => setSearch({ range: range === '1h' ? undefined : range })}
               onClear={onCloseInspector}
             />
           </div>

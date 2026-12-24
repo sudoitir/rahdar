@@ -197,7 +197,7 @@ public class UnreadLosses {
         all.forEach(c -> overdue.put(c, overdue(c, asked.getOrDefault(c.id(), new Asked(null, false)), now)));
         return all.stream()
                 .filter(c -> overdue.get(c) >= DUE)
-                .sorted(Comparator.comparing((Candidate c) -> overdue.get(c))
+                .sorted(Comparator.<Candidate, Double>comparing(overdue::get)
                         .reversed()
                         .thenComparing(Candidate::id))
                 .limit(AT_MOST)

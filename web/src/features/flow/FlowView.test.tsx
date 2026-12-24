@@ -646,7 +646,7 @@ describe('FlowView controls', () => {
     expect(nextSearch({ node: 'subscription:ORDERS.inbound' })).toEqual({ node: undefined });
   });
 
-  it('changes the window of the monitoring pane, leaving the default out of the address', async () => {
+  it('changes the window of the monitoring pane', async () => {
     routerState.search = { tab: 'split', node: 'subscription:ORDERS.inbound' };
     serve(splitGraph());
     serveHistory();
@@ -654,19 +654,8 @@ describe('FlowView controls', () => {
     renderWithProviders(<FlowView />);
 
     const pane = await screen.findByRole('region', { name: 'Subscription orders' });
-    await user.click(await within(pane).findByRole('radio', { name: '6h' }));
-    expect(nextSearch({ tab: 'split' })).toEqual({ tab: 'split', range: '6h' });
-  });
-
-  it('drops the range from the address when the pane goes back to an hour', async () => {
-    routerState.search = { tab: 'split', node: 'subscription:ORDERS.inbound', range: '6h' };
-    serve(splitGraph());
-    serveHistory();
-    const user = userEvent.setup();
-    renderWithProviders(<FlowView />);
-
-    const pane = await screen.findByRole('region', { name: 'Subscription orders' });
-    await user.click(await within(pane).findByRole('radio', { name: '1h' }));
-    expect(nextSearch({ range: '6h' })).toEqual({ range: undefined });
+    await user.click(await within(pane).findByRole('button', { name: 'Last hour' }));
+    await user.click(await screen.findByRole('button', { name: 'Last 6 hours' }));
+    expect(nextSearch({ tab: 'split' })).toMatchObject({ tab: 'split', range: '6h' });
   });
 });

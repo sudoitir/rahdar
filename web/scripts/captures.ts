@@ -154,6 +154,17 @@ const headed = (page: Page, name: string) =>
   });
 
 const STATES: Record<string, State> = {
+  /** The time control open over a list. */
+  time: {
+    screens: ['audit', 'events', 'dashboard'],
+    act: async (page) => {
+      await page
+        .getByRole('group', { name: 'Time' })
+        .getByRole('button', { name: /Any time|Last/ })
+        .click();
+      return page.getByRole('dialog').waitFor();
+    },
+  },
   quiet: { screens: ['dashboard', 'overview', 'subscriptions'], quiet: true },
   '1280': { screens: EVERY, window: { width: 1280, height: 800 } },
   // The 1280 by 800 window at 125% and at 150% zoom: the header shares what is left, and in the narrower one the

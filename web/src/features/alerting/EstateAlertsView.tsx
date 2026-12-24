@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Select } from '@mantine/core';
+import { Select, Tabs } from '@mantine/core';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 
 import { useCan } from '../../kernel/auth/useCan.ts';
@@ -9,6 +9,7 @@ import { ErrorState } from '../../ui/ErrorState.tsx';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { Pager } from '../../ui/Pager.tsx';
+import { TabsRow } from '../../ui/TabsRow.tsx';
 import { Toolbar } from '../../ui/Toolbar.tsx';
 import { DataTable } from '../../ui/table/index.ts';
 import { useClusters } from '../clusters/index.ts';
@@ -16,6 +17,8 @@ import { useFiringAcross, type AlertFiringView } from './api.ts';
 import type { ApiError } from '../../kernel/api/request.ts';
 import { estateFiringColumns } from './columns.ts';
 import { estateAlertsSearch, type EstateAlertsSearch } from './estateAlertsSearch.ts';
+import classes from './EstateAlerts.module.css';
+import { WeekPanel } from './WeekPanel.tsx';
 
 const PAGE_SIZE = 50;
 
@@ -103,71 +106,84 @@ export function EstateAlertsView() {
 
   return (
     <Page fill>
-      <PageHeader title="Alerts" description="Firing now on every cluster you may read alerts on." />
+      <PageHeader title="Alerts" description="On every cluster you may read alerts on." />
       {forbidden ? (
         <ErrorState
           error={firing.error}
           next="Reading alerts needs the alert:read permission, on Rahdar or on a cluster. Ask an administrator to grant it."
         />
       ) : (
-        <>
-          <Toolbar
-            label="Alert filters"
-            start={
-              <Select
-                label="Cluster"
-                data={alerting.map((c) => ({ value: c.id, label: c.name }))}
-                value={search.cluster ?? null}
-                onChange={(cluster) => write({ cluster: cluster ?? undefined })}
-                placeholder="All clusters"
-                clearable
-                w="14rem"
-              />
-            }
-          />
-          <DataTable
-            label="Firing alerts"
-            storageKey="alerting.estate"
-            height="fill"
-            columns={columns}
-            data={firing.data?.data ?? []}
-            rowKey={rowKey}
-            loading={firing.isPending}
-            error={
-              firing.isError ? (
-                <FiringError
-                  error={firing.error}
-                  refusedOn={refused ? (names.get(search.cluster ?? '') ?? 'this cluster') : undefined}
+        <Tabs
+          className={classes.tabs}
+          value={search.view ?? 'firing'}
+          onChange={(view) => write({ view: view === 'week' ? 'week' : undefined, cluster: undefined })}
+        >
+          <TabsRow label="Alerts">
+            <Tabs.Tab value="firing">Firing</Tabs.Tab>
+            <Tabs.Tab value="week">This week</Tabs.Tab>
+          </TabsRow>
+          <Tabs.Panel value="week" className={classes.panel} keepMounted={false}>
+            <WeekPanel names={names} />
+          </Tabs.Panel>
+          <Tabs.Panel value="firing" className={classes.panel} keepMounted={false}>
+            <Toolbar
+              label="Alert filters"
+              start={
+                <Select
+                  label="Cluster"
+                  data={alerting.map((c) => ({ value: c.id, label: c.name }))}
+                  value={search.cluster ?? null}
+                  onChange={(cluster) => write({ cluster: cluster ?? undefined })}
+                  placeholder="All clusters"
+                  clearable
+                  w="14rem"
+                />
+              }
+            />
+            <DataTable
+              label="Firing alerts"
+              storageKey="alerting.estate"
+              height="fill"
+              columns={columns}
+              data={firing.data?.data ?? []}
+              rowKey={rowKey}
+              loading={firing.isPending}
+              error={
+                firing.isError ? (
+                  <FiringError
+                    error={firing.error}
+                    refusedOn={refused ? (names.get(search.cluster ?? '') ?? 'this cluster') : undefined}
+                    onClearFilter={() => write({ cluster: undefined })}
+                    onRetry={() => void firing.refetch()}
+                  />
+                ) : undefined
+              }
+              toolbar={{
+                end: firing.data ? (
+                  <Pager
+                    page={page}
+                    pageSize={PAGE_SIZE}
+                    total={firing.data.count ?? 0}
+                    onChange={(next) =>
+                      void navigate({
+                        to: '.',
+                        search: (prev: Record<string, unknown>) => ({ ...prev, page: next > 1 ? next : undefined }),
+                      })
+                    }
+                    label="firing alerts"
+                  />
+                ) : undefined,
+              }}
+              empty={
+                <NothingFiring
+                  on={search.cluster ? (names.get(search.cluster) ?? 'this cluster') : undefined}
+                  readable={alerting.length}
                   onClearFilter={() => write({ cluster: undefined })}
-                  onRetry={() => void firing.refetch()}
                 />
-              ) : undefined
-            }
-            toolbar={{
-              end: firing.data ? (
-                <Pager
-                  page={page}
-                  pageSize={PAGE_SIZE}
-                  total={firing.data.count ?? 0}
-                  onChange={(next) =>
-                    void navigate({
-                      to: '.',
-                      search: (prev: Record<string, unknown>) => ({ ...prev, page: next > 1 ? next : undefined }),
-                    })
-                  }
-                  label="firing alerts"
-                />
-              ) : undefined,
-            }}
-            empty={
-              <NothingFiring
-                on={search.cluster ? (names.get(search.cluster) ?? 'this cluster') : undefined}
-                readable={alerting.length}
-                onClearFilter={() => write({ cluster: undefined })}
-              />
-            }
-          />
-        </>
+              }
+            />
+          </Tabs.Panel>
+        </Tabs>
       )}
     </Page>
   );

@@ -62,7 +62,8 @@ Event Collector and Elasticsearch.
   batch that is sent again after a rollover is there twice.
 - **Adding a destination turns the chain on,** which is recorded and shown to whoever approves it. The chain cannot be turned off
   while there is a destination, also a paused one.
-- **A destination gets what is recorded after it was added.** What was there before is not sent.
+- **A destination gets what is recorded after it was added.** What was there before is not sent, unless somebody
+  asks for it from a time on.
 - **A message that is not on the chain has the number 0:** a test, and a GAP that only this destination gets.
 
 ### Delivery
@@ -87,8 +88,13 @@ Event Collector and Elasticsearch.
   receiver lost on its own side, above all over syslog.
   - The destination moves back to the first entry of that time and goes on from there, with the same numbers and hashes. It
     never moves forward: that would leave something out. A batch that is on its way then does not count.
-  - It reaches as far back as the chain does, and the preview says when that is not far enough. A receiver that does not look
-    at the numbers has the records twice.
+  - It reaches as far back as the chain does, and the preview says when that may not be far enough: retention removed older
+    entries, or the chain began later than the trail. A receiver that does not look at the numbers has the records twice.
+    Entries from before the destination was added are sent too, and one that was left out is tried again.
+  - Who approves it sees the address. When the destination is changed in the meantime, the request is refused. What the
+    destination received since the request is sent again too, so there can be more entries than the request says.
+  - What waits to be sent again is kept no longer than anything else that waits. So close to the end of retention an
+    entry can be removed first, and the destination is told of a loss although it received the entry before.
   - New records wait until the old ones have arrived, so it is `GATE_INTEGRITY`: asking for months of them delays what
     happens next.
 - **Its place in the trail, its failures and the time of the next attempt are a row in `audit_receiver`,**

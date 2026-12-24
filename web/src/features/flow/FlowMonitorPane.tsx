@@ -1,10 +1,11 @@
 import { useMemo } from 'react';
-import { CloseButton, SegmentedControl, Text } from '@mantine/core';
+import { CloseButton, Text } from '@mantine/core';
 
 import { refOf } from '../../kernel/api/resourceId.ts';
 import { useSlot } from '../../kernel/slots.ts';
 import { useRoleIds } from '../clusters/index.ts';
-import { METRIC_RANGES, type MetricRange } from '../../kernel/time/ranges.ts';
+import { TimeControl } from '../../kernel/time/TimeControl.tsx';
+import { useTimeWindow } from '../../kernel/time/useTimeWindow.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { Section } from '../../ui/Section.tsx';
@@ -148,17 +149,14 @@ function History({
   node,
   client,
   panels,
-  range,
-  onRangeChange,
 }: Readonly<{
   clusterId: string;
   node: FlowNodeView;
   client: boolean;
   panels: Panels;
-  range: MetricRange;
-  onRangeChange: (range: MetricRange) => void;
 }>) {
   const ids = useRoleIds(clusterId);
+  const shown = useTimeWindow('1h');
   if (client) {
     return (
       <Text size="sm" c="dimmed">
@@ -169,21 +167,9 @@ function History({
   if (node.kind !== 'SUBSCRIPTION' || panels.length === 0 || !ids.loaded) return null;
   const subscription = refOf(ids.subscription(node.label ?? ''));
   return (
-    <Section
-      headingLevel={3}
-      title="Over time"
-      actions={
-        <SegmentedControl
-          size="xs"
-          aria-label="History range"
-          data={METRIC_RANGES.map((r) => ({ value: r, label: r }))}
-          value={range}
-          onChange={(value) => onRangeChange(value as MetricRange)}
-        />
-      }
-    >
+    <Section headingLevel={3} title="Over time" actions={<TimeControl shown={shown} exact={false} />}>
       {panels.map(({ id, Component }) => (
-        <Component key={id} clusterId={clusterId} subscription={subscription} range={range} />
+        <Component key={id} clusterId={clusterId} subscription={subscription} range={shown.window?.range ?? '1h'} />
       ))}
     </Section>
   );
@@ -199,18 +185,14 @@ export function FlowMonitorPane({
   clusterId,
   graph,
   nodeId,
-  range,
   breakdownPending,
-  onRangeChange,
   onClear,
 }: Readonly<{
   clusterId: string;
   graph: FlowGraphView;
   nodeId: string | null;
-  range: MetricRange;
   /** The graph on screen is the one from before the breakdown was asked for. */
   breakdownPending: boolean;
-  onRangeChange: (range: MetricRange) => void;
   onClear: () => void;
 }>) {
   const panels = useSlot('flow.selection.panels');
@@ -242,14 +224,7 @@ export function FlowMonitorPane({
 
         <Breakdown node={node} rows={rows} statements={statements} client={client} pending={breakdownPending} />
 
-        <History
-          clusterId={clusterId}
-          node={node}
-          client={client}
-          panels={panels}
-          range={range}
-          onRangeChange={onRangeChange}
-        />
+        <History clusterId={clusterId} node={node} client={client} panels={panels} />
       </Section>
     </div>
   );

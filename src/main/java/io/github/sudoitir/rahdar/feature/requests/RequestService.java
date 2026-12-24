@@ -26,8 +26,14 @@ import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.PermissionHolders;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
+import io.github.sudoitir.rahdar.kernel.security.Permissions;
+import io.github.sudoitir.rahdar.kernel.security.ResourcePattern;
 import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
 import io.github.sudoitir.rahdar.kernel.security.SessionRequiredException;
+import io.github.sudoitir.rahdar.kernel.security.TeamIndex;
+import io.github.sudoitir.rahdar.kernel.security.TeamRef;
+import io.github.sudoitir.rahdar.kernel.security.TeamShared;
+import io.github.sudoitir.rahdar.kernel.security.TeamSharing;
 import io.github.sudoitir.rahdar.platform.broker.KindInfo;
 import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
@@ -69,6 +75,8 @@ public class RequestService {
     private final ClusterAccessGuard access;
     private final PermissionResolver permissions;
     private final PermissionHolders holders;
+    private final TeamSharing sharing;
+    private final TeamIndex teams;
     private final ActorResolver actors;
     private final AuditService audit;
     private final AuditedChange changes;
@@ -110,10 +118,23 @@ public class RequestService {
                 .filter(k -> typeOf(k) != null)
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("kind: this cluster has no such kind to ask for."));
-        rules.requireName(clusterId, "name", name);
+        boolean forAccess = Boolean.TRUE.equals(asked.access());
         Actor actor = actors.resolve();
         requireSession();
-        AuditEvent event = begin(actor, "REQUEST_CREATE", clusterId, typeOf(kind), name, Map.of());
+        UUID team = null;
+        if (forAccess) {
+            requireOneName(name);
+            team = teamFor(actor.userId(), asked.teamId());
+            if (teams.ownerOf(clusterId, new ResourceRef(typeOf(kind), name))
+                    .filter(team::equals)
+                    .isPresent()) {
+                throw new IllegalArgumentException("name: this team owns the name already.");
+            }
+        } else {
+            rules.requireName(clusterId, "name", name);
+        }
+        UUID accessFor = team;
+        AuditEvent event = begin(actor, "REQUEST_CREATE", clusterId, typeOf(kind), name, Map.of("access", forAccess));
         long id = changes.run(event, () -> {
             if (requests.openOf(actor.userId()) >= MAX_OPEN) {
                 throw new ConflictException(
@@ -126,7 +147,8 @@ public class RequestService {
                             name,
                             asked.reason().strip(),
                             actor.userId(),
-                            actor.displayName())
+                            actor.displayName(),
+                            accessFor)
                     .orElseThrow(() -> new ConflictException(
                             RequestsProblems.REQUEST_REPEATED, "You already have an open request for " + name + "."));
             announce(requests.find(opened).orElseThrow(), actor);
@@ -135,9 +157,98 @@ public class RequestService {
         return view(requests.find(id).orElseThrow(() -> missing(id)));
     }
 
+    /** The caller's teams; an API key has none here. */
+    public PagedView<TeamRef> myTeams() {
+        UUID me = me();
+        List<TeamRef> mine = me == null ? List.of() : sharing.teamsOf(me);
+        return new PagedView<>(mine, 1, Math.max(1, mine.size()), (long) mine.size(), false);
+    }
+
+    private UUID teamFor(UUID userId, UUID wanted) {
+        List<TeamRef> mine = sharing.teamsOf(userId);
+        if (wanted == null && mine.size() > 1) {
+            throw new IllegalArgumentException("teamId: say which of your teams the access is for.");
+        }
+        return mine.stream()
+                .map(TeamRef::id)
+                .filter(id -> wanted == null || id.equals(wanted))
+                .findFirst()
+                .orElseThrow(() -> new ConflictException(
+                        RequestsProblems.REQUEST_NEEDS_TEAM,
+                        "Access is given to a team, and you are not in " + (wanted == null ? "any." : "that one.")));
+    }
+
+    /** The share is made for this text as a pattern, so a wildcard would give more than the one name. */
+    private static void requireOneName(String name) {
+        if (name.contains("*") || name.contains("#")) {
+            throw new IllegalArgumentException("name: name one topic or queue, without wildcards.");
+        }
+        try {
+            ResourcePattern.parse(name);
+        } catch (IllegalArgumentException _) {
+            throw new IllegalArgumentException("name: words must be separated by a single dot.");
+        }
+    }
+
+    /**
+     * Gives the team that asked a role on the one name. The share closes the request, so one that waits for an approval
+     * leaves the request open until it is approved.
+     */
+    public RequestView give(long id, UUID roleId) {
+        ResourceRequest request = visible(id);
+        if (!request.access()) {
+            throw new IllegalArgumentException("This request asks to create a name, not for access.");
+        }
+        requireMayAnswer(request);
+        if (request.state() != State.OPEN) {
+            throw new ConflictException(RequestsProblems.REQUEST_CLOSED, "This request was closed already.");
+        }
+        if (request.team() == null) {
+            throw new ConflictException(
+                    RequestsProblems.REQUEST_NEEDS_TEAM, "The team that asked is gone. Decline the request.");
+        }
+        UUID owner = teams.ownerOf(request.clusterId(), ref(request))
+                .orElseThrow(() -> new ConflictException(
+                        RequestsProblems.REQUEST_UNANSWERABLE,
+                        "No team owns " + request.name() + ", so nobody can share it. Give it to a team first."));
+        sharing.share(request.clusterId(), owner, ref(request), request.team().id(), roleId);
+        return view(requests.find(id).orElseThrow(() -> missing(id)));
+    }
+
+    /** A share answers every open request of that team it covers, whoever made it and wherever. */
+    @EventListener
+    void onShared(TeamShared shared) {
+        try {
+            requests.openAccessOf(shared.clusterId(), shared.targetTeamId()).stream()
+                    .filter(r -> shared.covers(r.type(), r.name()))
+                    .forEach(r -> closeGiven(r, shared.roleName()));
+        } catch (RuntimeException e) {
+            log.warn("Could not read the requests a share answers on cluster {}", shared.clusterId(), e);
+        }
+    }
+
+    /** One that was closed meanwhile does not keep the others open. */
+    private void closeGiven(ResourceRequest request, String roleName) {
+        try {
+            close(request, State.DONE, "Role: " + roleName + ".");
+        } catch (RuntimeException e) {
+            log.warn("Could not close request {}, which a share answers", request.id(), e);
+        }
+    }
+
+    private void requireMayAnswer(ResourceRequest request) {
+        if (request.access()) {
+            sharing.requireMayShare(request.clusterId(), ref(request));
+        }
+    }
+
     /** Closes a request as done or declined. The caller must be allowed to create what it asks for. */
     public RequestView answer(long id, AnswerRequest answer) {
         ResourceRequest request = visible(id);
+        requireMayAnswer(request);
+        if (request.access() && answer.done()) {
+            throw new IllegalArgumentException("done: give the access itself; that closes the request.");
+        }
         List<KindInfo> known = kinds.registered(request.clusterId());
         if (!mayAnswer(request, known)) {
             if (wholeCluster(request, known)) {
@@ -185,7 +296,8 @@ public class RequestService {
             if (!requests.close(request.id(), state, actor.displayName(), note)) {
                 throw new ConflictException(RequestsProblems.REQUEST_CLOSED, "This request was closed already.");
             }
-            String outcome = shortName(request) + ": " + outcome(state);
+            String outcome =
+                    (request.access() ? "access to " : "") + shortName(request) + ": " + outcome(request, state);
             inbox.resolve(RequestsModule.ID, key(request), "Request for " + outcome);
             if (request.requestedBy() != null && !isMine(request, actor.userId())) {
                 Severity severity = state == State.DONE ? Severity.SUCCESS : Severity.WARNING;
@@ -204,6 +316,10 @@ public class RequestService {
      * create it is told, so that a name with an owner does not reach every administrator; they still see it listed.
      */
     private void announce(ResourceRequest request, Actor by) {
+        if (request.access()) {
+            announceAccess(request, by);
+            return;
+        }
         String permission = permission(request.type());
         int limit = Inbox.MAX_RECIPIENTS + 1;
         boolean whole = wholeCluster(request, kinds.registered(request.clusterId()));
@@ -221,16 +337,27 @@ public class RequestService {
             throw new ConflictException(
                     RequestsProblems.REQUEST_UNANSWERABLE, "Nobody else may create " + request.name() + " here.");
         }
+        tell(told, by.displayName() + " asks for " + shortName(request), request);
+    }
+
+    /** Tells the admins of the owning team, or the user administrators when it has no other or no team owns the name. */
+    private void announceAccess(ResourceRequest request, Actor by) {
+        int limit = Inbox.MAX_RECIPIENTS + 1;
+        List<UUID> told = others(sharing.ownersWhoMayShare(request.clusterId(), ref(request), limit), by);
+        if (told.isEmpty()) {
+            told = others(holders.holders(null, Permissions.USER_ADMIN, limit), by);
+        }
+        if (told.isEmpty()) {
+            throw new ConflictException(RequestsProblems.REQUEST_UNANSWERABLE, "Nobody else may give access here.");
+        }
+        tell(told, by.displayName() + " asks for access to " + shortName(request), request);
+    }
+
+    private void tell(List<UUID> users, String title, ResourceRequest request) {
         inbox.post(
                 RequestsModule.ID,
-                notice(
-                        "request.new",
-                        Severity.INFO,
-                        by.displayName() + " asks for " + shortName(request),
-                        request.reason(),
-                        request,
-                        "request:"),
-                told);
+                notice("request.new", Severity.INFO, title, request.reason(), request, "request:"),
+                users);
     }
 
     private static List<UUID> others(List<UUID> users, Actor by) {
@@ -255,9 +382,9 @@ public class RequestService {
         return name.length() > TITLE_NAME ? name.substring(0, TITLE_NAME - 1) + "…" : name;
     }
 
-    private static String outcome(State state) {
+    private static String outcome(ResourceRequest request, State state) {
         return switch (state) {
-            case DONE -> "created";
+            case DONE -> request.access() ? "given" : "created";
             case DECLINED -> "declined";
             case WITHDRAWN -> "withdrawn";
             case OPEN -> "open";
@@ -300,6 +427,9 @@ public class RequestService {
     }
 
     private boolean mayAnswer(ResourceRequest request, List<KindInfo> known) {
+        if (request.access()) {
+            return sharing.mayShare(request.clusterId(), ref(request));
+        }
         String permission = permission(request.type());
         return permissions.can(request.clusterId(), permission)
                 || !wholeCluster(request, known) && permissions.can(request.clusterId(), ref(request), permission);
@@ -343,6 +473,11 @@ public class RequestService {
     }
 
     private RequestView view(ResourceRequest r, UUID me, List<KindInfo> known, String clusterName) {
+        boolean mayAnswer = mayAnswer(r, known);
+        // Who owns the name would tell the asker that someone does.
+        TeamRef owner = r.access() && mayAnswer
+                ? teams.ownerTeamOf(r.clusterId(), ref(r)).orElse(null)
+                : null;
         return new RequestView(
                 r.id(),
                 new RequestCluster(r.clusterId(), clusterName),
@@ -358,6 +493,9 @@ public class RequestService {
                 r.answeredAt(),
                 r.answer(),
                 isMine(r, me),
-                mayAnswer(r, known));
+                mayAnswer,
+                r.access(),
+                r.team(),
+                owner);
     }
 }

@@ -37,7 +37,7 @@ Rahdar 内置 **Administrator**、**Operator** 和 **Viewer** 三个角色，以
 
 - **Patterns**：团队在每个集群上拥有的 subscription 和 destination 名称，使用 broker 的通配符语法：`.` 分隔单词，`*` 恰好匹配一个单词，`#` 匹配任意个单词。`orders.#` 拥有 `orders.in` 和 `orders.eu.retry`。同一集群上，两个团队的 pattern 不能重叠；编辑器会指出新 pattern 与哪个团队的哪个 pattern 冲突，并在保存前显示它目前匹配多少个 subscription 和 destination。
 - **Members**：用户和目录组，每个成员带一个团队角色。添加目录组可能让其中的用户获准进入 Rahdar，因此需要 `user:admin`。团队管理员只能管理用户成员，而且授予他人的权限不会超过自己所拥有的。
-- **Shares**：把团队所拥有资源的一部分，以指定的团队角色共享给另一个团队，例如 Orders 团队把 `orders.events.#` 以 Team Viewer 身份共享给 Billing 团队。
+- **Shares**：把团队所拥有资源的一部分，以指定的团队角色共享给另一个团队，例如 Orders 团队把 `orders.events.#` 以 Team Viewer 身份共享给 Billing 团队。拥有方团队的管理员可以结束共享，也可以通过处理[请求](#requests)共享单个名称，所授予的角色不会超过自己的权限。其他共享都需要 `user:admin`。
 - **Unowned**：集群上尚无团队拥有的 subscription 和 destination，并提供分配给团队的操作。
 
 ## 团队成员能看到什么 {#what-a-team-member-sees}
@@ -68,11 +68,23 @@ Rahdar 内置 **Administrator**、**Operator** 和 **Viewer** 三个角色，以
 
 ## 请求 {#requests}
 
+**New request** 可以请求新建资源，也可以请求访问已有的主题或队列。
+
+### 新建资源 {#something-new}
+
 无权创建主题或队列的人可以提出请求：在集群列表上使用 **Request**，或在 **Requests** 页面使用 **New request**。发送前会先检查上文的命名规则。
 
 拥有该名称的团队中，有权创建它的成员会在收件箱中收到通知。如果没有这样的成员，则通知所有在整个集群上有创建权限的人。RabbitMQ 始终属于这种情况，因为创建队列或 exchange 需要整个集群上的权限。
 
 **Create it** 会打开该集群自己的创建表单，并填好名称。资源以实际创建者的权限创建，而不是以请求者的权限创建。无论在这里还是在 Rahdar 的其他位置创建，该名称的所有未关闭请求都会随之关闭。如果资源是在 Rahdar 之外创建的，请用 **Mark as created** 关闭请求；**Decline** 必须填写原因。每种情况都会通知请求者。请求本身不授予任何权限。
+
+### 访问已有资源 {#access-to-an-existing-one}
+
+访问权限授予团队，因此请求者必须属于某个团队。请求者填写一个主题或队列的名称，不能使用通配符。拥有该名称的团队的管理员会收到通知；如果没有团队拥有它，则通知用户管理员。Rahdar 不会透露该名称是否存在，也不会透露由谁拥有。
+
+**Give access** 以您选择的团队角色把这一个名称共享给请求方团队，并关闭请求。审批策略可以像对待其他共享一样将其挂起，请求在批准之前保持打开。撤回或拒绝请求不会取消正在等待审批的共享，请在审批中将其拒绝。没有团队拥有的名称必须先分配给某个团队。
+
+### 谁能看到请求 {#who-sees-a-request}
 
 其他人看不到该请求，但审计记录会显示谁请求了哪个名称。API 密钥可以处理请求，但不能提出请求。已关闭的请求保留一年，可在 **Settings → Data** 中修改。
 

@@ -4,12 +4,14 @@ import { createRoute } from '@tanstack/react-router';
 import { CONTRACT, defineFeature } from '../../kernel/feature.ts';
 import { clusterRoute } from '../../kernel/routing/roots.ts';
 import { lazyFeatureView } from '../../kernel/routing/lazy.tsx';
+import { carriesWindow, readWindow } from '../../kernel/time/window.ts';
 
 function validateAuditSearch(raw: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
-  for (const k of ['user', 'action', 'outcome', 'from', 'to'] as const) {
+  for (const k of ['user', 'action', 'outcome'] as const) {
     if (typeof raw[k] === 'string' && raw[k]) out[k] = raw[k];
   }
+  Object.assign(out, readWindow(raw));
   const event = Number(raw.event);
   if (Number.isInteger(event) && event > 0) out.event = event;
   const parentId = Number(raw.parentId);
@@ -19,11 +21,15 @@ function validateAuditSearch(raw: Record<string, unknown>): Record<string, unkno
   return out;
 }
 
+/** A link to one event, or to the parts of one, must find it whenever it happened. */
+const namesNoEvent = (search: Record<string, unknown>) => search.event === undefined && search.parentId === undefined;
+
 const auditRoute = createRoute({
   getParentRoute: () => clusterRoute,
   path: 'audit',
   component: lazyFeatureView('audit', () => import('./AuditView.tsx'), 'AuditView'),
   validateSearch: validateAuditSearch,
+  search: { middlewares: [carriesWindow({ when: namesNoEvent })] },
 });
 
 /** The audit log of every mutating call against this cluster (non-negotiable #3). */
@@ -38,7 +44,7 @@ export const auditFeature = defineFeature({
       label: 'Audit',
       icon: IconClipboardList,
       path: 'audit',
-      keeps: ['user', 'action', 'outcome', 'from', 'to'],
+      keeps: ['user', 'action', 'outcome', 'range', 'from', 'to'],
       hotkey: 'u',
       permission: 'cluster:read',
     },

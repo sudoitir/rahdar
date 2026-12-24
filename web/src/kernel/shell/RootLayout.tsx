@@ -31,6 +31,7 @@ import { useCurrentView } from '../nav/currentView.ts';
 import { useEstateView } from '../nav/estateNav.ts';
 import { useEstateStream } from '../stream/useEstateStream.ts';
 import { useTitleParts } from './pageTitle.ts';
+import { withoutWindow } from '../time/window.ts';
 import { recordLastPlace } from './lastPlace.ts';
 import { recordRecent } from './recents.ts';
 import { modShortcut } from '../keyboard/keys.ts';
@@ -120,7 +121,7 @@ export function RootLayout() {
       label: recentLabel,
       kind: titleParts.resource ? `In ${view.item.label}` : `View · ${view.groupLabel ?? ''}`.replace(/ · $/, ''),
       to: location.pathname,
-      search: (location.search ?? {}) as Record<string, unknown>,
+      search: withoutWindow((location.search ?? {}) as Record<string, unknown>),
     });
   });
   const recentCluster = view?.clusterId;
@@ -139,14 +140,15 @@ export function RootLayout() {
       label: estateItem.label,
       kind: `Estate · ${estateGroup ?? ''}`.replace(/ · $/, ''),
       to: location.pathname,
-      search: (location.search ?? {}) as Record<string, unknown>,
+      search: withoutWindow((location.search ?? {}) as Record<string, unknown>),
     });
   });
   useEffect(() => {
     recordEstate();
   }, [estateItem, location.pathname]);
 
-  // The last place in a cluster is where choosing that cluster from the estate returns.
+  // The last place in a cluster is where choosing that cluster from the estate returns. Like a recent page, it is kept
+  // without its time: coming back shows the window looked at now, not the one from then.
   const placeCluster = view?.clusterId;
   const placeName = titleParts.cluster;
   const placeLabel = view?.item?.label ?? 'Overview';
@@ -157,7 +159,7 @@ export function RootLayout() {
       clusterName: placeName,
       label: placeLabel,
       to: location.pathname,
-      search: (location.search ?? {}) as Record<string, unknown>,
+      search: withoutWindow((location.search ?? {}) as Record<string, unknown>),
     });
     // The search is part of the place, but a filter typed into it is not worth a write per keystroke.
     // oxlint-disable-next-line react-hooks/exhaustive-deps

@@ -1063,6 +1063,12 @@
     "statuses" : [ 409 ],
     "title" : "Request already closed"
   }, {
+    "description" : "You belong to no team, or not to the one named, so there is nobody to give the access to. Ask an administrator to add you to a team.",
+    "module" : "feature.requests",
+    "slug" : "request-needs-team",
+    "statuses" : [ 409 ],
+    "title" : "Access is given to a team"
+  }, {
     "description" : "You already asked for this name on this cluster, or have too many open requests. Withdraw one, or wait for its answer.",
     "module" : "feature.requests",
     "slug" : "request-repeated",

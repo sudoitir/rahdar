@@ -7,6 +7,8 @@ import { useCan } from '../../kernel/auth/useCan.ts';
 type Schemas = components['schemas'];
 
 export type AlertFiringView = Schemas['AlertFiringView'];
+export type AlertWeekView = Schemas['AlertWeekView'];
+export type AlertWeekRow = Schemas['AlertWeekRow'];
 export type AlertDetailView = Schemas['AlertDetailView'];
 export type AuditEventView = Schemas['AuditEventView'];
 export type BrokerEventView = Schemas['BrokerEventView'];
@@ -23,9 +25,16 @@ export type AlertDeliveryView = Schemas['AlertDeliveryView'];
 export type ChannelTestRequest = Schemas['ChannelTestRequest'];
 export type ChannelTestResultView = Schemas['ChannelTestResultView'];
 
+/** Which alerts of the history: the ones that were firing at some moment between the two instants. */
+export interface AlertHistoryTime {
+  from?: string;
+  to?: string;
+}
+
 export const keys = {
   alertFiring: (id: string) => clusterKey(id, 'alerts', 'firing'),
-  alertHistory: (id: string, page: number, size: number) => clusterKey(id, 'alerts', 'history', page, size),
+  alertHistory: (id: string, page: number, size: number, time: AlertHistoryTime) =>
+    clusterKey(id, 'alerts', 'history', page, size, time.from ?? '', time.to ?? ''),
   maintenance: (id: string) => clusterKey(id, 'alerts', 'maintenance'),
   alertRules: (id: string) => clusterKey(id, 'alerts', 'rules'),
   pluginMetrics: (id: string) => clusterKey(id, 'alerts', 'plugin-metrics'),
@@ -201,11 +210,16 @@ export function useAlertHistory(
   clusterId: string,
   page: number,
   size: number,
+  time: AlertHistoryTime = {},
 ): UseQueryResult<HistoryPage<AlertFiringView>, ApiError> {
   return useQuery({
-    queryKey: keys.alertHistory(clusterId, page, size),
-    queryFn: () =>
-      request<HistoryPage<AlertFiringView>>(`/clusters/${clusterId}/alerts/history?page=${page}&size=${size}`),
+    queryKey: keys.alertHistory(clusterId, page, size, time),
+    queryFn: () => {
+      const query = new URLSearchParams({ page: String(page), size: String(size) });
+      if (time.from) query.set('from', time.from);
+      if (time.to) query.set('to', time.to);
+      return request<HistoryPage<AlertFiringView>>(`/clusters/${clusterId}/alerts/history?${query}`);
+    },
     placeholderData: (prev) => prev,
   });
 }
@@ -236,6 +250,16 @@ export function useFiringAcross(
     queryFn: () => request<HistoryPage<AlertFiringView>>(`/alerts/firing?${params.toString()}`),
     refetchInterval: 30_000,
     placeholderData: (prev) => prev,
+  });
+}
+
+/** The last seven days of alerts beside the seven before, over every cluster the caller may read alerts on. */
+export function useAlertWeek(): UseQueryResult<AlertWeekView, ApiError> {
+  return useQuery({
+    queryKey: ['alerts', 'week'],
+    queryFn: () => request<AlertWeekView>('/alerts/week'),
+    staleTime: 5 * 60_000,
+    refetchInterval: 5 * 60_000,
   });
 }
 
