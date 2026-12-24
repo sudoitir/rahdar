@@ -3,6 +3,10 @@ package io.github.sudoitir.rahdar.feature.estate.web;
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
 import io.github.sudoitir.rahdar.feature.estate.EstateRange;
+import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.DescriptionView;
+import io.github.sudoitir.rahdar.kernel.core.PagedView;
+import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
+import io.github.sudoitir.rahdar.kernel.security.TeamRef;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterHealth;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterReach;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.SystemView;
@@ -389,6 +393,45 @@ public final class EstateViews {
 
             @Schema(requiredMode = REQUIRED, description = "How many more there were than the list holds.")
             int truncated) {}
+
+    /** A destination or a subscription, with what it is for and whose it is. */
+    public record CatalogItem(
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "The resource's canonical id, which the description is set by.")
+            String id,
+
+            @Schema(requiredMode = REQUIRED) ResourceType type,
+
+            @Schema(requiredMode = REQUIRED, description = "What its system calls it, such as topic.")
+            String kindLabel,
+
+            @Schema(requiredMode = REQUIRED) String name,
+
+            @Schema(
+                    nullable = true,
+                    description =
+                            "What a subscription reads; null for a destination, and where the caller may not read it.")
+            String destination,
+
+            @Schema(nullable = true, description = "What contains it, such as a virtual host; null where nothing does.")
+            String namespace,
+
+            @Schema(requiredMode = REQUIRED) EstateClusterRef cluster,
+
+            @Schema(nullable = true, description = "The team whose pattern covers the name, null when none does.")
+            TeamRef owner,
+
+            @Schema(requiredMode = REQUIRED) DescriptionView description) {}
+
+    public record CatalogPage(
+            @Schema(requiredMode = REQUIRED) PagedView<CatalogItem> items,
+
+            @Schema(requiredMode = REQUIRED, description = "Every tag to filter by, whatever the filters keep.")
+            List<String> tags,
+
+            @Schema(requiredMode = REQUIRED, description = "Every owner to filter by, whatever the filters keep.")
+            List<TeamRef> owners) {}
 
     public record EstateClusterRef(
             @Schema(requiredMode = REQUIRED) UUID id,

@@ -36,7 +36,9 @@ class KafkaConnectLedgerTest {
             mock(ConnectionSettingsSource.class),
             host -> true,
             mock(KafkaRegistrySecrets.class),
-            mock(KafkaConnectSecrets.class));
+            mock(KafkaConnectSecrets.class),
+            mock(KafkaOAuthSecrets.class),
+            mock(KafkaOAuthTokens.class));
 
     private List<Entry> ledgerFor(Assessment connect) {
         AccessFinding finding = registrar.access(Map.of(ConnectCatalog.CONNECT, connect)).stream()

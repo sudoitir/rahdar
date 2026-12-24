@@ -31,6 +31,7 @@ exports[`the sidebar of each system > lists these views on a Kafka cluster 1`] =
       "Transfers",
       "Consumer groups",
       "Kafka Connect",
+      "Unused",
     ],
   ],
   [
@@ -83,6 +84,7 @@ exports[`the sidebar of each system > lists these views on a RabbitMQ cluster 1`
       "Subscriptions",
       "Bindings",
       "Shovels and federation",
+      "Unused",
     ],
   ],
   [
@@ -137,6 +139,7 @@ exports[`the sidebar of each system > lists these views on an Artemis cluster 1`
       "Subscriptions",
       "Dead letters",
       "Transfers",
+      "Unused",
     ],
   ],
   [
