@@ -102,6 +102,48 @@ public final class AlertViews {
         }
     }
 
+    /** How a week compares with the one before, the order they are listed in. */
+    public enum WeekChange {
+        NEW,
+        WORSE,
+        SAME,
+        NOT_KNOWN,
+        BETTER,
+        GONE
+    }
+
+    /**
+     * One rule on one subject.
+     *
+     * @param firingsBefore how often it fired the week before; null when that is not known
+     * @param openSeq the alert that still fires; null when none does
+     */
+    public record AlertWeekRow(
+            @Schema(nullable = true, description = "Null for an installation-scoped rule")
+            UUID clusterId,
+
+            @Schema(requiredMode = REQUIRED) UUID ruleId,
+            @Schema(requiredMode = REQUIRED) String ruleName,
+            @Schema(requiredMode = REQUIRED) String subjectKey,
+            @Schema(requiredMode = REQUIRED) String severity,
+            @Schema(requiredMode = REQUIRED) long firings,
+            @Schema(nullable = true) Long firingsBefore,
+            @Schema(requiredMode = REQUIRED) long seconds,
+            @Schema(nullable = true) Long secondsBefore,
+            @Schema(nullable = true) Long openSeq,
+            @Schema(requiredMode = REQUIRED) WeekChange change) {}
+
+    /**
+     * @param comparable whether the history reaches back past the week before
+     * @param more whether there were more than are listed
+     */
+    public record AlertWeekView(
+            @Schema(requiredMode = REQUIRED) Instant from,
+            @Schema(requiredMode = REQUIRED) Instant to,
+            @Schema(requiredMode = REQUIRED) boolean comparable,
+            @Schema(requiredMode = REQUIRED) boolean more,
+            @Schema(requiredMode = REQUIRED) List<AlertWeekRow> rows) {}
+
     public record AlertFiringView(
             @Schema(requiredMode = REQUIRED) long seq,
             @Schema(requiredMode = REQUIRED) UUID ruleId,

@@ -5,6 +5,7 @@ import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertFiri
 import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertRuleEntity;
 import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertRuleRepository;
 import io.github.sudoitir.rahdar.feature.alerting.web.AlertViews.AlertFiringView;
+import io.github.sudoitir.rahdar.feature.alerting.web.AlertViews.AlertWeekView;
 import io.github.sudoitir.rahdar.feature.alerting.web.AlertViews.ClusterFiringCountView;
 import io.github.sudoitir.rahdar.kernel.core.Cursor;
 import io.github.sudoitir.rahdar.kernel.core.HeavyRequests;
@@ -20,12 +21,15 @@ import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.platform.clusters.RahdarInfo;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -52,6 +56,7 @@ public class AlertService {
     private final HeavyRequests heavy;
     private final ReadRouting routing;
     private final RahdarInfo info;
+    private final Clock clock;
 
     /** A page of the history: a few at once per user, the page size at most, and the database's 30 s. */
     static final HeavyRequests.Endpoint HISTORY =
@@ -74,14 +79,7 @@ public class AlertService {
         boolean installation = perm.can(AlertPermissions.ALERT_READ);
         List<UUID> readable =
                 List.copyOf(info.clustersHolding(AlertPermissions.ALERT_READ).keySet());
-        if (readable.isEmpty() && !installation) {
-            throw new ResourceForbiddenException(
-                    AlertPermissions.ALERT_READ,
-                    "cluster",
-                    "any",
-                    "Listing firing alerts needs the " + AlertPermissions.ALERT_READ
-                            + " permission on a cluster or installation-wide.");
-        }
+        requireSome(readable, installation);
         List<AlertFiringEntity> open = new ArrayList<>();
         if (clusterId == null) {
             readable.forEach(id -> open.addAll(openOf(id, false)));
@@ -97,6 +95,42 @@ public class AlertService {
         }
         open.sort(Comparator.comparing(AlertFiringEntity::getStartedAt).reversed());
         return views(open);
+    }
+
+    /**
+     * What fired in the last seven days beside the seven before, over the alerts the caller may see: the same ones as
+     * {@link #firingAcrossClusters} and each cluster's history show them. Refused for a caller who may read alerts nowhere.
+     */
+    public AlertWeekView week() {
+        boolean installation = perm.can(AlertPermissions.ALERT_READ);
+        Set<UUID> readable = info.clustersHolding(AlertPermissions.ALERT_READ).keySet();
+        requireSome(readable, installation);
+        List<UUID> whole = new ArrayList<>();
+        List<UUID> rules = new ArrayList<>();
+        for (UUID id : readable) {
+            if (clusterAccess.holds(id, Permissions.SUBSCRIPTION_READ)) {
+                whole.add(id);
+            } else {
+                rules.addAll(visibleRuleIds(id, false));
+            }
+        }
+        AlertWeek.Reach reach = new AlertWeek.Reach(whole, rules, installation);
+        return heavy.run(
+                        HISTORY,
+                        actors.resolve().displayName(),
+                        run -> run.read(routing, client -> AlertWeek.read(client, reach, clock.instant())))
+                .value();
+    }
+
+    private static void requireSome(Collection<UUID> readable, boolean installation) {
+        if (readable.isEmpty() && !installation) {
+            throw new ResourceForbiddenException(
+                    AlertPermissions.ALERT_READ,
+                    "cluster",
+                    "any",
+                    "Reading alerts needs the " + AlertPermissions.ALERT_READ
+                            + " permission on a cluster or installation-wide.");
+        }
     }
 
     /** A cluster's open firings the caller may see, and the installation's too when {@code installation}. */
