@@ -31,6 +31,7 @@ public interface AuditSwitch {
      * @param pausedBecause why; null when it goes on
      * @param waiting how many entries it does not have yet
      * @param lost how many it never gets, because they were removed before it had them
+     * @param mayRepeat whether what the plugin sent last can arrive a second time as other documents
      */
     record AuditDestinationAfter(
             @Schema(requiredMode = REQUIRED) UUID id,
@@ -39,7 +40,8 @@ public interface AuditSwitch {
             @Schema(requiredMode = REQUIRED) boolean paused,
             @Schema(nullable = true) String pausedBecause,
             @Schema(requiredMode = REQUIRED) long waiting,
-            @Schema(requiredMode = REQUIRED) long lost) {}
+            @Schema(requiredMode = REQUIRED) long lost,
+            @Schema(requiredMode = REQUIRED) boolean mayRepeat) {}
 
     /** The product's own chain that the plugin's takes the place of. */
     record AuditChainReplaced(

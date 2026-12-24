@@ -173,6 +173,7 @@ const AUDIT: S['AuditOutlook'] = {
       pausedBecause: null,
       waiting: 0,
       lost: 0,
+      mayRepeat: false,
     },
     {
       id: '0198c1a0-0000-7000-8000-000000000302',
@@ -182,6 +183,7 @@ const AUDIT: S['AuditOutlook'] = {
       pausedBecause: 'It is this machine, which records are never sent to.',
       waiting: 118,
       lost: 0,
+      mayRepeat: false,
     },
   ],
   replaces: null,

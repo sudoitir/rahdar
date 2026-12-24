@@ -102,7 +102,16 @@ function auditAfter(over: Partial<AuditOutlook> = {}): AuditOutlook {
     bytes: null,
     activeHolds: 2,
     destinations: [
-      { id: 'd1', name: 'Splunk', address: 'a', paused: false, pausedBecause: null, waiting: 0, lost: 0 },
+      {
+        id: 'd1',
+        name: 'Search',
+        address: 'a',
+        paused: false,
+        pausedBecause: null,
+        waiting: 0,
+        lost: 0,
+        mayRepeat: true,
+      },
       {
         id: 'd2',
         name: 'Forwarder',
@@ -111,6 +120,7 @@ function auditAfter(over: Partial<AuditOutlook> = {}): AuditOutlook {
         pausedBecause: 'It is this machine.',
         waiting: 0,
         lost: 3,
+        mayRepeat: false,
       },
     ],
     replaces: null,
@@ -850,7 +860,7 @@ describe('PluginDrawer: confirmations', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'Disable Notes' });
     const destinations = await within(dialog).findByRole('list', { name: 'Destinations' });
-    expect(destinations).toHaveTextContent('Splunk');
+    expect(destinations).toHaveTextContent('Goes on with the next entry. Its last batch may arrive twice');
     expect(destinations).toHaveTextContent('Arrives paused. It is this machine. 3 entries are lost to it.');
     expect(within(dialog).getByText(/There is no way back after this/)).toBeInTheDocument();
     expect(within(dialog).queryByText(/Enable brings it back/)).not.toBeInTheDocument();

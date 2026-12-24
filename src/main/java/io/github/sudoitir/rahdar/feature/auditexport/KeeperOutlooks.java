@@ -256,7 +256,9 @@ class KeeperOutlooks {
                 because != null,
                 because,
                 Math.max(0, head - Math.max(d.lastEntry(), first - 1)),
-                Math.max(0, first - 1 - d.lastEntry()));
+                Math.max(0, first - 1 - d.lastEntry()),
+                // The id of a document is made another way than plugins do.
+                d.kind() == AuditKeeper.DestinationKind.ELASTIC);
     }
 
     Optional<String> hindrance(AuditDestinationSettings settings) {

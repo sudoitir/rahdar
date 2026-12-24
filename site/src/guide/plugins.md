@@ -117,12 +117,13 @@ that over, and Rahdar goes on with it.
    holds are legal holds of Rahdar from now on, and its chain is copied in the background. During that time the
    database has the chain twice.
 3. **Disable the plugin.** The dialog says what moves, which destinations arrive paused and why, who gains or loses a permission,
-   and what is in the way. Each destination goes on with the next number, so its receiver sees neither a gap nor a repeat.
+   and what is in the way. Each destination goes on with the next number, so its receiver sees no gap.
+   Elasticsearch may get the last batch twice, under other document ids.
 
 Afterwards:
 
-- The plugin cannot be enabled again until its data is purged. **An older Rahdar release does not refuse it:** if you go back to
-  one, leave the plugin disabled, or the same numbers are given out twice.
+- The plugin cannot be enabled again until its data is purged, also not after going back to an older Rahdar release: the
+  same numbers would be given out twice.
 - Channels that the plugin alerted hear nothing any more. Add a route for the alert on audit delivery.
 - API tokens lose the plugin's permissions. Give them `audit:forward`, `audit:chain` or `audit:hold` where they need it.
 

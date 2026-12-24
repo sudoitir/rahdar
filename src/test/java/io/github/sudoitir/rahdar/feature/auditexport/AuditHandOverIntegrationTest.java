@@ -347,7 +347,7 @@ class AuditHandOverIntegrationTest extends PostgresIntegrationTest {
             assertThat(d.enabled()).isTrue();
             assertThat(d.cursor()).isEqualTo(5);
             assertThat(d.settings().url()).isEqualTo("https://10.1.2.3:8088");
-            assertThat(d.settings().sourceType()).as("what its searches go by").isEqualTo("acme:audit");
+            assertThat(d.settings().sourceType()).as("what its searches go by").isEqualTo("custom:audit");
         });
         assertThat(destinations.secrets(on)).isEqualTo(Map.of("token", KeeperFixture.TOKEN, "urlPath", "/" + PATH));
         assertThat(destinations.find(local).orElseThrow().enabled()).isFalse();
@@ -361,7 +361,13 @@ class AuditHandOverIntegrationTest extends PostgresIntegrationTest {
         assertComplete();
         refused(() -> keeperSwitch.requireMayStart(PLUGIN), AuditExportProblems.AUDIT_HANDED_OVER, "a second time");
         assertThat(keeperSwitch.outlook(Set.of(PLUGIN), true)).isEmpty();
+        String start = "UPDATE plugin_install SET status = 'activating' WHERE id = ?";
+        assertThatThrownBy(() -> jdbc.update(start, PLUGIN))
+                .as("a release that does not know the hand-over")
+                .hasMessageContaining("goes on without it");
         keeperSwitch.purged(PLUGIN);
+        jdbc.update(start, PLUGIN);
+        jdbc.update("UPDATE plugin_install SET status = 'disabled' WHERE id = ?", PLUGIN);
         keeperSwitch.requireMayStart(PLUGIN);
         assertThat(jdbc.queryForList(
                         "SELECT row_to_json(e)::text FROM audit_event e WHERE target_type IN ('AUDIT_CHAIN', 'PLUGIN')",

@@ -15,9 +15,10 @@ function whereItStands(destination: Destination): string {
     destination.lost > 0
       ? ` ${formatNumber(destination.lost)} ${destination.lost === 1 ? 'entry is' : 'entries are'} lost to it.`
       : '';
+  const again = destination.mayRepeat ? ' Its last batch may arrive twice, under other document ids.' : '';
   return destination.paused
-    ? `Arrives paused. ${destination.pausedBecause ?? ''}${lost}`.trim()
-    : `Goes on with the next entry.${lost}`;
+    ? `Arrives paused. ${destination.pausedBecause ?? ''}${lost}${again}`.trim()
+    : `Goes on with the next entry.${lost}${again}`;
 }
 
 function Named({ title, children }: Readonly<{ title: string; children: ReactNode }>) {

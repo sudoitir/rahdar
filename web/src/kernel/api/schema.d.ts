@@ -10236,6 +10236,7 @@ export interface components {
             waiting: number;
             /** Format: int64 */
             lost: number;
+            mayRepeat: boolean;
         };
         AuditHandOverView: {
             pluginId: string;

@@ -23,3 +23,25 @@ CREATE TABLE audit_hand_over (
 )
 WITH (fillfactor='50', autovacuum_vacuum_scale_factor='0.0', autovacuum_vacuum_threshold='50');
 --rollback DROP TABLE audit_hand_over;
+
+-- A release that does not know the table would enable the plugin again after the switch, or after going back to that
+-- release, and its chain would give out the same numbers a second time. So the database refuses it.
+
+--changeset rahdar:kernel-auditfeed-0004-handed-over-plugin-stays-off splitStatements:false
+CREATE FUNCTION audit_handed_over_plugin_stays_off() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM audit_hand_over h WHERE h.plugin_id = NEW.id AND h.done_at IS NOT NULL) THEN
+        RAISE EXCEPTION 'The audit chain of the plugin % goes on without it, so it cannot be started again. Purge its data first.', NEW.id
+            USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END
+$$;
+--rollback DROP FUNCTION IF EXISTS audit_handed_over_plugin_stays_off CASCADE;
+
+--changeset rahdar:kernel-auditfeed-0004-handed-over-plugin-stays-off-trigger splitStatements:true
+CREATE TRIGGER tg_plugin_install_audit_handed_over BEFORE INSERT OR UPDATE OF status ON plugin_install FOR EACH ROW
+    WHEN (NEW.status IN ('activating', 'active', 'needs_restart')) EXECUTE FUNCTION audit_handed_over_plugin_stays_off();
+--rollback DROP TRIGGER IF EXISTS tg_plugin_install_audit_handed_over ON plugin_install;

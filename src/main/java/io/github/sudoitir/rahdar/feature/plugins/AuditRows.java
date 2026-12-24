@@ -81,7 +81,8 @@ final class AuditRows {
     private static String destination(AuditDestinationAfter d) {
         String lost = d.lost() > 0 ? "; %,d entries are lost to it".formatted(d.lost()) : "";
         return d.name() + " at " + d.address()
-                + (d.paused() ? ", paused: " + d.pausedBecause() : ", goes on where it is") + lost;
+                + (d.paused() ? ", paused: " + d.pausedBecause() : ", goes on where it is") + lost
+                + (d.mayRepeat() ? "; its last batch may arrive twice, under other document ids" : "");
     }
 
     private static void list(List<DisplayRow> rows, String label, Stream<String> values) {

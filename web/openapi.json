@@ -58976,9 +58976,12 @@
           "lost" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "mayRepeat" : {
+            "type" : "boolean"
           }
         },
-        "required" : [ "address", "id", "lost", "name", "paused", "waiting" ]
+        "required" : [ "address", "id", "lost", "mayRepeat", "name", "paused", "waiting" ]
       },
       "AuditHandOverView" : {
         "type" : "object",

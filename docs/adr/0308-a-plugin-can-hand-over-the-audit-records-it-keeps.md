@@ -33,6 +33,8 @@ steps, the checks and what is recorded are the same for every plugin, and a mist
 - **No deadlock between the two connections:** Rahdar's transaction never touches the plugin's tables, and the plugin takes no lock
   of Rahdar's.
 - **A batch that was on its way is not added.** The plugin asks `AuditHandOver.handedOver()` under the lock of its chain.
+- **Elasticsearch can get the last batch twice.** The id of a document there is the number and the hash of its entry, and a plugin may
+  have used the number alone. A batch that arrived without the plugin storing that is then sent again under another id. The preview says so.
 - **A chain of Rahdar's own is replaced** only by one that has all of its records. Its last number and hash are in the audit trail.
   With destinations of its own it is refused, because their places are numbers of the chain that goes.
 - **Where the chain comes from is recorded** with the plugin, the first number, and the number and hash up to which it was copied.
@@ -47,8 +49,8 @@ steps, the checks and what is recorded are the same for every plugin, and a mist
 
 After the switch the chain goes on in Rahdar. The plugin would give out the same numbers a second time, so it cannot be started again
 until its data is purged. Only a database backup from before leads back. This is in the preview, in the request that the
-second person sees and in the guide, and needs `acceptAudit=true`. **A release before this one does not know the refusal:** after going back
-to it, nobody may enable the plugin.
+second person sees and in the guide, and needs `acceptAudit=true`. The database refuses the start as well (trigger
+`tg_plugin_install_audit_handed_over`), because a release before this one does not know of the hand-over.
 
 ### Without a hand-over
 
@@ -60,8 +62,13 @@ to it, nobody may enable the plugin.
 
 ### Older replicas
 
-The start and the switch are refused while a replica of an older release runs. One that joins later does no harm: during the
-copy it sees an unknown table that nothing refers to, and after the switch the chain is where it looks for it.
+The start and the switch are refused while a replica of an older release runs. One that joins later:
+
+- **During the copy** it runs the plugin as before and never touches the copy. If somebody disables the plugin there, nothing moves
+  and the copy waits. If somebody uninstalls it there, the holds that were taken over stay.
+- **After the switch** the chain is where it looks for it, and the database refuses to start the plugin.
+- The first release with a chain does not know destinations, so its purge does not wait for one that is behind. Only entries past the
+  retention of the chain are affected, and the destination is sent a GAP for them.
 
 ## Consequences
 
