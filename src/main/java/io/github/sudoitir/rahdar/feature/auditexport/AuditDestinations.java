@@ -479,7 +479,7 @@ public class AuditDestinations {
                         p.settings(),
                         given.isEmpty() ? null : combined(before, p.settings(), store.secrets(p.id()), given));
                 followers.name(follower(p.id()), title(p.name()));
-                followers.retry(follower(p.id()));
+                followers.retryElsewhere(follower(p.id()));
                 return p.id();
             });
         });

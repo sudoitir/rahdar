@@ -597,6 +597,36 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
         assertProblem(() -> destinations.skip(id, bad), AuditExportProblems.AUDIT_ENTRY_NOT_REFUSED);
     }
 
+    /** The receiver it has now never saw that entry, so nobody may leave it out. */
+    @Test
+    void whatTheReceiverBeforeRefusedIsForgottenWhenItChanges() throws Exception {
+        UUID id = created();
+        List<Long> waiting = waiting(id, 1);
+        receiver.refuses = _ -> true;
+        run(id);
+        run(id);
+        assertThat(status(id).refusedEntry()).isEqualTo(waiting.getFirst());
+
+        destinations.update(id, splunk("splunk", "https://10.1.2.4:8088", "another-token"));
+
+        assertThat(status(id).refusedEntry()).isNull();
+        assertProblem(() -> destinations.skip(id, waiting.getFirst()), AuditExportProblems.AUDIT_ENTRY_NOT_REFUSED);
+        assertThat(status(id).delivery())
+                .hasValueSatisfying(d -> assertThat(d.failures()).as("still behind").isEqualTo(2));
+
+        SecurityContext somebody = SecurityContextHolder.getContext();
+        receiver.refuses = _ -> {
+            // It is changed again while the one before answers.
+            new DelegatingSecurityContextRunnable(
+                            () -> destinations.update(id, splunk("splunk", "https://10.1.2.5:8088", "a-third-token")),
+                            somebody)
+                    .run();
+            return true;
+        };
+        run(id);
+        assertThat(status(id).refusedEntry()).isNull();
+    }
+
     // ---- sending again ---------------------------------------------------------------------------------
 
     /** Delivers {@code records} records that are one day apart, the last one today, and returns their numbers. */
