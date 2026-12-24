@@ -10782,7 +10782,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/HeldRecordsView"
+                  "$ref" : "#/components/schemas/LegalHoldPreviewView"
                 }
               }
             }
@@ -33780,6 +33780,249 @@
         }
       }
     },
+    "/api/v1/legal-holds/{id}/release-preview" : {
+      "get" : {
+        "tags" : [ "Audit hold release" ],
+        "operationId" : "auditHoldReleasePreview",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReleasePreviewView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/legal-holds/retention" : {
+      "get" : {
+        "tags" : [ "Audit hold release" ],
+        "operationId" : "auditHoldReleaseRetention",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AuditRetentionView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/legal-holds/pending" : {
+      "get" : {
+        "tags" : [ "Legal hold" ],
+        "operationId" : "legalHoldPending",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PagedViewPendingReleaseView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/inbox" : {
       "get" : {
         "tags" : [ "Inbox" ],
@@ -51671,7 +51914,7 @@
           },
           "atLeast" : {
             "type" : "boolean",
-            "description" : "Counting stopped early, so there are at least this many."
+            "description" : "Not all could be counted, so there are at least this many."
           }
         },
         "required" : [ "atLeast", "rows" ]
@@ -51742,6 +51985,43 @@
           }
         },
         "required" : [ "reason" ]
+      },
+      "HeldMonthView" : {
+        "type" : "object",
+        "properties" : {
+          "month" : {
+            "type" : "string",
+            "description" : "A month in UTC.",
+            "example" : "2026-03",
+            "pattern" : "^\\d{4,}-\\d{2}$"
+          },
+          "rows" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "month", "rows" ]
+      },
+      "LegalHoldPreviewView" : {
+        "type" : "object",
+        "properties" : {
+          "rows" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "atLeast" : {
+            "type" : "boolean",
+            "description" : "Not all could be counted, so there are at least this many, and months may be missing."
+          },
+          "months" : {
+            "type" : "array",
+            "description" : "The months with a record, oldest first.",
+            "items" : {
+              "$ref" : "#/components/schemas/HeldMonthView"
+            }
+          }
+        },
+        "required" : [ "atLeast", "months", "rows" ]
       },
       "ReadRequest" : {
         "type" : "object",
@@ -52137,14 +52417,18 @@
           "heldRows" : {
             "type" : [ "integer", "null" ],
             "format" : "int64",
-            "description" : "How many records are old enough and stay because a hold covers them; null when nothing can hold records of this store."
+            "description" : "How many records are old enough and stay because a hold covers them; null when nothing can hold records of this store, and without the permission audit:hold."
           },
           "heldRowsAtLeast" : {
             "type" : "boolean",
-            "description" : "Counting heldRows stopped early, so there are at least that many."
+            "description" : "Not all of heldRows could be counted, so there are at least that many."
+          },
+          "keptLonger" : {
+            "type" : "boolean",
+            "description" : "Some records that are old enough stay, or may stay. It does not say why."
           }
         },
-        "required" : [ "bytes", "heldRowsAtLeast", "rows" ]
+        "required" : [ "bytes", "heldRowsAtLeast", "keptLonger", "rows" ]
       },
       "ActiveMqConnection" : {
         "type" : "object",
@@ -61909,6 +62193,151 @@
         },
         "required" : [ "active", "data", "hasNext", "instancesWithoutHolds", "maxActive", "pageSize" ]
       },
+      "AuditRetentionView" : {
+        "type" : "object",
+        "properties" : {
+          "retention" : {
+            "type" : "string",
+            "description" : "How long audit records are kept: 90d, 72h or forever."
+          },
+          "cutoff" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "Records older than this are past it: now, or in a release preview when the next purge runs. Null when all are kept."
+          },
+          "nextPurgeAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "When old records are deleted next; null when it is not known."
+          },
+          "lastPurgeAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "lastPurgeError" : {
+            "type" : [ "string", "null" ],
+            "description" : "Why the last purge failed; null when it did not."
+          }
+        },
+        "required" : [ "retention" ]
+      },
+      "ReleasePreviewView" : {
+        "type" : "object",
+        "properties" : {
+          "retention" : {
+            "$ref" : "#/components/schemas/AuditRetentionView"
+          },
+          "months" : {
+            "type" : "array",
+            "description" : "The months with a record, oldest first; empty when purgeRefused says why.",
+            "items" : {
+              "$ref" : "#/components/schemas/ReleasedMonthView"
+            }
+          },
+          "atLeast" : {
+            "type" : "boolean",
+            "description" : "Not all could be counted, so there are at least this many, and months may be missing."
+          },
+          "purgeRefused" : {
+            "type" : [ "string", "null" ],
+            "description" : "Why no audit record can be deleted at the moment, so that what else holds them is not known."
+          }
+        },
+        "required" : [ "atLeast", "months", "retention" ]
+      },
+      "ReleasedMonthView" : {
+        "type" : "object",
+        "properties" : {
+          "month" : {
+            "type" : "string",
+            "description" : "A month in UTC.",
+            "example" : "2026-03"
+          },
+          "due" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Past the retention: the next purge deletes them."
+          },
+          "undelivered" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Past the retention, but a receiver of the audit trail has not taken them yet, so they stay a while longer."
+          },
+          "later" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Deleted once they reach the retention, or never when all are kept."
+          },
+          "kept" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Another hold covers them too, so they stay."
+          }
+        },
+        "required" : [ "due", "kept", "later", "month", "undelivered" ]
+      },
+      "PagedViewPendingReleaseView" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PendingReleaseView"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "count" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "The total across all pages; null when it is not known."
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
+          }
+        },
+        "required" : [ "data", "hasNext", "page", "pageSize" ]
+      },
+      "PendingReleaseView" : {
+        "type" : "object",
+        "properties" : {
+          "requestId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "The held operation."
+          },
+          "holdId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid",
+            "description" : "The hold it would release; null when the request cannot be read."
+          },
+          "requestedBy" : {
+            "type" : "string"
+          },
+          "requestedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "expiresAt", "requestId", "requestedAt", "requestedBy" ]
+      },
       "CursorPageItemView" : {
         "type" : "object",
         "properties" : {
@@ -63424,16 +63853,16 @@
             "description" : "Its size on disk, indexes included."
           },
           "legalHolds" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int32",
-            "description" : "How many active legal holds cover some of its time. Keep the table while there is one."
+            "description" : "How many active legal holds cover some of its time. Keep the table while there is one. Null without the permission audit:hold."
           },
           "removeStatement" : {
             "type" : [ "string", "null" ],
-            "description" : "The SQL statement that removes it, for whoever knows that nobody needs it. Null while a legal hold covers some of its time, or a plugin is installed that may hold its records."
+            "description" : "The SQL statement that removes it, for whoever knows that nobody needs it. Null while a legal hold covers some of its time, or a plugin is installed that may hold its records, and without the permission audit:hold."
           }
         },
-        "required" : [ "bytes", "legalHolds", "name" ]
+        "required" : [ "bytes", "name" ]
       },
       "StoreView" : {
         "type" : "object",

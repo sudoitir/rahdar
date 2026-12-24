@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
 import { paged } from '../../kernel/api/paging.ts';
+import { hold, holdPage } from '../../test/fixtures.ts';
 
 let search: Record<string, unknown> = {};
 const navigate = vi.fn();
@@ -14,6 +15,10 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
   useParams: () => ({ clusterId: 'c1' }),
   useSearch: () => search,
   useNavigate: () => navigate,
+  // The view is rendered without its router, which a link needs.
+  Link: ({ to, search: query, ...rest }: { to: string; search?: object }) => (
+    <a href={`${to}?${new URLSearchParams(JSON.parse(JSON.stringify(query ?? {})))}`} {...rest} />
+  ),
 }));
 
 const { AuditView } = await import('./AuditView.tsx');
@@ -550,5 +555,59 @@ describe('AuditView export', () => {
     await user.click(screen.getByRole('button', { name: 'Why exporting the audit log is unavailable' }));
 
     expect(await screen.findByText(/Export the audit trail/)).toBeInTheDocument();
+  });
+});
+
+describe('AuditView and legal holds', () => {
+  const held = hold({ reason: 'Case 7', records: { username: 'ann' } });
+  const asked: string[] = [];
+  const holds = http.get('*/api/v1/legal-holds', ({ request }) => {
+    asked.push(request.url);
+    return HttpResponse.json(holdPage([held]));
+  });
+  const rows = page([row({ id: 5, username: 'ann [token: ci]' }), row({ id: 6, username: 'bob', requestId: 'req-2' })]);
+
+  beforeEach(() => {
+    search = {};
+    asked.length = 0;
+  });
+
+  it('marks what a hold keeps, and names the hold in the open event', async () => {
+    search = { event: 5 };
+    server.use(grants(['audit:hold']), rows, holds);
+    renderWithProviders(<AuditView />);
+
+    const dialog = await screen.findByRole('dialog', { name: 'DELETE_MESSAGES' });
+    expect(await within(dialog).findByRole('link', { name: 'Case 7' })).toHaveAttribute(
+      'href',
+      expect.stringContaining(`/admin/legal-holds/${held.id}`),
+    );
+    expect(screen.getAllByRole('gridcell', { name: 'Held', hidden: true })).toHaveLength(1);
+  });
+
+  it('starts a hold with the filters of the page', async () => {
+    search = { user: 'ann', action: 'PURGE_QUEUE', outcome: 'FAILURE', from: '2026-09-04T00:00:00.000Z' };
+    server.use(grants(['audit:hold']), rows, holds);
+    renderWithProviders(<AuditView />);
+
+    const link = await screen.findByRole('link', { name: 'Hold records…' });
+    const url = new URL(link.getAttribute('href') ?? '', 'http://rahdar');
+    expect(url.pathname).toBe('/admin/legal-holds/new');
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      clusterId: 'c1',
+      user: 'ann',
+      action: 'PURGE_QUEUE',
+      from: '2026-09-04T00:00:00.000Z',
+    });
+  });
+
+  it('neither asks for holds nor speaks of one to a reader of the cluster', async () => {
+    server.use(grants(['cluster:read', 'audit:read']), rows, holds);
+    renderWithProviders(<AuditView />);
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Hold records…' })).toBeDisabled());
+    expect(await screen.findByText('bob')).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: /Legal hold/ })).not.toBeInTheDocument();
+    expect(asked).toEqual([]);
   });
 });

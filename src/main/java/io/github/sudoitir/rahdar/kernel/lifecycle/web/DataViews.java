@@ -66,7 +66,8 @@ public final class DataViews {
                                     + " removes them.")
             List<DetachedPartitionView> detachedPartitions) {
 
-        static StoreView of(StoreState state) {
+        /** @param mayKnowHolds whether the reader may be told of legal holds */
+        static StoreView of(StoreState state, boolean mayKnowHolds) {
             StoreDef def = state.store().def();
             return new StoreView(
                     state.store().id(),
@@ -89,7 +90,9 @@ public final class DataViews {
                     state.lastPurge() == null ? null : state.lastPurge().at(),
                     state.lastPurge() == null ? null : state.lastPurge().purged(),
                     state.lastPurge() == null ? null : state.lastPurge().error(),
-                    state.detached().stream().map(DetachedPartitionView::of).toList());
+                    state.detached().stream()
+                            .map(table -> DetachedPartitionView.of(table, mayKnowHolds))
+                            .toList());
         }
 
         private static String format(Duration d) {
@@ -110,21 +113,27 @@ public final class DataViews {
             long bytes,
 
             @Schema(
-                    requiredMode = REQUIRED,
+                    nullable = true,
                     description =
-                            "How many active legal holds cover some of its time. Keep the table while there is one.")
-            int legalHolds,
+                            "How many active legal holds cover some of its time. Keep the table while there is one. Null"
+                                    + " without the permission audit:hold.")
+            Integer legalHolds,
 
             @Schema(
                     nullable = true,
                     description =
                             "The SQL statement that removes it, for whoever knows that nobody needs it. Null while a legal"
-                                    + " hold covers some of its time, or a plugin is installed that may hold its records.")
+                                    + " hold covers some of its time, or a plugin is installed that may hold its records, and without the"
+                                    + " permission audit:hold.")
             String removeStatement) {
 
-        static DetachedPartitionView of(DetachedPartition table) {
+        static DetachedPartitionView of(DetachedPartition table, boolean mayKnowHolds) {
             return new DetachedPartitionView(
-                    table.name(), table.bytes(), table.held().legal(), table.removal());
+                    table.name(),
+                    table.bytes(),
+                    mayKnowHolds ? table.held().legal() : null,
+                    // It is missing because of a hold, so its absence would tell of one.
+                    mayKnowHolds ? table.removal() : null);
         }
     }
 
@@ -148,20 +157,28 @@ public final class DataViews {
                     nullable = true,
                     description =
                             "How many records are old enough and stay because a hold covers them; null when nothing"
-                                    + " can hold records of this store.")
+                                    + " can hold records of this store, and without the permission audit:hold.")
             Long heldRows,
 
             @Schema(
                     requiredMode = REQUIRED,
-                    description = "Counting heldRows stopped early, so there are at least that many.")
-            boolean heldRowsAtLeast) {
-        static PreviewResponse of(Preview preview) {
-            HeldRecords.Count held = preview.held();
+                    description = "Not all of heldRows could be counted, so there are at least that many.")
+            boolean heldRowsAtLeast,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "Some records that are old enough stay, or may stay. It does not say why.")
+            boolean keptLonger) {
+        /** @param mayKnowHolds whether the reader may be told of legal holds */
+        static PreviewResponse of(Preview preview, boolean mayKnowHolds) {
+            HeldRecords.Count found = preview.held();
+            HeldRecords.Count held = mayKnowHolds ? found : null;
             return new PreviewResponse(
                     preview.estimate().rows(),
                     preview.estimate().bytes(),
                     held == null ? null : held.rows(),
-                    held != null && held.atLeast());
+                    held != null && held.atLeast(),
+                    found != null && (found.rows() > 0 || found.atLeast()));
         }
     }
 

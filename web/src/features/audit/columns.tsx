@@ -29,9 +29,10 @@ function targetOf(e: AuditEventView): string {
 /**
  * The audit grid's columns. The time identifies a row and is never hidden; who did what to which
  * target, and how it ended, go next. The time is written in the display zone `zone`, which the
- * header states, so a view builds its columns again when the zone changes.
+ * header states, so a view builds its columns again when the zone changes. With `heldBy`, which says how
+ * many legal holds keep an event, a last column marks those that are held.
  */
-export function auditColumns(zone: string): Column<AuditEventView>[] {
+export function auditColumns(zone: string, heldBy?: (e: AuditEventView) => number): Column<AuditEventView>[] {
   return [
     {
       id: 'time',
@@ -57,5 +58,17 @@ export function auditColumns(zone: string): Column<AuditEventView>[] {
       badge: true,
       priority: 'high',
     },
+    ...(heldBy
+      ? [
+          {
+            id: 'held',
+            header: 'Legal hold',
+            accessor: (e) => (heldBy(e) > 0 ? 'Held' : ''),
+            description: 'Kept past the retention by a legal hold',
+            kind: 'status',
+            priority: 'high',
+          } satisfies Column<AuditEventView>,
+        ]
+      : []),
   ];
 }

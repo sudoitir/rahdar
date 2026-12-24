@@ -23,6 +23,9 @@ export const QUEUED = 'artemis.queue/DLQ';
 export const POLICY = '0198c1a0-0000-7000-8000-0000000000b1';
 export const WAITING_REQUEST = '0198c1a0-0000-7000-8000-0000000000d2';
 
+/** The legal hold whose page and release are captured. */
+export const LEGAL_HOLD = '0198c1a0-0000-7000-8000-0000000000c1';
+
 /** The policy that an imported file deletes. */
 export const IMPORT_DELETES = '0198c1a0-0000-7000-8000-0000000000b9';
 
@@ -44,6 +47,12 @@ export const SCREENS = {
   'approvals-request': `/operations/${WAITING_REQUEST}`,
   'approval-notices': '/settings?tab=alerting-approval-notices',
   'approval-plugin': `/admin?tab=plugins&plugin=${DECIDING_PLUGIN}`,
+  holds: '/admin?tab=legal-holds',
+  'holds-released': '/admin?tab=legal-holds&view=released',
+  'holds-one': `/admin/legal-holds/${LEGAL_HOLD}`,
+  'holds-new': '/admin/legal-holds/new?user=jonas.weber&from=2026-06-01T00:00:00Z&to=2026-08-31T12:00:00Z',
+  'holds-audit': `/clusters/${CLUSTER_IDS['us-east-kafka']}/audit`,
+  'holds-data': '/admin?tab=data',
 } as const;
 
 export type ScreenName = keyof typeof SCREENS;

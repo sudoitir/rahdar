@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.kernel.lifecycle.web;
 
+import io.github.sudoitir.rahdar.kernel.auditfeed.AuditFeedPermissions;
 import io.github.sudoitir.rahdar.kernel.core.CoreProblems;
 import io.github.sudoitir.rahdar.kernel.core.Problems;
 import io.github.sudoitir.rahdar.kernel.gate.HeldResponse;
@@ -15,6 +16,7 @@ import io.github.sudoitir.rahdar.kernel.lifecycle.web.DataViews.StoreView;
 import io.github.sudoitir.rahdar.kernel.lifecycle.web.DataViews.StoresResponse;
 import io.github.sudoitir.rahdar.kernel.lifecycle.web.DataViews.TableView;
 import io.github.sudoitir.rahdar.kernel.lifecycle.web.DataViews.UpdatePolicyRequest;
+import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -43,10 +45,14 @@ public class DataController {
     private final LifecycleService lifecycle;
     private final StorageHealthService health;
     private final DatabaseLimit limit;
+    private final PermissionResolver perm;
 
     @GetMapping("/stores")
     public StoresResponse stores() {
-        return new StoresResponse(lifecycle.stores().stream().map(StoreView::of).toList());
+        boolean mayKnowHolds = mayKnowHolds();
+        return new StoresResponse(lifecycle.stores().stream()
+                .map(store -> StoreView.of(store, mayKnowHolds))
+                .toList());
     }
 
     @HeldResponse
@@ -58,7 +64,12 @@ public class DataController {
 
     @PostMapping("/stores/{id}/preview")
     public PreviewResponse preview(@PathVariable String id, @Valid @RequestBody PreviewRequest request) {
-        return PreviewResponse.of(lifecycle.preview(id, request.retention()));
+        return PreviewResponse.of(lifecycle.preview(id, request.retention()), mayKnowHolds());
+    }
+
+    /** That records are held is told to nobody else (ADR-0305). */
+    private boolean mayKnowHolds() {
+        return perm.can(AuditFeedPermissions.HOLD);
     }
 
     @GetMapping("/health")

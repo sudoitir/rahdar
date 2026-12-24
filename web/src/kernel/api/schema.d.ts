@@ -3652,6 +3652,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/legal-holds/{id}/release-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["auditHoldReleasePreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/legal-holds/retention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["auditHoldReleaseRetention"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/legal-holds/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["legalHoldPending"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/inbox": {
         parameters: {
             query?: never;
@@ -7309,7 +7357,7 @@ export interface components {
         HeldRecordsView: {
             /** Format: int64 */
             rows: number;
-            /** @description Counting stopped early, so there are at least this many. */
+            /** @description Not all could be counted, so there are at least this many. */
             atLeast: boolean;
         };
         LegalHoldView: {
@@ -7336,6 +7384,23 @@ export interface components {
         LegalHoldReleaseRequest: {
             /** @description Why it is released, up to 1000 characters. */
             reason: string;
+        };
+        HeldMonthView: {
+            /**
+             * @description A month in UTC.
+             * @example 2026-03
+             */
+            month: string;
+            /** Format: int64 */
+            rows: number;
+        };
+        LegalHoldPreviewView: {
+            /** Format: int64 */
+            rows: number;
+            /** @description Not all could be counted, so there are at least this many, and months may be missing. */
+            atLeast: boolean;
+            /** @description The months with a record, oldest first. */
+            months: components["schemas"]["HeldMonthView"][];
         };
         ReadRequest: {
             /** @description The notices to mark read. Exactly one of ids and upTo. */
@@ -7508,11 +7573,13 @@ export interface components {
             bytes: number;
             /**
              * Format: int64
-             * @description How many records are old enough and stay because a hold covers them; null when nothing can hold records of this store.
+             * @description How many records are old enough and stay because a hold covers them; null when nothing can hold records of this store, and without the permission audit:hold.
              */
             heldRows?: number | null;
-            /** @description Counting heldRows stopped early, so there are at least that many. */
+            /** @description Not all of heldRows could be counted, so there are at least that many. */
             heldRowsAtLeast: boolean;
+            /** @description Some records that are old enough stay, or may stay. It does not say why. */
+            keptLonger: boolean;
         };
         ActiveMqConnection: {
             /**
@@ -11580,6 +11647,92 @@ export interface components {
              */
             instancesWithoutHolds: number;
         };
+        AuditRetentionView: {
+            /** @description How long audit records are kept: 90d, 72h or forever. */
+            retention: string;
+            /**
+             * Format: date-time
+             * @description Records older than this are past it: now, or in a release preview when the next purge runs. Null when all are kept.
+             */
+            cutoff?: string | null;
+            /**
+             * Format: date-time
+             * @description When old records are deleted next; null when it is not known.
+             */
+            nextPurgeAt?: string | null;
+            /** Format: date-time */
+            lastPurgeAt?: string | null;
+            /** @description Why the last purge failed; null when it did not. */
+            lastPurgeError?: string | null;
+        };
+        ReleasePreviewView: {
+            retention: components["schemas"]["AuditRetentionView"];
+            /** @description The months with a record, oldest first; empty when purgeRefused says why. */
+            months: components["schemas"]["ReleasedMonthView"][];
+            /** @description Not all could be counted, so there are at least this many, and months may be missing. */
+            atLeast: boolean;
+            /** @description Why no audit record can be deleted at the moment, so that what else holds them is not known. */
+            purgeRefused?: string | null;
+        };
+        ReleasedMonthView: {
+            /**
+             * @description A month in UTC.
+             * @example 2026-03
+             */
+            month: string;
+            /**
+             * Format: int64
+             * @description Past the retention: the next purge deletes them.
+             */
+            due: number;
+            /**
+             * Format: int64
+             * @description Past the retention, but a receiver of the audit trail has not taken them yet, so they stay a while longer.
+             */
+            undelivered: number;
+            /**
+             * Format: int64
+             * @description Deleted once they reach the retention, or never when all are kept.
+             */
+            later: number;
+            /**
+             * Format: int64
+             * @description Another hold covers them too, so they stay.
+             */
+            kept: number;
+        };
+        PagedViewPendingReleaseView: {
+            data: components["schemas"]["PendingReleaseView"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /**
+             * Format: int64
+             * @description The total across all pages; null when it is not known.
+             */
+            count?: number | null;
+            hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
+        };
+        PendingReleaseView: {
+            /**
+             * Format: uuid
+             * @description The held operation.
+             */
+            requestId: string;
+            /**
+             * Format: uuid
+             * @description The hold it would release; null when the request cannot be read.
+             */
+            holdId?: string | null;
+            requestedBy: string;
+            /** Format: date-time */
+            requestedAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
         CursorPageItemView: {
             data: components["schemas"]["ItemView"][];
             /** Format: int32 */
@@ -12282,10 +12435,10 @@ export interface components {
             bytes: number;
             /**
              * Format: int32
-             * @description How many active legal holds cover some of its time. Keep the table while there is one.
+             * @description How many active legal holds cover some of its time. Keep the table while there is one. Null without the permission audit:hold.
              */
-            legalHolds: number;
-            /** @description The SQL statement that removes it, for whoever knows that nobody needs it. Null while a legal hold covers some of its time, or a plugin is installed that may hold its records. */
+            legalHolds?: number | null;
+            /** @description The SQL statement that removes it, for whoever knows that nobody needs it. Null while a legal hold covers some of its time, or a plugin is installed that may hold its records, and without the permission audit:hold. */
             removeStatement?: string | null;
         };
         StoreView: {
@@ -21709,7 +21862,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["HeldRecordsView"];
+                    "*/*": components["schemas"]["LegalHoldPreviewView"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -35015,6 +35168,173 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["LegalHoldView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    auditHoldReleasePreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReleasePreviewView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    auditHoldReleaseRetention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AuditRetentionView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    legalHoldPending: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PagedViewPendingReleaseView"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
