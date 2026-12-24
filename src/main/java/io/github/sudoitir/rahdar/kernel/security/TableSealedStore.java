@@ -30,6 +30,7 @@ public class TableSealedStore implements SealedStore {
     private final String update;
     private final String countBelow;
     private final String countByVersion;
+    private final String sample;
 
     public TableSealedStore(JdbcTemplate jdbc, String table, String... keyColumns) {
         this(jdbc, table, "sealed", List.of(keyColumns));
@@ -55,6 +56,10 @@ public class TableSealedStore implements SealedStore {
         this.countBelow = "SELECT count(*) FROM " + table + WHERE + sealedBelow;
         this.countByVersion = "SELECT " + version + " AS version, count(*) AS n FROM " + table + WHERE + column
                 + " IS NOT NULL GROUP BY 1";
+        this.sample = "SELECT substring(" + column + " FROM 1 FOR " + SecretVault.MIN_BLOB_BYTES + ") FROM " + table
+                + WHERE + column + " IS NOT NULL AND " + version
+                + " = ? ORDER BY "
+                + String.join(", ", key.stream().map(c -> c + " DESC").toList()) + " LIMIT ?";
     }
 
     /** Table and column names are spliced into SQL, so only plain lower-case identifiers are accepted. */
@@ -120,6 +125,11 @@ public class TableSealedStore implements SealedStore {
             }
         });
         return counts;
+    }
+
+    @Override
+    public List<byte[]> sample(int version, int limit) {
+        return jdbc.query(sample, (rs, _) -> rs.getBytes(1), version, limit);
     }
 
     /** {@code sealed} is a buffer, not an array, so the record compares by content. */

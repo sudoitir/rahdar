@@ -200,6 +200,16 @@ public class SecretVault implements SmartInitializingSingleton {
         }
     }
 
+    /** Whether a key of this installation unwraps {@code blob}, of which the first {@link #MIN_BLOB_BYTES} are enough. */
+    public boolean unwraps(byte[] blob) {
+        try {
+            unwrap(blob);
+            return true;
+        } catch (GeneralSecurityException | SecretDecryptException _) {
+            return false;
+        }
+    }
+
     /** The blob wrapped under KEK {@code targetVersion}; the ciphertext bytes are copied unchanged. */
     public byte[] rewrap(byte[] blob, int targetVersion) {
         try {

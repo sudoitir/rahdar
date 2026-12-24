@@ -12,4 +12,9 @@ class KafkaOAuthSecretStore extends TableSealedStore {
     KafkaOAuthSecretStore(JdbcTemplate jdbc) {
         super(jdbc, "kafka_connection", "oauth_secret", List.of("cluster_id"));
     }
+
+    @Override
+    public boolean reachesBrokers() {
+        return true;
+    }
 }
