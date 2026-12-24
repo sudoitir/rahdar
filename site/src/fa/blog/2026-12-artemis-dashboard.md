@@ -1,6 +1,6 @@
 ---
-title: "داشبورد ActiveMQ Artemis: live، backup و split brain در یک نگاه"
-description: "داشبوردی برای کلاسترهای Apache ActiveMQ Artemis: نقش live و backup پرسیده از هر node، split brain تأییدشده، خواندن دسته‌ای Jolokia و راه‌حل broker.xml."
+title: "داشبورد ActiveMQ Artemis: وضعیت live، backup و split brain"
+description: "مانیتورینگ کلاستر ActiveMQ Artemis: نقش live و backup از خود نودها، تشخیص split brain بدون هشدار اشتباه، خواندن دسته‌ای با Jolokia و تنظیم broker.xml."
 date: 2026-12-21
 author: Mahdi Amirabdollahi
 image: /blog/2026-12-artemis-dashboard/artemis-topology-light.webp
@@ -11,63 +11,67 @@ tags:
   - monitoring
 ---
 
-# داشبورد ActiveMQ Artemis: live، backup و split brain در یک نگاه {#activemq-artemis-dashboard-live-backup-and-split-brain-at-a-glance}
+# داشبورد ActiveMQ Artemis: وضعیت live، backup و split brain {#activemq-artemis-dashboard-live-backup-and-split-brain-at-a-glance}
 
-Apache Artemis (ActiveMQ Artemis، تا وقتی با 2.50 پروژهٔ مستقل Apache شد) یک کنسول مدیریت بر پایهٔ Hawtio همراه دارد، در `http://host:8161/console` روی هر broker، که به‌طور پیش‌فرض به localhost محدود است ([مستندات Artemis](https://activemq.apache.org/components/artemis/documentation/latest/management-console.html)). همان brokerی را نشان می‌دهد که باز کرده‌اید. در کلاستری از جفت‌های live و backup، پرسش‌های پس از بیدار شدن دربارهٔ همهٔ آن‌ها با هم است: کدام nodeها live هستند، آیا backupی جا را گرفت، آیا دو node از یک جفت با هم live‌اند، و backlog روی کدام node نشسته است.
+کنسولی که همراه Artemis می‌آید با Hawtio ساخته شده و روی هر بروکر در `http://host:8161/console` است. به صورت پیش‌فرض هم فقط از localhost باز می‌شود ([مستندات Artemis](https://activemq.apache.org/components/artemis/documentation/latest/management-console.html)). این کنسول همان بروکری را نشان می‌دهد که بازش کرده‌اید.
 
-ما Rahdar را می‌سازیم، کنسول متن‌باز برای Artemis، ActiveMQ Classic، Kafka و RabbitMQ، پس این نوشته صفحه‌های Artemis آن را مثال می‌زند. هر رفتاری که شرح داده می‌شود در [راهنمای Artemis](/fa/guide/artemis) آمده است.
+حالا کلاستری را در نظر بگیرید که چند جفت live و backup دارد و نصف شب هشدار داده. باید بدانید کدام نودها live هستند و backupی جای live را گرفته یا نه. شاید دو نود یک جفت با هم live شده باشند. backlog هم روی یکی از همین نودهاست و معلوم نیست کدام. برای جواب این‌ها باید همهٔ بروکرها را کنار هم ببینید.
+
+ما Rahdar را می‌سازیم، یک کنسول متن‌باز برای Artemis، ActiveMQ Classic، کافکا و RabbitMQ. مثال‌های این نوشته از صفحه‌های Artemis آن است و توضیح کامل هر رفتار در [راهنمای Artemis](/fa/guide/artemis) هست. Artemis هم از نسخهٔ 2.50 پروژهٔ مستقلی در Apache شده و قبل از آن اسمش ActiveMQ Artemis بود.
 
 **خلاصه**
 
-- نقش HA را با پرسیدن از هر node که فعال است یا نه، در هر چرخه، یاد بگیرید، هرگز از پیکربندی.
-- split brain را فقط روی شواهد تأییدشده اعلام کنید، وگرنه یک failover برنامه‌ریزی‌شده شما را بیدار می‌کند.
-- هر node را با یک درخواست دسته‌ای بخوانید، تا داشبورد هیچ‌وقت دلیل افتادن یک broker نباشد.
+- نقش HA را در هر دور از خود نودها بپرسید. فایل تنظیمات برای این کار قابل اعتماد نیست.
+- برای split brain با یک بار دیدن هشدار ندهید، وگرنه با هر failover برنامه‌ریزی‌شده بیدارتان می‌کند.
+- از هر نود با یک درخواست دسته‌ای بخوانید تا خود داشبورد باری روی بروکر نشود.
 
-## یک URL مدیریت کلاستر را پیدا می‌کند {#one-management-url-finds-the-cluster}
+## پیدا کردن کلاستر از روی یک آدرس {#one-management-url-finds-the-cluster}
 
-URL مدیریت یک broker و حساب مدیریت را به Rahdar بدهید، و بقیهٔ کلاستر را از خود broker پیدا می‌کند. Artemis فقط connectorهای Core را اعلام می‌کند، نه اینکه endpoint مدیریت یک broker کجاست، پس Rahdar برای کلاستر یک الگوی URL مدیریت نگه می‌دارد (URL شما با میزبان آزاد)، میزبان هر node دیگر را در آن می‌گذارد، و آدرس را فقط وقتی نگه می‌دارد که brokerی که جواب می‌دهد NodeID مورد انتظار را گزارش کند. **Check connection** هر node یافت‌شده را فهرست می‌کند، با نقش، NodeID، نسخه و URL مدیریتش، و اینکه هر حساب آنجا چه کرد.
+آدرس مدیریت یکی از بروکرها و حساب مدیریت را به Rahdar می‌دهید و بقیهٔ کلاستر را از همان بروکر پیدا می‌کند. البته Artemis فقط connectorهای Core را اعلام می‌کند و نمی‌گوید آدرس مدیریت هر بروکر چیست. Rahdar از آدرسی که داده‌اید یک الگو می‌سازد که host آن خالی است، host نودهای دیگر را در آن می‌گذارد و آدرس را فقط وقتی نگه می‌دارد که بروکر پشت آن همان NodeID مورد انتظار را اعلام کند. با **Check connection** همهٔ نودهای پیداشده را می‌بینید، همراه نقش، NodeID، نسخه، آدرس مدیریت و نتیجهٔ امتحان هر حساب روی آن نود.
 
-Rahdar یک broker را با NodeID می‌شناسد، نه با URLای که وارد کرده‌اید، پس همان broker که با آدرس IP یا پورت دیگری رسیده باشد هنوز یک broker است، و نمی‌شود آن را در دو کلاستر ثبت کرد.
+شناسهٔ بروکر برای Rahdar همان NodeID است. اگر یک بروکر را یک بار با IP و یک بار با پورت دیگری وارد کنید، باز هم یک بروکر حساب می‌شود و نمی‌شود آن را در دو کلاستر ثبت کرد.
 
 ## live، backup و split brain {#live-backup-and-split-brain}
 
-یک جفت live و backup یک NodeID دارند. Rahdar هرگز نقش HA را از پیکربندی حدس نمی‌زند: در هر چرخه از هر node می‌پرسد فعال است یا نه، و topology پاسخ را نشان می‌دهد.
+live و backup یک جفت، NodeID مشترک دارند. Rahdar در هر دور از هر نود می‌پرسد active است یا نه و همان جواب را در توپولوژی نشان می‌دهد. نقش را هیچ‌وقت از روی تنظیمات حدس نمی‌زند.
 
-![topology در Artemis داخل Rahdar: سه جفت live و backup با وضعیت replication، یک backup در دسترس نبودن با دلیلش، و پنل جزئیات برای یک node](/blog/2026-12-artemis-dashboard/artemis-topology-light.webp)
+![توپولوژی Artemis در Rahdar: سه جفت live و backup با وضعیت replication، یک backup که در دسترس نیست همراه دلیلش، و پنل جزئیات یک نود](/blog/2026-12-artemis-dashboard/artemis-topology-light.webp)
 
-split brain دقت می‌خواهد. nodeها در فراخوانی‌های جدا خوانده می‌شوند، پس در یک failover برنامه‌ریزی‌شده ممکن است دو node هر دو گفته باشند فعال‌اند بی‌آنکه هرگز با هم live بوده باشند. دو node از یک جفت که در یک چرخه فعال‌اند *مظنون* است؛ همان یافته در چرخهٔ بعدی *بحرانی* است، و فقط بحرانی هشدار می‌دهد. خواندن‌های چرخه‌های مختلف انحراف نمونه‌برداری‌اند و مظنون بودن را پاک می‌کنند. پس تشخیص حدود دو چرخهٔ لایهٔ HA طول می‌کشد، به‌طور پیش‌فرض 5 ثانیه. استدلال در [دسترس‌پذیری بالای Artemis: live، backup و split brain](/fa/blog/2026-12-artemis-high-availability-live-backup-split-brain) آمده است.
+تشخیص split brain کمی دقت می‌خواهد. هر نود با یک درخواست جدا خوانده می‌شود، پس وسط یک failover برنامه‌ریزی‌شده ممکن است هر دو نود گفته باشند active هستند، بدون اینکه حتی یک لحظه با هم live بوده باشند. Rahdar اگر دو نود یک جفت را در یک دور active ببیند، آن را *suspected* حساب می‌کند. اگر در یک دور بعدی هم همین را ببیند *critical* می‌شود و تازه آن وقت هشدار می‌دهد. اختلافی که از خواندن در دو دور مختلف آمده باشد خطای نمونه‌برداری است و حالت suspected را برمی‌دارد.
 
-## Overview کلاستر که اعتراف می‌کند چه را نتوانست بخواند {#a-cluster-overview-that-admits-what-it-could-not-read}
+با این حساب تشخیص حدود دو دور HA طول می‌کشد و هر دور به صورت پیش‌فرض ۵ ثانیه است. در [نوشتهٔ high availability در Artemis](/fa/blog/2026-12-artemis-high-availability-live-backup-split-brain) بیشتر توضیح داده‌ایم.
 
-هر کلاستر Artemis روی یک [Overview](/fa/guide/cluster-overview) باز می‌شود: یک حکم سلامت، آنچه اول به توجه نیاز دارد (هشدارهای فعال، یافته‌های setup review، subscriptionهای متوقف)، اعداد کلیدی، فعالیت اخیر و nodeها. وقتی بعضی nodeها جواب نمی‌دهند، اعداد می‌گویند از چند node آمده‌اند و به‌عنوان کران پایین علامت می‌خورند.
+## وقتی یکی از نودها جواب نمی‌دهد {#a-cluster-overview-that-admits-what-it-could-not-read}
 
-![نمای کلی یک کلاستر Artemis با یک نود از کار افتاده: دست‌کم ۷۹٬۸۹۶ پیام منتظر، خوانده‌شده از ۵ نود از ۶، backlog هر نود live، نود standby که پاسخ نمی‌دهد، و سه صفی که به کسی نیاز دارند.](/blog/2026-12-artemis-dashboard/overview-light.webp)
+کلاستر Artemis که باز شود، اول صفحهٔ [Overview](/fa/guide/cluster-overview) را می‌بینید. وضعیت کلی کلاستر بالای صفحه است و بعد چیزهایی که باید زودتر به آن‌ها برسید: هشدارهای فعال، یافته‌های setup review و subscriptionهایی که متوقف مانده‌اند. عددهای اصلی، فعالیت‌های اخیر و نودها هم همان‌جا هستند. اگر چند نود جواب نداده باشند، کنار عددها نوشته می‌شود از چند نود آمده‌اند و خود عدد هم به عنوان حداقل علامت می‌خورد.
 
-## ملایم با brokerها {#gentle-on-the-brokers}
+![صفحهٔ Overview یک کلاستر Artemis که یک نودش از کار افتاده: حداقل ۷۹٬۸۹۶ پیام مانده که از ۵ نود از ۶ نود خوانده شده، backlog هر نود live، نود standby که جواب نمی‌دهد، و سه صفی که باید به آن‌ها رسیدگی شود.](/blog/2026-12-artemis-dashboard/overview-light.webp)
 
-Rahdar از JMX استفاده نمی‌کند. مدیریت از راه Jolokia است: خواندن‌ها در یک درخواست برای هر node دسته می‌شوند، نه یکی برای هر صف، بر اساس سرعت تغییر هر چیز لایه‌بندی شده‌اند، و پشت یک rate limiter برای هر node هستند. کلاینت Core در Artemis کانال دوم است، برای اعلان‌ها و I/O وفادار پیام.
+## چقدر بار روی بروکر می‌گذارد {#gentle-on-the-brokers}
 
-وقتی قابلیتی نیست (کلاینت Core در دسترس نیست، یا عملیات مدیریتی ارائه نشده)، صفحه‌هایی که به آن نیاز دارند نشان داده نمی‌شوند. **Supported features** کلاستر هر کدام را با دلیل و قطعهٔ دقیق `broker.xml` که فعالش می‌کند فهرست می‌کند.
+Rahdar با JMX کاری ندارد و مدیریت را از راه Jolokia انجام می‌دهد. هر نود یک درخواست دسته‌ای می‌گیرد و برای هر صف درخواست جدا فرستاده نمی‌شود. چیزهایی که دیرتر عوض می‌شوند کمتر خوانده می‌شوند و هر نود rate limiter خودش را دارد. برای اعلان‌ها و خواندن و نوشتن خود پیام‌ها، بدون اینکه چیزی از پیام تغییر کند، از کلاینت Core استفاده می‌کند.
 
-## فراتر از داشبورد {#beyond-the-dashboard}
+ممکن است کلاینت Core به بروکر نرسد یا یک عملیات مدیریتی در دسترس نباشد. در این حالت صفحه‌هایی که به آن وابسته‌اند نشان داده نمی‌شوند. دلیلش را در **Supported features** همان کلاستر پیدا می‌کنید، با تکه‌ای از `broker.xml` که باید اضافه کنید تا فعال شود.
 
-داشبورد می‌گوید کجا نگاه کنید. روی Artemis، Rahdar این‌ها را هم دارد:
+## غیر از داشبورد {#beyond-the-dashboard}
 
-- **[Flow](/fa/guide/flow)**: producerها، addressها، صف‌ها و consumerها برای کل کلاستر در یک گراف، با divertها، bridgeها و گام‌های بین nodeها، هر مسیر با نرخش برچسب‌خورده.
-- **[Setup review](/fa/guide/setup-review)** برای پیکربندی HA، clustering، durability و امنیت پیام.
-- **[انتقال پیام](/fa/guide/message-transfer)** بین صف‌ها، nodeها و کلاسترها، که هرگز تنها نسخهٔ یک پیام را نگه نمی‌دارد.
-- **[پیکربندی broker](/fa/guide/broker-configuration)**: تنظیمات address، تنظیمات امنیتی، divertها، addressها و صف‌ها را اعلان کنید، canary-first اعمال کنید، و drift هر node را ببینید.
+برای Artemis این‌ها را هم دارد:
 
-![صفحهٔ Flow یک کلاستر Artemis: لایه‌های قابل نمایش، و گرافی از producerها از راه destinationها تا subscriptionهایی که به آن‌ها مسیر می‌دهند، هر مسیر با نرخش و هر subscription بدون مصرف‌کننده به رنگ قرمز.](/blog/2026-12-artemis-dashboard/flow-light.webp)
+- **[Flow](/fa/guide/flow)**: گراف producerها، addressها، صف‌ها و consumerهای کل کلاستر، همراه divertها، bridgeها و مسیر بین نودها. نرخ عبور پیام روی هر مسیر نوشته شده است.
+- **[Setup review](/fa/guide/setup-review)**: بررسی تنظیمات HA، کلاسترینگ، durability و تنظیماتی که به گم نشدن پیام مربوط می‌شوند.
+- **[انتقال پیام](/fa/guide/message-transfer)** بین صف‌ها، نودها و کلاسترها. در هیچ مرحله‌ای تنها نسخهٔ پیام دست Rahdar نیست.
+- **[تنظیمات بروکر](/fa/guide/broker-configuration)**: address settingها، security settingها، divertها، addressها و صف‌ها را تعریف می‌کنید، اول روی یک نود canary اعمال می‌شوند و بعد می‌بینید تنظیمات هر نود چقدر با تعریف شما فرق دارد.
 
-## محدودیت‌ها، صادقانه {#limits-honestly}
+![صفحهٔ Flow یک کلاستر Artemis: انتخاب لایه‌ها، و گرافی که از producerها به destinationها و بعد به subscriptionها می‌رسد. نرخ هر مسیر روی آن نوشته شده و subscriptionهای بدون consumer قرمز هستند.](/blog/2026-12-artemis-dashboard/flow-light.webp)
 
-- نسخه‌های پشتیبانی‌شده Artemis 2.33.0 و بعد از آن‌اند؛ CI نسخه‌های 2.33.0 و 2.57.0 را آزمایش می‌کند، دو سر بازه ([نسخه‌های پشتیبانی‌شده](/fa/guide/supported-versions)).
-- Rahdar کنارش به PostgreSQL نیاز دارد، و endpoint Jolokia brokerها باید از آن در دسترس باشد.
-- تشخیص split brain عمداً حدود دو چرخهٔ HA طول می‌کشد، تا یک failover برنامه‌ریزی‌شده آن را اعلام نکند.
+## محدودیت‌ها {#limits-honestly}
 
-برای یک broker روی لپ‌تاپ، کنسولی که همراه Artemis می‌آید انتخاب ساده‌تری است. Rahdar با جفت‌ها، چند node و چند کلاستر جایش را باز می‌کند، یا وقتی Artemis کنار Kafka، RabbitMQ یا ActiveMQ Classic است.
+- Artemis باید 2.33.0 یا جدیدتر باشد. در CI دو سر این بازه، یعنی 2.33.0 و 2.57.0، تست می‌شوند ([نسخه‌های پشتیبانی‌شده](/fa/guide/supported-versions)).
+- کنارش PostgreSQL لازم دارید و Rahdar باید به Jolokia روی بروکرها دسترسی داشته باشد.
+- split brain حدود دو دور HA دیرتر اعلام می‌شود. این تأخیر عمدی است تا failover برنامه‌ریزی‌شده هشدار ندهد.
 
-## شروع کار {#try-it}
+اگر یک بروکر روی لپ‌تاپ دارید، با کنسول خود Artemis راحت‌ترید. Rahdar وقتی به کار می‌آید که چند جفت، چند نود یا چند کلاستر داشته باشید، یا کنار Artemis کافکا، RabbitMQ یا ActiveMQ Classic هم باشد.
 
-Rahdar را از [شروع سریع](/fa/guide/quickstart) اجرا کنید و یک کلاستر Artemis را با یک URL مدیریت ثبت کنید. Rahdar متن‌باز و تحت Apache-2.0 است؛ کد در [GitHub](https://github.com/sudoitir/rahdar) است.
+## نصب و امتحان {#try-it}
+
+Rahdar را با [شروع سریع](/fa/guide/quickstart) بالا بیاورید و کلاستر Artemis را با یک آدرس مدیریت ثبت کنید. کد آن با مجوز Apache-2.0 در [GitHub](https://github.com/sudoitir/rahdar) است.

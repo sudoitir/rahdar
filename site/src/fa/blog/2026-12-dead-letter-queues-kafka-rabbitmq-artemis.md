@@ -1,6 +1,6 @@
 ---
-title: "Dead letter queue در Kafka، RabbitMQ و Artemis چه فرقی دارد"
-description: "dead letter queue چیست، در Kafka، RabbitMQ و Artemis چه کسی پیام را مرده حساب می‌کند، بدون تنظیم چه پیش می‌آید و چطور امن پیام‌ها را برگردانیم."
+title: "dead letter queue چیست؟ تفاوت آن در کافکا، RabbitMQ و Artemis"
+description: "در کافکا، RabbitMQ و Artemis چه کسی پیام را به dead letter queue می‌فرستد، اگر تنظیمش نکرده باشید چه می‌شود و چطور پیام‌ها را دوباره پردازش کنید."
 date: 2026-12-07
 author: Mahdi Amirabdollahi
 tags:
@@ -12,41 +12,41 @@ tags:
 image: /blog/2026-12-dead-letter-queues-kafka-rabbitmq-artemis/dead-letters-light.webp
 ---
 
-# Dead letter queue در Kafka، RabbitMQ و Artemis چه فرقی دارد {#dead-letter-queue-how-kafka-rabbitmq-and-artemis-differ}
+# dead letter queue چیست؟ تفاوت آن در کافکا، RabbitMQ و Artemis {#dead-letter-queue-how-kafka-rabbitmq-and-artemis-differ}
 
-پیام‌هایی که پردازش یا تحویلشان ممکن نشده به dead letter queue (یا DLQ) می‌روند تا جلوی پیام‌های بعدی را نگیرند و کسی بتواند بررسی‌شان کند. اصل ماجرا همه‌جا یکی است. فرق در این است که چه کسی پیام را مرده حساب می‌کند و اگر کسی جایی برایش تعیین نکرده باشد چه می‌شود.
+یک پیام خراب وارد صف می‌شود، consumer هر بار روی آن خطا می‌دهد و پیام‌های پشت سرش معطل می‌مانند. dead letter queue یا DLQ برای همین است: پیامی که پردازش یا تحویلش ممکن نشده کنار می‌رود تا بعداً کسی نگاهش کند. این تعریف در همهٔ بروکرها یکی است، ولی اینکه چه کسی پیام را کنار می‌گذارد و اگر DLQ تنظیم نکرده باشید چه بلایی سر پیام می‌آید فرق می‌کند.
 
-| | consumer group در Kafka | share group در Kafka (4.4) | RabbitMQ | ActiveMQ Artemis |
+| | consumer group در کافکا | share group در کافکا (4.4) | RabbitMQ | ActiveMQ Artemis |
 | --- | --- | --- | --- | --- |
-| چه کسی تصمیم می‌گیرد | برنامه یا فریم‌ورک شما | broker | broker | broker |
-| تعداد تلاش پیش‌فرض | هرچه کد شما بگوید | ۵ | quorum queue از نسخهٔ 4.0: بیست بار تحویل دوباره. classic queue: بدون سقف | ۱۰ |
-| اگر DLQ تنظیم نشده باشد | کد شما از رکورد رد می‌شود یا می‌ایستد | رکورد archive می‌شود و دیگر تحویل داده نمی‌شود | پیام دور ریخته می‌شود | پیام دور ریخته می‌شود |
-| مبدأ کجا نوشته می‌شود | در headerهای فریم‌ورکی که آن را نوشته | headerهای `__dlq.errors.*` | headerهای `x-death` و `x-first-death-*` | `_AMQ_ORIG_ADDRESS` و `_AMQ_ORIG_QUEUE` |
-| بازفرستادن | نوشتن یک کپی در topic اصلی | نوشتن یک کپی در topic اصلی | Shovel، یا خواندن و دوباره publish کردن | `retryMessages` و `moveMessages` |
+| تصمیم با کیست | برنامه یا فریم‌ورک شما | بروکر | بروکر | بروکر |
+| تعداد تلاش پیش‌فرض | هر چه در کدتان نوشته باشید | ۵ | quorum queue: از نسخهٔ 4.0، ۲۰ بار تحویل دوباره. classic queue: بدون سقف | ۱۰ |
+| بدون DLQ چه می‌شود | کد شما از رکورد می‌گذرد یا متوقف می‌شود | رکورد archive می‌شود و دیگر تحویل داده نمی‌شود | پیام دور ریخته می‌شود | پیام دور ریخته می‌شود |
+| مبدأ پیام کجا ثبت می‌شود | در headerهای فریم‌ورکی که آن را نوشته | headerهای `__dlq.errors.*` | headerهای `x-death` و `x-first-death-*` | `_AMQ_ORIG_ADDRESS` و `_AMQ_ORIG_QUEUE` |
+| پردازش دوباره | نوشتن یک کپی در تاپیک اصلی | نوشتن یک کپی در تاپیک اصلی | Shovel، یا خواندن و publish دوباره | `retryMessages` و `moveMessages` |
 
-در سه ستون از این چهار ستون، جا افتادن یک تنظیم یعنی از دست رفتن پیام، بدون اینکه برنامه خطایی ببیند. بهتر است قبل از حادثه بررسی‌اش کنید.
+به ردیف سوم دقت کنید. در سه ستون از چهار ستون، اگر یک تنظیم جا افتاده باشد پیام از دست می‌رود و برنامه هم خطایی نمی‌گیرد. بهتر است همین امروز نگاهی به تنظیمات خودتان بیندازید.
 
-ActiveMQ Classic یک broker جداست و قاعدهٔ خودش را دارد: پیام ماندگار (persistent) بعد از شش بار تحویل دوباره، بدون هیچ تنظیمی به صف مشترک `ActiveMQ.DLQ` می‌رود. این کار هم [هزینهٔ خودش](/fa/blog/2026-12-activemq-classic-dashboard) را دارد.
+ActiveMQ Classic در جدول نیست چون بروکر جدایی است و رفتار خودش را دارد. پیام persistent بعد از شش بار تحویل دوباره، بدون هیچ تنظیمی به صف مشترک `ActiveMQ.DLQ` می‌رود. این هم [دردسر خودش را دارد](/fa/blog/2026-12-activemq-classic-dashboard).
 
-## آیا Kafka dead letter queue دارد؟ {#does-kafka-have-a-dead-letter-queue}
+## کافکا dead letter queue دارد؟ {#does-kafka-have-a-dead-letter-queue}
 
-برای consumer group نه. برای share group از Kafka 4.4 به بعد بله. Connect و Streams هم هرکدام راه خودشان را دارند.
+برای share group از نسخهٔ 4.4 دارد. برای consumer group ندارد. Connect و Streams هم هر کدام سازوکار خودشان را دارند.
 
 ### consumer group {#consumer-groups}
 
-broker فقط لاگ و offset هر گروه را نگه می‌دارد و خبر ندارد که کد شما روی یک رکورد خطا داده است. پس dead letter topic را سمت خودتان می‌نویسد. `DeadLetterPublishingRecoverer` در Spring Kafka رکورد ناموفق را به‌صورت پیش‌فرض به `<topic>-dlt` می‌فرستد (در نسخه‌های قدیمی‌تر `<topic>.DLT`) و topic، partition، offset اصلی و exception را در headerها می‌گذارد. بدون فریم‌ورک، همان بلوک catch است که در `orders-dlq` می‌نویسد.
+بروکر کافکا لاگ را نگه می‌دارد و آفست هر گروه را. اینکه کد شما روی یک رکورد exception داده به گوش بروکر نمی‌رسد، پس نوشتن در تاپیک dead letter با خودتان است. در Spring Kafka، کلاس `DeadLetterPublishingRecoverer` رکورد ناموفق را به صورت پیش‌فرض در `<topic>-dlt` می‌نویسد (در نسخه‌های قدیمی‌تر `<topic>.DLT`) و تاپیک، پارتیشن و آفست اصلی را همراه exception در headerها می‌گذارد. اگر فریم‌ورک ندارید، کل ماجرا یک بلوک catch است که در `orders-dlq` می‌نویسد.
 
-نام‌گذاری اجباری نیست، پس ممکن است `orders.DLT`، `orders-dlq` و `dlq.orders` همگی روی یک کلاستر باشند.
+کسی هم شما را به نام خاصی مجبور نمی‌کند. ممکن است روی یک کلاستر هم `orders.DLT` داشته باشید، هم `orders-dlq` و هم `dlq.orders`.
 
 ### Connect و Streams {#connect-and-streams}
 
-sink connector در Kafka Connect با `errors.tolerance=all` و `errors.deadletterqueue.topic.name` رکوردهایی را که از پسشان برنمی‌آید در آن topic می‌نویسد. `errors.deadletterqueue.context.headers.enable=true` را هم بگذارید، وگرنه رکوردها بدون `__connect.errors.topic` و بقیهٔ headerهایی می‌رسند که مبدأ را نشان می‌دهند.
+در Kafka Connect، یک sink با `errors.tolerance=all` و `errors.deadletterqueue.topic.name` رکوردهایی را که نتوانسته پردازش کند در آن تاپیک می‌نویسد. `errors.deadletterqueue.context.headers.enable=true` را هم حتماً بگذارید. بدون آن، `__connect.errors.topic` و بقیهٔ headerهایی که مبدأ را مشخص می‌کنند نوشته نمی‌شوند.
 
-Kafka Streams از نسخهٔ 4.2 در [exception handlerهایش از dead letter پشتیبانی می‌کند](https://kafka.apache.org/blog/2026/02/17/apache-kafka-4.2.0-release-announcement/) و تنظیمش `errors.dead.letter.queue.topic.name` است.
+Kafka Streams هم از نسخهٔ 4.2 [در exception handlerهایش از dead letter پشتیبانی می‌کند](https://kafka.apache.org/blog/2026/02/17/apache-kafka-4.2.0-release-announcement/). تنظیمش `errors.dead.letter.queue.topic.name` است.
 
 ### share group {#share-groups}
 
-share group رکوردها را یکی‌یکی تأیید می‌کند، پس broker می‌داند هر رکورد چند بار تحویل داده شده است. از [Kafka 4.4](https://kafka.apache.org/blog/2026/10/22/apache-kafka-4.4.0-release-announcement/)، رکوردی که consumer آن را reject کند یا از `share.delivery.count.limit` (پیش‌فرض ۵) بگذرد می‌تواند به دست خود broker در یک dead letter topic نوشته شود:
+share group رکوردها را دانه‌دانه تأیید می‌کند و بروکر حساب دارد که هر رکورد چند بار تحویل داده شده. به همین خاطر از [Kafka 4.4](https://kafka.apache.org/blog/2026/10/22/apache-kafka-4.4.0-release-announcement/) خود بروکر می‌تواند رکورد را در تاپیک dead letter بنویسد، چه consumer آن را reject کرده باشد و چه از `share.delivery.count.limit` (پیش‌فرض ۵) گذشته باشد:
 
 ~~~bash
 kafka-features.sh --bootstrap-server localhost:9092 upgrade --feature share.version=2
@@ -60,42 +60,42 @@ kafka-configs.sh --bootstrap-server localhost:9092 --alter \
   --add-config errors.deadletterqueue.topic.name=dlq.shipping
 ~~~
 
-topic باید این کار را اجازه بدهد و نامش با `dlq.` شروع شود، مگر اینکه تنظیم `errors.deadletterqueue.topic.name.prefix` در کلاستر چیز دیگری بگوید.
+اجازهٔ این کار را باید روی خود تاپیک داده باشید. نام تاپیک هم باید با `dlq.` شروع شود، مگر اینکه `errors.deadletterqueue.topic.name.prefix` را در کلاستر عوض کرده باشید.
 
-ما با همین تنظیمات روی `apache/kafka:4.4.0` پنج رکورد را reject کردیم. consumer خط فرمان اول headerها، بعد key و بعد value را چاپ کرد:
+ما همین تنظیمات را روی `apache/kafka:4.4.0` گذاشتیم و پنج رکورد را reject کردیم. console consumer اول headerها را چاپ می‌کند، بعد key و value را:
 
 ~~~text
 __dlq.errors.topic:orders,__dlq.errors.partition:0,__dlq.errors.offset:0,__dlq.errors.group:shipping,__dlq.errors.delivery.count:1,__dlq.errors.message:Offset rejected by client.  null  null
 ~~~
 
-key و value هر دو `null` هستند. broker به‌صورت پیش‌فرض فقط می‌نویسد رکورد کجا بوده، نه خود رکورد را. اگر retention زودتر رکورد اصلی را پاک کند، محتوا از دست رفته است. برای کپی شدن خود رکورد، `errors.deadletterqueue.copy.record.enable=true` را روی گروه بگذارید و از این topic مثل topic اصلی محافظت کنید، چون حالا همان داده را دارد.
+key و value هر دو `null` هستند. بروکر در حالت پیش‌فرض فقط آدرس رکورد را می‌نویسد و اگر retention زودتر سراغ رکورد اصلی برود، محتوایش دیگر جایی نیست. با `errors.deadletterqueue.copy.record.enable=true` روی گروه، خود رکورد هم کپی می‌شود. در این حالت دسترسی تاپیک dead letter را به اندازهٔ تاپیک اصلی محدود کنید، چون همان داده‌ها را دارد.
 
-[KIP-1191](https://cwiki.apache.org/confluence/display/KAFKA/KIP-1191%3A+Dead-letter+queues+for+share+groups) یک محدودیت را هم می‌گوید: اگر broker نتواند در dead letter topic بنویسد و تلاش دوباره هم مشکل را حل نکند، خطا را لاگ می‌کند و رکورد را در هر حال archive می‌کند.
+یک محدودیت هم در [KIP-1191](https://cwiki.apache.org/confluence/display/KAFKA/KIP-1191%3A+Dead-letter+queues+for+share+groups) آمده: اگر بروکر نتواند در تاپیک dead letter بنویسد و مشکل با تلاش دوباره حل نشود، یک خطا در لاگ می‌نویسد و رکورد را به هر حال archive می‌کند.
 
-هر کسی که آن را بنویسد، dead letter topic یک topic معمولی است و retention رکوردهایش را پاک می‌کند. با `retention.ms` هفت‌روزه، هفت روز برای تصمیم گرفتن وقت دارید.
+فرقی نمی‌کند چه کسی در تاپیک dead letter می‌نویسد. از نظر کافکا این هم یک تاپیک معمولی است و retention رکوردهای آن را هم پاک می‌کند. اگر `retention.ms` هفت روز باشد، هفت روز وقت دارید تکلیف رکوردها را معلوم کنید.
 
-## dead letter در RabbitMQ چطور کار می‌کند؟ {#how-do-dead-letters-work-in-rabbitmq}
+## dead letter در RabbitMQ {#how-do-dead-letters-work-in-rabbitmq}
 
-صف با policy (`dead-letter-exchange`، راهی که RabbitMQ توصیه می‌کند) یا با آرگومان `x-dead-letter-exchange` یک dead letter exchange معرفی می‌کند. پیام به یکی از این چهار دلیل به آنجا می‌رود:
+در RabbitMQ برای صف یک dead letter exchange تعیین می‌کنید. می‌شود با policy این کار را کرد (`dead-letter-exchange`، که خود RabbitMQ توصیه می‌کند) یا با آرگومان `x-dead-letter-exchange`. پیام در یکی از این چهار حالت به آنجا می‌رود:
 
-| دلیل | چه وقت |
+| دلیل | چه وقت پیش می‌آید |
 | --- | --- |
-| `rejected` | consumer با requeue برابر false، `basic.reject` یا `basic.nack` بزند |
-| `expired` | TTL پیام تمام شود |
-| `maxlen` | صف به سقف طولش برسد |
-| `delivery_limit` | quorum queue آن را بیش از حد تحویل داده باشد |
+| `rejected` | consumer با requeue برابر false، `basic.reject` یا `basic.nack` زده |
+| `expired` | TTL پیام تمام شده |
+| `maxlen` | صف به سقف طولش رسیده |
+| `delivery_limit` | quorum queue پیام را بیش از حد مجاز تحویل داده |
 
-exchange پیام را مثل هر publish دیگری مسیریابی می‌کند، پس dead letter queue فقط صفی است که به آن exchange وصل (bind) شده است. اگر exchange وجود نداشته باشد یا هیچ bindingی جور نباشد، پیام از دست می‌رود. تاریخچه در `x-death` است: برای هر صف و هر دلیل یک مورد، تازه‌ترین در ابتدا. `x-first-death-queue` و `x-first-death-reason` اولین بار را نگه می‌دارند.
+از اینجا به بعد exchange با پیام مثل هر publish دیگری رفتار می‌کند و DLQ هم یک صف معمولی است که به آن bind شده. اگر exchange وجود نداشته باشد یا هیچ bindingی به پیام نخورد، پیام از دست می‌رود. سابقهٔ پیام در `x-death` است که برای هر صف و دلیل یک مورد دارد و جدیدترین مورد اول می‌آید. اولین صف و اولین دلیل هم در `x-first-death-queue` و `x-first-death-reason` می‌ماند.
 
-**سقف تحویل، حتی اگر تنظیمش نکرده باشید، اعمال می‌شود.** از RabbitMQ 4.0 [سقف quorum queue بیست است](https://www.rabbitmq.com/docs/quorum-queues). روی 4.4.0 یک پیام در quorum queue بدون dead letter exchange گذاشتیم و پشت سر هم با requeue آن را reject کردیم. پیام ۲۱ بار آمد، بعد صف خالی شد و هیچ‌جا ردی از آن نماند.
+**سقف تحویل بدون تنظیم شما هم فعال است.** از RabbitMQ 4.0 [سقف پیش‌فرض quorum queue عدد ۲۰ است](https://www.rabbitmq.com/docs/quorum-queues). روی نسخهٔ 4.4.0 یک پیام در quorum queue بدون dead letter exchange گذاشتیم و مدام با requeue آن را reject کردیم. ۲۱ بار برگشت. بعد صف خالی شد و هیچ‌جا هم چیزی دربارهٔ آن نوشته نشده بود.
 
-**`basic.nack` دیگر شمرده نمی‌شود.** از نسخهٔ 4.3 پیامی که با `basic.nack` به صف برگردد به سقف نزدیک نمی‌شود، ولی با `basic.reject` می‌شود. consumerی که پیام خراب را nack می‌کند ممکن است تا ابد آن را بگیرد.
+**`basic.nack` دیگر حساب نمی‌شود.** از نسخهٔ 4.3 اگر پیام را با `basic.nack` به صف برگردانید، به سقف نزدیک نمی‌شود، ولی با `basic.reject` می‌شود. پس consumerی که پیام خراب را nack می‌کند ممکن است تا ابد همان پیام را بگیرد.
 
-**خود dead-letter کردن هم می‌تواند پیام را گم کند.** broker به‌صورت پیش‌فرض بدون confirm دوباره publish می‌کند، پس اگر dead letter queue در آن لحظه در دسترس نباشد پیام به آن نمی‌رسد. quorum queue برای این کار [روش at-least-once](https://www.rabbitmq.com/docs/quorum-queues#dead-lettering) دارد.
+**در راه DLQ هم ممکن است پیام گم شود.** بروکر در حالت پیش‌فرض پیام را بدون confirm دوباره publish می‌کند و اگر DLQ همان لحظه در دسترس نباشد، پیام به آن نمی‌رسد. quorum queue برای این مشکل [حالت at-least-once](https://www.rabbitmq.com/docs/quorum-queues#dead-lettering) را دارد.
 
-## dead letter در ActiveMQ Artemis چطور کار می‌کند؟ {#how-do-dead-letters-work-in-activemq-artemis}
+## dead letter در ActiveMQ Artemis {#how-do-dead-letters-work-in-activemq-artemis}
 
-قاعده در address settingهای `broker.xml` است و با نام address یا wildcard تطبیق داده می‌شود:
+در Artemis این رفتار را در بخش address setting فایل `broker.xml` تعریف می‌کنید، برای یک address مشخص یا با wildcard:
 
 ```xml
 <address-setting match="orders.#">
@@ -106,30 +106,30 @@ exchange پیام را مثل هر publish دیگری مسیریابی می‌ک
 </address-setting>
 ```
 
-بعد از `max-delivery-attempts` تحویل ناموفق (پیش‌فرض ۱۰، و `-1` یعنی بدون سقف) پیام به dead letter address می‌رود. پیام منقضی به expiry address می‌رود، پس این دو نوع خطا قاطی نمی‌شوند. بدنه و propertyهای پیام حفظ می‌شود و `_AMQ_ORIG_ADDRESS` و `_AMQ_ORIG_QUEUE` به آن اضافه می‌شود.
+پیامی که `max-delivery-attempts` بار ناموفق تحویل داده شود به dead letter address می‌رود. پیش‌فرض ۱۰ بار است و `-1` یعنی بدون سقف. پیام منقضی‌شده جای جدایی دارد، یعنی expiry address، و با پیام‌های خطادار قاطی نمی‌شود. متن و propertyهای پیام دست نمی‌خورد و فقط `_AMQ_ORIG_ADDRESS` و `_AMQ_ORIG_QUEUE` به آن اضافه می‌شود.
 
-addressی که `dead-letter-address` ندارد، پیام را بعد از آخرین تلاش دور می‌ریزد. اگر dead letter address تعیین شده باشد ولی صفی به آن وصل نباشد، باز جایی برای نگه داشتن پیام نیست. `auto-create-dead-letter-resources` ساختن این صف را به broker می‌سپارد و به‌صورت پیش‌فرض خاموش است.
+اگر برای یک address چیزی در `dead-letter-address` ننوشته باشید، پیام بعد از آخرین تلاش دور ریخته می‌شود. اگر نوشته باشید ولی صفی به آن وصل نباشد هم پیام جایی برای ماندن ندارد. با `auto-create-dead-letter-resources` خود بروکر این صف را می‌سازد، ولی پیش‌فرضش خاموش است.
 
-## پیش از جابه‌جا کردن چه چیزی را بررسی کنید {#what-to-check-before-you-move-anything}
+## قبل از برگرداندن پیام‌ها چه چیزهایی را چک کنیم {#what-to-check-before-you-move-anything}
 
-مشکلی که پیام‌ها را کشته معمولاً هنوز سر جایش است. اگر پیام‌ها را به همان consumer خراب برگردانید، همان‌ها با شمارندهٔ بالاتر برمی‌گردند.
+چیزی که باعث شده پیام‌ها به DLQ بروند معمولاً هنوز سر جایش است. اگر consumer درست نشده باشد، همان پیام‌ها دوباره برمی‌گردند و فقط شمارنده‌شان بالاتر رفته است.
 
-1. **علت را پیدا کنید.** راه‌حل `expired` با `rejected` فرق دارد.
-2. **اول consumer را درست کنید**، یا مطمئن شوید ورودی خراب دیگر نمی‌آید.
-3. **چند پیام واقعی را بخوانید**، هم بدنه و هم headerها. از روی تعداد نمی‌شود علت را فهمید.
-4. **مقصد را از headerها بردارید.** اگر مبدأ آنجا نیست، دست نگه دارید و پیدایش کنید.
-5. **منتظر به‌هم‌خوردن ترتیب و پیام تکراری باشید.** پیام بازفرستاده بعد از پیام‌های تازه‌تر می‌رسد، و اگر وسط کار crash شود بعضی‌ها دو بار می‌روند. consumer باید با هر دو کنار بیاید.
-6. **در Kafka زمان retention را ببینید.** ممکن است تا تصمیم بگیرید شواهد پاک شده باشد.
-7. **ده پیام را جابه‌جا کنید، نتیجه را ببینید، بعد بقیه را.**
-8. **بنویسید چه کسی چه چیزی را از کجا به کجا برد.**
+1. **علت را پیدا کنید.** راه‌حل `expired` با `rejected` یکی نیست.
+2. **اول consumer را درست کنید**، یا مطمئن شوید که ورودی خراب دیگر نمی‌آید.
+3. **چند پیام واقعی را باز کنید** و متن و headerها را بخوانید. تعداد پیام‌ها چیزی دربارهٔ علت نمی‌گوید.
+4. **مقصد را از headerها بردارید.** اگر مبدأ در آن‌ها نیست، تا پیدایش نکرده‌اید ادامه ندهید.
+5. **ترتیب به هم می‌خورد و پیام تکراری هم خواهید داشت.** پیام برگشتی بعد از پیام‌های جدیدتر می‌رسد و اگر وسط کار crash پیش بیاید بعضی پیام‌ها دو بار می‌روند. consumer باید هر دو را تحمل کند.
+6. **در کافکا retention را چک کنید.** شاید تا تصمیم بگیرید رکوردها پاک شده باشند.
+7. **اول ده پیام را ببرید**، نتیجه را ببینید و بعد سراغ بقیه بروید.
+8. **یادداشت کنید** چه کسی چه چیزی را از کجا به کجا برده است.
 
-![پیام‌های یک topic در Kafka از offset 5: گروه‌هایی که آن را می‌خوانند با lag هرکدام، یک ردیف برای هر رکورد با کلید، partition، offset و فیلدهای بدنهٔ JSON آن، و کنار فهرست بدنهٔ کامل رکورد بازشده.](/blog/2026-12-dead-letter-queues-kafka-rabbitmq-artemis/messages-light.webp)
+![پیام‌های یک تاپیک کافکا از آفست ۵: گروه‌هایی که آن را می‌خوانند با lag هر کدام، برای هر رکورد یک ردیف با کلید، پارتیشن، آفست و فیلدهای JSON، و کنار فهرست متن کامل رکوردی که باز شده.](/blog/2026-12-dead-letter-queues-kafka-rabbitmq-artemis/messages-light.webp)
 
-## پیام‌های مرده را چطور امن دوباره پردازش کنید {#how-to-reprocess-dead-letters-safely}
+## پردازش دوبارهٔ پیام‌های dead letter queue {#how-to-reprocess-dead-letters-safely}
 
-### RabbitMQ: یک دستهٔ محدود با Shovel {#rabbitmq-shovel-a-bounded-batch}
+### RabbitMQ: انتقال محدود با Shovel {#rabbitmq-shovel-a-bounded-batch}
 
-پلاگین Shovel پیام‌ها را از یک صف به صف دیگر می‌برد. وقتی `ack-mode` برابر `on-confirm` باشد، پیام را فقط بعد از تأیید مقصد ack می‌کند؛ پس crash ممکن است پیام تکراری بسازد ولی چیزی گم نمی‌شود. `src-delete-after` بعد از تعداد مشخصی پیام آن را متوقف می‌کند:
+پلاگین Shovel پیام را از یک صف برمی‌دارد و در صف دیگر می‌گذارد. با `ack-mode` برابر `on-confirm` تا مقصد پیام را confirm نکند، در مبدأ ack نمی‌شود. بنابراین اگر وسط کار crash کند شاید پیام تکراری داشته باشید، ولی پیامی گم نمی‌شود. با `src-delete-after` هم می‌گویید بعد از چند پیام بایستد:
 
 ~~~bash
 rabbitmq-plugins enable rabbitmq_shovel
@@ -144,50 +144,50 @@ rabbitmqctl set_parameter shovel replay-orders '{
 }'
 ~~~
 
-این دستور را روی RabbitMQ 4.4.0 با ۲۵ پیام در `orders.dlq` اجرا کردیم. ده پیام رفت، ۱۵ پیام ماند و shovel خودش حذف شد. برای بقیه از `"src-delete-after": "queue-length"` استفاده کنید که پیام‌های موجود در لحظهٔ شروع را می‌برد. بدون `src-delete-after` کار shovel تمام نمی‌شود و هر پیام مردهٔ تازه را به همان consumerی برمی‌گرداند که ردش کرده بود.
+این را روی RabbitMQ 4.4.0 با ۲۵ پیام در `orders.dlq` اجرا کردیم. ۱۰ پیام منتقل شد، ۱۵ تا ماند و shovel خودش را حذف کرد. برای بقیه `"src-delete-after": "queue-length"` بگذارید تا پیام‌هایی را ببرد که موقع شروع در صف هستند. اگر `src-delete-after` را ننویسید، shovel روشن می‌ماند و هر پیام تازهٔ DLQ را برای همان consumerی می‌فرستد که ردش کرده بود.
 
 ### Artemis: تلاش دوباره یا انتقال {#artemis-retry-or-move}
 
-`retryMessages` روی dead letter queue همهٔ پیام‌ها را به جای اولشان برمی‌گرداند. `moveMessages` یک filter و یک مقصد می‌گیرد. filter خالی همهٔ پیام‌ها را شامل می‌شود، پس اول بشمارید.
+`retryMessages` روی DLQ همهٔ پیام‌ها را به همان‌جایی برمی‌گرداند که از آن آمده‌اند. `moveMessages` یک filter می‌گیرد و یک مقصد. حواستان باشد که filter خالی یعنی همهٔ پیام‌ها، پس قبلش تعداد را بگیرید.
 
-### Kafka: نوشتن یک کپی {#kafka-produce-a-copy}
+### کافکا: نوشتن یک کپی {#kafka-produce-a-copy}
 
-dead letter topic را بخوانید و هر رکورد را در topicی بنویسید که headerهایش می‌گویند. خود رکورد مرده سر جایش می‌ماند، چون از لاگ نمی‌شود یک رکورد را برداشت. اگر همین کار را دو بار انجام دهید رکوردها دو بار می‌روند، پس offsetهای انجام‌شده را یادداشت کنید.
+تاپیک dead letter را می‌خوانید و هر رکورد را در تاپیکی می‌نویسید که headerهایش می‌گویند. رکورد در تاپیک dead letter هم می‌ماند، چون از وسط لاگ نمی‌شود یک رکورد را برداشت. اگر همین کار را دوباره اجرا کنید رکوردها دوباره فرستاده می‌شوند. برای همین آفست‌هایی را که انجام داده‌اید جایی بنویسید.
 
-## Rahdar پیام‌های مرده را چطور نشان می‌دهد و جابه‌جا می‌کند {#how-rahdar-shows-and-moves-dead-letters}
+## dead letterها در Rahdar {#how-rahdar-shows-and-moves-dead-letters}
 
-[Rahdar](https://github.com/sudoitir/rahdar) را ما می‌سازیم: یک کنسول متن‌باز برای Kafka، RabbitMQ، ActiveMQ Classic و Artemis.
+[Rahdar](https://github.com/sudoitir/rahdar) کنسول متن‌بازی است که ما برای کافکا، RabbitMQ، ActiveMQ Classic و Artemis می‌سازیم.
 
-**Kafka.** صفحهٔ Dead letters سه دسته topic را نشان می‌دهد: آن‌هایی که یک share group نام برده، آن‌هایی که خودتان نگاشت کرده‌اید، و آن‌هایی که نامشان از یک قاعدهٔ رایج پیروی می‌کند، مثل `orders.dlq` یا `orders-dlt`. topicی که فقط از روی نام پیدا شده تا وقتی header رکوردهایش آن را تأیید نکند **Matched by name** می‌ماند. پیش‌نمایش re-drive می‌گوید چند رکورد به کدام topic می‌رود و چند رکورد به خاطر نامعلوم بودن مبدأ می‌ماند. اگر مبدأ فقط از نام topic به دست آمده باشد، پیش از ارسال باید تأییدش کنید.
+**کافکا.** در صفحهٔ Dead letters تاپیک‌هایی را می‌بینید که در تنظیمات یک share group آمده‌اند، آن‌هایی که خودتان معرفی کرده‌اید، و آن‌هایی که اسمشان به الگوهای رایج مثل `orders.dlq` یا `orders-dlt` می‌خورد. تاپیکی که فقط از روی اسم پیدا شده، تا وقتی headerهای رکوردهایش آن را تأیید نکنند برچسب **Matched by name** دارد. قبل از re-drive پیش‌نمایش می‌گوید چند رکورد به کدام تاپیک می‌رود و چند رکورد چون مبدأشان معلوم نیست می‌ماند. اگر مبدأ را فقط از اسم تاپیک حدس زده باشد، قبل از ارسال باید این را تأیید کنید.
 
-![پیش‌نمایش re-drive برای topic به نام orders.dlt: ۹ رکورد به orders می‌روند، ۳ رکورد فرستاده نمی‌شوند چون مبدأشان پیدا نشد، partitionها حفظ می‌شوند، یک هشدار برای تأیید و یک دکمهٔ نگه‌داشتنی](/blog/2026-12-dead-letter-queues-kafka-rabbitmq-artemis/dead-letters-light.webp)
+![پیش‌نمایش re-drive برای تاپیک orders.dlt: ۹ رکورد به orders می‌رود، ۳ رکورد چون مبدأشان پیدا نشده فرستاده نمی‌شود، پارتیشن‌ها حفظ می‌شوند، یک هشدار که باید تأیید شود و دکمه‌ای که باید نگه داشت](/blog/2026-12-dead-letter-queues-kafka-rabbitmq-artemis/dead-letters-light.webp)
 
-اینجا ۹ رکورد به `orders` برمی‌گردد و ۳ رکورد می‌ماند. بخشی از این بازه قبلاً فرستاده شده، پس آن هشدار را هم باید تیک بزنید. re-drive یک کپی با تحویل at-least-once است: بعد از crash حداکثر وضعیت یک دسته (۵۰۰ رکورد یا ۸ MiB) نامشخص می‌ماند و نتیجهٔ اجرا تعدادش را می‌گوید.
+در این تصویر ۹ رکورد به `orders` برمی‌گردد و ۳ تا می‌ماند. چون بخشی از این بازه قبلاً یک بار فرستاده شده، هشدار آن را هم باید تیک بزنید. re-drive رکوردها را کپی می‌کند و تحویلش at-least-once است. اگر وسط کار crash کند، وضعیت حداکثر یک دسته (۵۰۰ رکورد یا ۸ MiB) نامعلوم می‌ماند و در نتیجهٔ اجرا نوشته می‌شود چند رکورد بوده.
 
-Rahdar headerهای Spring Kafka و Kafka Connect را می‌خواند، ولی هنوز `__dlq.errors.topic` را که share group می‌نویسد نمی‌خواند. پس اول چنین topicی را به مبدأش نگاشت کنید و فقط وقتی re-drive کنید که گروه خود رکورد را هم کپی می‌کند.
+Rahdar فعلاً headerهای Spring Kafka و Kafka Connect را می‌خواند. `__dlq.errors.topic` را که share group می‌نویسد هنوز نمی‌خواند، پس برای چنین تاپیکی اول مبدأ را دستی مشخص کنید و فقط وقتی re-drive کنید که گروه خود رکورد را هم کپی می‌کند.
 
-**Artemis و ActiveMQ Classic.** Dead letters صف‌های dead letter خود broker را فهرست می‌کند. بعد از پیش‌نمایش می‌شود پیام‌ها را به صفی دیگر یا [به کلاستری دیگر](/fa/guide/message-transfer) برد.
+**Artemis و ActiveMQ Classic.** صفحهٔ Dead letters صف‌های DLQ خود بروکر را نشان می‌دهد. بعد از دیدن پیش‌نمایش می‌توانید پیام‌ها را به یک صف دیگر یا حتی [به یک کلاستر دیگر](/fa/guide/message-transfer) ببرید.
 
-**RabbitMQ.** صفحهٔ Dead letters ندارد، چون در RabbitMQ یک exchange تنظیم می‌شود و نه یک صف. از shovel بالا استفاده کنید. [ضبط پیام](/fa/guide/message-search#capture-per-system) می‌تواند پیام‌های ورودی یک صف را بدون مصرف کردنشان ثبت کند.
+**RabbitMQ.** اینجا صفحهٔ Dead letters نداریم، چون در RabbitMQ به جای صف، یک exchange تنظیم می‌شود. از همان shovel بالا استفاده کنید. با [capture](/fa/guide/message-search#capture-per-system) هم می‌شود پیام‌هایی را که وارد یک صف می‌شوند ثبت کرد، بدون اینکه از صف مصرف شوند.
 
-هر جابه‌جایی با بازه و تعداد در audit ثبت می‌شود، نه با محتوای پیام. [شروع سریع](/fa/guide/quickstart) Rahdar را همراه brokerهای نمونه اجرا می‌کند.
+برای هر انتقال، بازه و تعداد در audit ثبت می‌شود و محتوای پیام‌ها هیچ‌وقت آنجا نمی‌رود. اگر می‌خواهید Rahdar را با چند بروکر نمونه بالا بیاورید، [شروع سریع](/fa/guide/quickstart) را ببینید.
 
 ## پرسش‌های پرتکرار {#faq}
 
-### dead letter queue با retry queue چه فرقی دارد؟ {#what-is-the-difference-between-a-dead-letter-queue-and-a-retry-queue}
+### فرق dead letter queue با retry queue چیست؟ {#what-is-the-difference-between-a-dead-letter-queue-and-a-retry-queue}
 
-پیام‌های retry queue بعد از مدتی دوباره امتحان می‌شوند. پیام‌های dead letter queue تا وقتی آدمی تصمیم نگیرد امتحان نمی‌شوند. Artemis هر دو را با `redelivery-delay` و dead letter address انجام می‌دهد. در RabbitMQ، quorum queue تلاش دوبارهٔ تأخیردار را در خودش دارد؛ الگوی قدیمی‌تر صفی با TTL است که پیام را به exchange اول برمی‌گرداند.
+پیام‌های retry queue بعد از یک تأخیر دوباره امتحان می‌شوند. پیام‌های dead letter queue همان‌جا می‌مانند تا کسی درباره‌شان تصمیم بگیرد. در Artemis هر دو را با `redelivery-delay` و dead letter address دارید. در RabbitMQ، تلاش دوباره با تأخیر در خود quorum queue هست؛ روش قدیمی‌تر یک صف با TTL است که پیام‌های منقضی را از راه dead letter به exchange اول برمی‌گرداند.
 
-### dead letterهای Kafka کجا می‌روند؟ {#where-do-kafka-dead-letters-go}
+### dead letterهای کافکا کجا می‌روند؟ {#where-do-kafka-dead-letters-go}
 
-به یک topic معمولی. برای consumer group برنامه یا فریم‌ورک شما آن را می‌نویسد، برای Connect و Streams به topic تنظیم‌شده می‌رود، و برای share group در Kafka 4.4 خود broker آن را در topicی می‌نویسد که در تنظیمات گروه آمده است.
+در یک تاپیک معمولی. برای consumer group، برنامه یا فریم‌ورک شما در آن می‌نویسد. برای Connect و Streams همان تاپیکی است که تنظیم کرده‌اید، و برای share group در Kafka 4.4 خود بروکر در تاپیکی می‌نویسد که در تنظیمات گروه آمده.
 
-### پیش از dead-letter شدن چند بار تحویل را مجاز کنم؟ {#how-many-delivery-attempts-should-i-allow-before-dead-lettering}
+### چند بار تلاش قبل از dead letter مناسب است؟ {#how-many-delivery-attempts-should-i-allow-before-dead-lettering}
 
-آن‌قدر که قطعی کوتاه سرویسی را که consumer به آن وابسته است رد کند. تلاش‌های بدون تأخیر در چند میلی‌ثانیه تمام می‌شوند، پس تأخیر از تعداد مهم‌تر است: ۳ تا ۵ تلاش با چند ثانیه فاصله شروع رایجی است.
+آن‌قدر که اگر سرویسی که consumer به آن وابسته است مدت کوتاهی قطع شد، پیام هنوز فرصت داشته باشد. تلاش‌های بدون تأخیر در چند میلی‌ثانیه تمام می‌شوند، برای همین مقدار تأخیر از تعداد مهم‌تر است. معمولاً با ۳ تا ۵ تلاش با فاصلهٔ چند ثانیه شروع می‌کنند.
 
-### بعد از جابه‌جا کردن پیام می‌توانم آن را از dead letter queue حذف کنم؟ {#can-i-delete-a-message-from-a-dead-letter-queue-after-i-move-it}
+### بعد از انتقال، پیام را از dead letter queue پاک کنم؟ {#can-i-delete-a-message-from-a-dead-letter-queue-after-i-move-it}
 
-در RabbitMQ و Artemis خود انتقال پیام را از آنجا برمی‌دارد. در Kafka نمی‌شود یک رکورد را حذف کرد. می‌ماند تا retention پاکش کند، یا تا وقتی که همهٔ رکوردهای پیش از یک offset را حذف کنید.
+در RabbitMQ و Artemis لازم نیست، انتقال خودش پیام را از آنجا برمی‌دارد. در کافکا پاک کردن یک رکورد تنها ممکن نیست. رکورد می‌ماند تا retention پاکش کند، یا خودتان همهٔ رکوردهای قبل از یک آفست را حذف کنید.
 
 <small>Apache Kafka، Apache ActiveMQ Artemis و RabbitMQ علامت تجاری صاحبان خودشان هستند. Rahdar وابسته به آن‌ها نیست و از طرف آن‌ها تأیید نشده است.</small>
