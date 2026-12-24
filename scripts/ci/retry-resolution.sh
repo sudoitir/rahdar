@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Runs a Maven command and runs it again, at most three times in all, when it failed only because a download from
-# Maven Central did not complete. The second and third attempts read Google's mirror of Central, because Central
-# keeps refusing an address it has throttled. Any other failure (a test, the format check, the quality gate) ends the
-# run at once, so a real failure is never retried into a pass.
+# Maven Central did not complete. The second attempt reads Google's mirror of Central, because Central keeps
+# refusing an address it has throttled. The third goes back to Central, because the mirror is days behind and lacks a
+# version that was just released. Any other failure (a test, the format check, the quality gate) ends the run at once,
+# so a real failure is never retried into a pass.
 #
 #   scripts/ci/retry-resolution.sh ./mvnw -B verify
 #
@@ -22,7 +23,7 @@ trap 'rm -f "$log"' EXIT
 
 n=1
 while :; do
-  if [ "$n" -eq 1 ]; then
+  if [ "$n" -ne 2 ]; then
     "$@" 2>&1 | tee "$log"
   else
     MVNW_REPOURL="https://maven-central.storage-download.googleapis.com/maven2" "$@" -s "$mirror" 2>&1 | tee "$log"
@@ -32,7 +33,9 @@ while :; do
   if [ "$n" -ge "$attempts" ] || ! grep -Eq "$pattern" "$log"; then
     exit "$code"
   fi
-  echo "::warning::attempt $n of $attempts failed on a download; trying again from the mirror in $pause seconds"
+  from=Central
+  [ "$n" -eq 1 ] && from="the mirror"
+  echo "::warning::attempt $n of $attempts failed on a download; trying again from $from in $pause seconds"
   # A failed lookup is cached as a .lastUpdated marker and would fail the next attempt the same way.
   find "$HOME/.m2/repository" -name '*.lastUpdated' -delete 2>/dev/null || true
   sleep "$pause"
