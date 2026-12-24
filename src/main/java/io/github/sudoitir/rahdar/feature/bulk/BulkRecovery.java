@@ -17,6 +17,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * A run still recorded as executing by a replica that is gone was cut off by its stop or crash
@@ -31,7 +32,11 @@ import org.springframework.stereotype.Component;
 class BulkRecovery {
 
     static final String IN_FLIGHT =
-            "Rahdar stopped while this queue was being acted on, so what the broker did is not known; check the broker.";
+            "Rahdar stopped or lost its database while this queue was being acted on, so what the broker did is not known;"
+                    + " check the broker.";
+
+    static final String CUT_OFF =
+            "Rahdar stopped or lost its database while this run was executing. It was not resumed.";
 
     static final String LOST_TRACK =
             "Rahdar could not record how this run went on, for example because its database was away. It was not resumed.";
@@ -44,12 +49,13 @@ class BulkRecovery {
     private final AuditService audit;
     private final ReplicaRegistry replicas;
     private final BackgroundRuns background;
+    private final TransactionTemplate tx;
 
     /** The runs of this replica that it was not executing at the last look: a run that is starting is one for a moment. */
     private volatile Set<UUID> idle = Set.of();
 
     @EventListener(ApplicationReadyEvent.class)
-    void recover() {
+    synchronized void recover() {
         // Read the runs first: a replica that registers after this read is not one of their owners.
         List<BulkRunEntity> executing = runs.findByStatus(BulkRunStatus.RUNNING);
         Set<UUID> alive = replicas.aliveIds();
@@ -60,35 +66,41 @@ class BulkRecovery {
                 .collect(Collectors.toUnmodifiableSet());
         for (BulkRunEntity run : executing) {
             boolean lostTrack = idle.contains(run.getId()) && before.contains(run.getId());
-            if ((alive.contains(run.getReplicaId()) && !lostTrack)
-                    || runs.transition(run.getId(), BulkRunStatus.RUNNING, BulkRunStatus.INTERRUPTED) == 0) {
+            if (alive.contains(run.getReplicaId()) && !lostTrack) {
                 continue;
             }
-            Instant now = Instant.now();
-            List<BulkRunItemEntity> rows = items.findByRunIdOrderByOrdinal(run.getId());
-            for (BulkRunItemEntity item : rows) {
-                if (item.getStatus() == BulkItemStatus.RUNNING) {
-                    item.finish(BulkItemStatus.UNKNOWN, lostTrack ? LOST_ITEM : IN_FLIGHT, null, null, now);
-                } else if (item.getStatus() == BulkItemStatus.PENDING) {
-                    item.finish(BulkItemStatus.CANCELLED, null, null, null, now);
-                }
-            }
-            items.saveAll(rows);
-            run.count(
-                    (int) rows.stream().filter(i -> i.getStatus().succeeded()).count(),
-                    (int) rows.stream().filter(i -> i.getStatus().failed()).count(),
-                    (int) rows.stream().filter(i -> i.getStatus().skipped()).count());
-            run.finish(
-                    BulkRunStatus.INTERRUPTED,
-                    lostTrack
-                            ? LOST_TRACK
-                            : "Rahdar stopped or lost its database while this run was executing. It was not resumed.",
-                    now);
-            runs.save(run);
-            if (run.getAuditEventId() != null) {
-                audit.byId(run.getAuditEventId()).ifPresent(event -> audit.fail(event, run.getError()));
-            }
-            log.warn("Bulk run {} marked interrupted: {}", run.getId(), run.getError());
+            // All or nothing: what a second outage cuts off here is found again at the next look.
+            tx.executeWithoutResult(status -> interrupt(run.getId(), run.getReplicaId(), lostTrack));
         }
+    }
+
+    /** Only while the run is still executed by {@code owner}: another replica may have marked it since it was read. */
+    private void interrupt(UUID id, UUID owner, boolean lostTrack) {
+        if (runs.interrupt(id, owner) == 0) {
+            return;
+        }
+        // Read after the update, which holds the row: its last owner may have written since the first read.
+        BulkRunEntity run = runs.findById(id).orElseThrow();
+        Instant now = Instant.now();
+        List<BulkRunItemEntity> rows = items.findByRunIdOrderByOrdinal(id);
+        for (BulkRunItemEntity item : rows) {
+            if (item.getStatus() == BulkItemStatus.RUNNING) {
+                item.finish(BulkItemStatus.UNKNOWN, lostTrack ? LOST_ITEM : IN_FLIGHT, null, null, now);
+            } else if (item.getStatus() == BulkItemStatus.PENDING) {
+                item.finish(BulkItemStatus.CANCELLED, null, null, null, now);
+            }
+        }
+        items.saveAll(rows);
+        run.count(
+                (int) rows.stream().filter(i -> i.getStatus().succeeded()).count(),
+                (int) rows.stream().filter(i -> i.getStatus().failed()).count(),
+                (int) rows.stream().filter(i -> i.getStatus().skipped()).count());
+        run.finish(BulkRunStatus.INTERRUPTED, lostTrack ? LOST_TRACK : CUT_OFF, now);
+        runs.saveAndFlush(run);
+        // In a transaction of its own, and last: were it after the commit, a crash between the two would leave it open.
+        if (run.getAuditEventId() != null) {
+            audit.byId(run.getAuditEventId()).ifPresent(event -> audit.fail(event, run.getError()));
+        }
+        log.warn("Bulk run {} marked interrupted: {}", id, run.getError());
     }
 }

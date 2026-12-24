@@ -51,7 +51,7 @@ class TransferRecoveryTest extends TransferTestSupport {
         recovery.recover();
         TransferRunView interrupted = get(run);
         assertThat(interrupted.state()).isEqualTo(TransferState.INTERRUPTED);
-        assertThat(interrupted.lastError()).isEqualTo(TransferRecovery.LOST_TRACK);
+        assertThat(interrupted.lastError()).isEqualTo(TransferRecovery.LOST_TRACK + TransferRecovery.RESUME);
         assertThat(p.depth(src) + p.depth(StagingQueues.queueName(run.id())) + d.depth(dst))
                 .as("the held messages are intact: at most the cut-off batch is on both sides")
                 .isBetween(35L, 45L);

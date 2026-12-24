@@ -38,11 +38,16 @@ public interface BulkRunRepository extends JpaRepository<BulkRunEntity, UUID> {
             + " where r.id = :id and r.status = io.github.sudoitir.rahdar.feature.bulk.BulkRunStatus.PREVIEWED")
     int claim(@Param("id") UUID id, @Param("replicaId") UUID replicaId);
 
-    /** Move a run from {@code from} to {@code to}, once: zero when it was not in {@code from} any more. */
+    /**
+     * Mark a run that {@code replicaId} was executing as interrupted, once: zero when it is not executing any more, or
+     * another replica executes it. Null is a run that names no replica.
+     */
     @Modifying
     @Transactional
-    @Query("update BulkRunEntity r set r.status = :to where r.id = :id and r.status = :from")
-    int transition(@Param("id") UUID id, @Param("from") BulkRunStatus from, @Param("to") BulkRunStatus to);
+    @Query("update BulkRunEntity r set r.status = io.github.sudoitir.rahdar.feature.bulk.BulkRunStatus.INTERRUPTED"
+            + " where r.id = :id and r.status = io.github.sudoitir.rahdar.feature.bulk.BulkRunStatus.RUNNING"
+            + " and r.replicaId is not distinct from :replicaId")
+    int interrupt(@Param("id") UUID id, @Param("replicaId") UUID replicaId);
 
     /**
      * Keep a preview that is held for approval until {@code to}, so it is still there when the hold is approved:

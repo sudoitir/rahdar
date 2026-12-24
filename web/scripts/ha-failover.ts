@@ -440,12 +440,15 @@ async function drills(cluster: string) {
   });
 
   // ── 3. the replica that executes a bulk run dies ──
+  // Looked up before, so that the kill comes while the run still has queues to act on.
+  const containers = new Map<string, string>();
+  for (const service of ['rahdar-1', 'rahdar-2']) containers.set(service, (await compose('ps', '-q', service)).trim());
   const paused = await bulkUnderWay(cluster, 'PAUSE');
   const executor = await sql(
     `SELECT r.host FROM bulk_run b JOIN rahdar_replica r ON r.id = b.replica_id WHERE b.id = '${paused}'`,
   );
   step(`SIGKILL ${executor}, which executes a bulk run`);
-  await run('docker', ['kill', (await compose('ps', '-q', executor)).trim()]);
+  await run('docker', ['kill', containers.get(executor)!]);
   const cut = await endOf(cluster, paused);
   checkCutOff(cut, 'the run of the replica that died');
   await compose('start', executor);

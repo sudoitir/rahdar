@@ -936,7 +936,13 @@ class TransferRunner {
     private void finish(Segment s, End ended) {
         // Rahdar's own shutdown stopped it: interrupted, so it is offered for resume like a crash.
         End end = ended.state() == TransferState.STOPPED && background.stoppedForShutdown(s.id())
-                ? new End(TransferState.INTERRUPTED, TransferRecovery.INTERRUPTED, ended.snippet())
+                ? new End(
+                        TransferState.INTERRUPTED,
+                        TransferRecovery.SHUT_DOWN
+                                + (s.run.getState() == TransferState.RETURNING
+                                        ? TransferRecovery.RETURN_AGAIN
+                                        : TransferRecovery.RESUME),
+                        ended.snippet())
                 : ended;
         TransferRunEntity run = s.run;
         boolean lost = false;

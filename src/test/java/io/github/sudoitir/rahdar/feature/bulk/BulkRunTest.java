@@ -425,6 +425,77 @@ class BulkRunTest extends BulkTestSupport {
     }
 
     @Test
+    void aRecoveryThatIsCutOffIsDoneAgainAtTheNextLook() {
+        fourQueues();
+        when(queues.setPaused(eq(clusterId), anyString(), eq(true), eq(false))).thenReturn(ok(NodeStatus.APPLIED));
+        BulkRunDetailView done = execute(preview(BulkOperation.PAUSE, "orders"), false);
+        UUID id = done.run().id();
+        await(() -> !background.isActive(id));
+        jdbc.update(
+                "UPDATE bulk_run SET status = 'RUNNING', finished_at = NULL, replica_id = ? WHERE id = ?",
+                UUID.randomUUID(),
+                id);
+        jdbc.update("UPDATE bulk_run_item SET status = 'PENDING' WHERE run_id = ? AND ordinal > 1", id);
+        reopenAudit(done.run().auditEventId());
+
+        failOneWriteOf("CANCELLED");
+        try {
+            assertThatThrownBy(() -> recovery.recover()).hasMessageContaining("injected");
+            assertThat(bulk.get(clusterId, id).run().status()).isEqualTo(BulkRunStatus.RUNNING);
+
+            recovery.recover();
+        } finally {
+            stopFailingWrites();
+        }
+        BulkRunDetailView run = bulk.get(clusterId, id);
+        assertThat(run.run().status()).isEqualTo(BulkRunStatus.INTERRUPTED);
+        assertThat(run.run().finishedAt()).isNotNull();
+        assertThat(statuses(run)).doesNotContain(BulkItemStatus.PENDING);
+        assertThat(auditOutcome(done.run().auditEventId())).isEqualTo("FAILURE");
+    }
+
+    @Test
+    void anOutcomeTheDatabaseCouldNotTakeIsWrittenWhenTheRunEnds() {
+        fourQueues();
+        when(queues.setPaused(eq(clusterId), anyString(), eq(true), eq(false))).thenReturn(ok(NodeStatus.APPLIED));
+        BulkRunDetailView preview = preview(BulkOperation.PAUSE, "orders");
+        failOneWriteOf("SUCCEEDED");
+        BulkRunDetailView run;
+        try {
+            run = execute(preview, false);
+        } finally {
+            stopFailingWrites();
+        }
+
+        assertThat(run.run().status()).isEqualTo(BulkRunStatus.PARTIAL);
+        assertThat(statuses(run))
+                .containsExactly(
+                        BulkItemStatus.SUCCEEDED,
+                        BulkItemStatus.CANCELLED,
+                        BulkItemStatus.CANCELLED,
+                        BulkItemStatus.CANCELLED);
+    }
+
+    /** The first write of an item with this status fails, as when the database goes away for a moment. */
+    private void failOneWriteOf(String status) {
+        // A sequence is not rolled back, so the second write passes.
+        jdbc.execute("CREATE SEQUENCE blip");
+        jdbc.execute("""
+                CREATE FUNCTION blip() RETURNS trigger LANGUAGE plpgsql AS $$
+                BEGIN
+                    IF NEW.status = '%s' AND nextval('blip') = 1 THEN RAISE EXCEPTION 'injected'; END IF;
+                    RETURN NEW;
+                END $$""".formatted(status));
+        jdbc.execute("CREATE TRIGGER blip BEFORE UPDATE ON bulk_run_item FOR EACH ROW EXECUTE FUNCTION blip()");
+    }
+
+    private void stopFailingWrites() {
+        jdbc.execute("DROP TRIGGER blip ON bulk_run_item");
+        jdbc.execute("DROP FUNCTION blip()");
+        jdbc.execute("DROP SEQUENCE blip");
+    }
+
+    @Test
     void aRunInterruptedByRecoveryWhileItExecutesIsNotOverwrittenAndStops() {
         fourQueues();
         UUID[] runId = new UUID[1];

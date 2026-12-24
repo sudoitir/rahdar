@@ -497,7 +497,7 @@ class TransferRunnerTest {
 
         assertThat(run.getState()).isEqualTo(TransferState.INTERRUPTED);
         assertThat(run.getState().resumable()).isTrue();
-        assertThat(run.getLastError()).isEqualTo(TransferRecovery.INTERRUPTED);
+        assertThat(run.getLastError()).isEqualTo(TransferRecovery.SHUT_DOWN + TransferRecovery.RESUME);
     }
 
     @Test

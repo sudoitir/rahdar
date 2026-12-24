@@ -47,12 +47,17 @@ public interface TransferRunRepository extends JpaRepository<TransferRunEntity, 
             @Param("to") TransferState to,
             @Param("replicaId") UUID replicaId);
 
-    /** Move a run from one of {@code from} to {@code to}, once: zero when it was in none of them any more. */
+    /**
+     * Mark a run that {@code replicaId} was executing as interrupted, once: zero when it is in none of {@code from} any
+     * more, or another replica executes it. Null is a run that names no replica.
+     */
     @Modifying
     @Transactional
-    @Query("update TransferRunEntity r set r.state = :to, r.stopRequestedAt = null"
-            + " where r.id = :id and r.state in :from")
-    int transition(@Param("id") UUID id, @Param("from") Collection<TransferState> from, @Param("to") TransferState to);
+    @Query("update TransferRunEntity r set"
+            + " r.state = io.github.sudoitir.rahdar.feature.transfer.TransferState.INTERRUPTED, r.stopRequestedAt = null"
+            + " where r.id = :id and r.state in :from and r.replicaId is not distinct from :replicaId")
+    int interrupt(
+            @Param("id") UUID id, @Param("from") Collection<TransferState> from, @Param("replicaId") UUID replicaId);
 
     /**
      * Keep a preview that is held for approval until {@code to}, so it is still there when the hold is approved:
