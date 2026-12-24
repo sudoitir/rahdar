@@ -97,6 +97,9 @@ class GateCoverageTest extends PostgresIntegrationTest {
                     "feature.alerting.web.AlertAnswersController.release",
                     "takes one's name off an alert; it changes nothing the alert watches"),
             Map.entry(
+                    "feature.resources.web.ResourceDescriptionController.describe",
+                    "says what a resource is for; it changes nothing on the broker and grants nothing"),
+            Map.entry(
                     "feature.apitokens.web.TokensController.revoke",
                     "revoking one's own token only takes access away from oneself; token.revoke-any gates another's"),
             Map.entry(

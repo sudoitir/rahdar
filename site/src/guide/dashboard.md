@@ -56,6 +56,14 @@ Press **⌘ K** / **Ctrl K** on any page and type at least two characters. The s
 
 The table of every subscription across clusters is now its own page: **Subscriptions**, under Messaging in the estate sidebar. Its filter, cluster, sort and page are kept in its address, `/subscriptions?q=…`.
 
+## The Catalog
+
+**Catalog**, under Messaging, lists every topic, queue, exchange and group you may read, with what each is for, its tags and the team that owns it. Narrow it by text, owner, tag or cluster. **No owner** under Owner finds what no team is responsible for.
+
+Open a name and choose **Describe** to write what it is for, add a link and tag it. That needs `destination:update` or `subscription:update` on it, and it is audited. Rahdar keeps the description, so the broker is not changed. The owner is the team whose [name pattern](./teams-and-permissions.md) covers it.
+
+A description belongs to the name on that cluster. It stays when the topic or queue is deleted, and is there again when one of the same name is created.
+
 ## For the API and the assistant
 
-`GET /api/v1/estate/overview` returns the whole page in one bounded response. `GET /api/v1/estate/find?q=…` is the search. The assistant reads the same overview through the `estate_overview` tool. See [the API](./api.md) and [the assistant](./mcp.md).
+`GET /api/v1/estate/overview` returns the whole page in one bounded response. `GET /api/v1/estate/find?q=…` is the search, and `GET /api/v1/estate/catalog` the Catalog. The assistant reads the same overview through the `estate_overview` tool. See [the API](./api.md) and [the assistant](./mcp.md).

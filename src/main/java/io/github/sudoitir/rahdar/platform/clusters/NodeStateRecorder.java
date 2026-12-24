@@ -36,6 +36,7 @@ public class NodeStateRecorder {
     private final BrokerNodeMapper nodeMapper;
     private final ClusterIdentityClaims identityClaims;
     private final EndpointPolicy endpointPolicy;
+    private final NodeCapacity capacity;
 
     /**
      * Apply a tier-A HA read to one node, tagged with the cycle it was observed in. A NodeID that differs
@@ -87,6 +88,7 @@ public class NodeStateRecorder {
                 identityClaims.sync(node.getClusterId());
             }
         });
+        capacity.record(nodeId, ha.attributes());
     }
 
     /**

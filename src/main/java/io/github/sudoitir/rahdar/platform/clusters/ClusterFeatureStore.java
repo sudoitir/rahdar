@@ -125,6 +125,17 @@ class ClusterFeatureStore {
                 .orElse(List.of());
     }
 
+    @Transactional(readOnly = true)
+    boolean gapsKnown(UUID clusterId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM cluster_feature_ledger WHERE cluster_id = :cluster"
+                        + " AND list_gaps -> 'hidden' IS NOT NULL AND list_gaps ->> 'account' = "
+                        + WriteEvidence.ACCOUNT
+                        + ")",
+                Map.of(CLUSTER, clusterId),
+                Boolean.class));
+    }
+
     /** {@link #gaps(UUID)} of every one of the clusters that has any, in one read. */
     @Transactional(readOnly = true)
     Map<UUID, List<Hidden>> gaps(Collection<UUID> clusterIds) {

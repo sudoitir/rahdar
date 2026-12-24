@@ -35,8 +35,8 @@ class NodeStateRecorderPairKeyTest {
 
     private final BrokerNodeRepository nodes = mock(BrokerNodeRepository.class);
     private final ClusterIdentityClaims claims = mock(ClusterIdentityClaims.class);
-    private final NodeStateRecorder recorder =
-            new NodeStateRecorder(nodes, mock(BrokerNodeMapper.class), claims, mock(EndpointPolicy.class));
+    private final NodeStateRecorder recorder = new NodeStateRecorder(
+            nodes, mock(BrokerNodeMapper.class), claims, mock(EndpointPolicy.class), mock(NodeCapacity.class));
 
     private BrokerNodeEntity stored(String nativeId) {
         BrokerNodeEntity node = BrokerNodeEntity.fromSeed(CLUSTER, "a", "NONE", nativeId);
