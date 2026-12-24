@@ -92,7 +92,7 @@ class Verifier {
             if (!entry.prevHash().equals(hash)) {
                 return broken(p, seq, hash, AuditChainFindingCode.LINK_BROKEN);
             }
-            if (!intact(entry)) {
+            if (!entry.intact()) {
                 return broken(p, seq, hash, AuditChainFindingCode.ENTRY_CHANGED);
             }
             if (entry.kind() == AuditChainEntryKind.GAP) {
@@ -161,17 +161,6 @@ class Verifier {
 
     private Duration leastOfTheTrail() {
         return stores.require(TRAIL_STORE).def().minRetention();
-    }
-
-    private static boolean intact(ChainEntry entry) {
-        if (!entry.hash().equals(ChainEntry.hash(entry.prevHash(), entry.body()))) {
-            return false;
-        }
-        return switch (entry.kind()) {
-            case EVENT -> Canonical.isAbout(entry.body(), entry.eventId(), entry.position(), entry.ts());
-            case ANCHOR -> Canonical.isAnchor(entry);
-            case GAP -> Canonical.isGap(entry);
-        };
     }
 
     /**
