@@ -102,6 +102,8 @@ deploy() {
 }
 
 say "install $FROM_IMAGE"
+# One replica first: releases up to 2026.12.33 could collide when two started together on an empty database.
+deploy "$FROM_IMAGE" --set replicaCount=1
 deploy "$FROM_IMAGE"
 curl -sf "$URL/readyz" >/dev/null || fail "the service does not answer"
 # Not `grep -q`: it stops reading at the first match, and pipefail then reports kubectl's broken pipe.

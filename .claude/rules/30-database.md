@@ -13,7 +13,8 @@ check the catalog and the changesets. A plugin's schema follows the same rules.
 - One concern per changeset. `CREATE INDEX CONCURRENTLY` (and `DROP INDEX CONCURRENTLY`) goes alone in a changeset
   with `runInTransaction:false`.
 - Migrations run with `lock_timeout` 5 s: a change that waits on a busy table fails the boot instead of blocking every
-  query, and the restart retries.
+  query, and the restart retries. One replica migrates at a time, and a start first drops the invalid index that a cut-off
+  `CREATE INDEX CONCURRENTLY` left behind (`OneMigrationAtATime`), so that the retry can succeed.
 
 ## Expand, then contract
 

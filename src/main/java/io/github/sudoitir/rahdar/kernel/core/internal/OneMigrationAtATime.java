@@ -4,7 +4,10 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import liquibase.integration.spring.SpringLiquibase;
@@ -61,6 +64,7 @@ class OneMigrationAtATime implements BeanPostProcessor {
                 }
                 Thread.sleep(RETRY);
             }
+            dropUnfinishedIndexes(connection);
             return connection;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -69,6 +73,32 @@ class OneMigrationAtATime implements BeanPostProcessor {
         } catch (SQLException e) {
             close(connection);
             throw new BeanInitializationException("Could not take the migration lock", e);
+        }
+    }
+
+    /**
+     * {@code CREATE INDEX CONCURRENTLY} that is cut off, by a kill or by {@code lock_timeout} while a long query runs,
+     * leaves an invalid index behind. The next start would run the statement again and fail for ever with "relation
+     * already exists". No query uses an invalid index, and Liquibase has not recorded its changeset, so it is dropped
+     * and built again. A {@code REINDEX CONCURRENTLY} of an administrator has names of its own and is left alone.
+     */
+    private static void dropUnfinishedIndexes(Connection connection) throws SQLException {
+        List<String> unfinished = new ArrayList<>();
+        try (Statement statement = connection.createStatement()) {
+            try (ResultSet rs = statement.executeQuery("""
+                    SELECT format('%I.%I', n.nspname, c.relname)
+                    FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+                    WHERE NOT i.indisvalid AND c.relkind = 'i' AND NOT c.relispartition
+                      AND n.nspname = current_schema() AND c.relname !~ '_cc(new|old)[0-9]*$'
+                    """)) {
+                while (rs.next()) {
+                    unfinished.add(rs.getString(1));
+                }
+            }
+            for (String index : unfinished) {
+                log.warn("The index {} was left unfinished by a migration that was cut off; building it again", index);
+                statement.execute("DROP INDEX " + index);
+            }
         }
     }
 
