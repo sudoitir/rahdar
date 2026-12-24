@@ -29,6 +29,21 @@ public record ChainEntry(
     /** What the first entry links to. */
     static final String GENESIS = "0".repeat(64);
 
+    /**
+     * Whether its hash is that of its body, and its body is what the entry says it is about. A verification asks this, and so
+     * does whoever takes a chain over: what it refuses must not become part of this one.
+     */
+    boolean intact() {
+        if (!hash.equals(hash(prevHash, body))) {
+            return false;
+        }
+        return switch (kind) {
+            case EVENT -> Canonical.isAbout(body, eventId, position, ts);
+            case ANCHOR -> Canonical.isAnchor(this);
+            case GAP -> Canonical.isGap(this);
+        };
+    }
+
     static String hash(String prevHash, String body) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")

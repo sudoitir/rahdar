@@ -64,6 +64,9 @@ public class ReplicaRegistry implements SmartLifecycle {
     /** This release sends the audit chain to its destinations (ADR-0307). */
     public static final String AUDIT_DESTINATIONS = "audit-destinations";
 
+    /** This release goes on with the audit records of a plugin (ADR-0308). */
+    public static final String AUDIT_HAND_OVER = "audit-hand-over";
+
     /** This release never takes a service account for a person who approves, administers or reads a notice. */
     public static final String SERVICE_ACCOUNTS = "service-accounts";
 
@@ -73,7 +76,7 @@ public class ReplicaRegistry implements SmartLifecycle {
      * it. Names are only added.
      */
     private static final List<String> CAPABILITIES =
-            List.of(APPROVAL_POLICIES, LEGAL_HOLDS, AUDIT_DESTINATIONS, SERVICE_ACCOUNTS);
+            List.of(APPROVAL_POLICIES, LEGAL_HOLDS, AUDIT_DESTINATIONS, AUDIT_HAND_OVER, SERVICE_ACCOUNTS);
 
     private final UUID id = UUID.randomUUID();
     private final JdbcTemplate jdbc;

@@ -48,6 +48,10 @@ class SchemaLintTest extends PostgresIntegrationTest {
                     "audit_chain_entry",
                     Rule.IDENTITY_KEY,
                     "the number of an entry is part of the chain: whoever writes it counts without a gap"),
+            new Allowed(
+                    "audit_chain_incoming",
+                    Rule.IDENTITY_KEY,
+                    "the shape of audit_chain_entry, which it changes names with"),
             new Allowed("databasechangelog", Rule.COLUMN_TYPE, "Liquibase's own history table"),
             new Allowed("shedlock", Rule.COLUMN_TYPE, "ShedLock's own table, created in the shape its library expects"),
             new Allowed(

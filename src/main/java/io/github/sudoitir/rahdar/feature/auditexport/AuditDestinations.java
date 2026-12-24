@@ -70,7 +70,7 @@ public class AuditDestinations {
             "@perm.can(T(io.github.sudoitir.rahdar.feature.auditexport.AuditExportPermissions).FORWARD)";
 
     private static final String TARGET_TYPE = "AUDIT_DESTINATION";
-    private static final int MAX_NAME = 100;
+    static final int MAX_NAME = 100;
     private static final int MAX_SECRET = 4096;
     private static final String SIGNING_KEY = "signingKey";
     private static final String API_KEY = "apiKey";
@@ -738,6 +738,16 @@ public class AuditDestinations {
         Map<String, String> secrets = new TreeMap<>();
         names.forEach(name -> secrets.put(name, ""));
         return secrets;
+    }
+
+    /** Whether it can sign in with these secrets, which may have the path of its address among them. */
+    static boolean isComplete(AuditDestinationKind kind, AuditDestinationSettings settings, Set<String> names) {
+        try {
+            requireComplete(kind, settings, names);
+            return true;
+        } catch (IllegalArgumentException _) {
+            return false;
+        }
     }
 
     private static void requireComplete(

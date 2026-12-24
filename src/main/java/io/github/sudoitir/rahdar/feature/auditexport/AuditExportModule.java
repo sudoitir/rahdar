@@ -14,6 +14,7 @@ public final class AuditExportModule {
             .kind(FeatureDescriptor.Kind.FEATURE)
             .apiPrefix("/api/v1/audit-chain")
             .apiPrefix("/api/v1/audit-destinations")
+            .apiPrefix("/api/v1/audit-hand-overs")
             .permission(PermissionDef.global(
                     AuditExportPermissions.CHAIN, "Turn the audit chain on and off, and verify it"))
             .permission(PermissionDef.global(

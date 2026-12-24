@@ -27,6 +27,7 @@ export function ConfirmAction({
   error,
   waiting = false,
   returnTo,
+  scroll,
   onConfirm,
 }: Readonly<{
   opened: boolean;
@@ -41,6 +42,8 @@ export function ConfirmAction({
   waiting?: boolean;
   /** Where a sign-in at the identity provider comes back to; defaults to this page. */
   returnTo?: string;
+  /** What scrolls when it is long, as in `ConfirmDialog`. */
+  scroll?: 'body' | 'dialog';
   onConfirm: () => void;
 }>) {
   const fresh = useFreshSignIn();
@@ -62,6 +65,7 @@ export function ConfirmAction({
       pending={pending}
       disarmed={waiting}
       blocked={fresh ? undefined : 'Confirm it is you above first.'}
+      scroll={scroll}
       onConfirm={onConfirm}
     />
   );

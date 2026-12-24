@@ -237,18 +237,23 @@ public class PluginAdminController {
     }
 
     /**
-     * What follows for approvals when the plugin is disabled or uninstalled: which policies take over, what would run
-     * unheld, which open requests are cancelled and what is in the way. {@code approvals} is null when it is not about them.
+     * What follows for approvals and for the audit trail when the plugin is disabled, or with {@code uninstall} when it is
+     * uninstalled: what takes over, what ends, and what is in the way. Either is null when it is not about that.
      */
     @GetMapping("/{id}/removal")
-    public PluginRemovalView removal(@PathVariable String id, @RequestParam(defaultValue = "false") boolean cascade) {
-        return PluginRemovalView.of(administration.approvalsWithout(id, cascade));
+    public PluginRemovalView removal(
+            @PathVariable String id,
+            @RequestParam(defaultValue = "false") boolean cascade,
+            @RequestParam(defaultValue = "false") boolean uninstall) {
+        return PluginRemovalView.of(
+                administration.approvalsWithout(id, cascade), administration.auditWithout(id, cascade, uninstall));
     }
 
     /**
      * Refused while other active plugins require it, unless {@code cascade} disables them too. When it decides about
      * approvals it is refused while the policies that take over could not work, and, unless {@code acceptUnheld} says so,
-     * when changes it holds now would run without approval.
+     * when changes it holds now would run without approval. When it hands its audit records over, this is the switch: it is
+     * refused while something is in the way, and needs {@code acceptAudit}, because there is no way back.
      */
     @HeldResponse
     @PostMapping("/{id}/disable")
@@ -257,9 +262,10 @@ public class PluginAdminController {
             HttpServletRequest request,
             @PathVariable String id,
             @RequestParam(defaultValue = "false") boolean cascade,
-            @RequestParam(defaultValue = "false") boolean acceptUnheld) {
+            @RequestParam(defaultValue = "false") boolean acceptUnheld,
+            @RequestParam(defaultValue = "false") boolean acceptAudit) {
         administration.requireStepUp(request);
-        administration.disable(id, cascade, acceptUnheld);
+        administration.disable(id, cascade, acceptUnheld, acceptAudit);
     }
 
     /** Stops and removes the plugin; its data stays until a purge. {@code acceptUnheld} is as for disabling it. */
@@ -270,9 +276,10 @@ public class PluginAdminController {
             HttpServletRequest request,
             @PathVariable String id,
             @RequestParam(defaultValue = "false") boolean cascade,
-            @RequestParam(defaultValue = "false") boolean acceptUnheld) {
+            @RequestParam(defaultValue = "false") boolean acceptUnheld,
+            @RequestParam(defaultValue = "false") boolean acceptAudit) {
         administration.requireStepUp(request);
-        administration.uninstall(id, cascade, acceptUnheld);
+        administration.uninstall(id, cascade, acceptUnheld, acceptAudit);
     }
 
     /** Deletes an uninstalled plugin's data for good; {@code dryRun=true} only estimates it. */

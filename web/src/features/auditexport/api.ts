@@ -1,6 +1,7 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { heldOperationsKey, request, type ApiError } from '../../kernel/api/request.ts';
+import { requestAll } from '../../kernel/api/paging.ts';
 import type { components } from '../../kernel/api/schema.d.ts';
 import type { Operation, OperationPage, OperationPlan } from '../../kernel/operations/api.ts';
 
@@ -12,12 +13,17 @@ export type Finding = Schemas['AuditChainFindingView'];
 export type Head = Schemas['AuditChainHead'];
 export type Entry = Schemas['AuditChainEntryView'];
 
+type HandOver = Schemas['AuditHandOverView'];
+
 interface CheckPage {
   data: Check[];
 }
 
 /** Turning the chain on and off, reading how it stands, and checking the trail with it. */
 export const CHAIN = 'audit:chain';
+
+/** What a plugin hands over: its chain, destinations and holds. */
+export const HANDED_OVER = [CHAIN, 'audit:forward', 'audit:hold'];
 
 const STOP = 'audit-chain.stop';
 const REFRESH_MS = 10_000;
@@ -29,6 +35,7 @@ const KEPT = 100;
 const keys = {
   all: ['audit-chain'] as const,
   chain: ['audit-chain', 'state'] as const,
+  keepers: ['audit-chain', 'keepers'] as const,
   checks: ['audit-chain', 'checks'] as const,
   /** Not under `all`: an entry never changes its time. */
   time: (entry: number) => ['audit-chain-entry-time', entry] as const,
@@ -41,6 +48,16 @@ export function useChain(enabled = true) {
   return useQuery<Chain, ApiError>({
     queryKey: keys.chain,
     queryFn: () => request('/audit-chain'),
+    enabled,
+    refetchInterval: REFRESH_MS,
+  });
+}
+
+/** The plugins that still keep audit records of their own, and can hand them over. */
+export function useKeepers(enabled: boolean) {
+  return useQuery<HandOver[], ApiError>({
+    queryKey: keys.keepers,
+    queryFn: async () => (await requestAll<HandOver>('/audit-hand-overs')).filter(({ doneAt }) => !doneAt),
     enabled,
     refetchInterval: REFRESH_MS,
   });

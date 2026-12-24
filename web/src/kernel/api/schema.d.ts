@@ -2884,6 +2884,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/audit-hand-overs/{pluginId}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["auditHandOverStart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/audit-destinations": {
         parameters: {
             query?: never;
@@ -5556,6 +5572,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/audit-hand-overs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["auditHandOverList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/audit-chain": {
         parameters: {
             query?: never;
@@ -6175,6 +6207,22 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["mfaRevokeTrustedDevice"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audit-hand-overs/{pluginId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["auditHandOverGiveUp"];
         options?: never;
         head?: never;
         patch?: never;
@@ -10606,6 +10654,102 @@ export interface components {
             provider?: string | null;
             username: string;
             password: string;
+        };
+        AuditAccessLoss: {
+            holder: string;
+            token: boolean;
+            permissions: string[];
+        };
+        AuditChainDifference: {
+            code: string;
+            text: string;
+        };
+        AuditChainDifferences: {
+            /**
+             * Format: int64
+             * @description How many findings there are. It can be higher than what a later verification finds: a record that got its outcome or was deleted while the chain was copied can be counted more than once.
+             */
+            count: number;
+            /** Format: int64 */
+            entry: number;
+            first: string;
+            kinds: components["schemas"]["AuditChainDifference"][];
+        };
+        AuditChainReplaced: {
+            /** Format: int64 */
+            entry: number;
+            hash: string;
+        };
+        AuditDestinationAfter: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            address: string;
+            paused: boolean;
+            pausedBecause?: string | null;
+            /** Format: int64 */
+            waiting: number;
+            /** Format: int64 */
+            lost: number;
+            mayRepeat: boolean;
+        };
+        AuditHandOverView: {
+            pluginId: string;
+            /** Format: date-time */
+            startedAt?: string | null;
+            /**
+             * Format: date-time
+             * @description When it was done. The plugin cannot be enabled again.
+             */
+            doneAt?: string | null;
+            /** @description What follows when the plugin is disabled. Absent once it is done, and while the plugin does not run. */
+            outlook?: components["schemas"]["AuditOutlook"] | null;
+        };
+        AuditObstacle: {
+            code: string;
+            message: string;
+        };
+        AuditOutlook: {
+            pluginId: string;
+            /** @enum {string} */
+            effect: "PAUSE" | "SWITCH" | "KEEP_HOLDS";
+            running: boolean;
+            /** Format: date-time */
+            startedAt?: string | null;
+            /** Format: int64 */
+            chainEntries: number;
+            /** Format: int64 */
+            copied: number;
+            /** Format: int64 */
+            bytes?: number | null;
+            /** Format: int32 */
+            activeHolds?: number | null;
+            destinations: components["schemas"]["AuditDestinationAfter"][];
+            replaces?: components["schemas"]["AuditChainReplaced"] | null;
+            differences?: components["schemas"]["AuditChainDifferences"] | null;
+            gains: components["schemas"]["AuditRoleGain"][];
+            losses: components["schemas"]["AuditAccessLoss"][];
+            policies: components["schemas"]["AuditPolicyChange"][];
+            policiesElsewhere?: string | null;
+            alertChannels: string[];
+            notCarried: string[];
+            obstacles: components["schemas"]["AuditObstacle"][];
+            follows: string;
+            needsConfirmation: boolean;
+        };
+        AuditPolicyChange: {
+            /** Format: uuid */
+            policyId: string;
+            policy: string;
+            added: string[];
+            onlyWith: string[];
+        };
+        AuditRoleGain: {
+            /** Format: uuid */
+            roleId: string;
+            role: string;
+            permission: string;
+            because: string;
         };
         AuditDestinationTestView: {
             /** @description For syslog, that it was written to the connection. */
@@ -16125,6 +16269,21 @@ export interface components {
             available: boolean;
             reason?: string | null;
         };
+        PagedViewAuditHandOverView: {
+            data: components["schemas"]["AuditHandOverView"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /**
+             * Format: int64
+             * @description The total across all pages; null when it is not known.
+             */
+            count?: number | null;
+            hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
+        };
         PagedViewAuditDestinationView: {
             data: components["schemas"]["AuditDestinationView"][];
             /** Format: int32 */
@@ -16409,6 +16568,7 @@ export interface components {
         };
         PluginRemovalView: {
             approvals?: components["schemas"]["PluginApprovalsView"] | null;
+            audit?: components["schemas"]["AuditOutlook"] | null;
         };
         PluginRoleGrantView: {
             /** Format: uuid */
@@ -32734,6 +32894,66 @@ export interface operations {
             };
         };
     };
+    auditHandOverStart: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                pluginId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AuditHandOverView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     auditDestinationList: {
         parameters: {
             query?: {
@@ -33840,6 +34060,7 @@ export interface operations {
             query?: {
                 cascade?: boolean;
                 acceptUnheld?: boolean;
+                acceptAudit?: boolean;
             };
             header?: {
                 /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
@@ -34173,6 +34394,7 @@ export interface operations {
             query?: {
                 cascade?: boolean;
                 acceptUnheld?: boolean;
+                acceptAudit?: boolean;
             };
             header?: {
                 /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
@@ -44039,6 +44261,64 @@ export interface operations {
             };
         };
     };
+    auditHandOverList: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PagedViewAuditHandOverView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     auditChainGet: {
         parameters: {
             query?: never;
@@ -44896,6 +45176,7 @@ export interface operations {
         parameters: {
             query?: {
                 cascade?: boolean;
+                uninstall?: boolean;
             };
             header?: never;
             path: {
@@ -46426,6 +46707,64 @@ export interface operations {
             };
             path: {
                 id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    auditHandOverGiveUp: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                pluginId: string;
             };
             cookie?: never;
         };
