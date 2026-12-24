@@ -68,7 +68,8 @@ class UnattendedQueuesTest {
     }
 
     private void settings(Instant readAt, Map<String, String> destinations) {
-        when(cache.of(CLUSTER)).thenReturn(new DeadLetterCache.Entry(destinations, readAt, null, true));
+        when(cache.of(CLUSTER))
+                .thenReturn(new DeadLetterCache.Entry(destinations, readAt, null, DeadLetterCache.Kept.DESTINATIONS));
     }
 
     private void arrived(String subject, long count, Duration ago, Duration over) {

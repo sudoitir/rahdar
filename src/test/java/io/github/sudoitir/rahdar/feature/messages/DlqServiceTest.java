@@ -97,7 +97,8 @@ class DlqServiceTest {
     @Test
     void theAddressesComeFromTheCacheAndNoSettingsAreReadFromABroker() {
         when(cache.of(clusterId))
-                .thenReturn(new DeadLetterCache.Entry(Map.of("custom.dla", "dead-letter"), Instant.now(), null, true));
+                .thenReturn(new DeadLetterCache.Entry(
+                        Map.of("custom.dla", "dead-letter"), Instant.now(), null, DeadLetterCache.Kept.DESTINATIONS));
 
         DeadLetterView view = service.view(clusterId);
 
@@ -117,7 +118,8 @@ class DlqServiceTest {
         ListGap refused = ListGap.missing("broker-1 does not let this account list its queues");
         when(gaps.of(clusterId, "SUBSCRIPTION", List.of())).thenReturn(List.of(refused));
         when(cache.of(clusterId))
-                .thenReturn(new DeadLetterCache.Entry(Map.of("custom.dla", "dead-letter"), Instant.now(), null, true));
+                .thenReturn(new DeadLetterCache.Entry(
+                        Map.of("custom.dla", "dead-letter"), Instant.now(), null, DeadLetterCache.Kept.DESTINATIONS));
 
         assertThat(service.view(clusterId).gaps()).containsExactly(refused);
     }
@@ -137,7 +139,8 @@ class DlqServiceTest {
         when(nodes.nodes(clusterId)).thenReturn(List.of(silent, unmanaged));
         when(gaps.of(eq(clusterId), eq("SUBSCRIPTION"), any())).thenAnswer(call -> call.getArgument(2));
         when(cache.of(clusterId))
-                .thenReturn(new DeadLetterCache.Entry(Map.of("custom.dla", "dead-letter"), Instant.now(), null, true));
+                .thenReturn(new DeadLetterCache.Entry(
+                        Map.of("custom.dla", "dead-letter"), Instant.now(), null, DeadLetterCache.Kept.DESTINATIONS));
 
         assertThat(service.view(clusterId).gaps())
                 .containsExactly(
@@ -147,7 +150,9 @@ class DlqServiceTest {
 
     @Test
     void settingsThatWereNeverReadAreUnavailableAndNothingIsInferredFromNames() {
-        when(cache.of(clusterId)).thenReturn(new DeadLetterCache.Entry(Map.of(), null, "No node answers.", true));
+        when(cache.of(clusterId))
+                .thenReturn(new DeadLetterCache.Entry(
+                        Map.of(), null, "No node answers.", DeadLetterCache.Kept.DESTINATIONS));
 
         DeadLetterView view = service.view(clusterId);
 
@@ -158,7 +163,8 @@ class DlqServiceTest {
 
     @Test
     void aSystemWithoutDeadLetterDestinationsHasNothingToShow() {
-        when(cache.of(clusterId)).thenReturn(new DeadLetterCache.Entry(Map.of(), null, null, false));
+        when(cache.of(clusterId))
+                .thenReturn(new DeadLetterCache.Entry(Map.of(), null, null, DeadLetterCache.Kept.NOWHERE));
 
         DeadLetterView view = service.view(clusterId);
 
@@ -170,8 +176,8 @@ class DlqServiceTest {
     @Test
     void anOperatorMappingIsListedWithItsSourceAndAnUnmappedBrokerDeclarationIsNot() {
         when(cache.of(clusterId))
-                .thenReturn(
-                        new DeadLetterCache.Entry(Map.of("declared.dlt", "dead-letter"), Instant.now(), null, true));
+                .thenReturn(new DeadLetterCache.Entry(
+                        Map.of("declared.dlt", "dead-letter"), Instant.now(), null, DeadLetterCache.Kept.DESTINATIONS));
         DeadLetterMappingEntity mapping = new DeadLetterMappingEntity(
                 clusterId, "artemis.address/mapped.dlt", List.of("artemis.address/orders"), "operator");
         when(mappings.entities(clusterId)).thenReturn(List.of(mapping));
@@ -192,8 +198,8 @@ class DlqServiceTest {
         when(own.resourceClass()).thenReturn(ResourceClass.SUBSCRIPTION);
         when(extensions.forCluster(clusterId, DeadLetterDestinations.class)).thenReturn(Optional.of(own));
         when(cache.of(clusterId))
-                .thenReturn(
-                        new DeadLetterCache.Entry(Map.of("ActiveMQ.DLQ", "dead-letter"), Instant.now(), null, true));
+                .thenReturn(new DeadLetterCache.Entry(
+                        Map.of("ActiveMQ.DLQ", "dead-letter"), Instant.now(), null, DeadLetterCache.Kept.DESTINATIONS));
         UUID node = UUID.randomUUID();
         when(snapshots.forCluster(clusterId))
                 .thenReturn(List.of(new QueueSnapshot(
@@ -239,7 +245,9 @@ class DlqServiceTest {
                 .thenReturn(Optional.of(mock(DeadLetterTopics.class)));
         when(kinds.partitioned(any(), any())).thenReturn(false);
         when(names.status(clusterId)).thenReturn(new DestinationNames.Status(Instant.now(), null));
-        when(cache.of(clusterId)).thenReturn(new DeadLetterCache.Entry(Map.of(), Instant.now(), null, true));
+        when(cache.of(clusterId))
+                .thenReturn(
+                        new DeadLetterCache.Entry(Map.of(), Instant.now(), null, DeadLetterCache.Kept.DESTINATIONS));
     }
 
     private static DeadLetterConventions.Match match(String name, String pattern, String origin) {
@@ -257,7 +265,9 @@ class DlqServiceTest {
         for (String t : topics) {
             declared.put(t, "dead-letter");
         }
-        when(cache.of(clusterId)).thenReturn(new DeadLetterCache.Entry(declared, Instant.now(), null, true));
+        when(cache.of(clusterId))
+                .thenReturn(
+                        new DeadLetterCache.Entry(declared, Instant.now(), null, DeadLetterCache.Kept.DESTINATIONS));
     }
 
     private void matches(DeadLetterConventions.Match... found) {
@@ -355,7 +365,8 @@ class DlqServiceTest {
     @Test
     void nothingEverReadOrListedOrMappedIsUnavailableAndStillCarriesTheNamingFacts() {
         kafka();
-        when(cache.of(clusterId)).thenReturn(new DeadLetterCache.Entry(Map.of(), null, "No answer.", true));
+        when(cache.of(clusterId))
+                .thenReturn(new DeadLetterCache.Entry(Map.of(), null, "No answer.", DeadLetterCache.Kept.DESTINATIONS));
         when(names.status(clusterId)).thenReturn(new DestinationNames.Status(null, null));
 
         DeadLetterView view = service.view(clusterId);
@@ -368,7 +379,8 @@ class DlqServiceTest {
     @Test
     void listedNamesAloneMakeTheViewAvailableWhenTheSettingsWereNeverRead() {
         kafka();
-        when(cache.of(clusterId)).thenReturn(new DeadLetterCache.Entry(Map.of(), null, null, true));
+        when(cache.of(clusterId))
+                .thenReturn(new DeadLetterCache.Entry(Map.of(), null, null, DeadLetterCache.Kept.DESTINATIONS));
         matches(match("orders.dlq", "{origin}.dlq", null));
 
         DeadLetterView view = service.view(clusterId);
@@ -417,7 +429,8 @@ class DlqServiceTest {
     @Test
     void aSystemWithoutLogsHasNoNamingSummary() {
         when(cache.of(clusterId))
-                .thenReturn(new DeadLetterCache.Entry(Map.of("custom.dla", "dead-letter"), Instant.now(), null, true));
+                .thenReturn(new DeadLetterCache.Entry(
+                        Map.of("custom.dla", "dead-letter"), Instant.now(), null, DeadLetterCache.Kept.DESTINATIONS));
 
         assertThat(service.view(clusterId).naming()).isNull();
         verify(conventions, never()).matches(any(), any());

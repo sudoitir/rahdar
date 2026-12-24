@@ -89,7 +89,7 @@ class EstateOverviewSwitchesTest {
                         true,
                         List.of(),
                         List.of(new StalledRow("q/1", "orders", Verdict.STALLED, "No consumer takes it.", 5, 1)),
-                        new DeadLetterCache.Entry(Map.of(), now, null, true),
+                        new DeadLetterCache.Entry(Map.of(), now, null, DeadLetterCache.Kept.DESTINATIONS),
                         true,
                         List.of(),
                         List.of()));

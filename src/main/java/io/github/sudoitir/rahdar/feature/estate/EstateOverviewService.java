@@ -60,6 +60,7 @@ import io.github.sudoitir.rahdar.platform.clusters.ClusterEnvironmentIndex;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterHealth;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterReach;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.SystemView;
+import io.github.sudoitir.rahdar.platform.scrape.DeadLetterCache.Kept;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -462,6 +463,14 @@ public class EstateOverviewService {
                     "This system declares no dead-letter destinations or topics.",
                     null);
         }
+        if (d.deadLetters().kept() == Kept.TOPICS) {
+            // A group that read them leaves no backlog and one that never will is not there: neither says none.
+            return new DeadLetters(
+                    DeadLetterState.NOT_APPLICABLE,
+                    null,
+                    "Dead letters stay in topics here, so none can be counted as waiting.",
+                    null);
+        }
         if (!d.deadLetters().read() || !figures) {
             return new DeadLetters(
                     DeadLetterState.UNAVAILABLE, null, "The dead-letter settings have not been read yet.", null);
@@ -501,14 +510,13 @@ public class EstateOverviewService {
     /**
      * The dead-letter and expiry destinations the caller may read.
      *
-     * @param ofQueues whether the settings name the queues themselves: no queue has a destination above it
+     * @param ofQueues whether the settings name the queues themselves, whatever a topic's subscription beside them says
      */
     private record Declared(Map<String, String> purposes, Set<String> names, boolean ofQueues) {
 
         static Declared of(Digest d, ResourceFilter subscriptions, ResourceFilter destinations) {
             Map<String, String> purposes = d.deadLetters().destinations();
-            boolean ofQueues = !d.subscriptions().isEmpty()
-                    && d.subscriptions().stream().allMatch(r -> r.destinationName() == null);
+            boolean ofQueues = d.deadLetters().kept() == Kept.QUEUES;
             ResourceFilter reads = ofQueues ? subscriptions : destinations;
             return new Declared(
                     purposes, purposes.keySet().stream().filter(reads::readable).collect(Collectors.toSet()), ofQueues);
@@ -516,7 +524,7 @@ public class EstateOverviewService {
 
         /** Null for a subscription the settings do not name. */
         String purposeOf(SubscriptionRow r) {
-            String name = ofQueues ? r.name() : r.destinationName();
+            String name = !ofQueues ? r.destinationName() : r.destinationName() == null ? r.name() : null;
             return name != null && names.contains(name) ? purposes.get(name) : null;
         }
     }
@@ -691,7 +699,7 @@ public class EstateOverviewService {
                                 + " whose system does not report messages in flight.");
     }
 
-    /** Dead letters over the clusters whose system keeps default dead-letter destinations. */
+    /** Dead letters over the clusters whose system keeps them in queues. */
     private static Measure deadLettersTotal(List<Seen> readable, String leftOut, boolean stale) {
         long sum = 0;
         int counted = 0;
@@ -712,12 +720,11 @@ public class EstateOverviewService {
         }
         String excluded = notApplicable == 0
                 ? null
-                : "Excludes " + count(notApplicable, "cluster") + " whose system keeps no default dead-letter"
-                        + " destinations.";
+                : "Excludes " + count(notApplicable, "cluster") + " whose system keeps no dead letters in" + " queues.";
         if (counted == 0) {
             String reason = unread > 0
                     ? "The dead-letter settings of " + count(unread, "cluster") + " have not been read yet."
-                    : "No cluster's system keeps default dead-letter destinations.";
+                    : "No cluster's system keeps dead letters in queues.";
             return new Measure(null, EstateAccuracy.UNAVAILABLE, reason);
         }
         List<String> causes = new ArrayList<>();
