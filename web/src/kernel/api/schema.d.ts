@@ -3876,6 +3876,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/estate/outlook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["estateOutlook"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/estate/find": {
         parameters: {
             query?: never;
@@ -12361,6 +12377,31 @@ export interface components {
              * @description How many more there were than the list holds.
              */
             truncated: number;
+        };
+        OutlookItem: {
+            /** @enum {string} */
+            kind: "LOST" | "EXPIRING" | "STORAGE";
+            cluster: components["schemas"]["EstateClusterRef"];
+            subject: string;
+            subjectId?: string | null;
+            destination?: string | null;
+            /** Format: int64 */
+            messages?: number | null;
+            /** Format: date-time */
+            since?: string | null;
+            /** Format: date-time */
+            by?: string | null;
+            /** Format: int32 */
+            usedPercent?: number | null;
+        };
+        OutlookView: {
+            /** Format: date-time */
+            at: string;
+            items: components["schemas"]["OutlookItem"][];
+            /** Format: int32 */
+            storageNotKnown: number;
+            /** Format: int32 */
+            notChecked: number;
         };
         FindItem: {
             /** @enum {string} */
@@ -35993,6 +36034,61 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Overview"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    estateOutlook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OutlookView"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */

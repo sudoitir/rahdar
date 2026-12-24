@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.feature.estate;
 
+import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.EstateClusterRef;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.OutlookItem;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.OutlookKind;
@@ -8,6 +9,8 @@ import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.kernel.security.ResourceFilter;
+import io.github.sudoitir.rahdar.platform.broker.KindInfo;
+import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
@@ -86,8 +89,11 @@ public class EstateOutlookService {
         if (permissions.can(cluster.id(), Permissions.SUBSCRIPTION_READ)) {
             found.notChecked += of.notAsked();
         }
+        List<KindInfo> known = kinds.registered(cluster.id());
         for (Loss loss : of.losses()) {
-            if (!subscriptions.readable(loss.subscription())) {
+            // The name access is given by, which for a group is not the name its rows are stored under.
+            String name = ResourceIds.ownerName(known, ResourceId.parse(loss.id()));
+            if (!subscriptions.readable(name)) {
                 continue;
             }
             boolean named = destinations.readable(loss.destination());
@@ -96,21 +102,13 @@ public class EstateOutlookService {
             String id = named ? loss.id() : null;
             if (loss.lost() > 0) {
                 found.items.add(new OutlookItem(
-                        OutlookKind.LOST,
-                        cluster,
-                        loss.subscription(),
-                        id,
-                        destination,
-                        loss.lost(),
-                        loss.lostSince(),
-                        null,
-                        null));
+                        OutlookKind.LOST, cluster, name, id, destination, loss.lost(), loss.lostSince(), null, null));
             }
             if (loss.expiring() > 0) {
                 found.items.add(new OutlookItem(
                         OutlookKind.EXPIRING,
                         cluster,
-                        loss.subscription(),
+                        name,
                         id,
                         destination,
                         loss.expiring(),

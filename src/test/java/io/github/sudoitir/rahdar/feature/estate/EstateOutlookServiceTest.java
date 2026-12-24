@@ -4,13 +4,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
+import io.github.sudoitir.openbroker.model.KindId;
+import io.github.sudoitir.openbroker.model.ResourceClass;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.OutlookItem;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.OutlookKind;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.OutlookView;
+import io.github.sudoitir.rahdar.kernel.core.KindName;
 import io.github.sudoitir.rahdar.kernel.security.internal.TeamService;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.AppUserRepository;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.RoleRepository;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
+import io.github.sudoitir.rahdar.platform.broker.KindInfo;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterKindStore;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeEntity;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeRepository;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterEntity;
@@ -45,6 +50,9 @@ class EstateOutlookServiceTest extends PostgresIntegrationTest {
     EstateOutlookService outlook;
 
     @Autowired
+    ClusterKindStore kindStore;
+
+    @Autowired
     ClusterRepository clusters;
 
     @Autowired
@@ -73,6 +81,13 @@ class EstateOutlookServiceTest extends PostgresIntegrationTest {
         admin = SecurityContextHolder.getContext().getAuthentication();
         artemis = cluster("artemis");
         kafka = cluster("kafka");
+        kindStore.replace(
+                kafka,
+                List.of(new KindInfo(
+                        KindId.of("kafka.group-topic"),
+                        new KindName("subscription", "subscriptions"),
+                        ResourceClass.SUBSCRIPTION,
+                        KindId.of("kafka.group"))));
         jdbc.update("INSERT INTO unread_expiry_read (read_at, cluster_id, not_asked) VALUES (now(), ?, 4)", kafka);
     }
 
@@ -91,11 +106,19 @@ class EstateOutlookServiceTest extends PostgresIntegrationTest {
     }
 
     private void loses(String group, String topic, long lost, long expiring) {
-        jdbc.update("""
+        jdbc.update(
+                """
                 INSERT INTO unread_expiry (lost_since, lost, expiring, notice_seconds, retention_seconds, subscription,
                                            destination, subscription_id, cluster_id)
                 VALUES (CASE WHEN ? > 0 THEN now() END, ?, ?, 86400, 604800, ?, ?, ?, ?)
-                """, lost, lost, expiring, group, topic, "kafka.group-topic/" + group + "/" + topic, kafka);
+                """,
+                lost,
+                lost,
+                expiring,
+                group + "/" + topic,
+                topic,
+                "kafka.group-topic/" + group + "/" + topic,
+                kafka);
     }
 
     /** The last days' readings of the Artemis node's disk, today last. */

@@ -746,12 +746,12 @@ public final class EstateViews {
             @Schema(requiredMode = REQUIRED) OutlookKind kind,
             @Schema(requiredMode = REQUIRED) EstateClusterRef cluster,
             @Schema(requiredMode = REQUIRED) String subject,
-            String subjectId,
-            String destination,
-            Long messages,
-            Instant since,
-            Instant by,
-            Integer usedPercent) {}
+            @Schema(nullable = true) String subjectId,
+            @Schema(nullable = true) String destination,
+            @Schema(nullable = true) Long messages,
+            @Schema(nullable = true) Instant since,
+            @Schema(nullable = true) Instant by,
+            @Schema(nullable = true) Integer usedPercent) {}
 
     /**
      * @param storageNotKnown nodes whose storage is watched but not long or steadily enough to give a date

@@ -77,7 +77,7 @@ class UnreadLossesTest extends PostgresIntegrationTest {
     }
 
     private Totals behind(String topic, long backlog) {
-        return new Totals(cluster, topic, "g", null, "kafka.group-topic", "g/" + topic, backlog, 1, 0, 0);
+        return new Totals(cluster, topic, "g/" + topic, null, "kafka.group-topic", "g/" + topic, backlog, 1, 0, 0);
     }
 
     private void read(Totals... rows) {
