@@ -187,12 +187,23 @@ Postgres 保存配置、用户和审计日志。来自 Broker 的数据表（`su
 
 | 系统 | 连接保存的内容 |
 | --- | --- |
-| Apache Kafka | Bootstrap 服务器、安全协议、SASL 机制、账户（用户名和密码、OAuth 客户端，或令牌）、TLS 证书包和客户端 id。 |
-| RabbitMQ | 管理地址、可选的 AMQP 端点、两者共用的账户（用户名和密码，或令牌）、TLS 证书包、事件交换机所在的虚拟主机和监听间隔。 |
-| Apache Artemis | 起始管理端点、为其他每个节点生成各自地址的管理 URL 模板、管理和 Core 凭据，以及 TLS 证书包。 |
+| Apache Kafka | Bootstrap 服务器、安全协议、SASL 机制、账户（用户名和密码、OAuth 客户端，或令牌）、证书和客户端 id。 |
+| RabbitMQ | 管理地址、可选的 AMQP 端点、两者共用的账户（用户名和密码，或令牌）、证书、事件交换机所在的虚拟主机和监听间隔。 |
+| Apache Artemis | 起始管理端点、为其他每个节点生成各自地址的管理 URL 模板、管理和 Core 凭据，以及 证书。 |
 
 所有这些都可以在集群自己的 **Settings → Connection** 中修改，页面会显示该集群所属系统的字段。**Check connection** 执行与注册时相同的检查，不保存任何内容；只有对这些确切的值检查通过之后，才会出现 **Save connection**。密钥留空表示沿用已存储的密钥，但已存储的密钥绝不会发往它原本没有授权的地方：修改 Bootstrap 服务器、协议、机制或用户名时，会要求重新输入密钥。修改账户需要按住按钮来确认。
 
 在 Artemis 上，Jolokia HTTP 是主要传输通道；Artemis Core 客户端是第二条通道，用于通知和原样保真的消息读写，需要它的功能取决于它是否可达，并且会明确显示出来，同时给出能启用它的 `broker.xml`。在 Kafka 上，Rahdar 使用你提供的账户，通过 Kafka 的 Admin 和 Consumer 协议访问；账户无权执行的操作会显示为不可用，并附上 Broker 给出的原因。
 
 参见 [ADR-0002](/reference/adr/0002-broker-transport-and-capability-model)（英文）。
+
+### 证书 {#certificates}
+
+连接默认信任 Java 所信任的颁发机构。如果 broker 使用私有颁发机构的证书，或者要求客户端证书，请在 **Administration → Certificates** 中添加一个证书，然后在连接里选择它。内容是 PEM 文本或文件：要信任的颁发机构、带私钥的客户端证书，或两者都有。PKCS#12 文件可以用 `openssl pkcs12 -in client.p12 -nodes` 转成 PEM；同时包含证书和私钥的文件可以原样放进 **Client certificate**。
+
+- **续期时直接替换。** 使用它的集群会用新证书重新连接，无需重启任何东西。正在运行的捕获或传输会保留原连接，直到链路断开。
+- 私钥加密存储，之后不再显示。页面会显示每个证书的到期时间。
+- 集群正在使用的证书不能删除。
+- 添加、替换和删除需要对所有集群拥有 `cluster:write`。
+
+Rahdar 自身配置中的 SSL bundle（`SPRING_SSL_BUNDLE_*`）也可以选择，但只能通过配置修改。请等所有副本都运行带有此页面的版本后，再上传第一个证书或轮换加密密钥：旧版本无法使用已上传的证书，回滚后使用它们的连接会一直失败，直到再次升级。

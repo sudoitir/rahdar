@@ -51,7 +51,7 @@ function connectionFacts(cluster: ClusterDetail, stored: KafkaConnection): Descr
     items.push({ term: 'Token endpoint', value: f.oauthTokenUrl }, { term: 'OAuth client id', value: f.oauthClientId });
     if (f.oauthScope) items.push({ term: 'Scope', value: f.oauthScope });
   }
-  items.push({ term: 'TLS trust', value: f.tlsBundle || 'The system default' });
+  items.push({ term: 'Certificate', value: f.tlsBundle || 'The system default' });
   if (f.clientId) items.push({ term: 'Client id', value: f.clientId });
   items.push({ term: 'Schema registry', value: f.registryKind === 'confluent' ? f.registryUrl : 'None' });
   if (f.registryKind === 'confluent') items.push({ term: 'Registry credential', value: yesNo(f.registrySecretStored) });

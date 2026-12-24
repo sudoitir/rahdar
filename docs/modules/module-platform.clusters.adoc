@@ -5,11 +5,13 @@
 |Spring components
 |_Controllers_
 
+* `i.g.s.r.p.c.web.CertificatesController`
 * `i.g.s.r.p.c.web.ClusterController`
 * `i.g.s.r.p.c.web.EnvironmentsController`
 
 _Services_
 
+* `i.g.s.r.p.c.CertificateService`
 * `i.g.s.r.p.c.ClusterService`
 * `i.g.s.r.p.c.EnvironmentService`
 * `i.g.s.r.p.c.TopologyGraphService`
@@ -55,6 +57,8 @@ _Others_
 * `i.g.s.r.p.b.BrokerNotifications` (in Broker connectivity)
 * `i.g.s.r.k.r.RahdarBus` (in Replicas)
 * `i.g.s.r.k.s.SecretVault` (in Security)
+* `i.g.s.r.k.g.OperationGate` (in Approval gate contract)
+* `i.g.s.r.k.s.AdministrationAudit` (in Security)
 * `i.g.s.r.p.b.BrokerSystems` (in Broker connectivity)
 * `i.g.s.r.k.p.FeatureRegistry` (in Plugin contract)
 * `i.g.s.r.k.s.SseHub` (in Event stream)
@@ -64,13 +68,13 @@ _Others_
 * `i.g.s.r.p.b.DataPlaneCheck` (in Broker connectivity)
 * `i.g.s.r.k.s.PermissionResolver` (in Security)
 * `i.g.s.r.k.s.ScopedGrants` (in Security)
-* `i.g.s.r.k.g.OperationGate` (in Approval gate contract)
 * `i.g.s.r.p.b.EndpointPolicy` (in Broker connectivity)
-* `i.g.s.r.k.s.AdministrationAudit` (in Security)
 * `i.g.s.r.k.p.RahdarVersion` (in Plugin contract)
 * `i.g.s.r.k.c.HeavyRequests` (in Core)
 |Events listened to
 |* `i.g.s.r.k.r.BusResumed` 
+* `i.g.s.r.k.r.BusResumed` 
+* `i.g.s.r.k.r.ReplicaSignal` 
 * `i.g.s.r.k.r.BusResumed` 
 * `i.g.s.r.k.r.ReplicaSignal` 
 * `i.g.s.r.k.r.BusResumed` 

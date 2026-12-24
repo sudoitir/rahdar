@@ -10,6 +10,7 @@ import type { AdoptionPreviewView } from '../../api.ts';
 import { ARTEMIS_PAIRS, newSeedRow, patternOf, rewrittenSeeds, type ArtemisFields } from '../../artemisConnection.ts';
 import classes from '../../Clusters.module.css';
 import { adoptionCountsWords } from '../../connectionWords.ts';
+import { CertificateField } from '../../CertificateField.tsx';
 
 const EXAMPLE = 'https://broker-1:8161/console/jolokia';
 
@@ -118,11 +119,7 @@ export function ArtemisEndpoints({
             onChange={(event) => form.setFieldValue('pattern', event.currentTarget.value)}
             error={form.errors.pattern}
           />
-          <TextInput
-            label="TLS bundle"
-            description="Optional. Name of a Spring SSL bundle for an HTTPS broker."
-            {...form.getInputProps('tlsBundle')}
-          />
+          <CertificateField {...form.getInputProps('tlsBundle')} />
         </div>
       </Collapse>
     </>

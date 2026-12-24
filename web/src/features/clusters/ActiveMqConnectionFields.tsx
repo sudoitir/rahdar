@@ -18,6 +18,7 @@ import {
   type ActiveMqFields,
 } from './activemqConnection.ts';
 import classes from './Clusters.module.css';
+import { CertificateField } from './CertificateField.tsx';
 
 /**
  * An ActiveMQ Classic connection's fields, shared by registration and the connection edit: the declared nodes,
@@ -155,11 +156,7 @@ export function ActiveMqConnectionFields({
 
       {usesTls(f) ? (
         <>
-          <TextInput
-            label="TLS bundle"
-            description="Optional. Name of a Spring SSL bundle holding the trust store and a client certificate."
-            {...form.getInputProps('tlsBundle')}
-          />
+          <CertificateField {...form.getInputProps('tlsBundle')} />
           <Text size="xs" c="dimmed">
             Host name verification is always on: a node whose certificate does not name the address it is reached at is
             refused.

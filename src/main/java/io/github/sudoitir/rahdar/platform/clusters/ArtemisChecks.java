@@ -65,7 +65,7 @@ final class ArtemisChecks {
                 switch (cause) {
                     case AUTHENTICATION -> "Check the management account's user name and password.";
                     case "TLS" ->
-                        "Check the TLS bundle trusts the broker's certificate and that the host name matches it.";
+                        "Check the chosen certificate trusts the broker's certificate and that the host name matches it.";
                     case CAUSE_UNSUPPORTED_VERSION -> "Register a broker that runs a supported Artemis release.";
                     case REFUSED ->
                         "Check the seed is a Jolokia address of an Artemis broker, such as .../console/jolokia.";

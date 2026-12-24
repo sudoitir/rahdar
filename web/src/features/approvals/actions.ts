@@ -97,6 +97,9 @@ const WORDS: Readonly<Record<Area, Readonly<Record<string, string>>>> = {
     'environment.create': 'Create an environment',
     'environment.update': 'Change an environment',
     'environment.delete': 'Delete an environment',
+    'certificate.create': 'Add a certificate',
+    'certificate.replace': 'Replace a certificate',
+    'certificate.delete': 'Delete a certificate',
   },
   access: {
     'user.create': 'Create a user',

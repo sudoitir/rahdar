@@ -428,7 +428,7 @@ class ActiveMqRegistrar implements ClusterRegistrar {
                         + " firewall blocks it.";
             case TIMEOUT ->
                 "Check the host and port are reachable from Rahdar and that a firewall is not dropping the traffic.";
-            case TLS -> "Check the TLS bundle trusts the certificate and that the host name matches it.";
+            case TLS -> "Check the chosen certificate trusts the broker's and that the host name matches it.";
             case AUTHENTICATION -> "Check the user name and password of the broker's web console.";
             case AUTHORIZATION ->
                 "Give the account the right to read the broker's MBeans through Jolokia (jolokia-access.xml and the"

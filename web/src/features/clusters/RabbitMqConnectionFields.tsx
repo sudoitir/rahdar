@@ -22,6 +22,7 @@ import {
   type RabbitMqFields,
 } from './rabbitmqConnection.ts';
 import { ICON } from '../../ui/icons.ts';
+import { CertificateField } from './CertificateField.tsx';
 
 function Entries({ entries, label }: Readonly<{ entries: ParsedAddress[]; label: string }>) {
   return (
@@ -113,11 +114,7 @@ export function RabbitMqConnectionFields({
 
       {usesTls(f) ? (
         <>
-          <TextInput
-            label="TLS bundle"
-            description="Optional. Name of a Spring SSL bundle holding the trust store and a client certificate."
-            {...form.getInputProps('tlsBundle')}
-          />
+          <CertificateField {...form.getInputProps('tlsBundle')} />
           <Text size="xs" c="dimmed">
             Host name verification is always on: a node whose certificate does not name the address it is reached at is
             refused.

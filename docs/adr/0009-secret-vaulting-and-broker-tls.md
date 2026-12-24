@@ -6,7 +6,8 @@
 
 > **Superseded.** [ADR-0132](0132-envelope-encryption-key-providers-and-rotation.md) replaces
 > the single key from `ARTEMIS_STUDIO_SECRET_KEY` with envelope encryption, key providers and
-> online rotation. The broker TLS decision below (Spring Boot SSL bundles) still stands.
+> online rotation. The broker TLS decision below (Spring Boot SSL bundles) still stands;
+> [ADR-0311](0311-certificates-are-uploaded-as-ssl-bundles.md) lets bundles be uploaded too.
 
 ## Context
 

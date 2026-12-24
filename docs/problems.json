@@ -295,6 +295,12 @@
     "statuses" : [ 422 ],
     "title" : "Bulk run refused"
   }, {
+    "description" : "A cluster's connection uses the certificate, so it cannot be deleted. Point the clusters the detail names at another one first.",
+    "module" : "platform.clusters",
+    "slug" : "certificate-in-use",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
     "description" : "The brokers belong to a cluster that is already registered. The problem names that cluster when the caller may read it; use it instead of registering another.",
     "module" : "platform.clusters",
     "slug" : "cluster-already-registered",
@@ -438,6 +444,12 @@
     "slug" : "duplicate-audit-destination-name",
     "statuses" : [ 409 ],
     "title" : "The name is taken"
+  }, {
+    "description" : "A certificate or a configured SSL bundle with this name already exists. Choose another name, or replace the certificate.",
+    "module" : "platform.clusters",
+    "slug" : "duplicate-certificate-name",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
   }, {
     "description" : "A notification channel with this name already exists. Choose another name.",
     "module" : "feature.alerting",

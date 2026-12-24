@@ -18,7 +18,7 @@ description: "مدیریت consumer groupها و lag در Kafka، ریست ام�
 | --- | --- | --- | --- |
 | Confluent Cloud | SASL over TLS | `PLAIN` | API key کلاستر به‌عنوان نام کاربری و secret آن به‌عنوان رمز |
 | Amazon MSK | SASL over TLS، پورت 9096 از داخل AWS | `SCRAM-SHA-512` | نام کاربری و رمزی که در secret کلاستر در Secrets Manager است |
-| Aiven | SASL over TLS، روی پورت SASL | `SCRAM-SHA-256` | یک کاربر سرویس، همراه با TLS bundle که به CA پروژه اعتماد دارد |
+| Aiven | SASL over TLS، روی پورت SASL | `SCRAM-SHA-256` | یک کاربر سرویس، همراه با گواهی‌ای که به CA پروژه اعتماد دارد |
 | Azure Event Hubs | SASL over TLS، پورت 9093 | `PLAIN` | `$ConnectionString` به‌عنوان نام کاربری و connection string فضای نام به‌عنوان رمز |
 
 کنترل دسترسی IAM در Amazon MSK و OAuth در Confluent Cloud پشتیبانی نمی‌شوند. Event Hubs فقط به بخشی از API مدیریتی Kafka جواب می‌دهد؛ بخش Supported features کلاستر می‌گوید چه چیزی کم است.

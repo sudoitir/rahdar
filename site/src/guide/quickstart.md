@@ -126,8 +126,8 @@ Rahdar asks it for the other brokers.
 Choose the **security protocol**: plaintext, TLS, SASL over plaintext or SASL over TLS. A SASL protocol asks for
 the **mechanism**: `PLAIN`, `SCRAM-SHA-256` or `SCRAM-SHA-512` take a username and a password (give both or
 neither), and `OAUTHBEARER` takes a token. SASL over plaintext sends the credentials unencrypted, so the form
-warns you, and still lets you register. A TLS protocol can name a **TLS bundle** (a Spring SSL bundle) for the
-trust store and a client certificate. Host name verification is always on: a broker whose certificate does not
+warns you, and still lets you register. A TLS protocol can name a **certificate**: whom to trust, and what to
+show to brokers that ask for a client certificate. Add it first under **Administration → Certificates**. Host name verification is always on: a broker whose certificate does not
 name the address it advertises is refused. The client id is under *Advanced*.
 
 **Check connection** reports the Kafka version (as a lower bound where the brokers cannot say more) and its
@@ -139,7 +139,7 @@ quorum or why it is unavailable, and what the account may do. A failed check nam
 | The name does not resolve | DNS has no answer for a server. | Check the spelling and that Rahdar's network resolves it. |
 | The connection was refused | Nothing listens on that port. | Check the port and the listener. |
 | The connection timed out | A firewall or route drops the traffic. | Check the network path from Rahdar. |
-| The certificate is not trusted, or does not match the host name | TLS failed. | Give a TLS bundle that trusts the broker's certificate, and check that it names the advertised address. |
+| The certificate is not trusted, or does not match the host name | TLS failed. | Choose a certificate that trusts the broker's certificate, and check that it names the advertised address. |
 | Authentication failed | The broker rejected the credentials. | Check the mechanism, the username and the secret. |
 | The account may not describe the cluster | The credentials were accepted, but the account lacks the permission. | Grant `Describe` on the cluster. This is different from a rejected password. |
 | This Kafka version is not supported | The cluster is older than 2.1. | See [Supported broker versions](/guide/supported-versions). |

@@ -18,7 +18,7 @@ Rahdar 描述 Kafka 的用词与其他系统一致：**topic** 是一个目的�
 | --- | --- | --- | --- |
 | Confluent Cloud | SASL over TLS | `PLAIN` | 用户名填集群 API key，密码填它的 secret |
 | Amazon MSK | SASL over TLS，AWS 内部使用端口 9096 | `SCRAM-SHA-512` | 集群在 Secrets Manager 中的 secret 所含的用户名和密码 |
-| Aiven | SASL over TLS，使用 SASL 端口 | `SCRAM-SHA-256` | 一个服务用户，并配上信任该项目 CA 的 TLS bundle |
+| Aiven | SASL over TLS，使用 SASL 端口 | `SCRAM-SHA-256` | 一个服务用户，并配上信任该项目 CA 的证书 |
 | Azure Event Hubs | SASL over TLS，端口 9093 | `PLAIN` | 用户名填 `$ConnectionString`，密码填命名空间的连接字符串 |
 
 不支持 Amazon MSK 的 IAM 访问控制，也不支持 Confluent Cloud 的 OAuth。Event Hubs 只实现了 Kafka 管理 API 的一部分；缺少哪些功能，见集群的 Supported features。

@@ -488,7 +488,7 @@ class ClusterGatedOperations {
     }
 
     /** What every operation here shares: one version, run when approved, and no secrets unless it says so. */
-    private static final class Operations {
+    static final class Operations {
 
         private Operations() {}
 
