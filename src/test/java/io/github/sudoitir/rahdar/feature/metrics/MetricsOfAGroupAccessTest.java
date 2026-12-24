@@ -1,12 +1,14 @@
 package io.github.sudoitir.rahdar.feature.metrics;
 
 import static io.github.sudoitir.rahdar.support.SignedInSession.authentication;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup;
 
+import com.jayway.jsonpath.JsonPath;
 import io.github.sudoitir.openbroker.model.KindId;
 import io.github.sudoitir.openbroker.model.ResourceClass;
 import io.github.sudoitir.rahdar.kernel.core.KindName;
@@ -176,7 +178,7 @@ class MetricsOfAGroupAccessTest extends PostgresIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.series").isEmpty());
         mvc.perform(get(history()).param("metric", METRIC).param("resource", ID).with(authentication(caller)))
-                .andExpect(status().is4xxClientError());
+                .andExpect(status().isNotFound());
     }
 
     /** Two ids can lead to the text the samples are kept under; what is checked is that text's own name. */
@@ -186,9 +188,9 @@ class MetricsOfAGroupAccessTest extends PostgresIntegrationTest {
         UsernamePasswordAuthenticationToken literal = readerOf("auditors/orders");
         UsernamePasswordAuthenticationToken other = readerOf("orders");
         mvc.perform(get(history()).param("metric", METRIC).param("resource", id).with(authentication(literal)))
-                .andExpect(status().is4xxClientError());
+                .andExpect(status().isNotFound());
         mvc.perform(get(history()).param("metric", METRIC).param("resource", id).with(authentication(other)))
-                .andExpect(status().is4xxClientError());
+                .andExpect(status().isNotFound());
     }
 
     @Test
@@ -197,7 +199,7 @@ class MetricsOfAGroupAccessTest extends PostgresIntegrationTest {
         kinds.replace(clusterId, List.of());
 
         mvc.perform(get(history()).param("metric", METRIC).param("resource", ID).with(authentication(owner)))
-                .andExpect(status().is4xxClientError());
+                .andExpect(status().isNotFound());
     }
 
     /** A queue whose name has a slash is kept under the same text as an id of two segments. */
@@ -222,7 +224,7 @@ class MetricsOfAGroupAccessTest extends PostgresIntegrationTest {
                             .param("metric", METRIC)
                             .param("resource", id)
                             .with(authentication(owner)))
-                    .andExpect(status().is4xxClientError());
+                    .andExpect(status().isNotFound());
         }
         mvc.perform(get(history())
                         .param("metric", METRIC)
@@ -267,5 +269,64 @@ class MetricsOfAGroupAccessTest extends PostgresIntegrationTest {
                         .with(authentication(other)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.series").isEmpty());
+    }
+
+    /** Nothing tells whose they are any more. */
+    @Test
+    void theSamplesOfADeletedQueueAreReadByWhoMayReadEveryQueue() throws Exception {
+        UsernamePasswordAuthenticationToken all = readerOf("#");
+        kinds.replace(
+                clusterId,
+                List.of(new KindInfo(
+                        KindId.of("jms.queue"),
+                        new KindName("Queue", "Queues"),
+                        ResourceClass.SUBSCRIPTION,
+                        null,
+                        Set.of(METRIC))));
+        jdbc.update("DELETE FROM subscription_snapshot WHERE cluster_id = ?", clusterId);
+
+        mvc.perform(get("/api/v1/metrics/query")
+                        .param("metric", METRIC)
+                        .param("splitBy", "SUBSCRIPTION")
+                        .with(authentication(all)))
+                .andExpect(jsonPath("$.series[0].subscription.name").value(PATH));
+        mvc.perform(get(history())
+                        .param("metric", METRIC)
+                        .param("resource", "jms.queue/auditors%2Forders")
+                        .with(authentication(all)))
+                .andExpect(status().isOk());
+    }
+
+    /** The answer does not tell a queue that is hidden from one that is gone. */
+    @Test
+    void aDeletedQueueIsNotFoundLikeAHiddenOne() throws Exception {
+        UsernamePasswordAuthenticationToken other = readerOf("orders");
+        kinds.replace(
+                clusterId,
+                List.of(new KindInfo(
+                        KindId.of("jms.queue"),
+                        new KindName("Queue", "Queues"),
+                        ResourceClass.SUBSCRIPTION,
+                        null,
+                        Set.of(METRIC))));
+        jdbc.update(
+                "UPDATE subscription_snapshot SET kind = 'jms.queue', native_attributes = '{}' WHERE cluster_id = ?",
+                clusterId);
+        String hidden = refusal(other);
+        jdbc.update("DELETE FROM subscription_snapshot WHERE cluster_id = ?", clusterId);
+
+        assertThat(refusal(other)).isEqualTo(hidden);
+    }
+
+    private String refusal(UsernamePasswordAuthenticationToken caller) throws Exception {
+        String body = mvc.perform(get(history())
+                        .param("metric", METRIC)
+                        .param("resource", "jms.queue/auditors%2Forders")
+                        .with(authentication(caller)))
+                .andExpect(status().isNotFound())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        return JsonPath.read(body, "$.detail");
     }
 }

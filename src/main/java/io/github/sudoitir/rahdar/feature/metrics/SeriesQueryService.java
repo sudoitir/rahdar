@@ -243,10 +243,11 @@ public class SeriesQueryService {
         Set<Subject> chosen = new HashSet<>();
         bySubjectOfCluster(subscriptions.known(filters.keySet(), query.metric(), deadline.left()))
                 .forEach((id, subjects) -> {
+                    boolean untold = names.mayReadUntold(id);
                     Map<String, Named> said =
                             names.of(id, subjects.stream().map(Subject::name).toList());
                     subjects.stream()
-                            .filter(s -> chosen(s, said.get(s.name()).said(), filters.get(id), matches))
+                            .filter(s -> chosen(s, said.get(s.name()).said(), filters.get(id), untold, matches))
                             .forEach(chosen::add);
                 });
         return new Scope(refs, whole, chosen, partial);
@@ -257,9 +258,10 @@ public class SeriesQueryService {
     }
 
     /** Permissions are checked against the name that lists show, never against the path a sample is kept under. */
-    private static boolean chosen(Subject subject, SubjectName said, ResourceFilter filter, Predicate<String> matches) {
+    private static boolean chosen(
+            Subject subject, SubjectName said, ResourceFilter filter, boolean untold, Predicate<String> matches) {
         if (said == null) {
-            return filter.everything() && (matches == null || matches.test(subject.name()));
+            return untold && (matches == null || matches.test(subject.name()));
         }
         return filter.readable(said.name())
                 && (matches == null

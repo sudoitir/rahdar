@@ -44,7 +44,7 @@ public class SubscriptionNames {
     private final ClusterAccessGuard clusterAccess;
 
     /**
-     * @param said its name, or null when nothing tells it for certain: only who may read the whole cluster may read it
+     * @param said its name, or null when nothing tells it for certain: only who may read every subscription of the cluster may read it
      * @param id its id while the cluster still has it, or null
      */
     record Named(SubjectName said, String id) {}
@@ -53,10 +53,16 @@ public class SubscriptionNames {
     public ResourceRef require(UUID clusterId, String subject) {
         SubjectName said = of(clusterId, List.of(subject)).get(subject).said();
         if (said == null) {
-            clusterAccess.requireOnAll(clusterId, ResourceType.SUBSCRIPTION, "#", Permissions.SUBSCRIPTION_READ);
-            return ResourceRef.subscription(subject);
+            ResourceRef untold = ResourceRef.subscription(subject);
+            clusterAccess.requireReadableByAll(clusterId, untold);
+            return untold;
         }
         return ResourceRef.subscription(said.name());
+    }
+
+    /** Whether the caller may read what {@link Named#said} cannot name. */
+    boolean mayReadUntold(UUID clusterId) {
+        return clusterAccess.mayOnAll(clusterId, ResourceType.SUBSCRIPTION, "#", Permissions.SUBSCRIPTION_READ);
     }
 
     /** The names alone. Only a text that does not tell its own is looked up. */
