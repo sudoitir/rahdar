@@ -123,6 +123,16 @@ final class PolicyMatches {
         }
     }
 
+    /** The policy that applies to the candidate: the one of highest priority that covers it. */
+    static Optional<Policy> winner(Candidate candidate, List<Policy> policies) {
+        Map<Policy, Optional<Pattern>> patterns = new HashMap<>();
+        policies.forEach(p -> patterns.put(p, lenient(p.pattern())));
+        return policies.stream()
+                .sorted(Comparator.comparingLong(Policy::priority).reversed().thenComparing(Policy::name))
+                .filter(p -> applies(p, patterns.get(p), candidate, patterns))
+                .findFirst();
+    }
+
     private static boolean found(Pattern pattern, String name, long deadline) {
         return pattern.matcher(new Bounded(name, deadline)).find();
     }

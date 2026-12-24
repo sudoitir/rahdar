@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 
 import { type CursorPage, cursorPaged } from '../../kernel/api/paging.ts';
@@ -189,6 +189,21 @@ export function usePublish(clusterId: string, exchangeId: string) {
         body: JSON.stringify(body),
       }),
     onSuccess: () => qc.invalidateQueries({ queryKey: clusterKey(clusterId, 'subscriptions') }),
+  });
+}
+
+export type RoutingRequest = Schemas['RoutingRequest'];
+export type RoutedQueue = Schemas['RoutedQueue'];
+
+/** Which queues the message would reach. A POST because a message is asked about; it changes nothing. */
+export function useRouting(clusterId: string, message: RoutingRequest) {
+  return useQuery<Schemas['RoutingPreview'], ApiError>({
+    queryKey: keys.list(clusterId, 'routing', message),
+    queryFn: () => request(`${base(clusterId)}/routing:preview`, { method: 'POST', body: JSON.stringify(message) }),
+    enabled: Boolean(message.vhost),
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+    retry: false,
   });
 }
 

@@ -219,6 +219,51 @@ public final class RabbitMqViews {
             @Schema(description = "The preview's etag; required on a real call.")
             String etag) {}
 
+    /** A message that is not sent: where would it go? */
+    public record RoutingRequest(
+            @Schema(requiredMode = REQUIRED) String vhost,
+
+            @Schema(description = "The exchange it is published to; none or amq.default is the default exchange.")
+            String exchange,
+
+            @Schema(description = "The routing key; none is the empty key.")
+            String routingKey,
+
+            @Schema(description = "The message's headers, as text; a headers exchange routes by them.")
+            Map<String, String> headers) {}
+
+    public record RoutingPreview(
+            @Schema(requiredMode = REQUIRED, description = "The queues that would get the message, once each.")
+            List<RoutedQueue> queues,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description =
+                            "Why other queues may get it too, one sentence each; empty when the list is complete.")
+            List<String> unknown) {}
+
+    public record RoutedQueue(
+            @Schema(requiredMode = REQUIRED, description = "The queue's resource id.")
+            String id,
+
+            @Schema(requiredMode = REQUIRED) String name,
+
+            @Schema(requiredMode = REQUIRED, description = "The exchanges the message goes through, first to last.")
+            List<RouteStep> path) {}
+
+    public record RouteStep(
+            @Schema(requiredMode = REQUIRED) String exchange,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "The key of the binding that matched; empty when it has none.")
+            String bindingKey,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "No binding matched, so the exchange hands the message to its alternate exchange.")
+            boolean alternate) {}
+
     public record EtagRequest(
             @Schema(description = "The preview's etag; required on a real call.")
             String etag) {}
