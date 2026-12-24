@@ -49,6 +49,8 @@ export const FEATURE_IDS = [
   'auditexport',
   'apitokens',
   'plugins',
+  'preferences',
+  'views',
   'identity-local',
   'identity-oidc',
   'rabbitmq',
@@ -100,7 +102,8 @@ export interface NavContribution {
   permission?: string;
   /**
    * The values of the view's search that mean the same on any cluster: a filter, the sort, the time. Switching cluster
-   * keeps these and drops the rest, such as the open row, which names something of the cluster left behind.
+   * keeps these and drops the rest, such as the open row, which names something of the cluster left behind. They are
+   * also what a saved view of the page holds; a page without them has no saved views.
    */
   keeps?: readonly string[];
   /** Shown after the label, such as a count of what needs attention. */
@@ -133,6 +136,8 @@ export interface EstateNavContribution {
    * any the entry stays visible and disabled, naming the first; without the list it is open to everyone signed in.
    */
   access?: readonly EstateAccess[];
+  /** The values of the page's search a saved view holds: a filter, the sort. A page without them has no saved views. */
+  keeps?: readonly string[];
   /** Shown after the label, such as a count of what needs attention. */
   Badge?: ComponentType;
   /**

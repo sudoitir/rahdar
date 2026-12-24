@@ -49,6 +49,7 @@ System_Boundary("RahdarApplication_boundary", "RahdarApplication", $tags="") {
     Component(RahdarApplication.RahdarApplication.Passwordlogin, "Password login", $techn="Module", $descr="", $tags="", $link="")
     Component(RahdarApplication.RahdarApplication.Plugincontract, "Plugin contract", $techn="Module", $descr="", $tags="", $link="")
     Component(RahdarApplication.RahdarApplication.Plugins, "Plugins", $techn="Module", $descr="", $tags="", $link="")
+    Component(RahdarApplication.RahdarApplication.Preferences, "Preferences", $techn="Module", $descr="", $tags="", $link="")
     Component(RahdarApplication.RahdarApplication.RabbitMQ, "RabbitMQ", $techn="Module", $descr="", $tags="", $link="")
     Component(RahdarApplication.RahdarApplication.Replicas, "Replicas", $techn="Module", $descr="", $tags="", $link="")
     Component(RahdarApplication.RahdarApplication.Requestreplytracing, "Request-reply tracing", $techn="Module", $descr="", $tags="", $link="")
@@ -63,6 +64,7 @@ System_Boundary("RahdarApplication_boundary", "RahdarApplication", $tags="") {
     Component(RahdarApplication.RahdarApplication.Singlesignon, "Single sign-on", $techn="Module", $descr="", $tags="", $link="")
     Component(RahdarApplication.RahdarApplication.Triage, "Triage", $techn="Module", $descr="", $tags="", $link="")
     Component(RahdarApplication.RahdarApplication.Unusedtopicsandqueues, "Unused topics and queues", $techn="Module", $descr="", $tags="", $link="")
+    Component(RahdarApplication.RahdarApplication.Views, "Views", $techn="Module", $descr="", $tags="", $link="")
   }
 
 }
@@ -371,6 +373,9 @@ Rel(RahdarApplication.RahdarApplication.Plugins, RahdarApplication.RahdarApplica
 Rel(RahdarApplication.RahdarApplication.Plugins, RahdarApplication.RahdarApplication.Scheduledjobs, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Plugins, RahdarApplication.RahdarApplication.Security, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Plugins, RahdarApplication.RahdarApplication.Settings, "uses", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Preferences, RahdarApplication.RahdarApplication.Core, "depends on", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Preferences, RahdarApplication.RahdarApplication.Plugincontract, "depends on", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Preferences, RahdarApplication.RahdarApplication.Security, "depends on", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.RabbitMQ, RahdarApplication.RahdarApplication.Approvalgatecontract, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.RabbitMQ, RahdarApplication.RahdarApplication.Auditlog, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.RabbitMQ, RahdarApplication.RahdarApplication.Brokerconnectivity, "uses", $techn="", $tags="", $link="")
@@ -495,6 +500,10 @@ Rel(RahdarApplication.RahdarApplication.Unusedtopicsandqueues, RahdarApplication
 Rel(RahdarApplication.RahdarApplication.Unusedtopicsandqueues, RahdarApplication.RahdarApplication.Plugincontract, "depends on", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Unusedtopicsandqueues, RahdarApplication.RahdarApplication.Scraping, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Unusedtopicsandqueues, RahdarApplication.RahdarApplication.Security, "uses", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Views, RahdarApplication.RahdarApplication.Auditlog, "uses", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Views, RahdarApplication.RahdarApplication.Core, "depends on", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Views, RahdarApplication.RahdarApplication.Plugincontract, "depends on", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Views, RahdarApplication.RahdarApplication.Security, "uses", $techn="", $tags="", $link="")
 
 SHOW_LEGEND(true)
 hide stereotypes

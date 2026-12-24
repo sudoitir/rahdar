@@ -49,6 +49,8 @@ export interface Column<T> {
   wrap?: boolean | 'separators';
   /** The `sort` query value this column sorts by, if sortable. */
   sortKey?: string;
+  /** Rows can be grouped by it: few values, each shared by several rows, such as a cluster, an owner or a state. */
+  groupable?: boolean;
   description?: string;
 }
 
@@ -88,5 +90,6 @@ export function kindColumn<T>(label?: (row: T) => KindName): Column<T> {
     min: 8,
     max: 16,
     grow: false,
+    groupable: true,
   };
 }

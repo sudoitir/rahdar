@@ -48,10 +48,15 @@ export interface SlotProps {
   /** In a subscription's detail drawer, below its per-node breakdown. `onClose` closes the drawer before navigating. */
   'subscription.detail.panels': { clusterId: string; subscription: ResourceRef; onClose: () => void };
   /**
-   * On an alert's page, when it is about a subscription: how that subscription is doing now. The first stands above what
-   * happened, the others below it. `onClose` does nothing there.
+   * On an alert's page, when it is about a subscription. The first says how it is doing now, and shows only while the
+   * alert fires. The others are of the alert's time: `during` is when it started and, once it has, ended. `onClose` does nothing there.
    */
-  'alert.subject.panels': { clusterId: string; subscription: ResourceRef; onClose: () => void };
+  'alert.subject.panels': {
+    clusterId: string;
+    subscription: ResourceRef;
+    onClose: () => void;
+    during?: { from: string; to?: string };
+  };
   /**
    * The create-subscription dialog, for a system that has its own form: the Artemis one is shown otherwise. `name` and
    * `kind` are what to start with.

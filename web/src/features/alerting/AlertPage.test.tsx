@@ -118,6 +118,24 @@ describe('AlertPage', () => {
     expect(screen.queryByRole('button', { name: 'Acknowledge' })).not.toBeInTheDocument();
   });
 
+  it('charts an ended alert over its own time', async () => {
+    let asked = new URLSearchParams();
+    server.use(
+      http.get('*/api/v1/alerts/7', () => HttpResponse.json(alert({ resolvedAt: '2026-12-22T10:30:00Z' }))),
+      http.get('*/api/v1/clusters/k1/metrics', ({ request }) => {
+        asked = new URL(request.url).searchParams;
+        return HttpResponse.json({
+          series: [{ metric: 'openbroker.backlog', unit: 'count', points: [{ ts: '2026-12-22T10:00:00Z', value: 5 }] }],
+        });
+      }),
+    );
+    page();
+
+    expect(await screen.findByText('Depth · around the alert')).toBeInTheDocument();
+    expect(asked.get('from')).toBe('2026-12-22T09:00:00.000Z');
+    expect(asked.get('to')).toBe('2026-12-22T10:45:00.000Z');
+  });
+
   it('shows why a viewer cannot answer or write', async () => {
     mockKafkaCluster(['cluster:read', 'subscription:read', 'alert:read']);
     page();

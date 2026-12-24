@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { Kbd } from '@mantine/core';
 import { Spotlight, type SpotlightActionData } from '@mantine/spotlight';
 import { useDebouncedValue } from '@mantine/hooks';
-import { IconHistory, IconSearch } from '@tabler/icons-react';
+import { IconBookmark, IconHistory, IconSearch } from '@tabler/icons-react';
 import { useNavigate, useParams } from '@tanstack/react-router';
 
 import { isPollingPaused, setPollingPaused, usePollingPaused } from '../api/polling.ts';
@@ -26,6 +26,9 @@ import { CONSOLE_GROUP, rankPalette } from './paletteRank.ts';
 import { ICON } from '../../ui/icons.ts';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import { PALETTE_CLASSES } from './paletteClasses.ts';
+import { searchOf } from '../views/address.ts';
+import { useSavedViews } from '../views/api.ts';
+import { addressOf, matchViewPage } from '../views/page.ts';
 import styles from './CommandPalette.module.css';
 
 /** The clusters feature's group: it lists every cluster whatever was typed, so it ranks by names, not as server-matched. */
@@ -110,6 +113,7 @@ export function CommandPalette() {
     if (opened) setRecents(readRecents(scope));
   }, [opened, scope]);
 
+  const { data: views } = useSavedViews();
   const [singleKey] = useSingleKeyShortcuts();
   const viewLetters = useMemo(() => viewHotkeys(features), [features]);
   const estateLetters = useMemo(() => estateHotkeys(features), [features]);
@@ -150,6 +154,25 @@ export function CommandPalette() {
       });
     }
     out.push(...features.flatMap((feature) => contributed[feature.id] ?? []).filter((g) => g.here));
+
+    // A cluster's views open on the open cluster, so outside one only the estate's are offered.
+    const openable = (views ?? []).flatMap((view) => {
+      const to = addressOf(view.page, clusterId);
+      const pageLabel = to && matchViewPage(to, features)?.label;
+      return to && pageLabel ? [{ view, to, pageLabel }] : [];
+    });
+    if (openable.length > 0) {
+      out.push({
+        group: 'Saved views',
+        actions: openable.map(({ view, to, pageLabel }) => ({
+          id: `saved-${view.id}`,
+          label: view.name,
+          description: view.mine ? pageLabel : `${pageLabel}, from ${view.owner}`,
+          leftSection: <IconBookmark size={ICON.md} stroke={1.5} aria-hidden />,
+          onClick: () => navigate({ to, search: searchOf(view, {}) as never }),
+        })),
+      });
+    }
 
     const estateRow = (item: EstateNavContribution, hint: boolean): SpotlightActionData => {
       const { search, disabledReason } = estateAccess(item, (permission) => can(permission), grantsLoading);
@@ -280,6 +303,7 @@ export function CommandPalette() {
     searching,
     contributed,
     recents,
+    views,
     can,
     canAnywhere,
     grantsLoading,

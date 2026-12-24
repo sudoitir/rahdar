@@ -8,6 +8,7 @@ import { Link, Outlet, useLocation, useNavigate, useParams } from '@tanstack/rea
 import styles from './RootLayout.module.css';
 import { branding } from '../../branding.ts';
 import { useMe } from '../auth/api.ts';
+import { usePreferences } from '../preferences/usePreferences.ts';
 import { usePluginsChanged } from '../plugins/usePluginsChanged.tsx';
 import { useSlot } from '../slots.ts';
 import { BreakGlassBanner } from '../approvals/BreakGlassBanner.tsx';
@@ -31,6 +32,7 @@ import { useCurrentView } from '../nav/currentView.ts';
 import { useEstateView } from '../nav/estateNav.ts';
 import { useEstateStream } from '../stream/useEstateStream.ts';
 import { useTitleParts } from './pageTitle.ts';
+import { SavedViews } from '../views/SavedViews.tsx';
 import { withoutWindow } from '../time/window.ts';
 import { recordLastPlace } from './lastPlace.ts';
 import { recordRecent } from './recents.ts';
@@ -79,6 +81,9 @@ export function RootLayout() {
   // Asked beside the session, not after it: the break-glass banner above every page is then in the first paint
   // instead of pushing the page down when it arrives.
   const gate = useGateStatus({ enabled: !isPublicRoute });
+  const preferences = usePreferences(
+    isPublicRoute || me.data?.mustChangePassword || me.data?.secondFactorEnrolmentRequired ? undefined : me.data?.id,
+  );
   const header = useSlot('shell.header');
   const context = useSlot('shell.context');
   const navbar = useSlot('shell.navbar');
@@ -173,7 +178,7 @@ export function RootLayout() {
     return <Outlet />;
   }
 
-  if (me.isLoading || gate.isLoading) {
+  if (me.isLoading || gate.isLoading || preferences.isLoading) {
     return <LoadingState label="Loading Rahdar" blockSize="100dvh" />;
   }
 
@@ -271,7 +276,9 @@ export function RootLayout() {
         <PageTrail value={<Breadcrumb />}>
           {/* Row actions open their dialogs here on the estate's pages; a cluster's layout hosts its own. */}
           <ActionHostProvider>
-            <Outlet />
+            <SavedViews>
+              <Outlet />
+            </SavedViews>
           </ActionHostProvider>
         </PageTrail>
       </AppShell.Main>

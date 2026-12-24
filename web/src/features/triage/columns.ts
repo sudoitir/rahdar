@@ -45,6 +45,7 @@ export function consumerHealthColumns(system?: string): Column<ConsumerHealthVie
     rabbit
       ? {
           id: 'vhost',
+          groupable: true,
           header: 'Virtual host',
           accessor: (r) => virtualHostOf(r.subscription),
           kind: 'identifier',
@@ -55,6 +56,7 @@ export function consumerHealthColumns(system?: string): Column<ConsumerHealthVie
         }
       : {
           id: 'destination',
+          groupable: true,
           header: 'Destination',
           accessor: (r) => nameOf(r.destination),
           kind: 'identifier',

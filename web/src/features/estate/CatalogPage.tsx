@@ -66,7 +66,14 @@ const COLUMNS: Column<CatalogItem>[] = [
     priority: 'essential',
     sortKey: 'name',
   },
-  { id: 'kind', header: 'Kind', accessor: (i) => capital(i.kindLabel), kind: 'status', priority: 'high' },
+  {
+    id: 'kind',
+    groupable: true,
+    header: 'Kind',
+    accessor: (i) => capital(i.kindLabel),
+    kind: 'status',
+    priority: 'high',
+  },
   {
     id: 'where',
     header: 'On',
@@ -90,6 +97,7 @@ const COLUMNS: Column<CatalogItem>[] = [
   },
   {
     id: 'owner',
+    groupable: true,
     header: 'Owner',
     accessor: (i) => i.owner?.name ?? '',
     cell: (i) => <OwnerChip team={i.owner} />,
@@ -100,6 +108,7 @@ const COLUMNS: Column<CatalogItem>[] = [
   },
   {
     id: 'cluster',
+    groupable: true,
     header: 'Cluster',
     accessor: (i) => i.cluster.name,
     kind: 'identifier',
@@ -324,6 +333,28 @@ function Catalog({ clusterNames }: Readonly<{ clusterNames: { value: string; lab
             columns={COLUMNS}
             data={rows}
             rowKey={keyOf}
+            paged={(query.data?.items.count ?? 0) > rows.length}
+            cellFilters={{
+              kind: (i) =>
+                search.type === i.type
+                  ? undefined
+                  : {
+                      label: i.type === 'SUBSCRIPTION' ? 'subscriptions' : 'destinations',
+                      apply: () => write({ type: i.type }),
+                    },
+              tags: ({ description: { tags: own } }) =>
+                own.length === 1 && own[0] !== search.tag
+                  ? { label: own[0], apply: () => write({ tag: own[0] }) }
+                  : undefined,
+              owner: ({ owner }) =>
+                (owner?.id ?? 'none') === search.owner
+                  ? undefined
+                  : { label: owner?.name ?? 'what has no owner', apply: () => write({ owner: owner?.id ?? 'none' }) },
+              cluster: ({ cluster }) =>
+                cluster.id === search.cluster
+                  ? undefined
+                  : { label: cluster.name, apply: () => write({ cluster: cluster.id }) },
+            }}
             loading={query.isPending}
             error={
               query.isError && !query.data ? (

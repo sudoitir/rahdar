@@ -37,18 +37,26 @@ const VERBS: Readonly<Record<AlertAnswer['kind'], ActionVerb>> = {
 
 const NOOP = () => {};
 
-/** How the subscription the alert is about does now, from the features that know. */
-function SubjectNow({ clusterId, name, part }: Readonly<{ clusterId: string; name: string; part: 'first' | 'rest' }>) {
-  // The first says how it does now, above what happened; the others, such as its charts, are for after that.
+/** How the subscription the alert is about does, from the features that know. */
+function SubjectPanels({
+  clusterId,
+  name,
+  during,
+}: Readonly<{
+  clusterId: string;
+  name: string;
+  during: { from: string; to?: string };
+}>) {
+  // The first says how it does now, which an ended alert is not about; the others, its charts, are of the alert's time.
   const all = useSlot('alert.subject.panels');
-  const panels = part === 'first' ? all.slice(0, 1) : all.slice(1);
+  const panels = during.to ? all.slice(1) : all;
   const kinds = useClusterKinds(clusterId)?.kinds;
   if (panels.length === 0 || !kinds?.some((k) => k.resourceClass === 'SUBSCRIPTION')) return null;
   const subscription = refOf(subscriptionId(kinds, name));
   return (
     <div className={classes.now}>
       {panels.map(({ id, Component }) => (
-        <Component key={id} clusterId={clusterId} subscription={subscription} onClose={NOOP} />
+        <Component key={id} clusterId={clusterId} subscription={subscription} onClose={NOOP} during={during} />
       ))}
     </div>
   );
@@ -217,6 +225,7 @@ function Alert({
   const ended = alert.resolvedAt ? Date.parse(alert.resolvedAt) : undefined;
   const lasted = elapsedLabel((ended ?? now) - Date.parse(alert.startedAt));
   const holder = alert.acknowledgedBy;
+  const during = { from: alert.startedAt, to: alert.resolvedAt ?? undefined };
   return (
     <Page>
       <PageHeader
@@ -255,8 +264,8 @@ function Alert({
       </p>
       <div className={classes.body}>
         <div className={classes.main}>
-          {alert.clusterId && subject.subscription && !ended ? (
-            <SubjectNow clusterId={alert.clusterId} name={subject.subscription} part="first" />
+          {alert.clusterId && subject.subscription ? (
+            <SubjectPanels clusterId={alert.clusterId} name={subject.subscription} during={during} />
           ) : null}
           <AlertTimeline
             detail={detail}
@@ -264,9 +273,6 @@ function Alert({
             saving={answer.isPending && answer.variables.kind === 'note'}
             onNote={(text) => send({ kind: 'note', text })}
           />
-          {alert.clusterId && subject.subscription && !ended ? (
-            <SubjectNow clusterId={alert.clusterId} name={subject.subscription} part="rest" />
-          ) : null}
         </div>
         <aside className={classes.side} aria-label="About this alert">
           <DescriptionList items={facts(detail, cluster.data?.name)} stacked />

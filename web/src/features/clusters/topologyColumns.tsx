@@ -95,6 +95,7 @@ export function topologyColumns(graph: TopologyGraph, now: number): Column<Topol
     },
     {
       id: 'state',
+      groupable: true,
       header: 'State',
       accessor: (r) => r.node.state,
       kind: 'text',
@@ -104,6 +105,7 @@ export function topologyColumns(graph: TopologyGraph, now: number): Column<Topol
     },
     {
       id: 'role',
+      groupable: true,
       header: 'Role',
       accessor: (r) => r.node.role,
       kind: 'text',
@@ -113,6 +115,7 @@ export function topologyColumns(graph: TopologyGraph, now: number): Column<Topol
     },
     {
       id: 'group',
+      groupable: true,
       header: 'Group',
       accessor: (r) => r.group,
       kind: 'text',

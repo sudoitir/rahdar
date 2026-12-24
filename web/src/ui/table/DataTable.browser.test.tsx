@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { screen } from '@testing-library/react';
 
@@ -76,6 +76,72 @@ async function mount(columns: Column<Q>[], data: Q[], onSortChange?: (sort: stri
   );
   return { container, grid, scroller, heads };
 }
+
+describe('pinned columns and groups in a table wider than its frame', () => {
+  const COLUMNS: Column<Q>[] = [
+    identifier,
+    { ...depth, id: 'one', header: 'One', priority: 'essential' },
+    { ...depth, id: 'two', header: 'Two', priority: 'essential' },
+    { id: 'type', header: 'Type', accessor: (r) => r.type, kind: 'status', priority: 'high', groupable: true },
+  ];
+
+  async function mountPinned(width: number) {
+    localStorage.setItem(
+      'as.table.pins',
+      JSON.stringify({ v: 1, widths: { name: 200, one: 500, two: 400 }, pinned: ['type'], group: 'type' }),
+    );
+    renderThemed(
+      <Frame width={width}>
+        <DataTable
+          label="Queues"
+          storageKey="pins"
+          columns={COLUMNS}
+          data={rows}
+          rowKey={(r) => r.name}
+          empty={null}
+          rowMenu={{ label: (r) => r.name, render: () => null }}
+        />
+      </Frame>,
+      'light',
+    );
+    const scroller = (await screen.findByRole('grid')).parentElement!;
+    await settle(() => String(scroller.scrollWidth));
+    return scroller;
+  }
+  const left = (el: Element) => Math.round(el.getBoundingClientRect().left);
+  const cell = (row: number, col: number) =>
+    document.querySelector<HTMLElement>(`[data-grid-row="${row}"] > [data-grid-col="${col}"]`)!;
+
+  afterEach(() => localStorage.clear());
+
+  it('keeps the pinned column beside the first one, and the name of a group, while the rest scrolls', async () => {
+    const scroller = await mountPinned(700);
+    const start = left(scroller);
+    const type = left(cell(1, 1));
+    expect(type).toBe(start + 200);
+    scroller.scrollLeft = 300;
+    await expect.poll(() => left(cell(1, 2))).toBeLessThan(type);
+    expect(left(cell(1, 0))).toBe(start);
+    expect(left(cell(1, 1))).toBe(type);
+    expect(left(cell(0, 1))).toBe(type);
+  });
+
+  it('brings the cell that focus moves to out from under the pinned columns', async () => {
+    const scroller = await mountPinned(700);
+    cell(1, 1).focus();
+    await userEvent.keyboard('{ArrowRight}{ArrowRight}');
+    await expect.poll(() => scroller.scrollLeft).toBeGreaterThan(0);
+    await userEvent.keyboard('{ArrowLeft}');
+    await expect.poll(() => left(cell(1, 2))).toBe(Math.round(cell(1, 1).getBoundingClientRect().right));
+  });
+
+  it('lets a pinned column scroll when it would leave no room for the others', async () => {
+    const scroller = await mountPinned(300);
+    const type = left(cell(1, 1));
+    scroller.scrollLeft = 100;
+    await expect.poll(() => left(cell(1, 1))).toBeLessThan(type);
+  });
+});
 
 describe('a static table', () => {
   const twoLines: Column<Q> = {

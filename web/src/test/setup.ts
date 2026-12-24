@@ -23,6 +23,10 @@ export const server = setupServer(
   manifestHandler(),
   accessHandler,
   http.get('*/api/v1/inbox/count', () => HttpResponse.json({ unread: 0, capped: false })),
+  http.get('*/api/v1/views', () => HttpResponse.json(paged([]))),
+  // The account of whatever `/auth/me` says keeps no preferences.
+  http.get('*/api/v1/me/preferences', () => HttpResponse.json({ userId: 'u1', values: {} })),
+  http.patch('*/api/v1/me/preferences', () => new HttpResponse(null, { status: 204 })),
   http.get('*/api/v1/gate/status', () =>
     HttpResponse.json({ armed: false, providerId: null, attached: false, breakGlass: false }),
   ),

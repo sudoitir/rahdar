@@ -21,6 +21,7 @@ import { NoClusters, RegisterCluster, ShortListEmpty, useClusters } from '../clu
 import { useEstateSubscriptions, type EstateSubscription } from './api.ts';
 import type { EstateSearch } from './search.ts';
 import { estateSubscriptionColumns } from './subscriptionColumns.tsx';
+import { nameOf } from '../../kernel/api/resourceId.ts';
 
 const PAGE_SIZE = 50;
 
@@ -123,6 +124,17 @@ function SubscriptionsGrid({
         columns={columns}
         data={rows}
         rowKey={rowKey}
+        paged={(query.data?.count ?? 0) > rows.length}
+        cellFilters={{
+          cluster: (r) =>
+            search.cluster === r.cluster.id
+              ? undefined
+              : { label: r.cluster.name, apply: () => write({ cluster: r.cluster.id }) },
+          destination: (r) => {
+            const label = nameOf(r.subscription.destination);
+            return label && label !== search.q ? { label, loose: true, apply: () => typeFilter(label) } : undefined;
+          },
+        }}
         loading={query.isPending}
         error={query.isError ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : undefined}
         sort={search.sort}

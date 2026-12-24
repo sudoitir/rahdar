@@ -54,6 +54,20 @@ describe('timeline', () => {
     expect(moments[3]).toMatchObject({ who: 'ana', note: 'Looking' });
   });
 
+  it('says once, with a count, what happened over and over', () => {
+    const moments = timeline(
+      detail,
+      [change({ id: 1 }), change({ id: 2 }), change({ id: 4, targetName: 'bills' }), change({ id: 5 })],
+      [],
+    );
+
+    expect(moments.filter((m) => m.kind === 'change').map((m) => [m.what, m.times])).toEqual([
+      ['Pause queue orders', 2],
+      ['Pause queue bills', undefined],
+      ['Pause queue orders', undefined],
+    ]);
+  });
+
   it('leaves out previews and the audit of its own answers, and says what failed', () => {
     const moments = timeline(
       detail,

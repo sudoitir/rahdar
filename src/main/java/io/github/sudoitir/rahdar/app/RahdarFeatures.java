@@ -55,9 +55,11 @@ import io.github.sudoitir.rahdar.kernel.inbox.InboxModule;
 import io.github.sudoitir.rahdar.kernel.lifecycle.LifecycleModule;
 import io.github.sudoitir.rahdar.kernel.plugin.FeatureDescriptor;
 import io.github.sudoitir.rahdar.kernel.plugin.InstalledFeatures;
+import io.github.sudoitir.rahdar.kernel.preferences.PreferencesModule;
 import io.github.sudoitir.rahdar.kernel.security.SecurityModule;
 import io.github.sudoitir.rahdar.kernel.settings.SettingsModule;
 import io.github.sudoitir.rahdar.kernel.stream.StreamModule;
+import io.github.sudoitir.rahdar.kernel.views.ViewsModule;
 import io.github.sudoitir.rahdar.platform.broker.BrokerModule;
 import io.github.sudoitir.rahdar.platform.clusters.ClustersModule;
 import io.github.sudoitir.rahdar.platform.governance.GovernanceModule;
@@ -115,6 +117,8 @@ public class RahdarFeatures {
                 LifecycleModule.DESCRIPTOR,
                 AuditFeedModule.DESCRIPTOR,
                 InboxModule.DESCRIPTOR,
+                PreferencesModule.DESCRIPTOR,
+                ViewsModule.DESCRIPTOR,
                 ApprovalModule.DESCRIPTOR,
                 StreamModule.DESCRIPTOR,
                 BrokerModule.DESCRIPTOR,

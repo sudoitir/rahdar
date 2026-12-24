@@ -273,6 +273,15 @@ function createGateOf(refusal: string | undefined, allowed: boolean, noun: strin
   return { kind: 'blocked', reason: `Creating a ${noun} needs the destination:create permission.` };
 }
 
+/** The columns the page's text filter searches and whose values other rows share, so a cell can filter by its value. */
+const SEARCHED: Record<Kind, string[]> = {
+  destinations: [],
+  consumers: ['subscription'],
+  producers: ['destination', 'client'],
+  channels: ['conn', 'user'],
+  connections: ['client'],
+};
+
 /** The remaining five cross-node views, all from one column-spec-driven grid (ADR-0017). */
 export function ResourceView({ kind }: Readonly<{ kind: Kind }>) {
   // `/` focuses this view's filter (ADR-0109).
@@ -340,6 +349,16 @@ export function ResourceView({ kind }: Readonly<{ kind: Kind }>) {
   const columns = useMemo(
     () => config.columns({ clusterId, fetchedAt, system, oneKind: kindLabel !== undefined }),
     [config, clusterId, fetchedAt, system, kindLabel],
+  );
+
+  const cellFilters = Object.fromEntries(
+    SEARCHED[kind].map((id) => [
+      id,
+      (row: { nodeName: string }) => {
+        const label = String(columns.find((c) => c.id === id)?.accessor(row) ?? '');
+        return label && label !== search.q ? { label, loose: true, apply: () => setFilter(label) } : undefined;
+      },
+    ]),
   );
 
   const setSort = (sort: string | undefined) =>
@@ -429,6 +448,8 @@ export function ResourceView({ kind }: Readonly<{ kind: Kind }>) {
         sort={search.sort}
         onSortChange={setSort}
         rowKey={config.rowKey}
+        paged={total > rows.length}
+        cellFilters={cellFilters}
         toolbar={{
           // Not before the first page lands: "No destinations" while loading would claim there are none.
           // Nor when the list may be short: none that can be seen is not none.
