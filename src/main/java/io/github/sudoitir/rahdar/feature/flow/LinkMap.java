@@ -41,8 +41,14 @@ final class LinkMap {
      * One thing on the map.
      *
      * @param clusterId where it is; null for an application, which may use several clusters, and for what is elsewhere
+     * @param namedBy what an application's name was taken from; null for anything else
      */
-    record Node(Type type, UUID clusterId, String name) {}
+    record Node(Type type, UUID clusterId, String name, By namedBy) {
+
+        Node(Type type, UUID clusterId, String name) {
+            this(type, clusterId, name, null);
+        }
+    }
 
     /**
      * Messages go from {@code from} to {@code to}.
@@ -172,7 +178,7 @@ final class LinkMap {
      */
     static Node application(UUID clusterId, ApplicationName name) {
         boolean everywhere = name.by() == By.CLIENT_ID || name.by() == By.USER;
-        return new Node(Type.APPLICATION, everywhere ? null : clusterId, name.name());
+        return new Node(Type.APPLICATION, everywhere ? null : clusterId, name.name(), name.by());
     }
 
     private Node end(UUID clusterId, String end, FarEnds ends) {

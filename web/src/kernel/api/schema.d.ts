@@ -4116,6 +4116,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dependencies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["dependencyDependencies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/data/stores": {
         parameters: {
             query?: never;
@@ -12914,6 +12930,58 @@ export interface components {
             java: string;
             os: string;
             database: string;
+        };
+        DependencyCluster: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description Whether its system does not tell who writes. */
+            writersUnknown: boolean;
+            /** @description Whether its connections were not all read the last time, or never. */
+            incomplete: boolean;
+        };
+        DependencyLink: {
+            /** Format: int32 */
+            from: number;
+            /** Format: int32 */
+            to: number;
+            /** @description The kind of route that takes them; null when a client does. */
+            via?: string | null;
+        };
+        DependencyThing: {
+            /**
+             * Format: int32
+             * @description Its number in this answer.
+             */
+            id: number;
+            /** @enum {string} */
+            type: "APPLICATION" | "DESTINATION" | "SUBSCRIPTION" | "ELSEWHERE";
+            name: string;
+            /**
+             * @description What an application's name was taken from; null for anything else.
+             * @enum {string|null}
+             */
+            namedBy?: "CLIENT_ID" | "USER" | "HOST" | "NOTHING" | null;
+            /**
+             * Format: uuid
+             * @description Null for an application known on every cluster, and for what is elsewhere.
+             */
+            clusterId?: string | null;
+            owner?: components["schemas"]["TeamRef"] | null;
+            /** @description Whether the question started here. */
+            start: boolean;
+        };
+        DependencyView: {
+            /** @description The start, then what was found, nearest first. */
+            things: components["schemas"]["DependencyThing"][];
+            /** @description How messages go between the things listed. */
+            links: components["schemas"]["DependencyLink"][];
+            /** @description The clusters on the way. */
+            clusters: components["schemas"]["DependencyCluster"][];
+            /** @description Whether there is more than is listed. */
+            cut: boolean;
+            /** @description Whether the caller may read only part of the estate, so that there may be more. */
+            partial: boolean;
         };
         DetachedPartitionView: {
             name: string;
@@ -37800,6 +37868,67 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["SummaryView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    dependencyDependencies: {
+        parameters: {
+            query?: {
+                type?: "APPLICATION" | "DESTINATION" | "SUBSCRIPTION";
+                clusterId?: string;
+                name?: string;
+                namedBy?: "CLIENT_ID" | "USER" | "HOST" | "NOTHING";
+                direction?: "AFTER" | "BEFORE";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DependencyView"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */

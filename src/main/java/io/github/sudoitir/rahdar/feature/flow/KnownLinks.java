@@ -5,12 +5,17 @@ import io.github.sudoitir.rahdar.feature.flow.ClientEdges.Kind;
 import io.github.sudoitir.rahdar.feature.flow.FlowStore.Route;
 import io.github.sudoitir.rahdar.feature.flow.FlowStore.RouteKind;
 import java.nio.charset.StandardCharsets;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -193,15 +198,46 @@ class KnownLinks {
         return jdbc.query(
                 "SELECT * FROM flow_known_route WHERE cluster_id = :clusterId",
                 Map.of(CLUSTER_ID, clusterId),
-                (rs, i) -> new KnownRoute(
-                        rs.getObject("node_id", UUID.class),
-                        RouteKind.valueOf(rs.getString("native_kind")),
-                        rs.getString("name"),
-                        rs.getString("source"),
-                        rs.getString("target"),
-                        rs.getBoolean("connected"),
-                        rs.getTimestamp("first_seen_at").toInstant(),
-                        rs.getTimestamp("last_seen_at").toInstant()));
+                (rs, i) -> route(rs));
+    }
+
+    private static KnownRoute route(ResultSet rs) throws SQLException {
+        return new KnownRoute(
+                rs.getObject("node_id", UUID.class),
+                RouteKind.valueOf(rs.getString("native_kind")),
+                rs.getString("name"),
+                rs.getString("source"),
+                rs.getString("target"),
+                rs.getBoolean("connected"),
+                rs.getTimestamp("first_seen_at").toInstant(),
+                rs.getTimestamp("last_seen_at").toInstant());
+    }
+
+    /** The links to other clusters that these clusters have. */
+    Map<UUID, List<KnownRoute>> linksBetweenClusters(Collection<UUID> clusterIds) {
+        Map<UUID, List<KnownRoute>> found = new HashMap<>();
+        if (!clusterIds.isEmpty()) {
+            jdbc.query("""
+                    SELECT * FROM flow_known_route
+                     WHERE cluster_id IN (:clusterIds) AND native_kind IN ('SHOVEL', 'FEDERATION')
+                    """, Map.of("clusterIds", clusterIds), rs -> {
+                found.computeIfAbsent(rs.getObject("cluster_id", UUID.class), k -> new ArrayList<>())
+                        .add(route(rs));
+            });
+        }
+        return found;
+    }
+
+    /** The clusters among {@code clusterIds} where a client of one of these names was seen. */
+    Set<UUID> clustersOf(Collection<String> applications, Collection<UUID> clusterIds) {
+        if (applications.isEmpty() || clusterIds.isEmpty()) {
+            return Set.of();
+        }
+        return new HashSet<>(
+                jdbc.queryForList("""
+                SELECT DISTINCT cluster_id FROM flow_known_client
+                 WHERE application IN (:applications) AND cluster_id IN (:clusterIds)
+                """, Map.of("applications", applications, "clusterIds", clusterIds), UUID.class));
     }
 
     List<Read> reads(UUID clusterId) {

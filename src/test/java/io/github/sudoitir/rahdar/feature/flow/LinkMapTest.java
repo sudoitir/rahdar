@@ -125,7 +125,7 @@ class LinkMapTest {
     }
 
     private static Node app(String name) {
-        return new Node(Type.APPLICATION, null, name);
+        return new Node(Type.APPLICATION, null, name, By.CLIENT_ID);
     }
 
     private static Node destination(UUID cluster, String name) {
