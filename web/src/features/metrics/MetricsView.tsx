@@ -12,6 +12,9 @@ import { rangeSpec } from './ranges.ts';
 import { TimeControl } from '../../kernel/time/TimeControl.tsx';
 import { useTimeWindow } from '../../kernel/time/useTimeWindow.ts';
 import { rangeOfWidth } from '../../kernel/time/window.ts';
+import { ChartActions } from '../../kernel/metrics/ChartActions.tsx';
+import { ChartCursorContext, chartCursor } from '../../kernel/metrics/chartCursor.ts';
+import { useChartMoments } from '../../kernel/metrics/useChartMoments.ts';
 import { ChartPanel } from '../../kernel/metrics/ChartPanel.tsx';
 import { DepthChart } from './DepthChart.tsx';
 import { ThroughputChart } from './ThroughputChart.tsx';
@@ -146,7 +149,7 @@ export function MetricsView() {
   const acked = byName('openbroker.acknowledged');
   const consumers = byName('openbroker.consumer.count');
 
-  const syncId = `cluster-metrics-${clusterId}`;
+  const [cursor] = useState(chartCursor);
   // The axis domain is the *requested* window, so a series that stops halfway
   // renders as a half-empty chart rather than one silently rescaled to fit.
   const fromMs = Date.parse(from);
@@ -159,6 +162,20 @@ export function MetricsView() {
   const error = metrics.isError ? metrics.error : null;
   const empty = (s: MetricSeries | undefined) => !error && !isPending && !s?.points?.length;
   const scope = subject ? `subscription ${subject}` : 'this cluster';
+
+  const moments = useChartMoments({ clusters: [clusterId], subscription: subject, from, to, live });
+  const time = {
+    range,
+    step: metrics.data?.step,
+    from: fromMs,
+    to: toMs,
+    moments,
+    onWindow: (a: number, b: number) =>
+      shown.choose({ from: new Date(a).toISOString(), to: new Date(b).toISOString() }),
+  };
+  const add = (title: string, ...ids: string[]) => (
+    <ChartActions charts={ids.map((metric) => ({ metric, clusterId, subscription: subject }))} title={title} />
+  );
 
   const figures: CurrentValue[] = [
     { label: 'Messages waiting', unit: 'messages', value: latest(depth), since: earliest(depth), format: formatCount },
@@ -187,83 +204,88 @@ export function MetricsView() {
   );
 
   return (
-    <Page>
-      <PageHeader
-        title="Metrics"
-        description={
-          subject ? (
-            <>
-              These series cover <strong>{subject}</strong> only.
-            </>
-          ) : (
-            "Depth, throughput and consumers over time, from Rahdar's own samples."
-          )
-        }
-        meta={subject ? <StatusBadge tone="info">{subject}</StatusBadge> : undefined}
-      />
+    <ChartCursorContext value={cursor}>
+      <Page>
+        <PageHeader
+          title="Metrics"
+          description={
+            subject ? (
+              <>
+                These series cover <strong>{subject}</strong> only.
+              </>
+            ) : (
+              "Depth, throughput and consumers over time, from Rahdar's own samples."
+            )
+          }
+          meta={subject ? <StatusBadge tone="info">{subject}</StatusBadge> : undefined}
+        />
 
-      {subject ? <SubscriptionScope split={split} /> : null}
+        {subject ? <SubscriptionScope split={split} /> : null}
 
-      <Toolbar
-        label="Metrics window"
-        start={<TimeControl shown={shown} />}
-        end={
-          <Text size="xs" c="dimmed" role="status">
-            {windowNote(isPending, metrics.data)}
-          </Text>
-        }
-      />
+        <Toolbar
+          label="Metrics window"
+          start={<TimeControl shown={shown} />}
+          end={
+            <Text size="xs" c="dimmed" role="status">
+              {windowNote(isPending, metrics.data)}
+            </Text>
+          }
+        />
 
-      <FigureBand label={figuresLabel} figures={currentFigures(figures)} loading={isPending} />
+        <FigureBand label={figuresLabel} figures={currentFigures(figures)} loading={isPending} />
 
-      <ChartPanel
-        title="Depth"
-        unit="messages"
-        isPending={isPending}
-        error={error}
-        isEmpty={empty(depth)}
-        emptyLabel={`No depth samples for ${scope} in this window. A new cluster has none for its first few minutes.`}
-      >
-        <DepthChart series={depth} range={range} from={fromMs} to={toMs} syncId={syncId} total={!subject} />
-      </ChartPanel>
-
-      <ChartPanel
-        title="Throughput"
-        unit="messages per second"
-        isPending={isPending}
-        error={error}
-        isEmpty={empty(added) && empty(acked)}
-        emptyLabel={`No throughput samples for ${scope} in this window. A rate needs two samples, so try a longer range.`}
-      >
-        <ThroughputChart added={added} acked={acked} range={range} from={fromMs} to={toMs} syncId={syncId} />
-      </ChartPanel>
-
-      <ChartPanel
-        title="Consumers"
-        unit="connected consumers"
-        isPending={isPending}
-        error={error}
-        isEmpty={empty(consumers)}
-        emptyLabel={`No consumer samples for ${scope} in this window.`}
-      >
-        <ConsumersChart series={consumers} range={range} from={fromMs} to={toMs} syncId={syncId} />
-      </ChartPanel>
-
-      {split && metrics.data && !error ? (
-        <Section
-          title="Per broker node"
-          description="One scale for every node. Together they add up to the totals above."
+        <ChartPanel
+          title="Depth"
+          actions={add('Messages waiting', 'openbroker.backlog')}
+          unit="messages"
+          isPending={isPending}
+          error={error}
+          isEmpty={empty(depth)}
+          emptyLabel={`No depth samples for ${scope} in this window. A new cluster has none for its first few minutes.`}
         >
-          <NodeSplitCharts response={metrics.data} range={range} from={fromMs} to={toMs} syncId={syncId} />
-        </Section>
-      ) : null}
+          <DepthChart series={depth} total={!subject} {...time} />
+        </ChartPanel>
 
-      {panels.map(({ id, Component }) => (
-        <Component key={id} clusterId={clusterId} />
-      ))}
+        <ChartPanel
+          title="Throughput"
+          actions={add('Throughput', 'openbroker.enqueued', 'openbroker.acknowledged')}
+          unit="messages per second"
+          isPending={isPending}
+          error={error}
+          isEmpty={empty(added) && empty(acked)}
+          emptyLabel={`No throughput samples for ${scope} in this window. A rate needs two samples, so try a longer range.`}
+        >
+          <ThroughputChart added={added} acked={acked} {...time} />
+        </ChartPanel>
 
-      <WindowTable pending={isPending} failed={error !== null} metrics={windowMetrics} />
-    </Page>
+        <ChartPanel
+          title="Consumers"
+          actions={add('Consumers', 'openbroker.consumer.count')}
+          unit="connected consumers"
+          isPending={isPending}
+          error={error}
+          isEmpty={empty(consumers)}
+          emptyLabel={`No consumer samples for ${scope} in this window.`}
+        >
+          <ConsumersChart series={consumers} {...time} />
+        </ChartPanel>
+
+        {split && metrics.data && !error ? (
+          <Section
+            title="Per broker node"
+            description="One scale for every node. Together they add up to the totals above."
+          >
+            <NodeSplitCharts response={metrics.data} {...time} moments={undefined} />
+          </Section>
+        ) : null}
+
+        {panels.map(({ id, Component }) => (
+          <Component key={id} clusterId={clusterId} />
+        ))}
+
+        <WindowTable pending={isPending} failed={error !== null} metrics={windowMetrics} />
+      </Page>
+    </ChartCursorContext>
   );
 }
 

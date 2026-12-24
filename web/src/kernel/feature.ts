@@ -44,6 +44,7 @@ export const FEATURE_IDS = [
   'setupreview',
   'unused',
   'requests',
+  'boards',
   'kafka',
   'diagnostics',
   'auditexport',

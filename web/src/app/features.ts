@@ -4,6 +4,7 @@ import { approvalsFeature } from '../features/approvals/feature.ts';
 import { auditFeature } from '../features/audit/feature.ts';
 import { auditexportFeature } from '../features/auditexport/feature.ts';
 import { auditfeedFeature } from '../features/auditfeed/feature.ts';
+import { boardsFeature } from '../features/boards/feature.ts';
 import { bulkFeature } from '../features/bulk/feature.ts';
 import { brokerconfigFeature } from '../features/brokerconfig/feature.ts';
 import { clustersFeature } from '../features/clusters/feature.ts';
@@ -43,6 +44,7 @@ import type { RahdarFeature } from '../kernel/feature.ts';
 export const FEATURES: RahdarFeature[] = [
   clustersFeature,
   estateFeature,
+  boardsFeature,
   requestsFeature,
   overviewFeature,
   metricsFeature,

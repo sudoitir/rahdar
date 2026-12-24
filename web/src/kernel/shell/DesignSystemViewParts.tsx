@@ -117,6 +117,35 @@ export const SHELL_DEMOS = {
         mark={{ at: AT.getTime() + 9 * 60_000, label: 'eu-west-2 stopped answering' }}
       />
     ),
+    several: () => (
+      <TimeChart
+        label="Messages waiting by cluster"
+        times={minutes(WAITING.length)}
+        series={[1, 2, 3, 4, 5].map((line) => ({
+          key: String(line),
+          label: `Cluster ${line}`,
+          values: WAITING.map((v) => (v === null ? null : (v * (7 - line)) / 6)),
+          weight: 'quiet' as const,
+          line,
+        }))}
+        format={String}
+        height={CHART_HEIGHT_PX}
+        fromZero
+        named={false}
+        limits={[{ at: Math.max(...WAITING.map(Number)) * 0.9, tone: 'warning', label: 'Warning' }]}
+      />
+    ),
+    bare: () => (
+      <TimeChart
+        label="Messages waiting"
+        times={minutes(WAITING.length)}
+        series={[{ key: 'waiting', label: '', values: WAITING, weight: 'strong' }]}
+        format={String}
+        height={56}
+        fromZero
+        bare
+      />
+    ),
     none: () => (
       <TimeChart
         label="Messages waiting"

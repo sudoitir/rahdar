@@ -9,7 +9,7 @@ import java.util.UUID;
 record AlertSubject(String subscription, UUID nodeId) {
 
     private static final String NODE = "node:";
-    private static final String SUBSCRIPTION = "subscription:";
+    static final String SUBSCRIPTION = "subscription:";
 
     static AlertSubject of(String key) {
         String rest = key;
