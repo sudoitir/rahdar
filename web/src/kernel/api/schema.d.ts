@@ -8675,6 +8675,8 @@ export interface components {
             rabbitmq?: components["schemas"]["RabbitMqConnectionDetail"] | null;
             /** @description An ActiveMQ Classic cluster's connection; null for other systems. */
             activemq?: components["schemas"]["ActiveMqConnectionDetail"] | null;
+            /** @description Whether the server's clusters file declares the cluster, so that it is changed there. */
+            declared: boolean;
         };
         ClusterDetail: {
             /** Format: uuid */

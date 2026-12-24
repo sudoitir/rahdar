@@ -94,6 +94,11 @@ public class OperatorHandoff {
         }
     }
 
+    /** Runs work that nobody asked for, such as what a configuration file declares: its audit rows name the system. */
+    public void runAsSystem(Runnable task) {
+        ScopedValue.where(ActorResolver.ON_BEHALF_OF, actors.system()).run(task);
+    }
+
     /** As {@link #runAs}, returning what {@code task} returns. */
     public <T> T callAs(Operator operator, Supplier<T> task) {
         AtomicReference<T> result = new AtomicReference<>();

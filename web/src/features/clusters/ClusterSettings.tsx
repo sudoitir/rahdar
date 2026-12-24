@@ -4,8 +4,9 @@ import { Text } from '@mantine/core';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { SectionDescription } from '../../ui/Section.tsx';
-import { useCluster } from './api.ts';
+import { useCluster, type ClusterDetail } from './api.ts';
 import { ActiveMqConnectionForm } from './ActiveMqConnectionSettings.tsx';
+import { DeclaredGate } from './DeclaredGate.tsx';
 import { ConnectionWriteGate } from './ConnectionWriteGate.tsx';
 import { ConnectionForm } from './ConnectionSettings.tsx';
 import { KafkaConnectionForm } from './KafkaConnectionSettings.tsx';
@@ -35,6 +36,25 @@ function secretWords(system: string | undefined): string {
   return '';
 }
 
+/** The form of the cluster's own system. */
+function ConnectionFields({
+  data,
+  connection,
+}: Readonly<{ data: ClusterDetail; connection: NonNullable<ClusterDetail['connection']> }>) {
+  if (connection.kafka) return <KafkaConnectionForm cluster={data} stored={storedKafka(connection.kafka)} />;
+  return (
+    <ConnectionWriteGate clusterId={data.id}>
+      {connection.rabbitmq ? (
+        <RabbitMqConnectionForm cluster={data} stored={connection.rabbitmq} />
+      ) : connection.activemq ? (
+        <ActiveMqConnectionForm cluster={data} stored={connection.activemq} />
+      ) : (
+        <ConnectionForm cluster={data} connection={connection} />
+      )}
+    </ConnectionWriteGate>
+  );
+}
+
 /** Settings section: how Rahdar connects to this cluster, checked before it is saved. */
 export function ConnectionSection({ clusterId }: Readonly<{ clusterId: string }>) {
   const cluster = useCluster(clusterId);
@@ -48,27 +68,10 @@ export function ConnectionSection({ clusterId }: Readonly<{ clusterId: string }>
           if (!data.connection) {
             return <Text size="sm">You can see this cluster only through a team, so its connection is not shown.</Text>;
           }
-          if (data.connection.kafka) {
-            return <KafkaConnectionForm cluster={data} stored={storedKafka(data.connection.kafka)} />;
-          }
-          if (data.connection.rabbitmq) {
-            return (
-              <ConnectionWriteGate clusterId={data.id}>
-                <RabbitMqConnectionForm cluster={data} stored={data.connection.rabbitmq} />
-              </ConnectionWriteGate>
-            );
-          }
-          if (data.connection.activemq) {
-            return (
-              <ConnectionWriteGate clusterId={data.id}>
-                <ActiveMqConnectionForm cluster={data} stored={data.connection.activemq} />
-              </ConnectionWriteGate>
-            );
-          }
           return (
-            <ConnectionWriteGate clusterId={data.id}>
-              <ConnectionForm cluster={data} connection={data.connection} />
-            </ConnectionWriteGate>
+            <DeclaredGate declared={data.connection.declared}>
+              <ConnectionFields data={data} connection={data.connection} />
+            </DeclaredGate>
           );
         }}
       </SectionBody>

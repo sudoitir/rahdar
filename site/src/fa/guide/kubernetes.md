@@ -57,6 +57,24 @@ pod با استاندارد امنیتی `restricted` در Kubernetes سازگا
 
 `helm show values rahdar/rahdar` همهٔ آن‌ها را چاپ می‌کند. مقداری که chart نشناسد رد می‌شود، پس غلط تایپی نادیده نمی‌ماند.
 
+## کلاسترها را در فایل بنویسید {#declare-the-clusters}
+
+Rahdar می‌تواند کلاسترها را از [یک فایل](./configuration.md#clusters-file) ثبت کند. فایل را در یک ConfigMap و گذرواژه‌ها را در یک Secret بگذارید:
+
+```yaml
+extraEnv:
+  - name: RAHDAR_CLUSTERS_FILE
+    value: /etc/rahdar/clusters/clusters.yaml
+extraVolumes:
+  - name: clusters
+    configMap: { name: rahdar-clusters }
+  - name: cluster-secrets
+    secret: { secretName: rahdar-cluster-secrets }
+extraVolumeMounts:
+  - { name: clusters, mountPath: /etc/rahdar/clusters, readOnly: true }
+  - { name: cluster-secrets, mountPath: /etc/rahdar/secrets, readOnly: true }
+```
+
 ## Ingress {#ingress}
 
 پراکسیِ جلوی Rahdar نباید `/api/v1/stream` را بافر کند و باید `%2F` را در مسیر بدون تغییر عبور دهد. به session affinity نیازی نیست. [load balancer خودتان](./high-availability.md#your-own-load-balancer) را ببینید.

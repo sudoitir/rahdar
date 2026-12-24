@@ -57303,9 +57303,13 @@
               "type" : "null"
             } ],
             "description" : "An ActiveMQ Classic cluster's connection; null for other systems."
+          },
+          "declared" : {
+            "type" : "boolean",
+            "description" : "Whether the server's clusters file declares the cluster, so that it is changed there."
           }
         },
-        "required" : [ "seedUrls" ]
+        "required" : [ "declared", "seedUrls" ]
       },
       "ClusterDetail" : {
         "type" : "object",
