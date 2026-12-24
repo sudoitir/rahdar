@@ -153,6 +153,13 @@ class ConsumerHealthOfLogsTest {
     }
 
     @Test
+    void theTimeUntilItIsDoneKeepsItsMinutes() {
+        assertThat(judged(65_400, TWELVE, course(Course.SHRINKS, 71_400, 65_400))
+                        .cause())
+                .contains("clears in about 1h 49m");
+    }
+
+    @Test
     void theMarkOfATransactionOnEachPartitionIsNotABacklog() {
         assertThat(judged(12, TWELVE, null).verdict()).isEqualTo(Verdict.HEALTHY);
         verify(logs).of(CLUSTER, Map.of());
@@ -168,6 +175,15 @@ class ConsumerHealthOfLogsTest {
         assertThat(never.verdict()).isEqualTo(Verdict.INSUFFICIENT_DATA);
         assertThat(never.measurable()).isFalse();
         assertThat(never.cause()).contains("is not counted");
+    }
+
+    /** What it did commit is read to the end, and on another partition it never committed anything. */
+    @Test
+    void aGroupThatIsNotCountedEverywhereIsNotCalledHealthy() {
+        ConsumerHealth health = judged(0, new Counted(12, false), null);
+
+        assertThat(health.verdict()).isEqualTo(Verdict.INSUFFICIENT_DATA);
+        assertThat(health.cause()).contains("committed no offset");
     }
 
     private static Progress course(Course course, double then, double now) {
