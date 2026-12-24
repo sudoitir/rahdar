@@ -50,6 +50,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.LongStream;
 import javax.sql.DataSource;
 import net.javacrumbs.shedlock.core.LockProvider;
@@ -262,7 +263,7 @@ class AuditHandOverIntegrationTest extends PostgresIntegrationTest {
         return chainStore.after(state.firstSeq() - 1, state.headSeq(), 100_000);
     }
 
-    /** Every record since the plugin began has one entry for each state it had, in order, and every hash is right. */
+    /** Every record since the plugin began and the last purge has an entry, in order, and every hash is right. */
     private void assertComplete() {
         while (writer.appendBatch()) {
             // until all of it is chained
@@ -278,11 +279,13 @@ class AuditHandOverIntegrationTest extends PostgresIntegrationTest {
         assertThat(entries).extracting(ChainEntry::position).doesNotHaveDuplicates();
         Set<Long> chained = new HashSet<>();
         entries.forEach(e -> chained.add(e.eventId()));
+        AuditPosition purged = chainStore.state().purgedPosition();
+        AuditPosition from = purged.compareTo(begun) > 0 ? purged : begun;
         assertThat(jdbc.queryForList(
                         "SELECT id FROM audit_event WHERE (pos_txid, pos_seq) > (?::text::xid8, ?)",
                         Long.class,
-                        Long.toString(begun.txid()),
-                        begun.seq()))
+                        Long.toString(from.txid()),
+                        from.seq()))
                 .isNotEmpty()
                 .allSatisfy(id -> assertThat(chained).contains(id));
         VerificationProgress p = verifier.begin();
@@ -384,6 +387,7 @@ class AuditHandOverIntegrationTest extends PostgresIntegrationTest {
         pull();
         UUID destination = keeper.destination("splunk", "https://10.1.2.3:8088", false, 0);
         administration.start(PLUGIN);
+        AtomicLong purged = new AtomicLong();
         AtomicBoolean done = new AtomicBoolean();
         try (ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor()) {
             List<Future<?>> replicas = new ArrayList<>();
@@ -393,7 +397,7 @@ class AuditHandOverIntegrationTest extends PostgresIntegrationTest {
                 replicas.add(threads.submit(() -> repeat(done, () -> keeper.send(destination))));
                 replicas.add(threads.submit(() -> repeat(done, writer::tick)));
             }
-            replicas.add(threads.submit(() -> repeat(done, () -> purgeSent(destination))));
+            replicas.add(threads.submit(() -> repeat(done, () -> purgeSent(destination, purged))));
             try {
                 Thread.sleep(500);
                 for (int tries = 1; !"disabled".equals(status()); tries++) {
@@ -418,13 +422,17 @@ class AuditHandOverIntegrationTest extends PostgresIntegrationTest {
                 .containsExactlyElementsOf(
                         LongStream.rangeClosed(1, sent.size()).boxed().toList());
         assertThat(destinations.find(destination).orElseThrow().cursor()).isEqualTo(sent.size());
+        assertThat(chainStore.state().firstSeq())
+                .as("nothing but what was purged")
+                .isLessThanOrEqualTo(purged.get() + 1);
         assertComplete();
     }
 
-    private void purgeSent(UUID destination) {
+    private void purgeSent(UUID destination, AtomicLong purged) {
         List<Long> sent = keeper.sent.getOrDefault(destination, List.of());
         long upTo = sent.size() - 20L;
         if (upTo > 0 && handOvers.find(PLUGIN).filter(h -> !h.done()).isPresent()) {
+            purged.set(upTo);
             keeper.purge(upTo);
         }
     }
