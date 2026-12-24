@@ -17,6 +17,7 @@ public final class FlowModule {
             .title("Flow")
             .kind(FeatureDescriptor.Kind.FEATURE)
             .apiPrefix("/api/v1/clusters/{clusterId}/flow")
+            .apiPrefix("/api/v1/dependencies")
             .settingKey(FlowSettings.SAMPLE_INTERVAL)
             .settingKey(FlowSettings.MAX_ROWS_PER_NODE)
             .settingKey(FlowSettings.DEMAND_LEASE)

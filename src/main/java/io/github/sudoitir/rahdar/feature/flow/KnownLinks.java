@@ -5,12 +5,17 @@ import io.github.sudoitir.rahdar.feature.flow.ClientEdges.Kind;
 import io.github.sudoitir.rahdar.feature.flow.FlowStore.Route;
 import io.github.sudoitir.rahdar.feature.flow.FlowStore.RouteKind;
 import java.nio.charset.StandardCharsets;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -29,6 +34,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 @RequiredArgsConstructor
 class KnownLinks {
+
+    /** The most links between clusters read at once. */
+    static final int MAX_LINKS_BETWEEN = 20_000;
 
     /** The most connections remembered for one cluster; past it only the known ones are kept current. */
     static final int MAX_CLIENTS = 20_000;
@@ -193,15 +201,48 @@ class KnownLinks {
         return jdbc.query(
                 "SELECT * FROM flow_known_route WHERE cluster_id = :clusterId",
                 Map.of(CLUSTER_ID, clusterId),
-                (rs, i) -> new KnownRoute(
-                        rs.getObject("node_id", UUID.class),
-                        RouteKind.valueOf(rs.getString("native_kind")),
-                        rs.getString("name"),
-                        rs.getString("source"),
-                        rs.getString("target"),
-                        rs.getBoolean("connected"),
-                        rs.getTimestamp("first_seen_at").toInstant(),
-                        rs.getTimestamp("last_seen_at").toInstant()));
+                (rs, i) -> route(rs));
+    }
+
+    private static KnownRoute route(ResultSet rs) throws SQLException {
+        return new KnownRoute(
+                rs.getObject("node_id", UUID.class),
+                RouteKind.valueOf(rs.getString("native_kind")),
+                rs.getString("name"),
+                rs.getString("source"),
+                rs.getString("target"),
+                rs.getBoolean("connected"),
+                rs.getTimestamp("first_seen_at").toInstant(),
+                rs.getTimestamp("last_seen_at").toInstant());
+    }
+
+    /** The links to other clusters that these clusters have, {@link #MAX_LINKS_BETWEEN} at most. */
+    Map<UUID, List<KnownRoute>> linksBetweenClusters(Collection<UUID> clusterIds) {
+        Map<UUID, List<KnownRoute>> found = new HashMap<>();
+        if (!clusterIds.isEmpty()) {
+            jdbc.query("""
+                    SELECT * FROM flow_known_route
+                     WHERE cluster_id IN (:clusterIds) AND native_kind IN ('SHOVEL', 'FEDERATION')
+                     LIMIT :limit
+                    """, Map.of("clusterIds", clusterIds, "limit", MAX_LINKS_BETWEEN), rs -> {
+                found.computeIfAbsent(rs.getObject("cluster_id", UUID.class), k -> new ArrayList<>())
+                        .add(route(rs));
+            });
+        }
+        return found;
+    }
+
+    /** The clusters among {@code clusterIds} where a client that gave one of these names itself was seen. */
+    Set<UUID> clustersOf(Collection<String> clientIds, Collection<UUID> clusterIds) {
+        if (clientIds.isEmpty() || clusterIds.isEmpty()) {
+            return Set.of();
+        }
+        // Arrays, because a list becomes one parameter per name and a statement takes 65,535 of them.
+        return new HashSet<>(jdbc.getJdbcOperations()
+                .queryForList("""
+                        SELECT DISTINCT cluster_id FROM flow_known_client
+                         WHERE application = ANY (?::text[]) AND cluster_id = ANY (?) AND named_by = 'CLIENT_ID'
+                        """, UUID.class, clientIds.toArray(String[]::new), clusterIds.toArray(UUID[]::new)));
     }
 
     List<Read> reads(UUID clusterId) {
