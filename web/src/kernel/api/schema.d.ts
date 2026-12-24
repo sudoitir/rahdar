@@ -15700,10 +15700,10 @@ export interface components {
             firstAt: string;
             /**
              * Format: int64
-             * @description How many entries the destination gets again.
+             * @description How many entries those are, up to the newest that the destination has: ones it gets a second time, and any from before it was added.
              */
             entries: number;
-            /** @description False when retention has removed entries that may be from that time on. */
+            /** @description False when the audit chain may not have all that was recorded since then: retention removed it, or the chain began later. */
             complete: boolean;
         };
         CursorPageAuditChainVerificationView: {

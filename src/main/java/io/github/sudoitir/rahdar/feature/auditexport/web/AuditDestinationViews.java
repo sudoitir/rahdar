@@ -68,12 +68,18 @@ public final class AuditDestinationViews {
             @Schema(requiredMode = REQUIRED, description = "When that audit record was written.")
             Instant firstAt,
 
-            @Schema(requiredMode = REQUIRED, description = "How many entries the destination gets again.")
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description =
+                            "How many entries those are, up to the newest that the destination has: ones it gets a second"
+                                    + " time, and any from before it was added.")
             long entries,
 
             @Schema(
                     requiredMode = REQUIRED,
-                    description = "False when retention has removed entries that may be from that time on.")
+                    description =
+                            "False when the audit chain may not have all that was recorded since then: retention removed"
+                                    + " it, or the chain began later.")
             boolean complete) {
 
         static AuditDestinationResendView of(Resend resend) {
