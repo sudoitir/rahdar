@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.sudoitir.openbroker.model.KindId;
 import io.github.sudoitir.openbroker.model.ResourceClass;
+import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.rahdar.kernel.core.KindName;
 import io.github.sudoitir.rahdar.platform.broker.ResourceIds.SubjectName;
 import java.util.List;
@@ -25,7 +26,7 @@ class SubjectNameTest {
                 kind("log.group-topic", ResourceClass.SUBSCRIPTION, "log.group"));
 
         assertThat(ResourceIds.subjectName(kinds, "audit%2Ftrail/orders"))
-                .isEqualTo(new SubjectName("audit/trail", "orders"));
+                .contains(new SubjectName("audit/trail", "orders"));
     }
 
     @Test
@@ -34,14 +35,28 @@ class SubjectNameTest {
                 kind("mq.vhost", ResourceClass.NAMESPACE, null),
                 kind("mq.queue", ResourceClass.SUBSCRIPTION, "mq.vhost"));
 
-        assertThat(ResourceIds.subjectName(kinds, "%2F/orders.us")).isEqualTo(new SubjectName("orders.us", "/"));
+        assertThat(ResourceIds.subjectName(kinds, "%2F/orders.us")).contains(new SubjectName("orders.us", "/"));
     }
 
     @Test
-    void elsewhereASlashIsAPartOfTheName() {
-        List<KindInfo> kinds = List.of(kind("jms.queue", ResourceClass.SUBSCRIPTION, null));
+    void elsewhereASlashDoesNotTellAQueueFromADurableSubscription() {
+        List<KindInfo> kinds = List.of(
+                kind("jms.queue", ResourceClass.SUBSCRIPTION, null),
+                kind("jms.durable", ResourceClass.SUBSCRIPTION, "jms.topic"),
+                kind("jms.topic", ResourceClass.DESTINATION, null));
 
-        assertThat(ResourceIds.subjectName(kinds, "orders/100%25")).isEqualTo(new SubjectName("orders/100%25", null));
-        assertThat(ResourceIds.subjectName(List.of(), "orders/eu")).isEqualTo(new SubjectName("orders/eu", null));
+        assertThat(ResourceIds.subjectName(kinds, "orders")).contains(new SubjectName("orders", null));
+        assertThat(ResourceIds.subjectName(kinds, "orders/app/audit")).isEmpty();
+        assertThat(ResourceIds.subjectName(List.of(), "orders/eu")).isEmpty();
+        assertThat(ResourceIds.subjectName(kinds, ResourceId.parse("jms.durable/orders/app/audit")))
+                .contains(new SubjectName("orders", "audit"));
+        assertThat(ResourceIds.subjectName(kinds, ResourceId.parse("jms.queue/orders%2Fapp%2Faudit")))
+                .contains(new SubjectName("orders/app/audit", null));
+    }
+
+    @Test
+    void aPathOfAKindThatIsNotKnownHasNoName() {
+        assertThat(ResourceIds.subjectName(List.of(), ResourceId.parse("mq.queue/team-a/payroll")))
+                .isEmpty();
     }
 }

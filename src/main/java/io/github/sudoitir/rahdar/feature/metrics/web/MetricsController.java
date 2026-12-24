@@ -3,10 +3,9 @@ package io.github.sudoitir.rahdar.feature.metrics.web;
 import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.rahdar.feature.metrics.MetricQuery;
 import io.github.sudoitir.rahdar.feature.metrics.MetricQueryService;
+import io.github.sudoitir.rahdar.feature.metrics.SubscriptionNames;
 import io.github.sudoitir.rahdar.feature.metrics.web.MetricViews.MetricSeriesResponse;
-import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
 import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
-import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -26,7 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class MetricsController {
 
     private final MetricQueryService metricQuery;
-    private final ClusterKinds kinds;
+    private final SubscriptionNames names;
 
     @GetMapping
     public MetricSeriesResponse metrics(
@@ -41,15 +40,14 @@ public class MetricsController {
         Instant effectiveFrom = from != null ? from : effectiveTo.minus(Duration.ofHours(1));
         Duration requestedStep = step != null ? MetricSteps.parse(step) : null;
         // No resource asks for the cluster's totals.
-        ResourceId id = resource == null || resource.isBlank() ? null : ResourceId.parse(resource);
+        String subject =
+                resource == null || resource.isBlank() ? null : ResourceIds.subjectOf(ResourceId.parse(resource));
         return metricQuery.query(
                 clusterId,
                 new MetricQuery(
                         metric,
-                        id == null
-                                ? null
-                                : ResourceRef.subscription(ResourceIds.ownerName(kinds.registered(clusterId), id)),
-                        id == null ? null : ResourceIds.subjectOf(id),
+                        subject == null ? null : names.require(clusterId, subject),
+                        subject,
                         effectiveFrom,
                         effectiveTo,
                         requestedStep,

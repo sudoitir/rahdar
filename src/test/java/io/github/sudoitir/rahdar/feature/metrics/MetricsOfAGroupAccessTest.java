@@ -33,6 +33,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -175,5 +177,95 @@ class MetricsOfAGroupAccessTest extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.series").isEmpty());
         mvc.perform(get(history()).param("metric", METRIC).param("resource", ID).with(authentication(caller)))
                 .andExpect(status().is4xxClientError());
+    }
+
+    /** Two ids can lead to the text the samples are kept under; what is checked is that text's own name. */
+    @ParameterizedTest
+    @ValueSource(strings = {"kafka.group-topic/auditors%2Forders", "x.y/auditors/orders", "x.y/auditors%2Forders"})
+    void anotherWayToWriteTheIdGivesNoMoreAccess(String id) throws Exception {
+        UsernamePasswordAuthenticationToken literal = readerOf("auditors/orders");
+        UsernamePasswordAuthenticationToken other = readerOf("orders");
+        mvc.perform(get(history()).param("metric", METRIC).param("resource", id).with(authentication(literal)))
+                .andExpect(status().is4xxClientError());
+        mvc.perform(get(history()).param("metric", METRIC).param("resource", id).with(authentication(other)))
+                .andExpect(status().is4xxClientError());
+    }
+
+    @Test
+    void whileTheKindsAreNotKnownNobodyIsLetInByAPartOfTheText() throws Exception {
+        UsernamePasswordAuthenticationToken owner = readerOf("auditors");
+        kinds.replace(clusterId, List.of());
+
+        mvc.perform(get(history()).param("metric", METRIC).param("resource", ID).with(authentication(owner)))
+                .andExpect(status().is4xxClientError());
+    }
+
+    /** A queue whose name has a slash is kept under the same text as an id of two segments. */
+    @Test
+    void aQueueIsNotReadThroughTheFirstPartOfItsName() throws Exception {
+        UsernamePasswordAuthenticationToken owner = readerOf("auditors");
+        UsernamePasswordAuthenticationToken literal = readerOf("auditors/orders");
+        kinds.replace(
+                clusterId,
+                List.of(new KindInfo(
+                        KindId.of("jms.queue"),
+                        new KindName("Queue", "Queues"),
+                        ResourceClass.SUBSCRIPTION,
+                        null,
+                        Set.of(METRIC))));
+        jdbc.update(
+                "UPDATE subscription_snapshot SET kind = 'jms.queue', native_attributes = '{}' WHERE cluster_id = ?",
+                clusterId);
+
+        for (String id : List.of("jms.queue/auditors/orders", "jms.queue/auditors%2Forders")) {
+            mvc.perform(get(history())
+                            .param("metric", METRIC)
+                            .param("resource", id)
+                            .with(authentication(owner)))
+                    .andExpect(status().is4xxClientError());
+        }
+        mvc.perform(get(history())
+                        .param("metric", METRIC)
+                        .param("resource", "jms.queue/auditors%2Forders")
+                        .with(authentication(literal)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.series[0].points[0].value").value(40.0));
+    }
+
+    /** A durable subscription goes by its topic in lists, so its own name neither gives access nor takes it. */
+    @Test
+    void aDurableSubscriptionIsReadByWhoMayReadItsTopicsName() throws Exception {
+        UsernamePasswordAuthenticationToken owner = readerOf("auditors");
+        UsernamePasswordAuthenticationToken other = readerOf("orders");
+        kinds.replace(
+                clusterId,
+                List.of(
+                        new KindInfo(
+                                KindId.of("jms.queue"),
+                                new KindName("Queue", "Queues"),
+                                ResourceClass.SUBSCRIPTION,
+                                null,
+                                Set.of(METRIC)),
+                        new KindInfo(
+                                KindId.of("jms.durable"),
+                                new KindName("Durable subscription", "Durable subscriptions"),
+                                ResourceClass.SUBSCRIPTION,
+                                null,
+                                Set.of(METRIC))));
+        jdbc.update("UPDATE subscription_snapshot SET kind = 'jms.durable' WHERE cluster_id = ?", clusterId);
+
+        mvc.perform(get("/api/v1/metrics/query")
+                        .param("metric", METRIC)
+                        .param("splitBy", "SUBSCRIPTION")
+                        .with(authentication(owner)))
+                .andExpect(jsonPath("$.series[0].subscription.name").value("auditors"))
+                .andExpect(jsonPath("$.series[0].subscription.within").value("orders"))
+                .andExpect(jsonPath("$.series[0].subscription.id").value("jms.durable/" + PATH));
+        mvc.perform(get("/api/v1/metrics/query")
+                        .param("metric", METRIC)
+                        .param("splitBy", "SUBSCRIPTION")
+                        .with(authentication(other)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.series").isEmpty());
     }
 }

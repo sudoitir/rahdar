@@ -17,6 +17,7 @@ _Others_
 
 * `i.g.s.r.f.m.MetricHistory`
 * `i.g.s.r.f.m.MetricsFeature`
+* `i.g.s.r.f.m.SubscriptionNames`
 |Bean references
 |* `i.g.s.r.k.s.OperatorHandoff` (in Security)
 * `i.g.s.r.p.s.SeriesHistory` (in Scraping)
@@ -26,7 +27,7 @@ _Others_
 * `i.g.s.r.p.c.ClusterKinds` (in Clusters)
 * `i.g.s.r.k.s.PermissionResolver` (in Security)
 * `i.g.s.r.p.s.SubscriptionSeries` (in Scraping)
-* `i.g.s.r.p.s.QueueSnapshots` (in Scraping)
 * `i.g.s.r.k.s.ActorResolver` (in Security)
+* `i.g.s.r.p.s.QueueSnapshots` (in Scraping)
 * `i.g.s.r.p.m.McpResources` (in MCP server)
 |===

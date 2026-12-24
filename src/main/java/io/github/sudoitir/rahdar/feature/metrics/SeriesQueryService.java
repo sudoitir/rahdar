@@ -1,9 +1,7 @@
 package io.github.sudoitir.rahdar.feature.metrics;
 
-import io.github.sudoitir.openbroker.model.KindId;
-import io.github.sudoitir.openbroker.model.ResourceClass;
-import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.rahdar.feature.metrics.SeriesQuery.Split;
+import io.github.sudoitir.rahdar.feature.metrics.SubscriptionNames.Named;
 import io.github.sudoitir.rahdar.feature.metrics.web.MetricViews.MetricPoint;
 import io.github.sudoitir.rahdar.feature.metrics.web.MetricViews.QueriedSeries;
 import io.github.sudoitir.rahdar.feature.metrics.web.MetricViews.SeriesCluster;
@@ -14,18 +12,12 @@ import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.kernel.security.ResourceFilter;
-import io.github.sudoitir.rahdar.platform.broker.KindInfo;
-import io.github.sudoitir.rahdar.platform.broker.QueueRow;
-import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
 import io.github.sudoitir.rahdar.platform.broker.ResourceIds.SubjectName;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
-import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
 import io.github.sudoitir.rahdar.platform.clusters.RegisteredCluster;
 import io.github.sudoitir.rahdar.platform.scrape.MetricWindow;
 import io.github.sudoitir.rahdar.platform.scrape.MetricWindow.Window;
-import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshot;
-import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
 import io.github.sudoitir.rahdar.platform.scrape.SeriesHistory;
 import io.github.sudoitir.rahdar.platform.scrape.SubscriptionSeries;
 import io.github.sudoitir.rahdar.platform.scrape.SubscriptionSeries.Reading;
@@ -90,7 +82,7 @@ public class SeriesQueryService {
     private final PermissionResolver permissions;
     private final SeriesHistory history;
     private final SubscriptionSeries subscriptions;
-    private final QueueSnapshots snapshots;
+    private final SubscriptionNames names;
     private final ActorResolver actors;
 
     /** What is left of the time a request has, its wait included. */
@@ -248,21 +240,28 @@ public class SeriesQueryService {
                 filters.put(id, filter);
             }
         }
-        Map<UUID, List<KindInfo>> catalogues =
-                filters.keySet().stream().collect(Collectors.toMap(Function.identity(), kinds::registered));
-        Set<Subject> chosen = subscriptions.known(filters.keySet(), query.metric(), deadline.left()).stream()
-                .filter(s -> chosen(s, catalogues.get(s.clusterId()), filters.get(s.clusterId()), matches))
-                .collect(Collectors.toSet());
+        Set<Subject> chosen = new HashSet<>();
+        bySubjectOfCluster(subscriptions.known(filters.keySet(), query.metric(), deadline.left()))
+                .forEach((id, subjects) -> {
+                    Map<String, Named> said =
+                            names.of(id, subjects.stream().map(Subject::name).toList());
+                    subjects.stream()
+                            .filter(s -> chosen(s, said.get(s.name()).said(), filters.get(id), matches))
+                            .forEach(chosen::add);
+                });
         return new Scope(refs, whole, chosen, partial);
     }
 
+    private static Map<UUID, List<Subject>> bySubjectOfCluster(Collection<Subject> subjects) {
+        return subjects.stream().collect(Collectors.groupingBy(Subject::clusterId));
+    }
+
     /** Permissions are checked against the name that lists show, never against the path a sample is kept under. */
-    private static boolean chosen(
-            Subject subject, List<KindInfo> catalogue, ResourceFilter filter, Predicate<String> matches) {
-        SubjectName said = ResourceIds.subjectName(catalogue, subject.name());
-        // Without the cluster's kinds a slash may part a group from its topic, so nobody is let in by the whole text.
-        boolean unsure = catalogue.isEmpty() && subject.name().indexOf('/') >= 0;
-        return (unsure ? filter.everything() : filter.readable(said.name()))
+    private static boolean chosen(Subject subject, SubjectName said, ResourceFilter filter, Predicate<String> matches) {
+        if (said == null) {
+            return filter.everything() && (matches == null || matches.test(subject.name()));
+        }
+        return filter.readable(said.name())
                 && (matches == null
                         || matches.test(said.name())
                         || said.within() != null && matches.test(said.within()));
@@ -270,43 +269,25 @@ public class SeriesQueryService {
 
     /** The subscriptions that are drawn, as people name them, each with its id while the cluster still has it. */
     private Map<Subject, SeriesSubscription> named(List<Read> drawn) {
-        Map<UUID, List<Subject>> byCluster = drawn.stream()
-                .map(Read::subject)
-                .filter(s -> s.name() != null)
-                .collect(Collectors.groupingBy(Subject::clusterId));
         Map<Subject, SeriesSubscription> out = new HashMap<>();
-        byCluster.forEach((clusterId, subjects) -> {
-            List<KindInfo> catalogue = kinds.registered(clusterId);
-            Map<String, QueueSnapshot> present = snapshots
-                    .named(
-                            directory.nodes(clusterId).stream()
-                                    .map(ClusterNode::getId)
-                                    .toList(),
-                            subjects.stream().map(Subject::name).toList())
-                    .stream()
-                    .collect(Collectors.toMap(QueueSnapshot::queueName, Function.identity(), (a, _) -> a));
-            for (Subject s : subjects) {
-                SubjectName said = ResourceIds.subjectName(catalogue, s.name());
-                out.put(s, new SeriesSubscription(said.name(), said.within(), idOf(present.get(s.name()), catalogue)));
-            }
-        });
+        bySubjectOfCluster(drawn.stream()
+                        .map(Read::subject)
+                        .filter(s -> s.name() != null)
+                        .toList())
+                .forEach((clusterId, subjects) -> {
+                    Map<String, Named> named = names.withIds(
+                            clusterId, subjects.stream().map(Subject::name).toList());
+                    for (Subject s : subjects) {
+                        Named n = named.get(s.name());
+                        out.put(
+                                s,
+                                n.said() == null
+                                        ? new SeriesSubscription(s.name(), null, n.id())
+                                        : new SeriesSubscription(
+                                                n.said().name(), n.said().within(), n.id()));
+                    }
+                });
         return out;
-    }
-
-    private static String idOf(QueueSnapshot row, List<KindInfo> catalogue) {
-        if (row == null) {
-            return null;
-        }
-        String kind = row.kind() == null || row.kind().isBlank()
-                ? ResourceIds.firstKind(catalogue, ResourceClass.SUBSCRIPTION)
-                        .map(KindId::value)
-                        .orElse(null)
-                : row.kind();
-        if (kind == null) {
-            return null;
-        }
-        String path = row.attributes().get(QueueRow.PATH);
-        return path == null ? ResourceId.of(kind, row.queueName()).format() : kind + '/' + path;
     }
 
     /** Null for no name at all, which matches everything. */
