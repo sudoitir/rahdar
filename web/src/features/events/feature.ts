@@ -40,6 +40,7 @@ export const eventsFeature = defineFeature({
       label: 'Events',
       icon: IconBellRinging,
       path: 'events',
+      keeps: ['type', 'destination'],
       feature: FEATURE.eventsLive,
       hotkey: 'v',
       permission: 'cluster:read',
