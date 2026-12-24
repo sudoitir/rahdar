@@ -166,6 +166,16 @@ describe('the Catalog', () => {
     expect(await screen.findByRole('dialog', { name: 'Describe billing on refunds' })).toBeInTheDocument();
   });
 
+  it('does not let a group be described when what it reads is hidden', async () => {
+    const hidden = { ...UNDESCRIBED, id: 'kafka.group-topic/billing/salaries', name: 'billing', destination: null };
+    open(hidden);
+    mockApi(undefined, [hidden]);
+    renderWithProviders(<CatalogPage />);
+
+    expect(await screen.findByRole('button', { name: 'Describe' })).toBeDisabled();
+    expect(within(screen.getByRole('grid')).getByText('No access')).toBeInTheDocument();
+  });
+
   it('keeps the chosen owner in its filter when that team owns nothing here', async () => {
     search = { owner: 'gone' };
     mockApi(undefined, []);

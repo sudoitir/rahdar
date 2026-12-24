@@ -23,6 +23,7 @@ import io.github.sudoitir.rahdar.kernel.security.internal.TeamService;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.AppUserRepository;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.RoleRepository;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
+import io.github.sudoitir.rahdar.platform.broker.InvalidResourceIdException;
 import io.github.sudoitir.rahdar.platform.broker.KindInfo;
 import io.github.sudoitir.rahdar.platform.broker.QueueRow;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKindStore;
@@ -201,13 +202,7 @@ class EstateCatalogTest extends PostgresIntegrationTest {
 
     @Test
     void twoOfOneNameInTwoNamespacesAreTwoRowsWithTheirOwnDescriptions() {
-        kindStore.replace(
-                kafka,
-                List.of(new KindInfo(
-                        KindId.of("rabbitmq.exchange"),
-                        new KindName("Exchange", "Exchanges"),
-                        ResourceClass.DESTINATION,
-                        null)));
+        exchangesInVirtualHosts();
         jdbc.update(
                 "INSERT INTO destination_name (name, kind, kind_label, paths, cluster_id)"
                         + " VALUES ('orders', 'rabbitmq.exchange', 'exchange', ARRAY['prod/orders', 'test/orders'], :c)",
@@ -226,6 +221,38 @@ class EstateCatalogTest extends PostgresIntegrationTest {
         DescriptionRequest nowhere = says("x", null, null, null);
         assertThatThrownBy(() -> descriptions.describe(kafka, "rabbitmq.exchange", "stage/orders", nowhere))
                 .isInstanceOf(NotFoundException.class);
+    }
+
+    @Test
+    void aNameWhoseNamespaceIsNotKnownYetIsMissingAndCannotBeDescribed() {
+        exchangesInVirtualHosts();
+        jdbc.update(
+                "INSERT INTO destination_name (name, kind, kind_label, cluster_id)"
+                        + " VALUES ('orders', 'rabbitmq.exchange', 'exchange', :c)",
+                Map.of("c", kafka));
+
+        CatalogPage page = list(null, kafka, ALL);
+
+        assertThat(names(page)).doesNotContain("orders");
+        assertThat(page.items().gaps())
+                .anySatisfy(g -> assertThat(g.reason()).contains("Some of its destinations have not been listed yet"));
+        DescriptionRequest early = says("x", null, null, null);
+        assertThatThrownBy(() -> descriptions.describe(kafka, "rabbitmq.exchange", "orders", early))
+                .isInstanceOf(InvalidResourceIdException.class);
+    }
+
+    private void exchangesInVirtualHosts() {
+        KindId vhost = KindId.of("rabbitmq.vhost");
+        kindStore.replace(
+                kafka,
+                List.of(
+                        new KindInfo(
+                                vhost, new KindName("Virtual host", "Virtual hosts"), ResourceClass.NAMESPACE, null),
+                        new KindInfo(
+                                KindId.of("rabbitmq.exchange"),
+                                new KindName("Exchange", "Exchanges"),
+                                ResourceClass.DESTINATION,
+                                vhost)));
     }
 
     @Test

@@ -34,9 +34,11 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -103,10 +105,11 @@ public class EstateCatalogService {
         Map<UUID, Map<Key, Description>> said = descriptions.ofClusters(
                 visible.stream().map(RegisteredCluster::getId).toList());
         Map<UUID, Digest> read = new HashMap<>();
+        Set<UUID> unplaced = new HashSet<>();
         List<Row> all = new ArrayList<>();
         for (RegisteredCluster c : visible) {
-            if (wanted.type() != ResourceType.SUBSCRIPTION) {
-                addDestinations(all, c, said.get(c.getId()));
+            if (wanted.type() != ResourceType.SUBSCRIPTION && !addDestinations(all, c, said.get(c.getId()))) {
+                unplaced.add(c.getId());
             }
             if (wanted.type() != ResourceType.DESTINATION) {
                 Digest digest = digests.of(c);
@@ -134,7 +137,7 @@ public class EstateCatalogService {
         PagedView<CatalogItem> page =
                 query.paginate(kept, comparator(query.sortField())).map(this::view);
         return new CatalogPage(
-                page.withGaps(gaps(visible, wanted.type(), read)),
+                page.withGaps(gaps(visible, wanted.type(), read, unplaced)),
                 List.copyOf(tags),
                 owners.values().stream()
                         .sorted(Comparator.comparing(TeamRef::name, String.CASE_INSENSITIVE_ORDER))
@@ -142,13 +145,17 @@ public class EstateCatalogService {
     }
 
     /** Why the names of the clusters may not be all of them, each reason naming its cluster. */
-    private List<ListGap> gaps(List<RegisteredCluster> visible, ResourceType type, Map<UUID, Digest> read) {
+    private List<ListGap> gaps(
+            List<RegisteredCluster> visible, ResourceType type, Map<UUID, Digest> read, Set<UUID> unplaced) {
         Map<UUID, List<ListGap>> seen = new HashMap<>();
         for (RegisteredCluster c : visible) {
             List<ListGap> own = new ArrayList<>(ListGaps.notRead(directory.nodes(c.getId()), "names"));
             if (type != ResourceType.SUBSCRIPTION
                     && !destinationNames.status(c.getId()).listed()) {
                 own.add(ListGap.missing("Its destinations have not been listed yet."));
+            }
+            if (unplaced.contains(c.getId())) {
+                own.add(ListGap.missing("Some of its destinations have not been listed yet."));
             }
             Digest digest = read.get(c.getId());
             if (digest != null && !digest.readable()) {
@@ -216,11 +223,26 @@ public class EstateCatalogService {
         return names;
     }
 
-    private void addDestinations(List<Row> out, RegisteredCluster cluster, Map<Key, Description> said) {
+    /**
+     * Adds what the caller may read; false when a name was left out because the last listing did not say what contains
+     * it. Without that it is not known which resource it is, so nothing could be said of it.
+     */
+    private boolean addDestinations(List<Row> out, RegisteredCluster cluster, Map<Key, Description> said) {
         UUID id = cluster.getId();
         ResourceFilter filter = permissions.filter(id, ResourceType.DESTINATION);
+        List<KindInfo> known = kinds.registered(id);
+        Map<String, Boolean> contained = new HashMap<>();
+        boolean all = true;
         for (DestinationNames.Name n : names(id)) {
             if (!filter.readable(n.name())) {
+                continue;
+            }
+            if (n.paths().isEmpty()
+                    && contained.computeIfAbsent(
+                            n.kind(),
+                            k -> ResourceIds.inNamespace(
+                                    known, new ResourceId(KindId.of(k), ResourcePath.of(n.name()))))) {
+                all = false;
                 continue;
             }
             TeamRef owner =
@@ -239,6 +261,7 @@ public class EstateCatalogService {
                         said.get(new Key(ResourceType.DESTINATION, path))));
             }
         }
+        return all;
     }
 
     private void addSubscriptions(List<Row> out, RegisteredCluster cluster, Digest digest, Map<Key, Description> said) {

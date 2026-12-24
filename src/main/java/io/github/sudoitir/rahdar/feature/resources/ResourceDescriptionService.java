@@ -129,6 +129,9 @@ public class ResourceDescriptionService {
                 .map(k -> k.resourceClass())
                 .findFirst()
                 .orElse(null);
+        if (id.path().segments().size() == 1 && ResourceIds.inNamespace(kinds.registered(clusterId), id)) {
+            throw new InvalidResourceIdException("'" + id.format() + "' does not say what contains it.");
+        }
         if (role == ResourceClass.DESTINATION) {
             ResourceRef ref = ResourceRef.destination(id.name());
             access.requireResource(

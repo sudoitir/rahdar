@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tan
 
 import type { PagedView } from '../../kernel/api/paging.ts';
 import { request, type ApiError } from '../../kernel/api/request.ts';
+import { problemSlug } from '../../kernel/approvals/api.ts';
 import { resourcePath } from '../../kernel/api/resourceId.ts';
 import type { components } from '../../kernel/api/schema.d.ts';
 import { rangeSpec, type MetricRange } from '../../kernel/time/ranges.ts';
@@ -130,6 +131,8 @@ export function useCatalog(
   return useQuery({
     queryKey: ['estate', 'catalog', search.toString()],
     queryFn: () => request<CatalogPageView>(`/estate/catalog?${search}`),
+    // Sooner while something is missing, which the next listing may bring.
+    refetchInterval: (q) => (q.state.data?.items.gaps?.length ? 60_000 : 300_000),
     placeholderData: (prev) => prev,
   });
 }
@@ -160,7 +163,10 @@ export function useDescribe(item: CatalogItem) {
       );
       void qc.invalidateQueries({ queryKey: ['estate', 'catalog'] });
     },
-    // Awaited: a refusal is told once the page holds what it was refused for.
-    onError: () => qc.invalidateQueries({ queryKey: ['estate', 'catalog'] }),
+    // Awaited only for a conflict: that is told once the page holds what it was refused for.
+    onError: (error) => {
+      const read = qc.invalidateQueries({ queryKey: ['estate', 'catalog'] });
+      return problemSlug(error) === 'stale-preview' ? read : undefined;
+    },
   });
 }

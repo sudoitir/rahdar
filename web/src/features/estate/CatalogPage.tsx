@@ -36,6 +36,10 @@ const keyOf = (i: CatalogItem) => `${i.cluster.id}:${i.id}`;
 /** What tells it from another of its name: what contains it, or what it reads. */
 const whereOf = (i: CatalogItem) => i.namespace ?? (i.destination === i.name ? undefined : i.destination) ?? undefined;
 
+/** One of several of its name, told apart by something the viewer may not read. */
+const isBlurred = (i: CatalogItem) =>
+  i.type === 'SUBSCRIPTION' && !whereOf(i) && !i.destination && i.id.split('/').length > 2;
+
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Where the resource's own list is, narrowed to its name. */
@@ -61,7 +65,13 @@ const COLUMNS: Column<CatalogItem>[] = [
     sortKey: 'name',
   },
   { id: 'kind', header: 'Kind', accessor: (i) => capital(i.kindLabel), kind: 'status', priority: 'high' },
-  { id: 'where', header: 'On', accessor: (i) => whereOf(i) ?? '', kind: 'identifier', priority: 'high' },
+  {
+    id: 'where',
+    header: 'On',
+    accessor: (i) => whereOf(i) ?? (isBlurred(i) ? 'No access' : ''),
+    kind: 'identifier',
+    priority: 'high',
+  },
   {
     id: 'about',
     header: 'What it is for',
@@ -109,9 +119,11 @@ function CatalogPane({
   const { can } = useCan();
   const type = item.type === 'SUBSCRIPTION' ? 'subscription' : 'destination';
   const needed = `${type}:update`;
-  const verdict: GateVerdict = can(needed, { clusterId: item.cluster.id, type, name: item.name })
-    ? { kind: 'allowed', uncertain: false }
-    : { kind: 'blocked', reason: `Describing it needs the ${needed} permission on it.` };
+  const verdict: GateVerdict = isBlurred(item)
+    ? { kind: 'blocked', reason: 'You may not see what it reads, so it cannot be told from others of its name.' }
+    : can(needed, { clusterId: item.cluster.id, type, name: item.name })
+      ? { kind: 'allowed', uncertain: false }
+      : { kind: 'blocked', reason: `Describing it needs the ${needed} permission on it.` };
   const { text, link, tags, by, at } = item.description;
   const href = safeHref(link);
   const where = whereOf(item);
