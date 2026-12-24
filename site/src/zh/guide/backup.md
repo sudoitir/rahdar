@@ -1,7 +1,7 @@
 ---
 title: "备份与恢复"
 seoTitle: "备份与恢复 Rahdar | Rahdar"
-description: "需要保留什么，用一条命令备份 Rahdar，用一条命令恢复到空的环境，以及密钥丢失时怎么办。"
+description: "备份 Rahdar 需要保留数据库和密钥两样东西。用一条命令备份，用一条命令恢复到空的环境，并说明启动时提示密钥不正确或密钥丢失时应该怎么办。"
 ---
 
 # 备份与恢复 {#backup-and-restore}
