@@ -121,14 +121,12 @@ describe('TeamShares', () => {
     expect(await screen.findByText(/not inside what this team owns/, { selector: 'p' })).toBeInTheDocument();
   });
 
-  it('is read-only for a team admin, with the reason', async () => {
+  it('lets a team admin end a share, but not choose another team', async () => {
     serve(['team:admin']);
     renderShares({ sharesOut: [share()] });
 
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Remove share of orders.events.# with Billing' })).toBeDisabled(),
-    );
-    expect(screen.getByRole('button', { name: 'Share pattern' })).toBeDisabled();
-    expect(screen.getByText(/removing a share, needs the user:admin permission/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Share pattern' })).toBeDisabled());
+    expect(screen.getByRole('button', { name: 'Remove share of orders.events.# with Billing' })).toBeEnabled();
+    expect(screen.getByText(/answer that team's request for access/)).toBeInTheDocument();
   });
 });

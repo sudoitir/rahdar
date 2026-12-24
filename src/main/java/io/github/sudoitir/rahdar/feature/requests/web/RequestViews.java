@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.feature.requests.web;
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
 import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
+import io.github.sudoitir.rahdar.kernel.security.TeamRef;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -14,7 +15,9 @@ import java.util.UUID;
 /** What the requests API takes and answers. */
 public interface RequestViews {
 
-    @Schema(name = "NewRequest", description = "Asks for a topic or a queue on a cluster.")
+    @Schema(
+            name = "NewRequest",
+            description = "Asks for a new topic or queue on a cluster, or for a team's access to one that is there.")
     record NewRequest(
             @Schema(requiredMode = REQUIRED) @NotNull UUID clusterId,
 
@@ -23,7 +26,19 @@ public interface RequestViews {
 
             @Schema(requiredMode = REQUIRED) @NotBlank @Size(max = 255) @Pattern(regexp = "\\P{Cntrl}*") String name,
 
-            @Schema(requiredMode = REQUIRED, description = "What it is for.") @NotBlank @Size(max = 1000) String reason) {}
+            @Schema(requiredMode = REQUIRED, description = "What it is for.") @NotBlank @Size(max = 1000) String reason,
+
+            @Schema(
+                    description =
+                            "Asks for access to what has this name instead of creating it. Whether it exists is not said.")
+            Boolean access,
+
+            @Schema(description = "The caller's team the access is for. Needed with access when they are in several.")
+            UUID teamId) {}
+
+    @Schema(name = "RequestAccess", description = "Gives the access a request asks for.")
+    record AccessRequest(
+            @Schema(requiredMode = REQUIRED, description = "The team role to give, on this one name.") @NotNull UUID roleId) {}
 
     @Schema(name = "RequestAnswer", description = "How a request ends.")
     record AnswerRequest(
@@ -36,7 +51,7 @@ public interface RequestViews {
             @Schema(requiredMode = REQUIRED) UUID id,
             @Schema(requiredMode = REQUIRED) String name) {}
 
-    @Schema(name = "RequestView", description = "A request for a topic or a queue.")
+    @Schema(name = "RequestView", description = "A request for a topic or a queue, or for access to one.")
     record RequestView(
             @Schema(requiredMode = REQUIRED) long id,
             @Schema(requiredMode = REQUIRED) RequestCluster cluster,
@@ -65,6 +80,17 @@ public interface RequestViews {
             @Schema(requiredMode = REQUIRED, description = "Whether the caller asked for it.")
             boolean mine,
 
-            @Schema(requiredMode = REQUIRED, description = "Whether the caller may create it, and so may answer.")
-            boolean mayAnswer) {}
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "Whether the caller may create it, or share it, and so may answer.")
+            boolean mayAnswer,
+
+            @Schema(requiredMode = REQUIRED, description = "Whether it asks for access to what is there already.")
+            boolean access,
+
+            @Schema(description = "The team the access is for. Absent once that team is deleted.")
+            TeamRef team,
+
+            @Schema(description = "The team that owns the name, for those who may give access. Absent when none does.")
+            TeamRef owner) {}
 }

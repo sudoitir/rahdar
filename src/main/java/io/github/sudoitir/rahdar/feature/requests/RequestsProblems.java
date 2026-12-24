@@ -25,5 +25,11 @@ public final class RequestsProblems {
             "No other user may create the name on this cluster, so nobody would hear of the request. Ask an administrator for access.",
             CONFLICT);
 
+    public static final ProblemType REQUEST_NEEDS_TEAM = ProblemType.define(
+            "request-needs-team",
+            "Access is given to a team",
+            "You belong to no team, or not to the one named, so there is nobody to give the access to. Ask an administrator to add you to a team.",
+            CONFLICT);
+
     private RequestsProblems() {}
 }
