@@ -69,7 +69,16 @@ class DiscoveryReadsTest {
         when(clock.instant()).thenReturn(NOW);
         when(logEnds.now()).thenReturn(NOW);
         reads = new DiscoveryReads(
-                directory, kinds, gateway, extensions, deadLetters, names, logEnds, mock(LastUse.class), clock);
+                directory,
+                kinds,
+                gateway,
+                extensions,
+                deadLetters,
+                names,
+                logEnds,
+                mock(LastUse.class),
+                mock(UnreadLosses.class),
+                clock);
         ClusterConnection connection = mock(ClusterConnection.class);
         when(gateway.cluster(clusterId)).thenReturn(connection);
         when(connection.resources()).thenReturn(resources);

@@ -7,6 +7,7 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import javax.net.ssl.SSLSocket;
 
@@ -17,7 +18,7 @@ import javax.net.ssl.SSLSocket;
  * &lt;PRI&gt;1 TIMESTAMP HOSTNAME rahdar - KIND [SD-ID seq="…" hash="…" prev="…"] BOM JSON
  * </pre>
  *
- * <p>The severity is notice, and warning for a GAP. Syslog has no acknowledgement, so delivered means written to the
+ * <p>A time has at most six decimals there. The severity is notice, and warning for a GAP. Syslog has no acknowledgement, so delivered means written to the
  * connection. That is why a connection is used for one run only and ended properly: on one that was kept, the first
  * messages after the receiver went away would be lost without an error.
  */
@@ -83,7 +84,7 @@ public final class SyslogSender implements Sender {
     private byte[] message(WireEvent event) throws IOException {
         int severity = event.kind() == WireEvent.Kind.GAP ? WARNING : NOTICE;
         String header = "<" + (facility * 8 + severity) + ">1 "
-                + DateTimeFormatter.ISO_INSTANT.format(event.ts()) + " "
+                + DateTimeFormatter.ISO_INSTANT.format(event.ts().truncatedTo(ChronoUnit.MICROS)) + " "
                 + hostname + " rahdar - " + event.kind() + " "
                 + "[" + structuredDataId + " seq=\"" + event.seq() + "\" hash=\"" + escaped(event.hash()) + "\" prev=\""
                 + escaped(event.prevHash()) + "\"] ";

@@ -67,3 +67,8 @@ Rahdar 不使用 JMX。管理走基于 HTTP 的 Jolokia：读取是批量的，�
 - **[Broker 配置](/zh/guide/broker-configuration)**：声明集群应运行的 address 设置、security 设置、divert、address 和队列，先在 canary 节点上应用，并查看每个节点的配置漂移。
 - **[配置检查](/zh/guide/setup-review)**，覆盖 HA、集群、持久性和消息安全方面的配置。
 - **[Flow](/zh/guide/flow)** 与请求-响应追踪，其 flows 视图只在 Artemis 集群上提供。
+
+## 相关文章 {#related-posts}
+
+- [ActiveMQ Artemis 仪表盘](/zh/blog/2026-12-artemis-dashboard)：一眼看清 live、backup 与脑裂。
+- [Artemis 高可用](/zh/blog/2026-12-artemis-high-availability-live-backup-split-brain)：一对主备怎样变成两个 live。

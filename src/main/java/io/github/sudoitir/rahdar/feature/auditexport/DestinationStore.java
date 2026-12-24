@@ -1,11 +1,14 @@
 package io.github.sudoitir.rahdar.feature.auditexport;
 
+import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
+import io.github.sudoitir.rahdar.kernel.gate.SeenState;
 import io.github.sudoitir.rahdar.kernel.security.SecretVault;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -121,7 +124,11 @@ class DestinationStore {
 
     /** The stored secrets by name, for whoever is about to use them. */
     Map<String, String> secrets(UUID id) {
-        byte[] sealed = jdbc
+        return opened(id, sealed(id));
+    }
+
+    private byte[] sealed(UUID id) {
+        return jdbc
                 .query(
                         "SELECT sealed FROM audit_destination WHERE id = ?",
                         (rs, _) -> Optional.ofNullable(rs.getBytes(1)),
@@ -130,7 +137,27 @@ class DestinationStore {
                 .flatMap(Optional::stream)
                 .findFirst()
                 .orElse(null);
+    }
+
+    private Map<String, String> opened(UUID id, byte[] sealed) {
         return sealed == null ? Map.of() : JSON.readValue(vault.open(aad(id), sealed), new TypeReference<>() {});
+    }
+
+    /**
+     * The stored secrets of exactly this state of a destination, so that a new secret is never sent to an address from before.
+     *
+     * @throws StalePreviewException when others are stored by now
+     */
+    Map<String, String> secrets(AuditDestination destination) {
+        byte[] sealed = sealed(destination.id());
+        if (!Objects.equals(fingerprint(sealed), destination.sealedAs())) {
+            throw SeenState.stale();
+        }
+        return opened(destination.id(), sealed);
+    }
+
+    private static String fingerprint(byte[] sealed) {
+        return sealed == null ? null : SecretVault.fingerprint(sealed);
     }
 
     private byte[] sealed(UUID id, Map<String, String> secrets) {
@@ -195,6 +222,11 @@ class DestinationStore {
                 > 0;
     }
 
+    /** Moves it past entries that are gone and were not for it. Nothing happens when it moved in the meantime. */
+    void pass(UUID id, long from, long to) {
+        jdbc.update("UPDATE audit_destination SET cursor_seq = ? WHERE id = ? AND cursor_seq = ?", to, id, from);
+    }
+
     private static AuditDestination destination(ResultSet rs) throws SQLException {
         byte[] sealed = rs.getBytes("sealed");
         return new AuditDestination(
@@ -204,7 +236,7 @@ class DestinationStore {
                 rs.getBoolean("enabled"),
                 JSON.readValue(rs.getString("settings"), AuditDestinationSettings.class),
                 List.of((String[]) rs.getArray("secret_names").getArray()),
-                sealed == null ? null : SecretVault.fingerprint(sealed),
+                fingerprint(sealed),
                 rs.getLong("cursor_seq"),
                 rs.getObject("skip_seq", Long.class),
                 rs.getTimestamp("created_at").toInstant(),

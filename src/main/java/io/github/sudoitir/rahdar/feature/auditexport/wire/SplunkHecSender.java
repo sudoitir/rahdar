@@ -18,6 +18,15 @@ public final class SplunkHecSender implements Sender {
     /** Success, and taken although the queue (24) or the one of acknowledgments (25) is nearly full. */
     private static final Set<Integer> TAKEN = Set.of(0, 24, 25);
 
+    /**
+     * Invalid data format, event field required, blank, and an error in indexed fields. The collector also answers 400 for a
+     * wrong index, a token that is disabled and a channel that is missing.
+     */
+    private static final Set<Integer> CONTENT = Set.of(6, 12, 13, 15);
+
+    private static final int BAD_REQUEST = 400;
+    private static final int TOO_LARGE = 413;
+
     private final String token;
     private final String sourceType;
     private final HttpPost http;
@@ -32,11 +41,22 @@ public final class SplunkHecSender implements Sender {
     @Override
     public void send(List<WireEvent> batch) throws SendException {
         String body = batch.stream().map(this::line).collect(Collectors.joining("\n"));
-        JsonNode code = WireJson.parse(http.post("application/json", Map.of("Authorization", "Splunk " + token), body))
-                .path("code");
-        if (!code.isIntegralNumber() || !TAKEN.contains(code.asInt())) {
-            throw SendException.refused("The collector did not accept the events.");
+        int code = code(http.post(
+                "application/json",
+                Map.of("Authorization", "Splunk " + token),
+                body,
+                (status, answer) ->
+                        status == TOO_LARGE || status == BAD_REQUEST && CONTENT.contains(code(answer.get()))));
+        if (!TAKEN.contains(code)) {
+            String message = "The collector did not accept the events.";
+            throw CONTENT.contains(code) ? SendException.contentRefused(message) : SendException.refused(message);
         }
+    }
+
+    /** The number the collector gives its answer; -1 when there is none. */
+    private static int code(String answer) {
+        JsonNode code = WireJson.parse(answer).path("code");
+        return code.isIntegralNumber() ? code.asInt() : -1;
     }
 
     private String line(WireEvent event) {

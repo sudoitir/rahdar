@@ -48,6 +48,13 @@ features:
 
 Rahdar از طریق [OpenBroker](https://github.com/sudoitir/openbroker)، یک SDK متن‌باز بروکر با یک درایور برای هر سیستم، با بروکرها صحبت می‌کند.
 
+## وسط یک مشکل هستید؟
+
+- [ریست ایمن offset در consumer group](/fa/blog/2026-12-reset-kafka-consumer-group-offsets-safely)
+- [حذف یک topic در Kafka](/fa/blog/2026-12-delete-kafka-topic-safely)
+- [فرستادن دوبارهٔ dead letterها](/fa/blog/2026-12-dead-letter-queues-kafka-rabbitmq-artemis)
+- [خواندن درست lag](/fa/blog/2026-12-kafka-consumer-lag-is-an-estimate)
+
 ## فهرست کوتاه «نه»
 
 - عددی را که نتوانسته بخواند صفر نشان نمی‌دهد.

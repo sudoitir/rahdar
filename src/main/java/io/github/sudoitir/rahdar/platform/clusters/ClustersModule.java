@@ -18,6 +18,12 @@ public final class ClustersModule {
             .permission(PermissionDef.global(ClusterPermissions.ENVIRONMENT_READ, "View environments"))
             .permission(PermissionDef.global(
                     ClusterPermissions.ENVIRONMENT_WRITE, "Create, rename, or remove environments"))
+            .settingKey(CreationSettings.NAME_PATTERNS)
+            .settingKey(CreationSettings.LOWER_CASE)
+            .settingKey(CreationSettings.MAX_PARTITIONS)
+            .settingKey(CreationSettings.MIN_REPLICATION)
+            .settingKey(CreationSettings.MAX_RETENTION)
+            .settingKey(CreationSettings.EXEMPT_ENVIRONMENTS)
             .streamTopic(TopicDef.signal("topology"))
             .streamTopic(TopicDef.signal("health"))
             .streamTopic(TopicDef.signal("features"))

@@ -18,9 +18,12 @@ public record WireEvent(long seq, Kind kind, Instant ts, String eventId, String 
         ANCHOR
     }
 
-    /** What a receiver tells entries apart by: the number, or the hash of the content of one that has none. */
+    /**
+     * What a receiver tells entries apart by. The number alone would not do: every chain begins at 1, so two installations
+     * that send to one place, or one that was restored from a backup, use the same numbers for different records.
+     */
     String id() {
-        return seq > 0 ? Long.toString(seq) : "r-" + hash;
+        return (seq > 0 ? seq : "r") + "-" + hash;
     }
 
     String json() {

@@ -4,8 +4,8 @@ import type { Chain, Check, Finding, Head } from './api.ts';
 type Status = Check['status'];
 
 /** The checks that say something about the trail; the others only say that they did not end. */
-const VERDICTS: readonly Status[] = ['VERIFIED', 'VERIFIED_WITHIN_RETENTION', 'INCOMPLETE', 'BROKEN'];
-export const isVerdict = ({ status }: Check) => VERDICTS.includes(status);
+const VERDICTS: ReadonlySet<Status> = new Set(['VERIFIED', 'VERIFIED_WITHIN_RETENTION', 'INCOMPLETE', 'BROKEN']);
+export const isVerdict = ({ status }: Check) => VERDICTS.has(status);
 
 /** Its name in a list, one for each: no two read alike. */
 export const STATUS_WORDS: Readonly<Record<Status, string>> = {
@@ -195,7 +195,7 @@ export function readHeads(text: string): { heads: Head[]; problem?: string } {
   for (const [i, line] of text.split('\n').entries()) {
     if (!line.trim()) continue;
     const [number = '', hash = ''] = line.trim().split(/\s+/);
-    const entry = Number(number.replace(/^#|[,:;]/g, ''));
+    const entry = Number(number.replace(/(?:^#)|[,:;]/g, ''));
     if (!Number.isSafeInteger(entry) || entry < 1) {
       return { heads: [], problem: `Line ${i + 1} does not start with the number of an entry.` };
     }

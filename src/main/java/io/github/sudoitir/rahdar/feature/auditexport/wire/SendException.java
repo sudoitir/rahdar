@@ -25,15 +25,26 @@ public final class SendException extends Exception {
     }
 
     private final Reason reason;
+    private final boolean contentRefused;
 
     SendException(Reason reason, String message) {
+        this(reason, message, false);
+    }
+
+    private SendException(Reason reason, String message, boolean contentRefused) {
         super(message);
         this.reason = reason;
+        this.contentRefused = contentRefused;
     }
 
     /** @param message in Rahdar's own words */
     public static SendException refused(String message) {
         return new SendException(Reason.REFUSED, message);
+    }
+
+    /** The receiver cannot take what was sent, however often it is sent. */
+    public static SendException contentRefused(String message) {
+        return new SendException(Reason.REFUSED, message, true);
     }
 
     public static SendException timeout() {
@@ -54,6 +65,14 @@ public final class SendException extends Exception {
             }
         }
         return new SendException(Reason.CONNECTION, "The receiver could not be reached, or the connection broke.");
+    }
+
+    /**
+     * Whether the answer blames what was sent. Wrong credentials, a missing index, too many requests and a receiver that is
+     * not well say nothing about it, although they are refusals too.
+     */
+    public boolean isContentRefused() {
+        return contentRefused;
     }
 
     public Reason reason() {

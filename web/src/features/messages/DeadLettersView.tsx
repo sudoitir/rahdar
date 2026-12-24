@@ -1,25 +1,33 @@
 import { useMemo, useState } from 'react';
-import { Modal } from '@mantine/core';
+import { Button, Stack } from '@mantine/core';
 import { IconArrowBackUp, IconListDetails } from '@tabler/icons-react';
-import { useParams } from '@tanstack/react-router';
+import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 
 import { useActionHost } from '../../kernel/actions/hostContext.ts';
 import type { ListGap } from '../../kernel/api/paging.ts';
 import { useClusterSystem } from '../../kernel/shell/useClusterSystem.ts';
 import { ActionMenuItem } from '../../ui/ActionMenuItem.tsx';
 import { DescriptionList } from '../../ui/DescriptionList.tsx';
+import { DetailHead } from '../../ui/DetailHead.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
-import { DataTable } from '../../ui/table/index.ts';
+import { Section } from '../../ui/Section.tsx';
+import { Split } from '../../ui/Split.tsx';
+import { DataTable, focusList } from '../../ui/table/index.ts';
 import { ClusterListGaps, ShortListEmpty } from '../clusters/index.ts';
 import { useDeadLetters, type DeadLetterSubscription } from './api.ts';
 import { BulkActionPreview } from './BulkActionPreview.tsx';
-import { deadLetterColumns, type DeadLetterRow } from './columns.ts';
+import { deadLetterColumns, deadLetterDepth, purposeWords, type DeadLetterRow } from './columns.ts';
+import type { DeadLettersSearch } from './feature.ts';
 import { useActionGate } from './gates.ts';
 import { DeadLettersKafka } from './DeadLettersKafka.tsx';
 import { messageCount } from './outcomes.ts';
+import { formatNumber } from '../../ui/number.ts';
+import { PaneMenu } from '../resources/index.ts';
+
+const LIST = 'Dead-letter subscriptions';
 
 const rowKey = (r: DeadLetterRow) => `${r.destination}/${r.subscription.name}`;
 
@@ -40,6 +48,61 @@ function ReplayItem({
       onExplain={(verdict) => host.explain(verdict, 'replaying this subscription')}
       onSelect={onReplay}
     />
+  );
+}
+
+/** The open subscription beside the list: where its messages came from, and how many each node holds. */
+function DeadLetterPane({
+  clusterId,
+  row: { subscription: held, destination, kind },
+  onReplay,
+  onClose,
+}: Readonly<{ clusterId: string; row: DeadLetterRow; onReplay: () => void; onClose: () => void }>) {
+  const depth = deadLetterDepth(held);
+  return (
+    <>
+      <DetailHead
+        title={held.name}
+        closeLabel={`Close ${held.name}`}
+        onClose={onClose}
+        actions={
+          <>
+            <Button
+              size="xs"
+              variant="default"
+              component={Link}
+              to={`/clusters/${clusterId}/subscriptions/${encodeURIComponent(held.name)}/messages`}
+            >
+              Browse messages
+            </Button>
+            <PaneMenu name={held.name} onHold={() => {}}>
+              <ReplayItem clusterId={clusterId} kindId={held.kind} onReplay={onReplay} />
+            </PaneMenu>
+          </>
+        }
+      />
+      <Stack gap="var(--as-space-group)">
+        <DescriptionList
+          label="Dead-letter subscription"
+          aligned
+          items={[
+            { term: 'Messages', value: typeof depth === 'number' ? formatNumber(depth) : depth },
+            { term: 'Destination', value: destination },
+            { term: 'Purpose', value: purposeWords(kind) },
+          ]}
+        />
+        <Section headingLevel={3} title="On each node">
+          <DescriptionList
+            label="Messages on each node"
+            aligned
+            items={held.perNode.map((n) => ({
+              term: n.nodeName,
+              value: n.depth == null ? 'Unknown' : messageCount(n.depth),
+            }))}
+          />
+        </Section>
+      </Stack>
+    </>
   );
 }
 
@@ -95,7 +158,14 @@ function DeadLettersEmpty({
 function SubscriptionDeadLetters({ clusterId }: Readonly<{ clusterId: string }>) {
   const dlq = useDeadLetters(clusterId);
   const [replay, setReplay] = useState<DeadLetterSubscription | null>(null);
-  const [breakdown, setBreakdown] = useState<DeadLetterSubscription | null>(null);
+  const search = useSearch({ strict: false }) as DeadLettersSearch;
+  const navigate = useNavigate();
+  const setOpen = (open: string | undefined, replace = false) =>
+    void navigate({ to: '.', replace, search: (prev: Record<string, unknown>) => ({ ...prev, open }) });
+  const close = () => {
+    focusList(LIST);
+    setOpen(undefined);
+  };
   const columns = useMemo(() => deadLetterColumns(clusterId), [clusterId]);
 
   const destinations = dlq.data?.destinations;
@@ -109,6 +179,33 @@ function SubscriptionDeadLetters({ clusterId }: Readonly<{ clusterId: string }>)
     [destinations],
   );
 
+  const open = rows.find((r) => rowKey(r) === search.open);
+  // Named by a link, or replayed while it was open: it is no longer in the list, which is worth saying.
+  const gone = search.open !== undefined && !open && dlq.isSuccess;
+  let pane = null;
+  if (open) {
+    pane = (
+      <DeadLetterPane
+        key={rowKey(open)}
+        clusterId={clusterId}
+        row={open}
+        onReplay={() => setReplay(open.subscription)}
+        onClose={close}
+      />
+    );
+  } else if (gone) {
+    pane = (
+      <>
+        <DetailHead title={search.open ?? ''} closeLabel="Close the subscription" onClose={close} />
+        <EmptyState
+          kind="empty"
+          title="Not in this list now"
+          description="It holds no dead-lettered messages, or no node that answered has it."
+        />
+      </>
+    );
+  }
+
   return (
     <Page fill>
       <PageHeader
@@ -117,57 +214,50 @@ function SubscriptionDeadLetters({ clusterId }: Readonly<{ clusterId: string }>)
       />
 
       <ClusterListGaps clusterId={clusterId} gaps={gaps} empty={dlq.isSuccess && rows.length === 0} />
-      <DataTable
-        label="Dead-letter subscriptions"
-        storageKey="dead-letters"
-        height="fill"
-        columns={columns}
-        data={rows}
-        rowKey={rowKey}
-        loading={dlq.isPending}
-        error={dlq.isError ? <ErrorState error={dlq.error} onRetry={() => void dlq.refetch()} /> : undefined}
-        onRowClick={(r) => setBreakdown(r.subscription)}
-        rowMenu={{
-          label: (r) => `dead-letter subscription ${r.subscription.name}`,
-          render: (r) => (
-            <>
-              <ActionMenuItem
-                label="Per-node breakdown"
-                icon={<IconListDetails size="1rem" aria-hidden />}
-                onSelect={() => setBreakdown(r.subscription)}
+      <Split
+        detailLabel="The open subscription"
+        onClose={close}
+        detail={pane}
+        list={
+          <DataTable
+            label={LIST}
+            openKey={open && rowKey(open)}
+            storageKey="dead-letters"
+            height="fill"
+            columns={columns}
+            data={rows}
+            rowKey={rowKey}
+            loading={dlq.isPending}
+            error={dlq.isError ? <ErrorState error={dlq.error} onRetry={() => void dlq.refetch()} /> : undefined}
+            onRowClick={(r) => setOpen(rowKey(r))}
+            onFollow={(r) => setOpen(rowKey(r), true)}
+            rowMenu={{
+              label: (r) => `dead-letter subscription ${r.subscription.name}`,
+              render: (r) => (
+                <>
+                  <ActionMenuItem
+                    label="Per-node breakdown"
+                    icon={<IconListDetails size="1rem" aria-hidden />}
+                    onSelect={() => setOpen(rowKey(r))}
+                  />
+                  <ReplayItem
+                    clusterId={clusterId}
+                    kindId={r.subscription.kind}
+                    onReplay={() => setReplay(r.subscription)}
+                  />
+                </>
+              ),
+            }}
+            empty={
+              <DeadLettersEmpty
+                gaps={gaps}
+                destinations={(destinations ?? []).map((a) => a.name)}
+                available={dlq.data?.settingsAvailable ?? true}
               />
-              <ReplayItem
-                clusterId={clusterId}
-                kindId={r.subscription.kind}
-                onReplay={() => setReplay(r.subscription)}
-              />
-            </>
-          ),
-        }}
-        empty={
-          <DeadLettersEmpty
-            gaps={gaps}
-            destinations={(destinations ?? []).map((a) => a.name)}
-            available={dlq.data?.settingsAvailable ?? true}
+            }
           />
         }
       />
-
-      <Modal
-        opened={breakdown !== null}
-        onClose={() => setBreakdown(null)}
-        title={breakdown ? `${breakdown.name} by node` : ''}
-      >
-        {breakdown ? (
-          <DescriptionList
-            label="Messages on each node"
-            items={breakdown.perNode.map((n) => ({
-              term: n.nodeName,
-              value: n.depth == null ? 'Unknown' : messageCount(n.depth),
-            }))}
-          />
-        ) : null}
-      </Modal>
 
       {replay ? (
         <BulkActionPreview

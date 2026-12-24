@@ -131,7 +131,7 @@ Dashboard هر سه را روی یک صفحه می‌گذارد و سلامت ه
 - از Kafka 2.1، RabbitMQ 3.13، ActiveMQ Classic 5.18 و Artemis 2.33.0 به بعد پشتیبانی می‌کند. کلاسترهای قدیمی‌تر رد می‌شوند و بازهٔ پشتیبانی‌شده در پیام ذکر می‌شود.
 - کلاینت message queue نیست. SQL Console فقط‌خواندنی است.
 
-جزئیات هر سیستم در راهنماهای [Kafka](/fa/guide/kafka)، [RabbitMQ](/fa/guide/rabbitmq) و [Artemis](/fa/guide/artemis) آمده است.
+جزئیات هر سیستم در راهنماهای [Kafka](/fa/guide/kafka)، [RabbitMQ](/fa/guide/rabbitmq) و [Artemis](/fa/guide/artemis) آمده است. اگر هنوز ActiveMQ Classic هم دارید، [داشبورد ActiveMQ Classic](/fa/blog/2026-12-activemq-classic-dashboard) را ببینید.
 
 ## پرسش‌های متداول {#faq}
 

@@ -131,7 +131,7 @@ Dashboard 把三种系统放在同一页，各系统的健康状况用同一把�
 - 它支持 Kafka 2.1 及以上、RabbitMQ 3.13 及以上、ActiveMQ Classic 5.18 及以上、Artemis 2.33.0 及以上。更旧的集群会被拒绝，并提示支持的版本范围。
 - 它不是消息队列客户端。SQL Console 是只读的。
 
-各系统的细节见 [Kafka](/zh/guide/kafka)、[RabbitMQ](/zh/guide/rabbitmq) 和 [Artemis](/zh/guide/artemis) 指南。
+各系统的细节见 [Kafka](/zh/guide/kafka)、[RabbitMQ](/zh/guide/rabbitmq) 和 [Artemis](/zh/guide/artemis) 指南。如果环境里还有 ActiveMQ Classic，见 [ActiveMQ Classic 仪表盘](/zh/blog/2026-12-activemq-classic-dashboard)。
 
 ## 常见问题 {#faq}
 

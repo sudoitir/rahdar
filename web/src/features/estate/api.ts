@@ -54,6 +54,19 @@ export type EstateClusterSeries = Schemas['ClusterSeries'];
 export type EstateSeriesPoint = Schemas['SeriesPoint'];
 export type EstateLeftOut = Schemas['LeftOut'];
 
+export type OutlookView = Schemas['OutlookView'];
+export type OutlookItem = Schemas['OutlookItem'];
+
+/** What the clusters lose or run out of. It changes with the hourly reads. */
+export function useOutlook(): UseQueryResult<OutlookView, ApiError> {
+  return useQuery({
+    queryKey: ['estate', 'outlook'],
+    queryFn: () => request<OutlookView>('/estate/outlook'),
+    staleTime: 5 * 60_000,
+    refetchInterval: 5 * 60_000,
+  });
+}
+
 /** How often the overview is read: the server builds each cluster's digest once per 15 s, so asking faster adds nothing. */
 export const OVERVIEW_REFRESH_MS = 15_000;
 

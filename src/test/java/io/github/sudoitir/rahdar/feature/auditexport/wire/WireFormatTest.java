@@ -102,9 +102,9 @@ class WireFormatTest {
         }
     }
 
-    /** A destination that was taken over keeps the source type that searches there know. */
+    /** The source type is a setting, because searches there name it. */
     @ParameterizedTest
-    @CsvSource({"rahdar:audit, splunk-new.txt", "artemis:audit, splunk.txt"})
+    @CsvSource({"rahdar:audit, splunk.txt", "custom:audit, splunk-custom.txt"})
     void splunkGetsOneEventForEachEntry(String sourceType, String file) throws Exception {
         try (TlsReceiver receiver =
                         new TlsReceiver(identity, TlsReceiver.http("200 OK", "{\"text\":\"Success\",\"code\":0}"));
@@ -135,6 +135,15 @@ class WireFormatTest {
         }
     }
 
+    /** An answer that something with this id is there already counts as delivered. */
+    @Test
+    void twoChainsNeverUseOneIdForDifferentEntries() {
+        WireEvent mine = EVENTS.get(1);
+        WireEvent theirs = new WireEvent(2, mine.kind(), mine.ts(), "41", "{}", "another-hash", "");
+
+        assertThat(theirs.id()).isNotEqualTo(mine.id());
+    }
+
     @Test
     void elasticsearchAlsoTakesAUserAndAPassword() throws Exception {
         String accepted = TlsReceiver.http("200 OK", "{\"errors\":false,\"items\":[]}");
@@ -161,6 +170,22 @@ class WireFormatTest {
 
             assertThat(only(receiver).body()).isEqualTo(golden("syslog.bin"));
             assertThat(receiver.connections).hasValue(1);
+        }
+    }
+
+    /** RFC 5424 has six decimals at most, and the clock of a machine can have nine. */
+    @Test
+    void syslogGetsATimeThatIsNotTooPrecise() throws Exception {
+        WireEvent precise =
+                new WireEvent(0, Kind.EVENT, Instant.parse("2026-03-04T05:06:07.123456789Z"), "test", "{}", "hash", "");
+        try (TlsReceiver receiver = new TlsReceiver(identity, null)) {
+            try (Sender sender =
+                    senders.syslog("localhost", receiver.port(), 13, "audit@32473", null, identity.pem())) {
+                Senders.send(sender, List.of(precise));
+            }
+
+            assertThat(new String(only(receiver).body(), StandardCharsets.UTF_8))
+                    .contains(" <109>1 2026-03-04T05:06:07.123456Z - rahdar ");
         }
     }
 }

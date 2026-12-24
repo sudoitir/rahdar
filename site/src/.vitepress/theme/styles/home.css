@@ -465,6 +465,9 @@
 .rd p.rd-compare {
   max-inline-size: none;
 }
+.rd p.rd-compare + p.rd-compare {
+  margin-block-start: 16px;
+}
 .rd-pair:has(.rd-no) {
   align-items: start;
 }

@@ -1,5 +1,7 @@
 import type { SpotlightActionData, SpotlightActionGroupData } from '@mantine/spotlight';
 
+import type { PaletteGroup } from '../feature.ts';
+
 /** The palette's own commands group: last whatever it matches, so a command never crowds a view out. */
 export const CONSOLE_GROUP = 'Console';
 
@@ -28,11 +30,11 @@ function scoreOf(action: SpotlightActionData, query: string, sourced: ReadonlySe
  * by first appearance). Every row, a hidden feature's included, is scored by the one function above and the rows that
  * match nothing are dropped; rows sort by score within their group, and groups by their best row, each keeping the
  * order it came in on a tie. So a hidden feature lands beside its siblings at the rank its match earns, and that group
- * rises or falls with its best row. The Console group stays last. An empty query returns the groups as given.
+ * rises or falls with its best row. A group of fallbacks comes after all that was found, and the Console group stays last. An empty query returns the groups as given.
  */
 export function rankPalette(
   query: string,
-  groups: SpotlightActionGroupData[],
+  groups: PaletteGroup[],
   sourced: ReadonlySet<string>,
 ): SpotlightActionGroupData[] {
   const needle = query.trim().toLowerCase();
@@ -48,12 +50,11 @@ export function rankPalette(
         actions: scored.map((row) => row.action),
         best: scored[0]?.score ?? Infinity,
         order,
+        // The console's own commands come last, after the offers that match anything.
+        tier: group.group === CONSOLE_GROUP ? 2 : Number(group.fallback ?? false),
       };
     })
     .filter((group) => group.actions.length > 0)
-    .sort((a, b) => {
-      const consoleRank = Number(a.group === CONSOLE_GROUP) - Number(b.group === CONSOLE_GROUP);
-      return consoleRank || a.best - b.best || a.order - b.order;
-    })
+    .sort((a, b) => a.tier - b.tier || a.best - b.best || a.order - b.order)
     .map(({ group, actions }) => ({ group, actions }));
 }

@@ -115,3 +115,8 @@ These are Artemis features, or have an Artemis part. The matrix on
   addresses and queues a cluster should run, apply them canary-first, and see each node's drift.
 - **[Setup review](/guide/setup-review)** of HA, clustering, durability and message-safety configuration.
 - **[Flow](/guide/flow)** and request-reply tracing, whose flows view is offered only on Artemis clusters.
+
+## Related posts
+
+- [ActiveMQ Artemis dashboard](/blog/2026-12-artemis-dashboard): live, backup and split brain at a glance.
+- [Artemis high availability](/blog/2026-12-artemis-high-availability-live-backup-split-brain): how a pair ends up with two live brokers.

@@ -79,6 +79,8 @@ class GateCoverageTest extends PostgresIntegrationTest {
     private static final String OWN = "changes only the caller's own account, sign-in, inbox or saved work";
     private static final String CONTROLS = "only ends or decides something that was already asked for";
 
+    private static final String ASKS = "records what was asked or answered; it creates nothing and grants nothing";
+
     /**
      * Mutating endpoints that make no recorded change, and why. A {@code preview…} method needs no entry: it changes
      * nothing, and what it previews is gated.
@@ -99,6 +101,9 @@ class GateCoverageTest extends PostgresIntegrationTest {
             Map.entry(
                     "feature.resources.web.ResourceDescriptionController.describe",
                     "says what a resource is for; it changes nothing on the broker and grants nothing"),
+            Map.entry("feature.requests.web.RequestController.ask", ASKS),
+            Map.entry("feature.requests.web.RequestController.answer", ASKS),
+            Map.entry("feature.requests.web.RequestController.withdraw", ASKS),
             Map.entry(
                     "feature.apitokens.web.TokensController.revoke",
                     "revoking one's own token only takes access away from oneself; token.revoke-any gates another's"),

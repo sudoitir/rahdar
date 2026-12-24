@@ -2,7 +2,15 @@ import { useRef, useState } from 'react';
 import { Button, Collapse, NumberInput, Select, Stack, Text, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 
-import { useTopologyGraph } from '../clusters/index.ts';
+import {
+  nameRule,
+  nameRuleProblem,
+  partitionsRuleProblem,
+  replicationRuleProblem,
+  retentionRuleProblem,
+  useCreationRules,
+  useTopologyGraph,
+} from '../clusters/index.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { FieldRow } from '../../ui/FieldRow.tsx';
@@ -34,7 +42,9 @@ const FIELDS = [
   { name: 'minInsyncReplicas', label: 'min.insync.replicas', control: 'number' },
 ] as const;
 
-const FIELD_NAMES = FIELDS.map((field) => field.name);
+/** The retention as the server names it. */
+const RETENTION_FIELD = 'settings.retention.ms';
+const SERVER_FIELDS = [...FIELDS.map((field) => field.name), RETENTION_FIELD];
 
 const FORM_KEY = {
   'cleanup.policy': 'cleanupPolicy',
@@ -102,12 +112,14 @@ export function CreateTopicForm({
   onClose,
   brokersReached = null,
   permissionReason = null,
+  name = '',
 }: Readonly<{
   clusterId: string;
   opened: boolean;
   onClose: () => void;
   brokersReached?: number | null;
   permissionReason?: string | null;
+  name?: string;
 }>) {
   const listed = useTopologyGraph(clusterId, opened);
   // The factor is bounded by the roster. brokersReached is only what the last read answered.
@@ -115,6 +127,7 @@ export function CreateTopicForm({
     ? listed.data.nodes.filter((n) => n.kind !== 'controller' && n.kind !== 'external').length
     : null;
   const reached = brokersReached;
+  const rules = useCreationRules(clusterId, opened);
   const knownRef = useRef(known);
   knownRef.current = known;
   const preview = usePreviewCreateTopic(clusterId);
@@ -128,7 +141,7 @@ export function CreateTopicForm({
   };
   const form = useForm<FormValues>({
     initialValues: {
-      name: '',
+      name,
       partitions: '',
       replicationFactor: '',
       cleanupPolicy: 'delete',
@@ -140,9 +153,12 @@ export function CreateTopicForm({
     validateInputOnBlur: true,
     onValuesChange: clearPlan,
     validate: {
-      name: (value) => (value.trim() ? null : 'Enter the topic name.'),
-      partitions: (value) => (Number(value) >= 1 ? null : 'Enter a partition count of at least 1.'),
-      replicationFactor: (value) => replicationProblem(value, knownRef.current),
+      name: (value) => (value.trim() ? nameRuleProblem(rules, value) : 'Enter the topic name.'),
+      partitions: (value) =>
+        Number(value) >= 1 ? partitionsRuleProblem(rules, Number(value)) : 'Enter a partition count of at least 1.',
+      replicationFactor: (value) =>
+        replicationProblem(value, knownRef.current) ?? replicationRuleProblem(rules, Number(value)),
+      retentionMs: (value, values) => retentionRuleProblem(rules, value, values.cleanupPolicy),
     },
   });
 
@@ -174,17 +190,33 @@ export function CreateTopicForm({
     onClose();
   };
 
-  const previewTopic = form.onSubmit(() => {
-    const sent = body();
-    preview.mutate(sent, {
-      onSuccess: (value) => {
-        if (!sameTopic(sent, live.current)) return;
-        setDraft(sent);
-        setPlanned(value);
-      },
-      onError: (error) => form.setErrors(serverFieldErrors(error, FIELD_NAMES)),
-    });
-  }, focusFirstInvalid(form.getInputNode));
+  // A setting's message sits in the part of the form that may be closed.
+  const showSettings = (errors: Record<string, unknown>) => {
+    if (SETTINGS.some((field) => errors[field.name])) setAdvanced(true);
+  };
+  const refuse = ({ [RETENTION_FIELD]: retentionMs, ...others }: Record<string, string>) => {
+    const errors = retentionMs ? { ...others, retentionMs } : others;
+    form.setErrors(errors);
+    showSettings(errors);
+  };
+
+  const previewTopic = form.onSubmit(
+    () => {
+      const sent = body();
+      preview.mutate(sent, {
+        onSuccess: (value) => {
+          if (!sameTopic(sent, live.current)) return;
+          setDraft(sent);
+          setPlanned(value);
+        },
+        onError: (error) => refuse(serverFieldErrors(error, SERVER_FIELDS)),
+      });
+    },
+    (errors) => {
+      showSettings(errors);
+      focusFirstInvalid(form.getInputNode)(errors);
+    },
+  );
 
   const runCreate = () => {
     if (!planned || !draft || !sameTopic(draft, live.current)) return;
@@ -235,7 +267,13 @@ export function CreateTopicForm({
         <form noValidate onSubmit={previewTopic}>
           <Stack gap="sm">
             <Text size="sm">{intro}</Text>
-            <TextInput label="Name" required data-autofocus {...form.getInputProps('name')} />
+            <TextInput
+              label="Name"
+              description={nameRule(rules)}
+              required
+              data-autofocus
+              {...form.getInputProps('name')}
+            />
             <FieldRow>
               <NumberInput
                 label="Partition count"
@@ -273,6 +311,11 @@ export function CreateTopicForm({
                         data={['delete', 'compact', 'compact,delete']}
                         allowDeselect={false}
                         {...form.getInputProps(field.name)}
+                        onChange={(value) => {
+                          form.setFieldValue(field.name, value ?? 'delete');
+                          // Whether a retention is asked for depends on the policy.
+                          form.clearFieldError('retentionMs');
+                        }}
                       />
                     ) : (
                       <NumberInput

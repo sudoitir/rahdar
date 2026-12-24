@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.feature.auditexport;
 
 import io.github.sudoitir.rahdar.feature.auditexport.wire.Sender;
 import io.github.sudoitir.rahdar.feature.auditexport.wire.Senders;
+import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -14,9 +15,10 @@ class DestinationSenders {
     private final DestinationStore store;
     private final Senders senders;
 
+    /** @throws StalePreviewException when the destination was changed since it was read */
     Sender open(AuditDestination destination) {
         AuditDestinationSettings s = destination.settings();
-        Map<String, String> secrets = store.secrets(destination.id());
+        Map<String, String> secrets = store.secrets(destination);
         String path = secrets.get(AuditDestination.URL_PATH);
         return switch (destination.kind()) {
             case SYSLOG ->

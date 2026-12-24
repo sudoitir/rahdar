@@ -55,6 +55,7 @@ class AuditDestinationControllerTest {
                 destination,
                 10,
                 Optional.of(new Delivery(failures, "REFUSED entry 8: no", Instant.EPOCH, null, Instant.EPOCH)),
+                Instant.EPOCH,
                 Instant.EPOCH.plusSeconds(60),
                 refused);
     }

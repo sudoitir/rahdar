@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event';
 import { ledger } from '../../test/features.ts';
 import { renderWithProviders } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
+import { useShortcuts } from '../../ui/shortcuts.ts';
 import { KAFKA_KINDS, KAFKA_SYSTEM } from '../../test/wire.ts';
 import { setShortcutsHelpOpen, setSingleKeyShortcuts } from './shortcuts.ts';
 
@@ -15,6 +16,7 @@ const place = vi.hoisted(() => ({ clusterId: undefined as string | undefined }))
 
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@tanstack/react-router')>()),
+  useNavigate: () => () => {},
   useParams: () => (place.clusterId ? { clusterId: place.clusterId } : {}),
   Link: ({ children, to, onClick }: { children: ReactNode; to: string; onClick?: () => void }) => (
     <a href={to} onClick={onClick}>
@@ -23,7 +25,14 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
   ),
 }));
 
-const { ShortcutsHelp } = await import('./ShortcutsHelp.tsx');
+const { ShortcutsHelp: Help } = await import('./ShortcutsHelp.tsx');
+const { useKeySequences } = await import('./useKeySequences.ts');
+
+/** The list beside the shell's key listener, which registers what works on every page. */
+function ShortcutsHelp() {
+  useKeySequences(() => {});
+  return <Help />;
+}
 
 /** A Kafka cluster `c1`: it has no Connections view, and says so in its ledger. */
 function mockKafkaCluster() {
@@ -55,7 +64,7 @@ describe('ShortcutsHelp', () => {
 
     await userEvent.click(button);
     const popover = await screen.findByRole('dialog', { name: 'Keyboard shortcuts' });
-    expect(popover).toHaveTextContent('Search views, clusters and subscriptions');
+    expect(popover).toHaveTextContent('Search, jump, or act');
     const toggle = within(popover).getByLabelText(/Single-key shortcuts/);
     expect(toggle).toBeChecked();
     // Focus moves into the popover, onto its one control.
@@ -73,24 +82,49 @@ describe('ShortcutsHelp', () => {
 
     expect(within(popover).getByRole('heading', { level: 2, name: 'Keyboard shortcuts' })).toBeInTheDocument();
     expect(within(popover).getByRole('heading', { level: 3, name: 'Everywhere' })).toBeInTheDocument();
-    expect(within(popover).getByRole('heading', { level: 3, name: 'In a grid' })).toBeInTheDocument();
-    const topology = within(popover).getByRole('region', { name: 'In the topology' });
-    expect(within(topology).getByText('First or last node').nextElementSibling).toHaveTextContent('HomeorEnd');
     expect(within(popover).queryByRole('table')).not.toBeInTheDocument();
     const everywhere = within(popover).getByRole('region', { name: 'Everywhere' });
-    const term = within(everywhere).getByText('Search views, clusters and subscriptions');
+    const term = within(everywhere).getByText('Search, jump, or act');
     expect(term.tagName).toBe('DT');
-    expect(term.nextElementSibling).toHaveTextContent('⌘KorCtrlK');
+    expect(term.nextElementSibling).toHaveTextContent('CtrlK');
   });
 
-  it('lists Message search’s keys: Mod+. stops and Escape never does', async () => {
-    renderWithProviders(<ShortcutsHelp />);
+  it('lists what the parts on screen answer, and nothing that does nothing here', async () => {
+    const Part = () => {
+      useShortcuts({
+        title: 'Message search',
+        order: 10,
+        shortcuts: [
+          { what: 'Stop, keeping the rows', keys: [['mod', '.']], run: () => {} },
+          { what: 'Open the Queries drawer', keys: [['o']], run: () => {} },
+        ],
+      });
+      return null;
+    };
+    const view = renderWithProviders(
+      <>
+        <ShortcutsHelp />
+        <Part />
+      </>,
+    );
     await userEvent.click(screen.getByRole('button', { name: 'Keyboard shortcuts' }));
     const popover = await screen.findByRole('dialog', { name: 'Keyboard shortcuts' });
+    const search = within(popover).getByRole('region', { name: 'Message search' });
+    expect(within(search).getByText('Stop, keeping the rows').nextElementSibling).toHaveTextContent('Ctrl.');
+    expect(within(popover).queryByRole('region', { name: 'In a list' })).toBeNull();
 
-    const sql = within(popover).getByRole('region', { name: 'Message search' });
-    expect(within(sql).getByText('Stop, keeping the rows').nextElementSibling).toHaveTextContent('⌘.orCtrl.');
-    expect(within(sql).getByText(/Escape never stops/)).toBeInTheDocument();
+    // With the single keys off, only the one with a modifier is left.
+    await userEvent.click(within(popover).getByLabelText(/Single-key shortcuts/));
+    expect(within(popover).queryByText('Open the Queries drawer')).toBeNull();
+    expect(within(popover).getByText('Stop, keeping the rows')).toBeInTheDocument();
+    setSingleKeyShortcuts(true);
+
+    view.rerender(
+      <>
+        <ShortcutsHelp />
+      </>,
+    );
+    await waitFor(() => expect(within(popover).queryByRole('region', { name: 'Message search' })).toBeNull());
   });
 
   it('in a cluster lists only the views the cluster has, says how many it has not, and links to why', async () => {
