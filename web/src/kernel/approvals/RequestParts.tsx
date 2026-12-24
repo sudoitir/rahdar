@@ -97,7 +97,7 @@ export function Change({
   linked?: boolean;
 }>) {
   const { lead, more, rows, reach } = requestText(detail);
-  const { effect, operation } = detail;
+  const { effect } = detail;
   const items: DescriptionItem[] = [
     ...rows.map((row) => ({ term: row.label, value: <RowValue row={row} /> })),
     ...places(detail),

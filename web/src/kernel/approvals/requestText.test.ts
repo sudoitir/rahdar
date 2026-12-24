@@ -58,6 +58,17 @@ describe('requestText', () => {
     expect(shown('Purge queue orders.dlq on prod-eu', [{ label: 'Queue', from: null, to: 'orders.dlq' }])).toEqual([]);
   });
 
+  it('leaves out the target that the title names without its label', () => {
+    const queue = { label: 'Queue', from: null, to: 'ledger.postings' };
+    expect(shown('Move 61,218 messages of ledger.postings to orders on us-east-kafka', [queue])).toEqual([]);
+    const topic = { label: 'Topic', from: null, to: 'payments' };
+    expect(shown('Raise partitions of payments to 12 on us-east-kafka', [topic])).toEqual([]);
+    const address = { label: 'Address', from: null, to: 'orders' };
+    expect(shown('Create queue orders on eu-west-artemis', [address])).toEqual(['Address']);
+    expect(shown('Reset offsets of group payments to earliest', [topic])).toEqual(['Topic']);
+    expect(shown('Purge queue "ledger.postings"', [{ ...queue, label: 'Policy' }])).toEqual(['Policy']);
+  });
+
   it('tells a place from a thing that is called the same', () => {
     expect(saysPlace('Purge queue orders on prod-eu', 'prod-eu')).toBe(true);
     expect(saysPlace('Create queue prod-eu', 'prod-eu')).toBe(false);

@@ -36,6 +36,15 @@ export const saysPlace = (text: string, name: string) =>
 const saysLabelled = (text: string, label: string, value: string) =>
   says(text, `${label} ${value}`) || says(text, `${label}: ${value}`);
 
+/** What an operation acts on, by the label of its row. The server's titles name it, often without the label. */
+const TARGETS = ['Queue', 'Topic', 'Address'];
+
+const KINDS = [...TARGETS, 'Subscription', 'Group', 'Connector'];
+
+/** Whether a title names the target `to`, and not something of another kind that is called the same. */
+const saysTarget = (title: string, label: string, to: string) =>
+  TARGETS.includes(label) && says(title, to) && !KINDS.some((kind) => kind !== label && saysLabelled(title, kind, to));
+
 /**
  * Whether the title or the sentences under it say a row already. The requester chooses the names in the title, and a
  * policy may well be called "30 days": a value counts as said there only with its label. The sentences are the
@@ -45,7 +54,7 @@ function saysRow(summary: string, sentences: string, { label, to }: HeldDisplayR
   if (to == null) return false;
   const title = unquoted(summary);
   const names = (summary.match(QUOTED)?.[0] ?? '').split(/["“”]/).filter((name) => name.trim() !== '');
-  if (saysLabelled(title, label, to)) return true;
+  if (saysLabelled(title, label, to) || saysTarget(title, label, to)) return true;
   if (names.includes(to) && (label === 'Name' || says(title, label))) return true;
   const own = names.reduce((text, name) => text.replaceAll(name, ' '), sentences);
   if (saysLabelled(own, label, to)) return true;
