@@ -42,6 +42,7 @@ import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.CreationRules;
 import io.github.sudoitir.rahdar.platform.clusters.LifecycleOutcome;
 import io.github.sudoitir.rahdar.platform.clusters.LifecycleOutcome.NodeStatus;
+import io.github.sudoitir.rahdar.platform.clusters.ResourceCreated;
 import io.github.sudoitir.rahdar.platform.clusters.ResourceTargets.Target;
 import io.github.sudoitir.rahdar.platform.scrape.DestinationNames;
 import io.github.sudoitir.rahdar.platform.scrape.QueueLocator;
@@ -59,6 +60,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 /**
@@ -107,6 +109,7 @@ public class QueueLifecycleService {
     private final SubscriptionStates states;
     private final CreationRules rules;
     private final DestinationNames destinations;
+    private final ApplicationEventPublisher events;
 
     /** What a delete would touch: how many messages, and the target's identity for the gate's state key. */
     public record Reach(long count, String identity, String detail) {
@@ -168,7 +171,25 @@ public class QueueLifecycleService {
 
     @Gated("subscription.create")
     private Attempt<LifecycleOutcome> gatedCreateQueue(SubscriptionCreateParams p) {
-        return gate.run(Operation.of(p), () -> runCreateQueue(p.clusterId(), p.request(), false));
+        return gate.run(
+                Operation.of(p),
+                () -> announced(
+                        p.clusterId(),
+                        ResourceType.SUBSCRIPTION,
+                        p.name(),
+                        runCreateQueue(p.clusterId(), p.request(), false)));
+    }
+
+    /** Publishes a creation that no node failed. */
+    private Attempt<LifecycleOutcome> announced(
+            UUID clusterId, ResourceType type, String name, Attempt<LifecycleOutcome> made) {
+        if (made instanceof Attempt.Ok<LifecycleOutcome>(LifecycleOutcome outcome)
+                && !outcome.anyFailed()
+                && outcome.nodes().stream()
+                        .anyMatch(n -> n.status() == NodeStatus.APPLIED || n.status() == NodeStatus.ALREADY)) {
+            events.publishEvent(new ResourceCreated(clusterId, type, name));
+        }
+        return made;
     }
 
     /** What creating it would do now, for the gate. */
@@ -735,7 +756,13 @@ public class QueueLifecycleService {
 
     @Gated("destination.create-address")
     private Attempt<LifecycleOutcome> gatedCreateAddress(DestinationCreateParams p) {
-        return gate.run(Operation.of(p), () -> runCreateAddress(p.clusterId(), p.request(), false));
+        return gate.run(
+                Operation.of(p),
+                () -> announced(
+                        p.clusterId(),
+                        ResourceType.DESTINATION,
+                        p.name(),
+                        runCreateAddress(p.clusterId(), p.request(), false)));
     }
 
     /** What creating the destination would do now, for the gate. */
