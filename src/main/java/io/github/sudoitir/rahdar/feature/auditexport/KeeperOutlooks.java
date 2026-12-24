@@ -414,7 +414,7 @@ class KeeperOutlooks {
                 answers == null
                         ? List.of()
                         : answers.destinations().stream()
-                                .map(d -> new AuditDestinationAfter(d.id(), d.name(), "", true, null, 0, 0))
+                                .map(d -> new AuditDestinationAfter(d.id(), d.name(), "", true, null, 0, 0, false))
                                 .toList(),
                 null,
                 List.of(),
