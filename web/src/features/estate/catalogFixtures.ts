@@ -14,6 +14,8 @@ export const ORDERS: CatalogItem = {
   type: 'DESTINATION',
   kindLabel: 'topic',
   name: 'orders.created',
+  destination: null,
+  namespace: null,
   cluster: KAFKA,
   owner: CHECKOUT,
   description: {
@@ -30,6 +32,8 @@ export const UNDESCRIBED: CatalogItem = {
   type: 'SUBSCRIPTION',
   kindLabel: 'queue',
   name: 'payments.settlement.retry',
+  destination: 'payments.settlement',
+  namespace: null,
   cluster: ARTEMIS,
   owner: null,
   description: nothing,
@@ -55,6 +59,18 @@ export const ESTATE: CatalogItem[] = [
       text: 'Each checkout attempt with what is known of the device. The fraud model reads it and answers on fraud-screening.verdicts within two seconds.',
       tags: ['pii', 'fraud', 'ml-input'],
     },
+  }),
+  named('billing', {
+    id: 'kafka.group-topic/billing/orders.created',
+    type: 'SUBSCRIPTION',
+    kindLabel: 'group',
+    destination: 'orders.created',
+  }),
+  named('billing', {
+    id: 'kafka.group-topic/billing/orders.cancelled',
+    type: 'SUBSCRIPTION',
+    kindLabel: 'group',
+    destination: 'orders.cancelled',
   }),
   UNDESCRIBED,
   {

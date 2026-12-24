@@ -124,6 +124,56 @@ describe('the Catalog', () => {
     expect(sent).toMatchObject({ text: 'Mine', tags: ['pii', 'tier-1'], seenAt: ORDERS.description.at });
   });
 
+  it('starts from what was saved when it is opened again', async () => {
+    open(ORDERS);
+    mockApi();
+    const at = '2026-12-24T08:00:00Z';
+    const sent: { seenAt: string }[] = [];
+    server.use(
+      http.put('*/api/v1/clusters/c1/resources/kafka.topic/orders.created/description', async ({ request }) => {
+        sent.push((await request.json()) as { seenAt: string });
+        return HttpResponse.json({ ...ORDERS.description, text: 'Mine', at });
+      }),
+    );
+    renderWithProviders(<CatalogPage />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    // The list is slow to answer again.
+    server.use(http.get('*/api/v1/estate/catalog', () => new Promise<never>(() => {})));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    const again = await screen.findByRole('dialog');
+    expect(within(again).getByRole('textbox', { name: 'What it is for' })).toHaveValue('Mine');
+    await userEvent.click(within(again).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(sent.map((s) => s.seenAt)).toEqual([ORDERS.description.at, at]));
+  });
+
+  it('tells two groups of one name apart by what they read', async () => {
+    const reads = (topic: string) => ({
+      ...UNDESCRIBED,
+      id: `kafka.group-topic/billing/${topic}`,
+      name: 'billing',
+      kindLabel: 'group',
+      destination: topic,
+    });
+    const refunds = reads('refunds');
+    open(refunds);
+    mockApi(undefined, [reads('orders'), refunds]);
+    renderWithProviders(<CatalogPage />);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Describe' }));
+    expect(await screen.findByRole('dialog', { name: 'Describe billing on refunds' })).toBeInTheDocument();
+  });
+
+  it('keeps the chosen owner in its filter when that team owns nothing here', async () => {
+    search = { owner: 'gone' };
+    mockApi(undefined, []);
+    renderWithProviders(<CatalogPage />);
+
+    expect(await screen.findByDisplayValue('A team that owns nothing here')).toBeInTheDocument();
+  });
+
   it('refuses a link that is no web address before anything is sent', async () => {
     open(UNDESCRIBED);
     mockApi();

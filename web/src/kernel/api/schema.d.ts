@@ -11920,6 +11920,10 @@ export interface components {
             /** @description What its system calls it, such as topic. */
             kindLabel: string;
             name: string;
+            /** @description What a subscription reads; null for a destination, and where the caller may not read it. */
+            destination?: string | null;
+            /** @description What contains it, such as a virtual host; null where nothing does. */
+            namespace?: string | null;
             cluster: components["schemas"]["EstateClusterRef"];
             /** @description The team whose pattern covers the name, null when none does. */
             owner?: components["schemas"]["TeamRef"] | null;

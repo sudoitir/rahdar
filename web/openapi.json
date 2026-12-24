@@ -61252,6 +61252,14 @@
           "name" : {
             "type" : "string"
           },
+          "destination" : {
+            "type" : [ "string", "null" ],
+            "description" : "What a subscription reads; null for a destination, and where the caller may not read it."
+          },
+          "namespace" : {
+            "type" : [ "string", "null" ],
+            "description" : "What contains it, such as a virtual host; null where nothing does."
+          },
           "cluster" : {
             "$ref" : "#/components/schemas/EstateClusterRef"
           },

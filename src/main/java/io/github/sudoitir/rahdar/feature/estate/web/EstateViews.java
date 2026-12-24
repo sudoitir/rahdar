@@ -407,6 +407,16 @@ public final class EstateViews {
             String kindLabel,
 
             @Schema(requiredMode = REQUIRED) String name,
+
+            @Schema(
+                    nullable = true,
+                    description =
+                            "What a subscription reads; null for a destination, and where the caller may not read it.")
+            String destination,
+
+            @Schema(nullable = true, description = "What contains it, such as a virtual host; null where nothing does.")
+            String namespace,
+
             @Schema(requiredMode = REQUIRED) EstateClusterRef cluster,
 
             @Schema(nullable = true, description = "The team whose pattern covers the name, null when none does.")

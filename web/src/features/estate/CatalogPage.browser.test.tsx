@@ -31,7 +31,7 @@ async function show(path: string, scheme: 'light' | 'dark') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   renderApp(path, client, scheme);
   const grid = await screen.findByRole('grid', { name: 'Catalog' });
-  await within(grid).findByText('orders.cancelled');
+  await within(grid).findByText('inventory.stock-levels');
   await settle(() => String(grid.getBoundingClientRect().width));
   return grid;
 }

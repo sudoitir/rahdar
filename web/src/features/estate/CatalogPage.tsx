@@ -33,6 +33,9 @@ const PAGE_SIZE = 50;
 
 const keyOf = (i: CatalogItem) => `${i.cluster.id}:${i.id}`;
 
+/** What tells it from another of its name: what contains it, or what it reads. */
+const whereOf = (i: CatalogItem) => i.namespace ?? (i.destination === i.name ? undefined : i.destination) ?? undefined;
+
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Where the resource's own list is, narrowed to its name. */
@@ -58,6 +61,7 @@ const COLUMNS: Column<CatalogItem>[] = [
     sortKey: 'name',
   },
   { id: 'kind', header: 'Kind', accessor: (i) => capital(i.kindLabel), kind: 'status', priority: 'high' },
+  { id: 'where', header: 'On', accessor: (i) => whereOf(i) ?? '', kind: 'identifier', priority: 'high' },
   {
     id: 'about',
     header: 'What it is for',
@@ -110,11 +114,12 @@ function CatalogPane({
     : { kind: 'blocked', reason: `Describing it needs the ${needed} permission on it.` };
   const { text, link, tags, by, at } = item.description;
   const href = safeHref(link);
+  const where = whereOf(item);
   return (
     <>
       <DetailHead
         title={item.name}
-        meta={`${capital(item.kindLabel)} on ${item.cluster.name}`}
+        meta={[`${capital(item.kindLabel)}${where ? ` on ${where}` : ''}`, item.cluster.name].join(', ')}
         closeLabel={`Close ${item.name}`}
         onClose={onClose}
         actions={
@@ -206,6 +211,7 @@ function Catalog({ clusterNames }: Readonly<{ clusterNames: { value: string; lab
   const opened = rows.find((r) => keyOf(r) === search.open);
   const filtered = Boolean(search.q || search.cluster || search.type || search.tag || search.owner);
   const tags = query.data?.tags ?? [];
+  const owners = query.data?.owners ?? [];
 
   return (
     <>
@@ -241,7 +247,10 @@ function Catalog({ clusterNames }: Readonly<{ clusterNames: { value: string; lab
               label="Owner"
               data={[
                 { value: 'none', label: 'No owner' },
-                ...(query.data?.owners ?? []).map((o) => ({ value: o.id, label: o.name })),
+                ...owners.map((o) => ({ value: o.id, label: o.name })),
+                ...(search.owner && search.owner !== 'none' && query.data && !owners.some((o) => o.id === search.owner)
+                  ? [{ value: search.owner, label: 'A team that owns nothing here' }]
+                  : []),
               ]}
               value={search.owner ?? null}
               onChange={(owner) => write({ owner: owner ?? undefined })}
@@ -338,7 +347,9 @@ function Catalog({ clusterNames }: Readonly<{ clusterNames: { value: string; lab
           />
         }
       />
-      {describing ? <DescribeDialog item={describing} tags={tags} onClose={() => setDescribing(null)} /> : null}
+      {describing ? (
+        <DescribeDialog item={describing} where={whereOf(describing)} tags={tags} onClose={() => setDescribing(null)} />
+      ) : null}
     </>
   );
 }

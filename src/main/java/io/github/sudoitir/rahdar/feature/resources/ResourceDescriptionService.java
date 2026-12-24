@@ -133,7 +133,7 @@ public class ResourceDescriptionService {
             ResourceRef ref = ResourceRef.destination(id.name());
             access.requireResource(
                     clusterId, ref, toChange ? ResourcePermissions.DESTINATION_UPDATE : Permissions.DESTINATION_READ);
-            return new Subject(new Key(ResourceType.DESTINATION, id.name()), ref, id.format());
+            return new Subject(new Key(ResourceType.DESTINATION, ResourceIds.subjectOf(id)), ref, id.format());
         }
         if (role == ResourceClass.SUBSCRIPTION) {
             ResourceRef ref = ResourceRef.subscription(ResourceIds.ownerName(kinds.registered(clusterId), id));
@@ -151,7 +151,9 @@ public class ResourceDescriptionService {
         boolean known;
         if (subject.key().type() == ResourceType.DESTINATION) {
             known = destinations.ofCluster(clusterId).stream()
-                    .anyMatch(d -> d.name().equals(name));
+                    .anyMatch(d -> d.paths().isEmpty()
+                            ? d.name().equals(name)
+                            : d.paths().contains(name));
         } else {
             List<UUID> nodeIds =
                     nodes.nodes(clusterId).stream().map(ClusterNode::getId).toList();

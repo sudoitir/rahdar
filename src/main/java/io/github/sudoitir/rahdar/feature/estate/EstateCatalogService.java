@@ -21,12 +21,15 @@ import io.github.sudoitir.rahdar.kernel.security.ResourceFilter;
 import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
 import io.github.sudoitir.rahdar.kernel.security.TeamIndex;
 import io.github.sudoitir.rahdar.kernel.security.TeamRef;
+import io.github.sudoitir.rahdar.platform.broker.KindInfo;
 import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.ListGaps;
 import io.github.sudoitir.rahdar.platform.clusters.RegisteredCluster;
 import io.github.sudoitir.rahdar.platform.scrape.DestinationNames;
+import java.lang.ref.SoftReference;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -36,7 +39,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.TreeSet;
 import java.util.UUID;
-import java.util.stream.Collectors;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -49,7 +53,12 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class EstateCatalogService {
 
-    private static final int NAME_PAGE = 5_000;
+    /** How long the names of a cluster are shared by requests; discovery lists them about once a minute. */
+    private static final long NAMES_FOR = Duration.ofSeconds(20).toNanos();
+
+    private record HeldNames(SoftReference<List<DestinationNames.Name>> names, long until) {}
+
+    private final ConcurrentMap<UUID, HeldNames> held = new ConcurrentHashMap<>();
 
     private final ClusterDirectory directory;
     private final ClusterKinds kinds;
@@ -68,6 +77,24 @@ public class EstateCatalogService {
      */
     public record Wanted(UUID cluster, ResourceType type, UUID team, Boolean unowned, String tag) {}
 
+    /** One resource before its view is built: an estate has many, and a page shows few. */
+    private record Row(
+            ResourceType type,
+            RegisteredCluster cluster,
+            String kind,
+            String kindLabel,
+            String name,
+            String path,
+            String destination,
+            String namespace,
+            TeamRef owner,
+            Description said) {
+
+        List<String> tags() {
+            return said == null ? List.of() : said.said().tags();
+        }
+    }
+
     public CatalogPage list(ResourceQuery query, Wanted wanted) {
         List<RegisteredCluster> visible = directory.clusters().stream()
                 .filter(c -> permissions.canSeeCluster(c.getId()))
@@ -75,33 +102,39 @@ public class EstateCatalogService {
                 .toList();
         Map<UUID, Map<Key, Description>> said = descriptions.ofClusters(
                 visible.stream().map(RegisteredCluster::getId).toList());
-        List<CatalogItem> all = new ArrayList<>();
-        if (wanted.type() != ResourceType.SUBSCRIPTION) {
-            all.addAll(destinations(visible, said));
-        }
-        if (wanted.type() != ResourceType.DESTINATION) {
-            visible.forEach(c -> all.addAll(subscriptions(c, said.get(c.getId()))));
+        Map<UUID, Digest> read = new HashMap<>();
+        List<Row> all = new ArrayList<>();
+        for (RegisteredCluster c : visible) {
+            if (wanted.type() != ResourceType.SUBSCRIPTION) {
+                addDestinations(all, c, said.get(c.getId()));
+            }
+            if (wanted.type() != ResourceType.DESTINATION) {
+                Digest digest = digests.of(c);
+                read.put(c.getId(), digest);
+                addSubscriptions(all, c, digest, said.get(c.getId()));
+            }
         }
         TreeSet<String> tags = new TreeSet<>();
         Map<UUID, TeamRef> owners = new HashMap<>();
         all.forEach(i -> {
-            tags.addAll(i.description().tags());
+            tags.addAll(i.tags());
             if (i.owner() != null) {
                 owners.put(i.owner().id(), i.owner());
             }
         });
         String tag = wanted.tag() == null ? null : wanted.tag().strip().toLowerCase(Locale.ROOT);
-        List<CatalogItem> kept = all.stream()
-                .filter(i -> tag == null || i.description().tags().contains(tag))
+        List<Row> kept = all.stream()
+                .filter(i -> tag == null || i.tags().contains(tag))
                 .filter(i -> wanted.team() == null
                         || (i.owner() != null && wanted.team().equals(i.owner().id())))
                 .filter(i -> !Boolean.TRUE.equals(wanted.unowned()) || i.owner() == null)
                 .filter(i -> matches(query, i))
                 .sorted(BY_NAME)
                 .toList();
-        PagedView<CatalogItem> page = query.paginate(kept, comparator(query.sortField()));
+        PagedView<CatalogItem> page =
+                query.paginate(kept, comparator(query.sortField())).map(this::view);
         return new CatalogPage(
-                page.withGaps(gaps(visible, wanted.type())),
+                page.withGaps(gaps(visible, wanted.type(), read)),
                 List.copyOf(tags),
                 owners.values().stream()
                         .sorted(Comparator.comparing(TeamRef::name, String.CASE_INSENSITIVE_ORDER))
@@ -109,13 +142,19 @@ public class EstateCatalogService {
     }
 
     /** Why the names of the clusters may not be all of them, each reason naming its cluster. */
-    private List<ListGap> gaps(List<RegisteredCluster> visible, ResourceType type) {
+    private List<ListGap> gaps(List<RegisteredCluster> visible, ResourceType type, Map<UUID, Digest> read) {
         Map<UUID, List<ListGap>> seen = new HashMap<>();
         for (RegisteredCluster c : visible) {
             List<ListGap> own = new ArrayList<>(ListGaps.notRead(directory.nodes(c.getId()), "names"));
             if (type != ResourceType.SUBSCRIPTION
                     && !destinationNames.status(c.getId()).listed()) {
                 own.add(ListGap.missing("Its destinations have not been listed yet."));
+            }
+            Digest digest = read.get(c.getId());
+            if (digest != null && !digest.readable()) {
+                own.add(ListGap.missing("Its subscriptions could not be read."));
+            } else if (digest != null && digest.subscriptions().isEmpty() && !digest.emptyIsKnown()) {
+                own.add(ListGap.missing("Its subscriptions have not been read yet."));
             }
             seen.put(c.getId(), own);
         }
@@ -131,28 +170,29 @@ public class EstateCatalogService {
                 .toList();
     }
 
-    private static final Comparator<CatalogItem> BY_NAME = Comparator.comparing(
-                    CatalogItem::name, String.CASE_INSENSITIVE_ORDER)
-            .thenComparing(i -> i.cluster().name(), String.CASE_INSENSITIVE_ORDER)
-            .thenComparing(CatalogItem::id);
+    private static final Comparator<Row> BY_NAME = Comparator.comparing(Row::name, String.CASE_INSENSITIVE_ORDER)
+            .thenComparing(r -> r.cluster().getName(), String.CASE_INSENSITIVE_ORDER)
+            .thenComparing(Row::kind)
+            .thenComparing(Row::path)
+            .thenComparing(r -> r.cluster().getId());
 
-    private static boolean matches(ResourceQuery query, CatalogItem i) {
-        return query.matches(i.name())
-                || query.matches(i.description().text())
-                || i.description().tags().stream().anyMatch(query::matches);
+    private static boolean matches(ResourceQuery query, Row r) {
+        return query.matches(r.name())
+                || (r.said() != null && query.matches(r.said().said().text()))
+                || r.tags().stream().anyMatch(query::matches);
     }
 
-    private static Comparator<CatalogItem> comparator(String field) {
+    private static Comparator<Row> comparator(String field) {
         if (field == null) {
             return null;
         }
         return switch (field) {
             case "name" -> BY_NAME;
             case "cluster" ->
-                Comparator.<CatalogItem, String>comparing(i -> i.cluster().name(), String.CASE_INSENSITIVE_ORDER)
+                Comparator.<Row, String>comparing(i -> i.cluster().getName(), String.CASE_INSENSITIVE_ORDER)
                         .thenComparing(BY_NAME);
             case "owner" ->
-                Comparator.<CatalogItem, String>comparing(
+                Comparator.<Row, String>comparing(
                                 i -> i.owner() == null ? null : i.owner().name(),
                                 Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER))
                         .thenComparing(BY_NAME);
@@ -160,59 +200,95 @@ public class EstateCatalogService {
         };
     }
 
-    private List<CatalogItem> destinations(List<RegisteredCluster> visible, Map<UUID, Map<Key, Description>> said) {
-        Map<UUID, RegisteredCluster> byId =
-                visible.stream().collect(Collectors.toMap(RegisteredCluster::getId, c -> c));
-        Map<UUID, ResourceFilter> filters = new HashMap<>();
-        Map<UUID, EstateClusterRef> refs = new HashMap<>();
-        List<CatalogItem> out = new ArrayList<>();
-        int offset = 0;
-        List<DestinationNames.Name> page;
-        do {
-            page = destinationNames.matching(byId.keySet(), "", NAME_PAGE, offset);
-            for (DestinationNames.Name n : page) {
-                UUID id = n.clusterId();
-                if (!filters.computeIfAbsent(id, c -> permissions.filter(c, ResourceType.DESTINATION))
-                        .readable(n.name())) {
-                    continue;
-                }
-                out.add(new CatalogItem(
-                        new ResourceId(KindId.of(n.kind()), ResourcePath.of(n.name())).format(),
+    /** The cluster's names, read once for every request of the next moments, and let go when memory is short. */
+    private List<DestinationNames.Name> names(UUID clusterId) {
+        long now = System.nanoTime();
+        HeldNames current = held.get(clusterId);
+        List<DestinationNames.Name> shared = current == null || current.until() - now <= 0
+                ? null
+                : current.names().get();
+        if (shared != null) {
+            return shared;
+        }
+        List<DestinationNames.Name> names = destinationNames.ofCluster(clusterId);
+        held.put(clusterId, new HeldNames(new SoftReference<>(names), now + NAMES_FOR));
+        held.values().removeIf(h -> h.until() - now <= 0);
+        return names;
+    }
+
+    private void addDestinations(List<Row> out, RegisteredCluster cluster, Map<Key, Description> said) {
+        UUID id = cluster.getId();
+        ResourceFilter filter = permissions.filter(id, ResourceType.DESTINATION);
+        for (DestinationNames.Name n : names(id)) {
+            if (!filter.readable(n.name())) {
+                continue;
+            }
+            TeamRef owner =
+                    teams.ownerTeamOf(id, ResourceRef.destination(n.name())).orElse(null);
+            for (String path : n.paths().isEmpty() ? List.of(n.name()) : n.paths()) {
+                out.add(new Row(
                         ResourceType.DESTINATION,
+                        cluster,
+                        n.kind(),
                         n.kindLabel(),
                         n.name(),
-                        refs.computeIfAbsent(id, c -> ref(byId.get(c))),
-                        teams.ownerTeamOf(id, ResourceRef.destination(n.name())).orElse(null),
-                        DescriptionView.of(said.get(id).get(new Key(ResourceType.DESTINATION, n.name())))));
-            }
-            offset += page.size();
-        } while (page.size() == NAME_PAGE);
-        return out;
-    }
-
-    private List<CatalogItem> subscriptions(RegisteredCluster cluster, Map<Key, Description> said) {
-        Digest digest = digests.of(cluster);
-        ResourceFilter filter = permissions.filter(cluster.getId(), ResourceType.SUBSCRIPTION);
-        EstateClusterRef ref = ref(cluster);
-        List<CatalogItem> out = new ArrayList<>();
-        for (SubscriptionRow row : digest.subscriptions()) {
-            if (filter.readable(row.name())) {
-                String subject = ResourceIds.subjectOf(ResourceId.parse(row.id()));
-                out.add(new CatalogItem(
-                        row.id(),
-                        ResourceType.SUBSCRIPTION,
-                        row.kindLabel(),
-                        row.name(),
-                        ref,
-                        teams.ownerTeamOf(cluster.getId(), ResourceRef.subscription(row.name()))
-                                .orElse(null),
-                        DescriptionView.of(said.get(new Key(ResourceType.SUBSCRIPTION, subject)))));
+                        path,
+                        null,
+                        n.paths().isEmpty() ? null : first(ResourceId.parse(n.kind() + "/" + path)),
+                        owner,
+                        said.get(new Key(ResourceType.DESTINATION, path))));
             }
         }
-        return out;
     }
 
-    private EstateClusterRef ref(RegisteredCluster c) {
-        return new EstateClusterRef(c.getId(), c.getName(), kinds.systemName(c.getId()));
+    private void addSubscriptions(List<Row> out, RegisteredCluster cluster, Digest digest, Map<Key, Description> said) {
+        UUID id = cluster.getId();
+        ResourceFilter filter = permissions.filter(id, ResourceType.SUBSCRIPTION);
+        ResourceFilter destinations = permissions.filter(id, ResourceType.DESTINATION);
+        List<KindInfo> known = kinds.registered(id);
+        for (SubscriptionRow row : digest.subscriptions()) {
+            if (!filter.readable(row.name())) {
+                continue;
+            }
+            ResourceId resource = ResourceId.parse(row.id());
+            String path = ResourceIds.subjectOf(resource);
+            // The destination a subscription reads is named only for a caller who may read it.
+            String destination = row.destinationName() != null && destinations.readable(row.destinationName())
+                    ? row.destinationName()
+                    : null;
+            out.add(new Row(
+                    ResourceType.SUBSCRIPTION,
+                    cluster,
+                    row.kind(),
+                    row.kindLabel(),
+                    row.name(),
+                    path,
+                    destination,
+                    ResourceIds.inNamespace(known, resource) ? first(resource) : null,
+                    teams.ownerTeamOf(id, ResourceRef.subscription(row.name())).orElse(null),
+                    said.get(new Key(ResourceType.SUBSCRIPTION, path))));
+        }
+    }
+
+    private static String first(ResourceId id) {
+        return id.path().segments().getFirst();
+    }
+
+    private CatalogItem view(Row r) {
+        // A path of several segments is kept as the id writes it, one of a single segment as the plain name.
+        String id = r.path().equals(r.name())
+                ? new ResourceId(KindId.of(r.kind()), ResourcePath.of(r.name())).format()
+                : r.kind() + "/" + r.path();
+        RegisteredCluster c = r.cluster();
+        return new CatalogItem(
+                id,
+                r.type(),
+                r.kindLabel(),
+                r.name(),
+                r.destination(),
+                r.namespace(),
+                new EstateClusterRef(c.getId(), c.getName(), kinds.systemName(c.getId())),
+                r.owner(),
+                DescriptionView.of(r.said()));
     }
 }

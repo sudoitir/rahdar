@@ -130,7 +130,6 @@ export function useCatalog(
   return useQuery({
     queryKey: ['estate', 'catalog', search.toString()],
     queryFn: () => request<CatalogPageView>(`/estate/catalog?${search}`),
-    refetchInterval: 60_000,
     placeholderData: (prev) => prev,
   });
 }
@@ -144,6 +143,24 @@ export function useDescribe(item: CatalogItem) {
         method: 'PUT',
         body: JSON.stringify(body),
       }),
-    onSettled: () => void qc.invalidateQueries({ queryKey: ['estate', 'catalog'] }),
+    // Shown at once, so that opening it again starts from what was saved.
+    onSuccess: (description) => {
+      qc.setQueriesData<CatalogPageView>({ queryKey: ['estate', 'catalog'] }, (page) =>
+        page
+          ? {
+              ...page,
+              items: {
+                ...page.items,
+                data: page.items.data.map((i) =>
+                  i.id === item.id && i.cluster.id === item.cluster.id ? { ...i, description } : i,
+                ),
+              },
+            }
+          : page,
+      );
+      void qc.invalidateQueries({ queryKey: ['estate', 'catalog'] });
+    },
+    // Awaited: a refusal is told once the page holds what it was refused for.
+    onError: () => qc.invalidateQueries({ queryKey: ['estate', 'catalog'] }),
   });
 }

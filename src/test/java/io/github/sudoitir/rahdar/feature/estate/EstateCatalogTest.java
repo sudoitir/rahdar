@@ -101,11 +101,17 @@ class EstateCatalogTest extends PostgresIntegrationTest {
         kafka = cluster(KafkaModule.SYSTEM, "kafka");
         kindStore.replace(
                 artemis,
-                List.of(new KindInfo(
-                        KindId.of("artemis.queue"),
-                        new KindName("Queue", "Queues"),
-                        ResourceClass.SUBSCRIPTION,
-                        null)));
+                List.of(
+                        new KindInfo(
+                                KindId.of("artemis.address"),
+                                new KindName("Address", "Addresses"),
+                                ResourceClass.DESTINATION,
+                                null),
+                        new KindInfo(
+                                KindId.of("artemis.queue"),
+                                new KindName("Queue", "Queues"),
+                                ResourceClass.SUBSCRIPTION,
+                                null)));
         kindStore.replace(
                 kafka,
                 List.of(new KindInfo(
@@ -191,6 +197,50 @@ class EstateCatalogTest extends PostgresIntegrationTest {
                 Map.of("c", kafka));
         assertThat(list(null, kafka, ALL).items().gaps())
                 .noneSatisfy(g -> assertThat(g.reason()).contains("not been listed yet"));
+    }
+
+    @Test
+    void twoOfOneNameInTwoNamespacesAreTwoRowsWithTheirOwnDescriptions() {
+        kindStore.replace(
+                kafka,
+                List.of(new KindInfo(
+                        KindId.of("rabbitmq.exchange"),
+                        new KindName("Exchange", "Exchanges"),
+                        ResourceClass.DESTINATION,
+                        null)));
+        jdbc.update(
+                "INSERT INTO destination_name (name, kind, kind_label, paths, cluster_id)"
+                        + " VALUES ('orders', 'rabbitmq.exchange', 'exchange', ARRAY['prod/orders', 'test/orders'], :c)",
+                Map.of("c", kafka));
+        descriptions.describe(kafka, "rabbitmq.exchange", "test/orders", says("Try it here.", null, null, null));
+
+        List<CatalogItem> rows = list("orders", kafka, ALL).items().data().stream()
+                .filter(i -> i.name().equals("orders"))
+                .toList();
+
+        assertThat(rows).extracting(CatalogItem::namespace).containsExactly("prod", "test");
+        assertThat(rows)
+                .extracting(CatalogItem::id)
+                .containsExactly("rabbitmq.exchange/prod/orders", "rabbitmq.exchange/test/orders");
+        assertThat(rows).extracting(i -> i.description().text()).containsExactly(null, "Try it here.");
+        DescriptionRequest nowhere = says("x", null, null, null);
+        assertThatThrownBy(() -> descriptions.describe(kafka, "rabbitmq.exchange", "stage/orders", nowhere))
+                .isInstanceOf(NotFoundException.class);
+    }
+
+    @Test
+    void aSubscriptionNamesWhatItReads() {
+        assertThat(list("orders.created", artemis, ALL).items().data())
+                .extracting(CatalogItem::destination)
+                .containsExactly("orders");
+    }
+
+    @Test
+    void subscriptionsNotReadYetAreSaidToBeMissing() {
+        assertThat(list(null, kafka, new Wanted(null, ResourceType.SUBSCRIPTION, null, null, null))
+                        .items()
+                        .gaps())
+                .anySatisfy(g -> assertThat(g.reason()).contains("subscriptions have not been read yet"));
     }
 
     @Test

@@ -21,9 +21,17 @@ const isWebAddress = (value: string) => {
 /** What a topic, queue or group is for. It opens on what the page showed, so a later change by someone else is noticed. */
 export function DescribeDialog({
   item,
+  where,
   tags,
   onClose,
-}: Readonly<{ item: CatalogItem; /** Those in use, to choose from. */ tags: readonly string[]; onClose: () => void }>) {
+}: Readonly<{
+  item: CatalogItem;
+  /** What tells it from another of its name. */
+  where?: string;
+  /** Those in use, to choose from. */
+  tags: readonly string[];
+  onClose: () => void;
+}>) {
   const save = useDescribe(item);
   const form = useForm({
     initialValues: {
@@ -52,7 +60,7 @@ export function DescribeDialog({
   }, focusFirstInvalid(form.getInputNode));
 
   return (
-    <Modal opened onClose={onClose} title={`Describe ${item.name}`}>
+    <Modal opened onClose={onClose} title={`Describe ${item.name}${where ? ` on ${where}` : ''}`}>
       <form noValidate onSubmit={submit}>
         <Stack gap="md">
           <Textarea
