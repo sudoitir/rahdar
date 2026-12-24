@@ -1,6 +1,6 @@
 ---
-title: "Kafka vs RabbitMQ vs ActiveMQ Artemis: when to use which"
-description: "How Kafka, RabbitMQ and ActiveMQ Artemis differ in data model, delivery, retention, HA and management, when to pick each, and how to operate more than one."
+title: "Kafka vs RabbitMQ vs ActiveMQ: which to use, and when"
+description: "Which broker fits which job: a choice table, then Kafka vs RabbitMQ, ActiveMQ vs Kafka, Classic vs Artemis, share groups, and what running several costs."
 date: 2026-12-07
 author: Mahdi Amirabdollahi
 tags:
@@ -12,143 +12,134 @@ tags:
 image: /blog/2026-12-kafka-vs-rabbitmq-vs-artemis-mixed-estate/dashboard-light.webp
 ---
 
-# Kafka vs RabbitMQ vs ActiveMQ Artemis: when to use which
+# Kafka vs RabbitMQ vs ActiveMQ: which to use, and when
 
-Kafka keeps an ordered log that many readers replay. RabbitMQ routes each message through exchanges into queues, and a consumer's acknowledgement removes it. ActiveMQ Artemis puts messages on addresses, and the address's routing type decides whether one consumer or every subscriber gets a copy. Pick Kafka when you need replay and throughput on a stream, RabbitMQ or Artemis when you need work queues and flexible routing, and expect to run more than one of them as you grow. This post compares how they differ for the person who operates them, then covers what it costs to run two or three at once.
+Use Kafka when several applications read the same events, or read them again later. Use RabbitMQ when each message is a job for one worker, or needs routing. Use ActiveMQ Artemis when your applications speak JMS, or when one broker has to serve several protocols.
 
-None of the three is better in the abstract. Each was built around a different question, and the differences below follow from that.
+| You need | Start with |
+| --- | --- |
+| Replay, many independent readers, high-volume event streams | Kafka |
+| Work queues, routing by key or pattern, a TTL or priority for each message | RabbitMQ, or Artemis |
+| Jakarta Messaging (JMS) applications | Artemis |
+| AMQP 1.0, MQTT, STOMP and OpenWire clients on the same addresses | Artemis |
+| A log you can read again inside a queue broker | RabbitMQ streams |
+| Kafka topics, but workers that acknowledge record by record | Kafka share groups (4.2 and later) |
+| To keep an existing ActiveMQ Classic running | Classic on a supported release; compare Artemis before a large change |
 
-## How the data models differ
+If two rows apply to you, running two brokers is a normal answer. The last part of this post is about that.
 
-**Kafka** stores records in topics. A topic is split into partitions, and a partition is an append-only log. Every record gets an offset, and order is guaranteed within one partition only. Readers do not take records away: a consumer group tracks a committed offset per partition and moves it forward.
+## Kafka vs RabbitMQ
 
-**RabbitMQ** separates where a producer publishes from where a consumer reads. A producer publishes to an exchange (direct, fanout, topic or headers). Bindings route the message into one or more queues, and consumers read from queues. Queues come in three kinds: classic, quorum (replicated with Raft) and stream (an append-only log you can read from an offset).
+The difference that decides most cases is what happens after a message is read.
 
-**Artemis** publishes to an address. Queues are bound to the address, and the address has a routing type. With `anycast`, the message goes to one queue and one consumer receives it: a work queue. With `multicast`, every bound queue gets a copy: publish and subscribe. One broker speaks several protocols (Core, AMQP, MQTT, STOMP and OpenWire) against the same addresses.
+| | Kafka | RabbitMQ |
+| --- | --- | --- |
+| Stores messages in | Topics, split into partitions | Queues, fed by exchanges |
+| After a read | The record stays until retention or compaction removes it | The acknowledgement removes the message |
+| A second application | Reads the same topic with its own group | Needs its own queue, bound before the messages arrive |
+| Read again | Move the group's offset back | Only from a stream |
+| Order | Within a partition | Within a queue, until a redelivery or a second consumer |
+| Routing | The producer picks the topic and the key | Bindings: direct, topic, fanout, headers |
+| More parallel work | More partitions, or a share group | More consumers on the queue |
 
-## Delivery, ordering and retention
+**Kafka** gives every record an offset in an append-only log. A consumer group stores how far it has read, so ten groups can read one topic without affecting each other.
 
-The biggest day-to-day difference is what happens after a consumer is done with a message.
+**RabbitMQ** separates where you publish from where you read. The producer sends to an exchange, and bindings decide which queues get the message. A queue is classic, quorum (replicated with Raft) or a stream, which keeps messages like a log.
 
-- **Kafka retains by policy.** Records stay until `retention.ms` or `retention.bytes` removes old segments, or until compaction keeps only the latest record per key. A new consumer group can read the topic from the start, and an operator can move a group's offset back to reprocess.
-- **RabbitMQ and Artemis delete on acknowledgement.** A message leaves its queue once the consumer acks it. An unacknowledged message is redelivered, so both give at-least-once delivery by default. A message that fails too often goes to a dead-letter destination. RabbitMQ streams are the exception on the RabbitMQ side: they retain like a log.
+The numbers to watch differ too. On Kafka it is [consumer lag](/blog/2026-12-kafka-consumer-lag-is-an-estimate). On RabbitMQ it is queue depth, unacknowledged messages and the number of consumers.
 
-Ordering follows from the model. Kafka orders per partition, so the producer's choice of key decides what stays in order. A queue orders per queue, but redeliveries and several competing consumers can reorder what the application sees. Artemis offers message groups to pin related messages to one consumer.
+## Does a Kafka share group make Kafka a queue?
 
-Throughput follows too. A sequential log scales by adding partitions and consumers. A queue broker spends effort on per-message state: routing, acknowledgement, redelivery, priority and selectors.
+For work distribution, nearly. In a consumer group each partition has one reader, so six partitions mean at most six busy members. In a share group several consumers read the same partition and acknowledge records one by one. Share groups are ready for production [since Kafka 4.2](https://kafka.apache.org/blog/2026/02/17/apache-kafka-4.2.0-release-announcement/), and 4.4 adds [dead letters written by the broker](/blog/2026-12-dead-letter-queues-kafka-rabbitmq-artemis#share-groups).
 
-## The consumer model
+What does not change: records are not delivered in strict order, a record is not removed when it is acknowledged, and there is no routing, priority or TTL for a single message.
 
-Kafka consumers pull. Within a group each partition is read by one member, so parallelism is capped by the partition count, and membership changes trigger a rebalance. The signal you watch is consumer lag, which is a subtraction between two offsets (we wrote about why [consumer lag is an estimate](/blog/2026-12-kafka-consumer-lag-is-an-estimate)).
+## ActiveMQ vs Kafka
 
-RabbitMQ and Artemis push messages to consumers up to a prefetch or window limit, and competing consumers on one queue share the work with no partition cap. The signals you watch are queue depth, unacknowledged messages and consumer count.
+First say which ActiveMQ. The name covers two brokers with separate code and separate configuration.
+
+| | ActiveMQ Classic | ActiveMQ Artemis | Kafka |
+| --- | --- | --- | --- |
+| Model | JMS queues and topics | Addresses with anycast or multicast queues | Partitioned log |
+| After a read | Removed | Removed | Kept |
+| JMS | 1.1, and part of Jakarta Messaging 3.1 | JMS 2.0 and Jakarta Messaging | No |
+| Protocols | OpenWire, AMQP 1.0, MQTT, STOMP | Core, OpenWire, AMQP 1.0, MQTT, STOMP | Kafka's own |
+| High availability | Two brokers on one shared store; the lock decides who serves | A primary and a backup, with a shared store or replication | Replicas for each partition |
+
+Choose ActiveMQ when the applications already use JMS, need selectors or transactions across queues, and nobody needs to read a message twice. Choose Kafka when they do.
+
+Between the two, new installations usually start with Artemis. Classic is still released, and Artemis accepts OpenWire clients, so you can move applications one at a time.
 
 ## High availability
 
 | | Kafka | RabbitMQ | Artemis |
 | --- | --- | --- | --- |
-| Unit of replication | Partition, with a leader and follower replicas | Quorum queue or stream, with Raft members | A live and backup pair |
-| Durability knob | `acks=all` with `min.insync.replicas` | Quorum queue majority, publisher confirms | Journal on disk, replicated or shared store |
-| Failure to watch | Under-replicated partitions, shrinking ISR | Memory or disk alarm, network partition, lost majority | Two nodes of a pair both live (split brain) |
-| Cluster coordination | KRaft controller quorum (or ZooKeeper before 4.0) | Erlang cluster of nodes | Pairs, optionally clustered |
+| What is replicated | The partition: a leader and followers | The quorum queue or stream: Raft members | The journal: replicated or on a shared store |
+| Setting that protects a write | `acks=all` with [`min.insync.replicas`](/blog/2026-12-kafka-durability-acks-min-insync-replicas) | Quorum queue and publisher confirms | Durable message, sent blocking |
+| Failure to watch | In-sync replicas shrinking | Memory or disk alarm, lost majority | [Both brokers of a pair live](/blog/2026-12-artemis-high-availability-live-backup-split-brain) |
 
-In Kafka, a write acknowledged with `acks=all` is safe only while the in-sync replica set is at least `min.insync.replicas`. In RabbitMQ, a node under a memory or disk alarm blocks every publisher in the cluster. In Artemis, the question that matters in an incident is which node of a pair is live right now.
+One of these surprises people: a single RabbitMQ node with a memory or disk alarm blocks publishers across the whole cluster.
 
-## The management surface
+## How you manage each one
 
-You operate each one through a different door.
-
-| | Kafka | RabbitMQ | Artemis |
+| | Kafka | RabbitMQ | Artemis and Classic |
 | --- | --- | --- | --- |
-| Management interface | Admin API (over the Kafka protocol) | Management HTTP API | Jolokia over HTTP |
-| Vocabulary | topic, partition, consumer group, offset | exchange, binding, queue, vhost | address, queue, routing type |
-| Reset or replay | Move a group's offset | Re-publish from a dead-letter queue, or read a stream from an offset | Move or retry messages between queues |
-| Config surface | Topic configs, ACLs | Policies, permissions per vhost | `broker.xml`, security settings |
+| Interface | Admin API over the Kafka protocol | Management HTTP API | Jolokia over HTTP |
+| Words | Topic, partition, consumer group, offset | Exchange, binding, queue, virtual host | Address and queue; queue, topic and subscription |
+| Process again | Move the group's offset | Move from a dead letter queue | Retry or move messages |
+| Configuration | Topic configuration, ACLs | Policies, permissions for each virtual host | `broker.xml`; `activemq.xml` |
 
-## Which one to use
+## Running two or three of them
 
-| You need | Start with |
-| --- | --- |
-| Replay, many independent readers, high-volume event streams | Kafka |
-| Work queues, rich routing, request-reply, per-message TTL and priority | RabbitMQ or Artemis |
-| Jakarta Messaging (JMS) applications and several wire protocols on one broker | Artemis |
-| A log you can re-read, inside an AMQP broker | RabbitMQ streams |
+It is seldom one decision. The data team brings Kafka, a product already has a broker behind JMS, and a supplier needs RabbitMQ. The cost shows up on call:
 
-This is a starting point, not a verdict. Teams that run Kafka for events routinely run a queue broker for commands and background jobs, because the two answer different questions.
+- "The queue is backing up" means lag in one system and depth in another.
+- An incident across systems starts with finding the right console and the right login.
+- A shrinking ISR, a memory alarm and a split pair are equally urgent, and each shows in a different place.
 
-## Why companies end up running two or three
+It helps to write down three questions that apply to all of them, and where each is answered: which cluster is unhealthy, where is the backlog, and what changed last.
 
-It rarely starts as a decision. A data platform team adopts Kafka for event streams. A product team already has an Artemis broker behind a JMS application. A vendor integration arrives expecting RabbitMQ. Each choice is sound, and then there are three systems.
+## One console for all of them
 
-The cost shows up on call:
-
-- **Three vocabularies.** "The queue is backing up" means a consumer group's lag in one system and a queue's depth in another.
-- **Three consoles and three sets of credentials.** An incident that crosses systems starts with finding which tool, and which login, answers the question.
-- **Different health signals.** An ISR shrink, a memory alarm and a split pair are all emergencies, and each is found in a different place.
-- **No single backlog number.** Adding lag, queue depth and address depth gives a total only if someone says what each term means.
-
-The people who manage this well write down the shared questions, such as which cluster is unhealthy, where the backlog is and what changed recently, and stop pretending the systems are the same.
-
-## One estate across systems
-
-We built [Rahdar](/guide/) for that situation. It is an open-source (Apache-2.0) operations console for Apache Kafka, RabbitMQ and Apache ActiveMQ Artemis. One instance holds many clusters of all three systems: one estate, one vocabulary, and totals that each say how exact they are.
-
-In Rahdar's words a **destination** is a topic, an exchange or an address, and a **subscription** is a consumer group reading a topic or a queue. Every row still carries its native name, so you read "Topic" or "Quorum queue", not a neutral word.
-
-The Dashboard is the first page. It opens with what is wrong, then lists the backlogs that need someone, and gives every cluster you may see one line with what arrives, waits and leaves. A figure that is not exact carries a mark, ≥ for at least and ≈ for an estimate, and one that cannot be read says so, never 0.
+We build [Rahdar](/guide/), an open-source console for Kafka, RabbitMQ, ActiveMQ Classic and Artemis, for that situation. Its Dashboard gives each cluster one line: what arrives, what waits, what leaves.
 
 ![The Dashboard: the node artemis-b2 has not answered for 7 minutes, 61,218 messages wait in ledger.postings and grow by 143 a second, and four clusters on Artemis, Kafka, RabbitMQ and ActiveMQ Classic each show what arrives, waits and leaves.](/blog/2026-12-kafka-vs-rabbitmq-vs-artemis-mixed-estate/dashboard-light.webp)
 
-The Dashboard is read from what Rahdar already stored, so opening it never sends a request to a broker. Reads are also batched per node and tiered by how fast a thing changes: on Artemis that is one Jolokia POST per node, never one per queue.
+A figure that is not exact is marked, ≥ for at least and ≈ for an estimate. One that cannot be read says so and is never shown as 0.
 
-## Shared screens, system-only screens
+Subscriptions, destinations, metrics, alerts and the [setup review](/guide/setup-review) work on all four. The rest depends on what the broker can do:
 
-Here is the design rule that makes a mixed estate honest: a shared screen exists only where every system can do the thing, and a system-only screen appears only for that system.
+| | Kafka | RabbitMQ | Artemis | Classic |
+| --- | --- | --- | --- | --- |
+| Browse messages | Topics | Streams | Queues | Queues, as a window |
+| [Message search](/guide/message-search) | Topics | Streams, and queues with capture | Queues | Queues |
+| Message capture | No | Yes | Yes | Yes, with queue mirroring on |
+| [Message transfer](/guide/message-transfer) | No | No | Yes | Yes, out of Classic |
+| Offset reset, transactions | Yes | No | No | No |
+| Broker configuration | No | No | Yes | No |
 
-Subscriptions, Destinations, Consumers, Metrics and Alerts work on all three. A screen for what only one system has is shown only on clusters of that system:
-
-- **Kafka:** consumer groups with offset reset, transactions, partitions and replication, ACLs.
-- **RabbitMQ:** bindings, policies, shovels and federation links.
-- **Artemis:** broker configuration with drift per node, setup review, message capture and transfer, and the live and backup roles.
-
-Rahdar keeps a features-by-system matrix in [Supported versions and features](/guide/supported-versions). Message capture, message transfer, broker configuration and setup review are Artemis only. Offset reset and transactions are Kafka only. Browsing and the SQL Console cover Kafka topics, RabbitMQ streams and Artemis queues, and classic and quorum queues on RabbitMQ cannot be browsed because RabbitMQ only hands their messages to a consumer.
-
-That last line is the point. Rahdar does not paper over what a cluster cannot do:
-
-> A screen a system cannot offer is not shown for it, and the reason is listed. A permission you lack leaves the control visible and disabled with its reason. A capability that has not been established yet leaves the control enabled, with the uncertainty stated.
-
-Rahdar gives each system its own topology on the same screen. Kafka draws racks, the controller quorum and which brokers share replicas. RabbitMQ draws the cluster's nodes, their alarms and partitions, and the shovels and federation links to other brokers. Artemis draws live and backup pairs, and polls the HA role from every node on every cycle rather than reading it from configuration.
+The [supported versions](/guide/supported-versions) page has the conditions. A classic or quorum queue in RabbitMQ cannot be browsed, because RabbitMQ only hands its messages to a consumer.
 
 ![The Rahdar topology of a RabbitMQ cluster: its nodes with their alarms and partitions, and the shovels and federation links to other brokers](/blog/2026-12-kafka-vs-rabbitmq-vs-artemis-mixed-estate/rabbitmq-topology-light.webp)
 
-The Dashboard puts all three on one page, and each system's health is judged on the same scale. It is open source, and a star on [GitHub](https://github.com/sudoitir/rahdar) helps other operators who run more than one broker find it. It runs from one compose file: see the [Quickstart](/guide/quickstart).
-
-## What it will not do
-
-Honest limits matter more in a comparison than in a pitch:
-
-- It manages brokers you already run. It does not install or configure them from scratch.
-- It supports Kafka from 2.1, RabbitMQ from 3.13, ActiveMQ Classic from 5.18 and Artemis from 2.33.0. Older clusters are refused with the supported range named.
-- It is not a message-queue client. The SQL Console is read-only.
-
-Per-system detail is in the guides for [Kafka](/guide/kafka), [RabbitMQ](/guide/rabbitmq) and [Artemis](/guide/artemis). If the estate still has ActiveMQ Classic, see [what to watch on it](/blog/2026-12-activemq-classic-dashboard).
+Rahdar manages brokers you already run and does not install them. It needs PostgreSQL. It supports Kafka from 2.1, RabbitMQ from 3.13, Classic from 5.18 and Artemis from 2.33.0. If you run a single system, [another console may fit better](/guide/compare). To try it with sample brokers, use the [quickstart](/guide/quickstart).
 
 ## FAQ
 
 ### Is Kafka a message queue?
 
-Kafka is a distributed log that can serve queue-like workloads. Consumers in a group share partitions, so each record in a partition goes to one member of the group. Kafka does not delete a record when it is consumed, and retention decides how long it stays.
+No, it is a log. A consumer group shares out partitions and a share group shares out records, so both can do the work of a queue, but the record stays in the topic until retention removes it.
 
 ### Can Kafka replace RabbitMQ or Artemis?
 
-Sometimes, for streaming and event workloads. Per-message acknowledgement, priorities, selectors, per-message TTL and routing by key or pattern are native to queue brokers and take extra design on a log. Many teams keep both.
+For events and for simple job distribution, often. If you rely on routing, priorities, selectors or a TTL for each message, you would have to build those yourself.
 
 ### What is the difference between RabbitMQ and ActiveMQ Artemis?
 
-Both are queue brokers that delete on acknowledgement. RabbitMQ routes through exchanges and bindings, and uses AMQP 0-9-1 natively. Artemis publishes to addresses with an anycast or multicast routing type, and one broker serves Core, AMQP, MQTT, STOMP and OpenWire.
+Both delete a message once it is acknowledged. RabbitMQ routes through exchanges and bindings. Artemis delivers from an address, where anycast means one consumer and multicast means every subscriber, and it implements JMS.
 
-### How do I monitor Kafka, RabbitMQ and Artemis in one place?
+### Is ActiveMQ the same as Artemis?
 
-Use a console that covers all three, so one screen answers which cluster is unhealthy and where the backlog is. [Rahdar](/guide/) does this for Kafka, RabbitMQ and Artemis. Whatever you choose, check that each total says how exact it is.
+No. "ActiveMQ" on its own usually means Classic, the older broker. Artemis is a different code base with its own configuration file, and Classic's `activemq.xml` does not work in it.
 
 <small>Apache Kafka, Apache ActiveMQ Artemis and RabbitMQ are trademarks of their respective owners. Rahdar is not affiliated with or endorsed by them.</small>

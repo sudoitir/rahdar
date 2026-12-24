@@ -17,7 +17,7 @@ tags:
 
 Write a tool that lists every queue's backlog, and you will write it three times. Kafka wants the `Admin` client and offset arithmetic. RabbitMQ wants its management HTTP API and a JSON parser. ActiveMQ Artemis wants Jolokia or JMX and a list of MBean names. Each answer comes back in its own vocabulary, with its own idea of what "a queue" is, and none of them tells you whether the number is exact.
 
-Java solved this problem for databases in the 1990s. JDBC gave every database one API and pushed the differences into drivers you add to the class path. [OpenBroker](https://github.com/sudoitir/openbroker) does the same for message brokers. It is the SDK Rahdar is built on, Apache-2.0, and published on Maven Central. This post shows what it looks like from an application, with code compiled against the published `0.16.0` artifacts.
+Java solved this problem for databases in the 1990s. JDBC gave every database one API and pushed the differences into drivers you add to the class path. [OpenBroker](https://github.com/sudoitir/openbroker) does the same for message brokers. It is the SDK Rahdar is built on, Apache-2.0, and published on Maven Central. This post shows what it looks like from an application, with code compiled against the published `0.27.0` artifacts.
 
 **TL;DR**
 
@@ -37,7 +37,7 @@ Import the BOM and add the API plus the drivers you need. The drivers are runtim
     <dependency>
       <groupId>io.github.sudoitir</groupId>
       <artifactId>openbroker-bom</artifactId>
-      <version>0.16.0</version>
+      <version>0.27.0</version>
       <type>pom</type>
       <scope>import</scope>
     </dependency>
@@ -61,7 +61,7 @@ Import the BOM and add the API plus the drivers you need. The drivers are runtim
 </dependencies>
 ~~~
 
-Java 25 is required. `0.16.0` was the latest release on Maven Central when this was written; check the [README badge](https://github.com/sudoitir/openbroker) for the current one.
+Java 25 is required. `0.27.0` was the latest release on Maven Central when this was written; check the [README badge](https://github.com/sudoitir/openbroker) for the current one.
 
 ## Every backlog, from two different systems {#every-backlog-from-two-different-systems}
 
@@ -240,7 +240,7 @@ Swap `system: kafka` for `rabbitmq` and the class does not change. A misspelt op
 OpenBroker is not only for management. `cluster.transport()` is a messaging client where every link declares its guarantee (at most once, at least once, transacted) and the driver refuses what it cannot keep instead of quietly downgrading. Sending is bounded, with `offer` returning `Full` rather than blocking forever; processing runs in lanes on virtual threads, with per-key ordering and managed retries that end in a dead-letter destination. The [README](https://github.com/sudoitir/openbroker#messaging) has a table of what is lost or duplicated in each failure (link lost, broker restart, failover, client crash, answer lost) for each guarantee.
 ## Drivers are proved, not promised {#drivers-are-proved-not-promised}
 
-`openbroker-tck` is a set of abstract JUnit contract tests that every driver extends against a real broker. CI runs it for Kafka 3.0, 3.9, 4.0 and 4.4, RabbitMQ 3.13 and 4.4, and Artemis 2.33 and 2.57. A behaviour the TCK checks for one system is checked for all of them, which is how "a missing number is never zero" stays true across three very different brokers. If you need a fourth system, [writing a driver](https://github.com/sudoitir/openbroker/blob/main/docs/writing-a-driver.md) starts there.
+`openbroker-tck` is a set of abstract JUnit contract tests that every driver extends against a real broker. CI runs it for Kafka 2.1, 3.9 and 4.4, RabbitMQ 3.13 and 4.4, Artemis 2.33 and 2.57, and ActiveMQ Classic 5.18 and 6.4, and adds Kafka 3.0 and 4.0 before a release. A behaviour the TCK checks for one system is checked for all of them, which is how "a missing number is never zero" stays true across four very different brokers. If you need another system, [writing a driver](https://github.com/sudoitir/openbroker/blob/main/docs/writing-a-driver.md) starts there.
 
 ## When not to use it {#when-not-to-use-it}
 

@@ -107,7 +107,7 @@ Rahdar shows this per partition on one screen: replicas in broker order, which a
 
 ## What Rahdar shows for this on a Kafka cluster
 
-Rahdar is an open-source operations console for Apache Kafka, RabbitMQ and Apache ActiveMQ Artemis. For Kafka it reads the cluster through the Admin API only. According to the [Kafka guide](/guide/kafka), these are the screens that map to the chain above.
+Rahdar is an open-source operations console for Kafka, RabbitMQ, ActiveMQ Classic and ActiveMQ Artemis. For Kafka it reads the cluster through the Admin API only. According to the [Kafka guide](/guide/kafka), these are the screens that map to the chain above.
 
 **Partition placement and replication.** A topic's row has **Partitions**. The table keeps each partition's replicas in the broker's order, and the first replica is the preferred leader. Each replica shows whether it is in sync, its bytes on that broker and its offset lag as the broker reports it. **Observe → Replication** lists only the partitions that are under-replicated, have an offline replica, or are not on their preferred leader. A healthy cluster says so and shows no table.
 
@@ -127,7 +127,7 @@ A consumer group's page shows, topic by topic, the committed offset, the end of 
 
 For why the lag number is labelled an estimate, see [Your Kafka consumer lag is an estimate](/blog/2026-12-kafka-consumer-lag-is-an-estimate).
 
-Limits, stated plainly: nothing on the Replication screen writes by itself, and it does not replace broker metrics in your alerting. The supported range is on [Supported broker versions](/guide/supported-versions): Rahdar supports Kafka 2.8 and later, in KRaft and ZooKeeper mode. A 2.8 cluster cannot list transactions, because that needs Kafka 3.0.
+Limits, stated plainly: nothing on the Replication screen writes by itself, and it does not replace broker metrics in your alerting. The supported range is on [Supported broker versions](/guide/supported-versions): Rahdar supports Kafka 2.1 and later, in KRaft and ZooKeeper mode. A cluster before 3.0 cannot list transactions, because Kafka added that in 3.0.
 
 To try it, one compose file and a few minutes: [Quickstart](/guide/quickstart).
 

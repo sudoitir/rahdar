@@ -117,3 +117,8 @@ tail یک poll است و هیچ‌وقت مصرف نمی‌کند. وقتی دا
 - [ADR-0058](/reference/adr/0058-sql-console-query-model): گویش، اعتبارسنجی AST و تقسیم predicate (English)
 - [ADR-0059](/reference/adr/0059-message-index-is-opt-in-and-disposable): ایندکس (English)
 - [ADR-0062](/reference/adr/0062-message-capture-is-a-divert-into-a-ring-bounded-queue): capture (English)
+
+## نوشته‌های مرتبط {#related-posts}
+
+- [dead letter queue](/fa/blog/2026-12-dead-letter-queues-kafka-rabbitmq-artemis): چطور علت شکست پیام‌ها را پیدا کنید و دوباره بفرستیدشان.
+- [درس‌هایی از ساخت یک کنسول broker](/fa/blog/2026-12-lessons-building-a-broker-neutral-console): چرا جست‌وجو پیش از اجرا هزینه‌اش را می‌گوید.

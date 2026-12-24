@@ -45,6 +45,39 @@ Rahdar را ما می‌سازیم، پس این صفحه را نظری با ذ�
 
 مقایسهٔ کامل: [رابط مدیریت RabbitMQ و Rahdar](/fa/blog/2026-12-rabbitmq-management-ui-alternative).
 
+## کنسول‌هایی که همراه ActiveMQ و Artemis می‌آیند {#the-activemq-and-artemis-consoles}
+
+ActiveMQ Classic روی هر broker یک کنسول وب دارد و Artemis هم روی هر broker یک کنسول مدیریت. هرکدام همان brokerی را نشان می‌دهد که باز کرده‌اید، و برای یک broker همین کافی است.
+
+وقتی primary و backup دارید باید هم‌زمان از هر دو جواب بگیرید: کدام سرویس می‌دهد، backup کار را به دست گرفته یا نه، و نکند هر دو live باشند. Rahdar در هر بار خواندن از همهٔ نودها می‌پرسد و هر جفت را کنار هم نشان می‌دهد، هم برای [Artemis](/fa/guide/artemis) و هم برای [ActiveMQ Classic](/fa/guide/activemq).
+
+## وقتی بیش از یک سیستم دارید {#more-than-one-system}
+
+یک [داشبورد](/fa/guide/dashboard) هر کلاستر را در یک خط و با واژه‌های خود آن سیستم نشان می‌دهد؛ consumer group همان consumer group می‌ماند و quorum queue همان quorum queue. سلامت، backlog، هشدارها، دسترسی‌ها و audit برای همه یک‌جور کار می‌کنند.
+
+این سیستم‌ها را هم‌توان نمی‌کند. ریست offset فقط برای Kafka هست و پیکربندی broker فقط برای Artemis. فهرست کامل در [قابلیت‌ها به تفکیک سیستم](/fa/guide/supported-versions#features-by-system) است، و اگر هنوز خود broker را انتخاب نکرده‌اید [مقایسهٔ Kafka، RabbitMQ و ActiveMQ](/fa/blog/2026-12-kafka-vs-rabbitmq-vs-artemis-mixed-estate) را ببینید.
+
+## وقتی از کنسول در production تغییر می‌دهید {#changing-production}
+
+در Rahdar خالی کردن صف، ریست offset و حذف topic همگی همین مسیر را می‌روند:
+
+1. پیش‌نمایش می‌گوید چه چیزی تغییر می‌کند و این عدد چقدر دقیق است.
+2. برای تأیید، دکمه را نگه می‌دارید.
+3. اگر یکی از [سیاست‌های تأیید](/fa/guide/approvals) شما آن را در بر بگیرد، نفر دوم تصمیم می‌گیرد.
+4. اگر آنچه پیش‌نمایش خوانده بود عوض شده باشد، تغییر رد می‌شود و دوباره پیش‌نمایش می‌گیرید.
+5. audit درخواست را پیش از فراخوانی broker ثبت می‌کند و نتیجه را بعد از آن.
+
+[دستیار](/fa/guide/mcp) هم همین مسیر را می‌رود، با کلیدی که هیچ‌وقت بیشتر از صاحبش دسترسی ندارد.
+
+## Rahdar چه لازم دارد و چه کاری نمی‌کند {#what-it-needs}
+
+- برای کاربران، تنظیمات، تاریخچه و audit به PostgreSQL نیاز دارد. اگر هیچ‌کدام را نمی‌خواهید، نگهداری کنسولی بدون پایگاه داده ساده‌تر است.
+- ksqlDB ندارد و فقط با schema registryهای سازگار با Confluent کار می‌کند.
+- broker نصب نمی‌کند و کاربر RabbitMQ نمی‌سازد.
+- پیام‌های classic queue و quorum queue در RabbitMQ را تا وقتی [ضبط](/fa/guide/message-search#capture-per-system) روشن نشده نشان نمی‌دهد، چون RabbitMQ آن‌ها را فقط به یک consumer می‌دهد.
+- تاریخچهٔ متریک‌ها را نگه می‌دارد، ولی برای بلندمدت جای Prometheus و Grafana را نمی‌گیرد.
+- کلاسترهای قدیمی‌تر از [نسخه‌های پشتیبانی‌شده](/fa/guide/supported-versions) را نمی‌پذیرد.
+
 ## کنار کنسول خودتان امتحانش کنید {#try-it-beside-yours}
 
 Rahdar می‌تواند همان کلاسترهایی را ببیند که کنسول فعلی شما می‌بیند. [یک فرمان](/fa/guide/quickstart#try-it) آن را با brokerهای نمونه راه می‌اندازد و می‌توانید brokerهای خودتان را هم در آن ثبت کنید.

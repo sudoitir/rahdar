@@ -145,4 +145,4 @@ RabbitMQ منبعی را که دوباره ساخته شده از منبع قب�
 
 - [جایگزین رابط مدیریت RabbitMQ](/fa/blog/2026-12-rabbitmq-management-ui-alternative): رابط داخلی کجا کافی است و کجا متوقف می‌شود.
 - [dead letter queue](/fa/blog/2026-12-dead-letter-queues-kafka-rabbitmq-artemis): در RabbitMQ، Kafka و Artemis چطور کار می‌کند و پیام‌ها را چطور برگردانیم.
-- [مقایسهٔ Kafka، RabbitMQ و Artemis](/fa/blog/2026-12-kafka-vs-rabbitmq-vs-artemis-mixed-estate): کدام را کجا انتخاب کنیم.
+- [مقایسهٔ Kafka، RabbitMQ و ActiveMQ](/fa/blog/2026-12-kafka-vs-rabbitmq-vs-artemis-mixed-estate): کدام را کجا انتخاب کنیم.

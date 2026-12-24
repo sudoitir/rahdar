@@ -1,6 +1,6 @@
 ---
-title: "Your Kafka consumer lag is an estimate. Ours says so."
-description: "Consumer lag subtracts two numbers read at different times, over offsets that may hold no record. Rahdar marks it as an estimate and never shows unknown as zero."
+title: "Kafka consumer lag: what it measures and why it is an estimate"
+description: "How to check Kafka consumer lag, what growing, flat and skewed lag mean, and why the number is an estimate: a tested case shows a lag of 1,010 for 1,000 records."
 date: 2026-12-05
 author: Mahdi Amirabdollahi
 image: /blog/2026-12-kafka-consumer-lag-is-an-estimate/kafka-group-light.webp
@@ -11,44 +11,73 @@ tags:
   - operations
 ---
 
-# Your Kafka consumer lag is an estimate. Ours says so.
+# Kafka consumer lag: what it measures and why it is an estimate
 
-Every Kafka console shows consumer lag as a plain integer. Rahdar, an open-source operations console for Apache Kafka, RabbitMQ and Apache ActiveMQ Artemis, shows it as `≈ 13,200` with a reason attached. This post explains why, down to the type that enforces it.
+Consumer lag is how far a consumer group is behind the end of a topic. For one partition it is the end offset minus the offset the group has committed. For the group it is the sum over the partitions.
 
-## Lag is a subtraction, and neither operand holds still
+It counts offsets, not messages, and that is why it is an estimate. First, how to read it.
 
-For one partition, lag is the end offset minus the group's committed offset. For a group on a topic, it is that difference summed over the partitions. Three things keep the result from being a record count.
+## How to check consumer lag
 
-**The end offset moves while you read it.** The committed offsets and the end offsets come from separate requests. On a busy topic the two readings describe different moments.
+~~~bash
+kafka-consumer-groups.sh --bootstrap-server localhost:9092 \
+  --describe --group billing
+~~~
 
-**Not every offset holds a record.** A transactional producer writes a commit or abort marker into the log, and the marker takes an offset. Compaction removes records and leaves their offsets behind. The distance between two offsets therefore counts positions, and it can overcount records.
+~~~text
+GROUP    TOPIC   PARTITION  CURRENT-OFFSET  LOG-END-OFFSET  LAG
+billing  orders  0          98              98              0
+billing  orders  1          96              96              0
+billing  orders  2          6               106             100
+~~~
 
-**The start of the log moves too.** If retention has deleted records past the group's committed offset, the group cannot be behind by records that no longer exist.
+That is the output of a test on Kafka 4.4.0, with the empty client columns removed. Offset 6 is the next record `billing` will read on partition 2, and 106 is the next one a producer will write. A `-` instead of a number means that the group has no committed offset on that partition. It does not mean 0.
 
-Here is the whole per-partition computation in the Kafka driver of [OpenBroker](https://github.com/sudoitir/openbroker), the open SDK Rahdar reads every broker through:
+## Growing, flat or skewed
+
+One reading tells you little. Take a few, a minute apart, and look at each partition.
+
+| What you see | What it usually means | Look at |
+| --- | --- | --- |
+| Grows on every partition | Records arrive faster than the group handles them | Processing time for each record, slow calls to other systems, number of members |
+| Grows, and committed offsets stand still | The group is stuck, or keeps rebalancing | Group state, `max.poll.interval.ms`, a record that fails every time |
+| High but flat | The group keeps up, but never catches up on an old backlog | Whether the delay is acceptable; more capacity for a while |
+| High on one partition | One key gets most of the records, or one member is slow | The producer's key, the member that owns the partition |
+| Goes up and down regularly | Batch producers, or a long commit interval | Nothing, if it returns to near 0 |
+
+The output above is the skewed case: a total of 100, all of it on partition 2. Another member would not help, because one member already has that partition to itself. The total alone hides this.
+
+Members beyond the number of partitions stay idle in a consumer group. If work for one partition has to be shared, that is what [share groups](/blog/2026-12-kafka-vs-rabbitmq-vs-artemis-mixed-estate#does-a-kafka-share-group-make-kafka-a-queue) are for.
+
+If the backlog is not worth processing, you can [move the group's offsets](/blog/2026-12-reset-kafka-consumer-group-offsets-safely). That skips the records for good.
+
+## Why the number is an estimate
+
+**Some offsets hold no record.** A transaction ends with a marker in the log, and the marker takes an offset. We wrote 1,000 records in 10 transactions to one partition. The end offset was 1,010, and a group at offset 0 had a lag of 1,010. A consumer with `read_committed` read exactly 1,000 records. Compaction leaves the same kind of gap when it removes records.
+
+**The two offsets are read at different moments.** They come from separate requests, and a busy topic moves in between.
+
+**The start of the log moves too.** When retention deletes records the group had not read, the group can no longer be behind by them. A plain subtraction still counts them.
+
+For an alert or a scaling decision, none of this matters much. It matters when somebody waits for a lag of exactly 0, or reads the lag as a number of lost orders.
+
+## A partition with no answer is not a partition with zero lag
+
+Some partitions have no lag to add: the group never committed there, or the end offset could not be read. The easy code is `getOrDefault(partition, 0L)`, and it reports those partitions as fully caught up.
+
+A total of 12,400 over five of six partitions is not the same fact as 12,400 over six. Whoever is on call needs to know which one it is. A blank cell, a dash and a 0 all say "look somewhere else" at three in the morning.
+
+## How the code keeps the difference
+
+[OpenBroker](https://github.com/sudoitir/openbroker) is the open-source Java SDK we wrote to read brokers. Its Kafka driver computes the lag of a partition in one line:
 
 ```java
 long lag = at.lag().orElse(Math.max(0, last - Math.max(at.offset(), first)));
 ```
 
-`at.lag()` is the lag the cluster itself reports for the partition, when it does. Otherwise it is the end offset `last` minus the group's position, with the position clamped to the log start `first`, and the result clamped at zero.
+It takes the lag the cluster reports, if there is one. Otherwise it is the end offset `last` minus the group's position, which is never taken as earlier than the log start `first`. The result is never below 0.
 
-The driver knows what that number is worth. It attaches this sentence to every group it returns:
-
-```java
-/** Why a lag is only an estimate. */
-static final String ESTIMATE_REASON =
-        "The end offset moves while it is read, and transaction markers and compaction leave offsets that"
-                + " hold no record, so the lag can overcount.";
-```
-
-## A partition with no answer is not a partition with zero lag
-
-The second problem is worse, because it produces a number that is wrong in the comforting direction.
-
-Summing over partitions assumes every partition has a lag. Some do not. A group may have no committed offset on a partition. An end offset may fail to come back. The easy code path is `getOrDefault(tp, 0L)`, which reports those partitions as fully caught up.
-
-The driver refuses to do that. A partition without an answer goes into a separate map with its reason, and stays out of the sum:
+A partition without an answer goes into its own map with the reason, and stays out of the sum:
 
 ```java
 if (at == null) {
@@ -60,13 +89,7 @@ if (at == null) {
 }
 ```
 
-The total then says what it left out. The reason on the group gains a second sentence: "N partitions are left out of the total because their lag is unknown."
-
-A total of 12,400 over five of six partitions is a different fact from 12,400 over six of six. The person on call needs to know which one they are reading.
-
-## The type: exact, estimate, or unavailable with a reason
-
-OpenBroker carries this distinction in its API, so a consumer cannot lose it by accident. Counts that a caller acts on, such as the affected count of a preview or the total of a browse, use this type. It is [quoted here in full](https://github.com/sudoitir/openbroker/blob/main/openbroker-api/src/main/java/io/github/sudoitir/openbroker/messaging/Count.java), minus the three static factories:
+Counts that somebody acts on, such as the number of messages a purge would delete, use [a type that cannot hide the difference](https://github.com/sudoitir/openbroker/blob/main/openbroker-api/src/main/java/io/github/sudoitir/openbroker/messaging/Count.java):
 
 ```java
 /** A number that says how much it can be trusted. */
@@ -86,76 +109,26 @@ public sealed interface Count {
 }
 ```
 
-Two details do the work:
+`Unavailable` has no `value`, so there is nothing to read as 0. The interface is sealed, so a `switch` that forgets a case does not compile. The cost is three branches where a `long` would have been one line.
 
-- **`Unavailable` has no `value` field.** There is nothing to read as zero. The reason is required, so "unknown" always arrives with an explanation.
-- **The interface is sealed.** A `switch` over a `Count` has to handle all three cases, or the compiler complains. Rahdar's own code is full of `case Count.Unavailable(var reason) ->` branches for this reason.
+## What Rahdar shows
 
-The backlog metric follows the same rule with a different shape. It is a `MetricValue` with a `Precision` of `EXACT` or `ESTIMATE`, and a per-partition breakdown. The Kafka driver always builds a group's backlog with `Precision.ESTIMATE`. There is no code path that reports Kafka lag as exact.
-
-The trade-off is real. Every consumer of the SDK pays for a three-way branch where a `long` would have been one line. We think that is the correct price.
-
-## What the operator sees
-
-The rule on the screen is one line of TypeScript:
-
-```ts
-return backlog.accuracy === 'ESTIMATE' ? `≈ ${figure}` : figure;
-```
-
-An exact figure is plain. An estimate carries the approximately-equal mark and has "estimate" in its accessible name, so a screen reader hears it too. An unavailable figure reads **Unavailable**, never 0.
-
-The figure is a button. It opens the reason the driver gave, and **Show partitions** where the system has a breakdown.
+[Rahdar](/guide/), the console we build on OpenBroker, marks a Kafka lag with `≈`. The figure opens the reason and the partitions, slowest first.
 
 ![The backlog of one consumer group on one topic, by partition: lag, committed offset and end offset, slowest partition first, with the age of the sample](/blog/2026-12-kafka-consumer-lag-is-an-estimate/subscriptions-light.webp)
 
-The drawer lists partitions slowest first, and its first line states the age of the sample: "Sampled 0s ago. The slowest partitions come first." In this capture the group `analytics` on topic `orders` has six partitions. Four of them have a committed offset of 0, and the six lags sum to 13,200.
+Here `analytics` is 13,200 behind on `orders`, and four of its six partitions still have a committed offset of 0. A partition that could not be read says **Unavailable** with the reason, and the total says how many it leaves out.
 
-A partition whose lag could not be read shows **Unavailable** in the Lag column with its reason underneath, and **None** or **Unknown** for a missing committed or end offset.
-
-One candid note: partitions with an unknown lag currently sort to the bottom of that list, below the caught-up ones. There is a fair argument they belong at the top.
-
-The group's own page shows the same table per topic:
+The group's page has the same table with its state and members, which is what you need for the diagnosis above:
 
 ![A Kafka consumer group's page: type, state, members, and every partition with its lag, committed offset and end offset, the slowest first.](/blog/2026-12-kafka-consumer-lag-is-an-estimate/kafka-group-light.webp)
 
-The estate Dashboard applies the rule one level up. Its Backlog tile sums every cluster the user may read, across all three systems. In the current capture it reads `≈ 297.5K`, and under it:
-
-> Estimate: events: 6 subscriptions report an estimated backlog; rabbit: 1 subscription reports no backlog, 5 subscriptions report an estimated backlog.
-
-A sum is only as exact as its least exact term, and the tile names which terms those are, per cluster.
-
-Rahdar shows all of this per partition on one screen, and it is open source. If that is useful to you, a star on [GitHub](https://github.com/sudoitir/rahdar) helps other operators find it; it runs from one compose file in a few minutes ([quickstart](/guide/quickstart)).
-
 ## The same rule on previews
 
-Every destructive operation in Rahdar has a dry run that returns an affected count without acting. That count has the same problem as lag: the queue or log keeps moving between the preview and the act.
+A preview has the same problem: the log moves between the preview and the change. To purge a group's backlog, Rahdar moves the group to the last offset it can read. The preview once used the lag for that number, and the lag also counts records that an open transaction still holds. So the confirmation named a move the broker would not make.
 
-[ADR-0022](https://github.com/sudoitir/rahdar/blob/main/docs/adr/0022-dry-run-estimate-and-server-enforced-bulk-cap.md) settled this early, when Rahdar only spoke to Artemis. The dry-run count is a broker-side estimate and is labelled a point-in-time estimate in the API and the UI. The audit row of the executed operation records the count the broker actually affected. In the ADR's words, that second number "is the number of record". When the two disagree, the audit trail holds both.
+Now [the preview asks the driver](https://github.com/sudoitir/rahdar/blob/main/docs/adr/0221-a-log-purge-preview-asks-the-driver.md) for each selected group. If the driver cannot say, the count is unavailable and the purge is not offered. The audit entry records what was really affected.
 
-Kafka added a twist, recorded in [ADR-0221](https://github.com/sudoitir/rahdar/blob/main/docs/adr/0221-a-log-purge-preview-asks-the-driver.md). Purging a group's backlog means moving the group to the last offset it can read. Rahdar's bulk preview used to estimate from the scraped lag, which also counts records an open transaction still holds. The confirmation therefore named a move the broker would not make.
-
-The preview now asks the driver once per selected group, and the number on the confirmation is that answer. The ADR's decision reads:
-
-> A count the driver does not report is unavailable, never zero, and the purge is not offered.
-
-The cost is one driver call per group at preview time, bounded by the existing cap on bulk selections. The ADR lists a batched preview as the alternative, and rejects it for now because it would need a new SDK shape.
-
-## An absent number reads as zero
-
-Rahdar's frontend rules contain one sentence that all of the above follows from: an absent number reads as zero, which is the most dangerous possible misreading.
-
-Someone paged at 3 a.m. glances at a lag column. A blank cell, a dash and a `0` all tell them the same thing: this consumer is fine, look elsewhere. If the truth is "we could not read this partition", the console has just sent them away from the problem.
-
-So the number says what it is. Exact figures are plain, estimates are marked and explained, and unknowns say **Unavailable** and why.
-
-To see it on your own cluster:
-
-- [Quickstart](/guide/quickstart) to run Rahdar and register a cluster.
-- [Kafka guide](/guide/kafka) for consumer groups, lag and offset resets.
-- [Kafka dashboard](/blog/2026-12-kafka-dashboard) for the other numbers worth watching beside lag.
-- [Dashboard guide](/guide/dashboard) for the estate totals and how each states its accuracy.
-
-Rahdar and OpenBroker are both Apache-2.0. The lag code quoted above is in [`Subscriptions.java`](https://github.com/sudoitir/openbroker/blob/main/openbroker-kafka/src/main/java/io/github/sudoitir/openbroker/kafka/admin/Subscriptions.java) of the Kafka driver.
+The [Kafka dashboard](/blog/2026-12-kafka-dashboard) post covers the other numbers to watch beside lag, and the [quickstart](/guide/quickstart) runs Rahdar with a sample cluster. The lag code is in [`Subscriptions.java`](https://github.com/sudoitir/openbroker/blob/main/openbroker-kafka/src/main/java/io/github/sudoitir/openbroker/kafka/admin/Subscriptions.java).
 
 <small>Apache Kafka, Apache ActiveMQ Artemis and RabbitMQ are trademarks of their respective owners. Rahdar is not affiliated with or endorsed by them.</small>

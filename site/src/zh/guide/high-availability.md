@@ -102,3 +102,9 @@ Settings → **Rahdar health** 列出各副本、状态、最近一次心跳时�
 | Not polled | 找到了该节点，但它没有管理 URL。选中它，然后使用 **Add a management URL** |
 
 选中一个节点，可以看到它的角色、所在的对、版本（如果该版本超出 Rahdar 支持或测试的范围，会有提示）、NodeID、URL、最近一次应答的时间，以及 Rahdar 是怎么发现它的。**Show as** 可以把图示切换成包含相同信息的表格。超过 24 个节点时，图块会缩小，页面会标明这一点，健康的对默认折叠；表格始终列出每个节点。
+
+## 相关文章 {#related-posts}
+
+- [Artemis 高可用与脑裂](/zh/blog/2026-12-artemis-high-availability-live-backup-split-brain)：一对 broker 怎么会出现两个 live。
+- [acks=all 与 min.insync.replicas](/zh/blog/2026-12-kafka-durability-acks-min-insync-replicas)：broker 故障时，靠什么保住 Kafka 记录。
+- [ActiveMQ Artemis 仪表盘](/zh/blog/2026-12-artemis-dashboard)：在一个页面上看清 live、backup 和脑裂。

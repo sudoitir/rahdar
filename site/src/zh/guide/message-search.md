@@ -117,3 +117,8 @@ tail 是一次 poll，绝不消费。范围是一个集群，或所有队列都�
 - [ADR-0058](/reference/adr/0058-sql-console-query-model)：方言、AST 校验、谓词拆分（英文）
 - [ADR-0059](/reference/adr/0059-message-index-is-opt-in-and-disposable)：索引（英文）
 - [ADR-0062](/reference/adr/0062-message-capture-is-a-divert-into-a-ring-bounded-queue)：capture（英文）
+
+## 相关文章 {#related-posts}
+
+- [死信队列](/zh/blog/2026-12-dead-letter-queues-kafka-rabbitmq-artemis)：怎样查明消息为什么失败，以及怎样重放。
+- [开发 broker 控制台的经验](/zh/blog/2026-12-lessons-building-a-broker-neutral-console)：为什么搜索在运行之前先说明代价。

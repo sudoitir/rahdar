@@ -67,3 +67,10 @@ description: "ببینید کدام بروکر به توجه نیاز دارد،
 ## برای API و دستیار {#for-the-api-and-the-assistant}
 
 `GET /api/v1/estate/overview` کل صفحه را در یک پاسخ محدود برمی‌گرداند و `GET /api/v1/estate/find?q=…` همان جست‌وجوست. `GET /api/v1/estate/catalog` هم Catalog را برمی‌گرداند. دستیار هم همین overview را با ابزار `estate_overview` می‌خواند. [API](/fa/guide/api) و [دستیار](/fa/guide/mcp) را ببینید.
+
+## نوشته‌های مرتبط {#related-posts}
+
+- [consumer lag در Kafka](/fa/blog/2026-12-kafka-consumer-lag-is-an-estimate): چه چیزی را می‌سنجد و چرا علامت ≈ دارد.
+- [داشبورد Kafka](/fa/blog/2026-12-kafka-dashboard): چه چیزی را ببینیم و Kafka چه چیزی را نمی‌گوید.
+- [داشبورد ActiveMQ Artemis](/fa/blog/2026-12-artemis-dashboard): live، backup و split brain.
+- [داشبورد ActiveMQ Classic](/fa/blog/2026-12-activemq-classic-dashboard): چطور چند پیام مرده store را پر می‌کند.

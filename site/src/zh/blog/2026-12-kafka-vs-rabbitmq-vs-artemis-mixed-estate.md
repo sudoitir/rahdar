@@ -1,6 +1,6 @@
 ---
-title: "Kafka、RabbitMQ 与 ActiveMQ Artemis 对比：该选哪一个"
-description: "对比 Kafka、RabbitMQ 和 ActiveMQ Artemis 的数据模型、投递语义、消息保留、高可用与管理方式，说明各自适用场景，以及同时运维多个消息系统要付出什么代价。"
+title: "Kafka、RabbitMQ、ActiveMQ 对比：什么时候用哪一个"
+description: "先看选型表，再看 Kafka 与 RabbitMQ、ActiveMQ 与 Kafka 的区别，Classic 与 Artemis 有何不同，share group 改变了什么，以及同时运行几个系统的代价。"
 date: 2026-12-07
 author: Mahdi Amirabdollahi
 tags:
@@ -12,143 +12,134 @@ tags:
 image: /blog/2026-12-kafka-vs-rabbitmq-vs-artemis-mixed-estate/dashboard-light.webp
 ---
 
-# Kafka、RabbitMQ 与 ActiveMQ Artemis 对比：该选哪一个 {#kafka-vs-rabbitmq-vs-activemq-artemis-when-to-use-which}
+# Kafka、RabbitMQ、ActiveMQ 对比：什么时候用哪一个 {#kafka-vs-rabbitmq-vs-activemq-which-to-use-and-when}
 
-Kafka 保存一份有序日志，多个读者都可以回放。RabbitMQ 让消息经过 exchange 路由进队列，消费者一确认（ack），消息就被删除。ActiveMQ Artemis 把消息发到地址（address）上，由地址的路由类型决定是一个消费者收到，还是每个订阅者都收到一份。需要回放和高吞吐的数据流，选 Kafka；需要工作队列和灵活路由，选 RabbitMQ 或 Artemis；业务做大之后，同时运维其中几个也很常见。本文从运维者的角度比较三者的差异，再讲同时跑两三个系统要付出什么代价。
+多个应用要读同一批事件，或者以后还要重读，用 Kafka。每条消息是交给一个 worker 的任务，或者需要路由，用 RabbitMQ。应用使用 JMS，或者一个 broker 要同时支持几种协议，用 ActiveMQ Artemis。
 
-脱离具体场景，三者谈不上谁更好。它们围绕不同的问题设计，下面所有差异都由此而来。
+| 你需要 | 先考虑 |
+| --- | --- |
+| 重放、多个互不影响的读者、大流量事件流 | Kafka |
+| 工作队列、按 key 或模式路由、单条消息的 TTL 或优先级 | RabbitMQ 或 Artemis |
+| Jakarta Messaging（JMS）应用 | Artemis |
+| AMQP 1.0、MQTT、STOMP 和 OpenWire 客户端使用同一批地址 | Artemis |
+| 在队列 broker 里保存可以重读的日志 | RabbitMQ stream |
+| 数据在 Kafka topic 里，但 worker 要逐条确认 | Kafka share group（4.2 及以上） |
+| 继续运行现有的 ActiveMQ Classic | 使用仍受支持的 Classic 版本；大改之前先与 Artemis 比较 |
 
-## 数据模型有什么不同 {#how-the-data-models-differ}
+如果有两行都符合你的情况，同时运行两个 broker 很正常。本文最后一部分就讲这种情况。
 
-**Kafka** 把记录存在 topic 里。一个 topic 分成多个分区（partition），每个分区是一份只追加的日志。每条记录有一个偏移量（offset），顺序只在单个分区内保证。读取不会取走记录：消费者组为每个分区记录一个已提交的偏移量，并不断向前推进。
+## Kafka 与 RabbitMQ {#kafka-vs-rabbitmq}
 
-**RabbitMQ** 把生产者发布的位置和消费者读取的位置分开。生产者发布到 exchange（direct、fanout、topic 或 headers），binding 把消息路由到一个或多个队列，消费者从队列读取。队列有三种：classic、quorum（基于 Raft 复制）和 stream（只追加的日志，可以从某个偏移量开始读）。
+多数情况下，决定选择的是：消息被读取之后会怎样。
 
-**Artemis** 发布到地址。队列绑定在地址上，地址有路由类型。`anycast` 下，消息进入一个队列，只有一个消费者收到，也就是工作队列。`multicast` 下，每个绑定的队列都会得到一份副本，也就是发布订阅。一个 broker 可以在同一批地址上同时支持多种协议：Core、AMQP、MQTT、STOMP 和 OpenWire。
+| | Kafka | RabbitMQ |
+| --- | --- | --- |
+| 消息存放在 | topic，分成多个分区 | 队列，由交换器送入 |
+| 读取之后 | 记录一直保留，直到保留策略或压缩将其删除 | 确认后消息即被删除 |
+| 再来一个应用 | 用自己的消费组读同一个 topic | 需要自己的队列，并且要在消息到达之前绑定好 |
+| 重新读取 | 把消费组的 offset 往回移 | 只有 stream 可以 |
+| 顺序 | 分区内有序 | 队列内有序，但重新投递或第二个消费者会打乱 |
+| 路由 | 生产者选择 topic 和 key | 绑定：direct、topic、fanout、headers |
+| 提高并行度 | 增加分区，或使用 share group | 给队列增加消费者 |
 
-## 投递、顺序与消息保留 {#delivery-ordering-and-retention}
+**Kafka** 在只追加的日志里给每条记录一个 offset。消费组记住自己读到了哪里，所以十个消费组可以读同一个 topic 而互不影响。
 
-日常使用中最大的差别，是消费者处理完消息之后会发生什么。
+**RabbitMQ** 把发布的位置和读取的位置分开。生产者发给交换器，由绑定决定哪些队列收到消息。队列有经典队列、仲裁队列（用 Raft 复制）和 stream，其中 stream 像日志一样保留消息。
 
-- **Kafka 按策略保留。** 记录会一直保留，直到 `retention.ms` 或 `retention.bytes` 清理旧的 segment，或者 compaction 只保留每个 key 的最新记录。新的消费者组可以从头读取 topic，运维人员也可以把消费者组的偏移量往回拨，重新处理。
-- **RabbitMQ 和 Artemis 在确认后删除。** 消费者 ack 之后，消息就离开队列。没有 ack 的消息会重新投递，所以两者默认都是至少一次（at-least-once）投递。失败次数过多的消息会进入死信目的地。RabbitMQ 一侧的例外是 stream，它像日志一样保留消息。
+要盯的指标也不同。Kafka 看[消费者 lag](/zh/blog/2026-12-kafka-consumer-lag-is-an-estimate)，RabbitMQ 看队列深度、未确认消息数和消费者数量。
 
-顺序由模型决定。Kafka 按分区排序，所以生产者选什么 key，就决定哪些消息保持有序。队列在单个队列内保证顺序，但重新投递和多个竞争消费者可能打乱应用看到的顺序。Artemis 提供消息组（message group），可以把相关消息固定给同一个消费者。
+## 有了 share group，Kafka 就是队列了吗？ {#does-a-kafka-share-group-make-kafka-a-queue}
 
-吞吐也是同样的道理。顺序日志靠增加分区和消费者来扩展；队列 broker 则要为每条消息花力气维护状态：路由、确认、重新投递、优先级和 selector。
+就分发任务来说，差不多。在消费组里，每个分区只有一个读者，六个分区最多让六个成员有活干。在 share group 里，多个消费者可以读同一个分区，并逐条确认。share group [从 Kafka 4.2 起](https://kafka.apache.org/blog/2026/02/17/apache-kafka-4.2.0-release-announcement/)可用于生产环境，4.4 又增加了[由 broker 写入的死信](/zh/blog/2026-12-dead-letter-queues-kafka-rabbitmq-artemis#share-groups)。
 
-## 消费模型 {#the-consumer-model}
+不变的是：记录不保证严格有序，确认之后也不会被删除，并且没有针对单条消息的路由、优先级或 TTL。
 
-Kafka 消费者主动拉取。组内每个分区只由一个成员读取，所以并行度受分区数限制，成员变化会触发 rebalance。你要盯的信号是 consumer lag（消费滞后），它是两个偏移量相减的结果（我们另写过一篇，说明为什么 [consumer lag 只是估算值](/zh/blog/2026-12-kafka-consumer-lag-is-an-estimate)）。
+## ActiveMQ 与 Kafka {#activemq-vs-kafka}
 
-RabbitMQ 和 Artemis 把消息推给消费者，直到达到 prefetch 或窗口上限。同一个队列上的竞争消费者分摊工作，没有分区数上限。你要盯的信号是队列深度、未确认消息数和消费者数量。
+先要说清是哪个 ActiveMQ。这个名字下面有两个 broker，代码和配置都是分开的。
+
+| | ActiveMQ Classic | ActiveMQ Artemis | Kafka |
+| --- | --- | --- | --- |
+| 模型 | JMS 队列和 topic | 地址，下挂 anycast 或 multicast 队列 | 分区日志 |
+| 读取之后 | 删除 | 删除 | 保留 |
+| JMS | 1.1，以及部分 Jakarta Messaging 3.1 | JMS 2.0 和 Jakarta Messaging | 不支持 |
+| 协议 | OpenWire、AMQP 1.0、MQTT、STOMP | Core、OpenWire、AMQP 1.0、MQTT、STOMP | Kafka 自己的协议 |
+| 高可用 | 两个 broker 共用一个存储，谁持有锁谁提供服务 | 一主一备，共享存储或复制 | 每个分区有多个副本 |
+
+应用已经在用 JMS，需要 selector 或跨队列事务，而且没人需要把同一条消息读两遍，就选 ActiveMQ。需要重读，就选 Kafka。
+
+在两个 ActiveMQ 之间，新环境通常从 Artemis 开始。Classic 仍在发布新版本；Artemis 接受 OpenWire 客户端，所以可以一个应用一个应用地迁移。
 
 ## 高可用 {#high-availability}
 
 | | Kafka | RabbitMQ | Artemis |
 | --- | --- | --- | --- |
-| 复制单位 | 分区，一个 leader 加若干 follower 副本 | Quorum 队列或 stream，由 Raft 成员组成 | 一对 live 和 backup |
-| 持久性参数 | `acks=all` 加 `min.insync.replicas` | Quorum 队列的多数派，发布确认（publisher confirm） | 磁盘上的 journal，复制或共享存储 |
-| 要盯的故障 | 副本不足的分区，ISR 收缩 | 内存或磁盘告警，网络分区，丢失多数派 | 一对节点同时 live（脑裂） |
-| 集群协调 | KRaft controller quorum（4.0 之前是 ZooKeeper） | 由多个节点组成的 Erlang 集群 | 成对部署，可选再组成集群 |
+| 复制的对象 | 分区：一个 leader 和若干 follower | 仲裁队列或 stream：Raft 成员 | journal：复制，或放在共享存储上 |
+| 保护写入的设置 | `acks=all` 加 [`min.insync.replicas`](/zh/blog/2026-12-kafka-durability-acks-min-insync-replicas) | 仲裁队列加发布确认 | 持久消息，阻塞发送 |
+| 要盯的故障 | 同步副本变少 | 内存或磁盘告警，失去多数派 | [一对 broker 同时 live](/zh/blog/2026-12-artemis-high-availability-live-backup-split-brain) |
 
-在 Kafka 里，用 `acks=all` 确认的写入，只有在同步副本集合不少于 `min.insync.replicas` 时才是安全的。在 RabbitMQ 里，一个节点触发内存或磁盘告警，就会阻塞整个集群所有的发布者。在 Artemis 里，故障时最关键的问题是：这一对节点里现在谁是 live。
+其中有一点常让人意外：RabbitMQ 只要有一个节点触发内存或磁盘告警，整个集群的发布者都会被阻塞。
 
-## 管理方式 {#the-management-surface}
+## 如何管理它们 {#how-you-manage-each-one}
 
-三者的管理入口各不相同。
-
-| | Kafka | RabbitMQ | Artemis |
+| | Kafka | RabbitMQ | Artemis 和 Classic |
 | --- | --- | --- | --- |
-| 管理接口 | Admin API（走 Kafka 协议） | Management HTTP API | 基于 HTTP 的 Jolokia |
-| 术语 | topic、partition、consumer group、偏移量| exchange、binding、queue、vhost | address、queue、routing type |
-| 重置或回放 | 移动消费者组的偏移量| 从死信队列重新发布，或从某个偏移量读取 stream | 在队列之间移动或重试消息 |
-| 配置面 | Topic 配置、ACL | 策略（policy）、按 vhost 的权限 | `broker.xml`、安全设置 |
+| 接口 | Admin API，走 Kafka 协议 | Management HTTP API | 基于 HTTP 的 Jolokia |
+| 术语 | topic、分区、消费组、offset | 交换器、绑定、队列、虚拟主机 | 地址和队列；队列、topic 和订阅 |
+| 重新处理 | 移动消费组的 offset | 从死信队列移回 | 重试或移动消息 |
+| 配置 | topic 配置、ACL | 策略，每个虚拟主机的权限 | `broker.xml`；`activemq.xml` |
 
-## 该选哪一个 {#which-one-to-use}
+## 同时运行两三个 {#running-two-or-three-of-them}
 
-| 你需要 | 优先考虑 |
-| --- | --- |
-| 回放、多个相互独立的读者、大流量事件流 | Kafka |
-| 工作队列、丰富的路由、请求应答、单条消息 TTL 和优先级 | RabbitMQ 或 Artemis |
-| Jakarta Messaging（JMS）应用，以及一个 broker 上的多种协议 | Artemis |
-| 在 AMQP broker 里使用可重复读取的日志 | RabbitMQ stream |
+这很少是一次决定的结果。数据团队引入了 Kafka，某个产品的 JMS 应用背后早就有一个 broker，供应商又要求用 RabbitMQ。代价在值班时才显出来：
 
-这只是一个起点，不是结论。用 Kafka 处理事件的团队，通常也会用队列 broker 处理命令和后台任务，因为两者回答的是不同的问题。
+- “队列积压了”，在一个系统里指 lag，在另一个系统里指队列深度。
+- 跨系统的故障，第一步是找对控制台和账号。
+- ISR 收缩、内存告警、一对 broker 脑裂，同样紧急，却要到不同的地方去看。
 
-## 为什么公司最后会同时运行两三个 {#why-companies-end-up-running-two-or-three}
+有个办法很管用：写下三个对所有系统都适用的问题，以及各自去哪里找答案。哪个集群不健康？积压在哪里？最近改了什么？
 
-这很少是一次性的决定。数据平台团队为事件流引入 Kafka；产品团队的 JMS 应用背后本来就有一个 Artemis broker；某个供应商的集成要求使用 RabbitMQ。每个选择都合理，合起来就是三套系统。
+## 用一个控制台管理它们 {#one-console-for-all-of-them}
 
-代价在值班时显现：
-
-- **三套术语。**“队列在积压”，在一个系统里指消费者组的 lag，在另一个系统里指队列深度。
-- **三个控制台，三套凭据。** 跨系统的故障，要先找出该用哪个工具、哪个账号才能回答问题。
-- **健康信号各不相同。** ISR 收缩、内存告警和一对节点脑裂都是紧急情况，却分别要到不同的地方去看。
-- **没有统一的积压数字。** 把 lag、队列深度和地址深度加起来，只有在说清每一项含义的前提下才有意义。
-
-处理得好的团队，会把共同的问题写下来：哪个集群不健康，积压在哪里，最近改了什么。他们不再假装这些系统是一回事。
-
-## 跨系统的统一视图 {#one-estate-across-systems}
-
-我们为这种场景做了 [Rahdar](/zh/guide/)。它是开源（Apache-2.0）的运维控制台，支持 Apache Kafka、RabbitMQ 和 Apache ActiveMQ Artemis。一个实例可以管理三种系统的多个集群：统一视图，统一术语，每个汇总数字都会注明自己有多精确。
-
-在 Rahdar 里，**destination**（目的地）指 topic、exchange 或 address，**subscription**（订阅）指读取 topic 或队列的消费者组。每一行仍然带着各系统自己的名称，所以你看到的是“Topic”或“Quorum queue”，而不是一个中性的词。
-
-Dashboard 是第一个页面。它先说明哪里出了问题，再列出需要处理的积压，并为你有权查看的每个集群给出一行：流入、等待与流出多少。不精确的数字带有标记，≥ 表示至少，≈ 表示估算；读不到的数字会直接说明，绝不显示 0。
+我们为这种情况开发了 [Rahdar](/zh/guide/)，一个支持 Kafka、RabbitMQ、ActiveMQ Classic 和 Artemis 的开源控制台。它的 Dashboard 给每个集群一行：流入多少，等待多少，流出多少。
 
 ![仪表盘：节点 artemis-b2 已有 7 分钟没有应答，ledger.postings 中有 61,218 条消息在等待，每秒增加 143 条；Artemis、Kafka、RabbitMQ 与 ActiveMQ Classic 上的四个集群各自显示流入、等待与流出的消息。](/blog/2026-12-kafka-vs-rabbitmq-vs-artemis-mixed-estate/dashboard-light.webp)
 
-Dashboard 读取的是 Rahdar 已经存下来的数据，所以打开它不会向任何 broker 发请求。读取还按节点批量进行，并按变化快慢分层：在 Artemis 上，每个节点只发一次 Jolokia POST，而不是每个队列发一次。
+不精确的数字都有标记：≥ 表示至少，≈ 表示估算。读不到的数字会直接说明，绝不显示为 0。
 
-## 共用页面与系统专属页面 {#shared-screens-system-only-screens}
+订阅、目的地、指标、告警和[配置检查](/zh/guide/setup-review)对四种系统都可用。其余功能取决于 broker 本身的能力：
 
-让混合环境保持诚实的设计规则是：只有每个系统都能做的事，才有共用页面；只有某个系统才有的功能，页面只在该系统的集群上出现。
+| | Kafka | RabbitMQ | Artemis | Classic |
+| --- | --- | --- | --- | --- |
+| 浏览消息 | topic | stream | 队列 | 队列，显示一个窗口 |
+| [消息搜索](/zh/guide/message-search) | topic | stream，以及开启捕获的队列 | 队列 | 队列 |
+| 消息捕获 | 否 | 是 | 是 | 是，需开启队列镜像 |
+| [消息转移](/zh/guide/message-transfer) | 否 | 否 | 是 | 是，从 Classic 转出 |
+| 重置 offset、事务 | 是 | 否 | 否 | 否 |
+| broker 配置 | 否 | 否 | 是 | 否 |
 
-Subscriptions、Destinations、Consumers、Metrics 和 Alerts 三种系统通用。只有一种系统具备的功能，其页面只在该系统的集群上显示：
-
-- **Kafka：** 带偏移量重置的消费者组、事务、分区与复制、ACL。
-- **RabbitMQ：** binding、policy、shovel 和 federation link。
-- **Artemis：** 按节点显示配置漂移的 broker 配置、配置审查、消息捕获与转移，以及 live 和 backup 角色。
-
-Rahdar 在[支持的版本与功能](/zh/guide/supported-versions)中维护了一张按系统划分的功能矩阵。消息捕获、消息转移、broker 配置和配置审查只支持 Artemis。Offset 重置和事务只支持 Kafka。浏览和 SQL Console 覆盖 Kafka topic、RabbitMQ stream 和 Artemis 队列；RabbitMQ 的 classic 和 quorum 队列无法浏览，因为 RabbitMQ 只会把这些消息交给消费者。
-
-最后这一点正是关键。Rahdar 不会掩盖集群做不到的事：
-
-> 某个系统提供不了的页面，不会为它显示，并且会列出原因。你缺少某项权限时，控件仍然可见，但处于禁用状态并说明原因。某项能力尚未确定时，控件保持可用，并说明这种不确定性。
-
-Rahdar 在同一个页面上为每种系统提供各自的拓扑。Kafka 画出机架、controller quorum，以及哪些 broker 共享副本。RabbitMQ 画出集群节点、它们的告警和分区，以及通向其他 broker 的 shovel 和 federation link。Artemis 画出 live 和 backup 对，并且每个周期都轮询每个节点的 HA 角色，而不是读配置。
+具体条件见[支持的版本](/zh/guide/supported-versions)。RabbitMQ 的经典队列和仲裁队列无法浏览，因为 RabbitMQ 只会把其中的消息交给消费者。
 
 ![Rahdar 中 RabbitMQ 集群的拓扑：各节点及其告警和分区，以及通向其他 broker 的 shovel 和 federation link](/blog/2026-12-kafka-vs-rabbitmq-vs-artemis-mixed-estate/rabbitmq-topology-light.webp)
 
-Dashboard 把三种系统放在同一页，各系统的健康状况用同一把尺子衡量。Rahdar 是开源的，如果你同时运维多种 broker，觉得它有用，欢迎在 [GitHub](https://github.com/sudoitir/rahdar) 上点个 Star，让更多同行找到它。它用一个 compose 文件就能启动，见[快速开始](/zh/guide/quickstart)。
-
-## 它做不到什么 {#what-it-will-not-do}
-
-比起宣传，对比文章更需要坦白局限：
-
-- 它管理你已经在运行的 broker，不负责从零安装或配置。
-- 它支持 Kafka 2.1 及以上、RabbitMQ 3.13 及以上、ActiveMQ Classic 5.18 及以上、Artemis 2.33.0 及以上。更旧的集群会被拒绝，并提示支持的版本范围。
-- 它不是消息队列客户端。SQL Console 是只读的。
-
-各系统的细节见 [Kafka](/zh/guide/kafka)、[RabbitMQ](/zh/guide/rabbitmq) 和 [Artemis](/zh/guide/artemis) 指南。如果环境里还有 ActiveMQ Classic，见 [ActiveMQ Classic 仪表盘](/zh/blog/2026-12-activemq-classic-dashboard)。
+Rahdar 管理你已经在运行的 broker，不负责安装。它需要 PostgreSQL，支持 Kafka 2.1、RabbitMQ 3.13、Classic 5.18 和 Artemis 2.33.0 及以上版本。如果你只运行一种系统，[别的控制台可能更合适](/zh/guide/compare)。想用示例 broker 试一试，见[快速开始](/zh/guide/quickstart)。
 
 ## 常见问题 {#faq}
 
 ### Kafka 是消息队列吗？ {#is-kafka-a-message-queue}
 
-Kafka 是分布式日志，也能承担类似队列的工作负载。同一个组内的消费者分摊分区，所以分区里的每条记录只会交给组内一个成员。Kafka 不会在消费后删除记录，记录保留多久由 retention 决定。
+不是，它是日志。消费组分摊分区，share group 分摊记录，两者都能完成队列的工作，但记录会留在 topic 里，直到保留策略将其删除。
 
 ### Kafka 能取代 RabbitMQ 或 Artemis 吗？ {#can-kafka-replace-rabbitmq-or-artemis}
 
-在流处理和事件类场景里，有时可以。逐条确认、优先级、selector、单条消息 TTL，以及按 key 或模式路由，这些是队列 broker 的原生能力，放到日志上则需要额外设计。很多团队两者都保留。
+用于事件和简单的任务分发，往往可以。如果你依赖路由、优先级、selector 或单条消息的 TTL，就得自己实现。
 
 ### RabbitMQ 和 ActiveMQ Artemis 有什么区别？ {#what-is-the-difference-between-rabbitmq-and-activemq-artemis}
 
-两者都是确认后删除的队列 broker。RabbitMQ 通过 exchange 和 binding 路由，原生使用 AMQP 0-9-1。Artemis 发布到地址，路由类型为 anycast 或 multicast，一个 broker 同时支持 Core、AMQP、MQTT、STOMP 和 OpenWire。
+两者都在确认后删除消息。RabbitMQ 通过交换器和绑定来路由。Artemis 从地址投递：anycast 只给一个消费者，multicast 给每个订阅者；它还实现了 JMS。
 
-### 如何在一个地方监控 Kafka、RabbitMQ 和 Artemis？ {#how-do-i-monitor-kafka-rabbitmq-and-artemis-in-one-place}
+### ActiveMQ 和 Artemis 是同一个东西吗？ {#is-activemq-the-same-as-artemis}
 
-用一个同时覆盖三者的控制台，这样一个页面就能回答哪个集群不健康、积压在哪里。[Rahdar](/zh/guide/) 就是为 Kafka、RabbitMQ 和 Artemis 做的。无论选哪个工具，都要确认每个汇总数字是否注明了自己有多精确。
+不是。单说“ActiveMQ”，通常指较早的 Classic。Artemis 是另一套代码，有自己的配置文件，Classic 的 `activemq.xml` 不能直接用在它上面。
 
-<small>Apache Kafka、Apache ActiveMQ Artemis 和 RabbitMQ 是其各自所有者的商标。Rahdar 与它们没有关联，也未获其认可。</small>
+<small>Apache Kafka、Apache ActiveMQ Artemis 和 RabbitMQ 是各自所有者的商标。Rahdar 与它们没有隶属关系，也未获其认可。</small>
