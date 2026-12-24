@@ -1,0 +1,3 @@
+# What the guide's install command sets, and nothing else.
+database: { url: "jdbc:postgresql://postgres.example.com:5432/rahdar", existingSecret: rahdar-db }
+secretKey: { existingSecret: rahdar-keys }
