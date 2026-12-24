@@ -1,0 +1,15 @@
+apiVersion: v2
+name: rahdar
+description: One console for Apache Kafka, RabbitMQ, Apache ActiveMQ Classic and Apache ActiveMQ Artemis clusters
+type: application
+# A release packages the chart with its own version (release.yml); these are for a checkout.
+version: 0.0.0
+appVersion: latest
+kubeVersion: ">=1.29.0-0"
+home: https://rahdar.dev
+icon: https://rahdar.dev/favicon.svg
+sources:
+  - https://github.com/sudoitir/rahdar
+keywords: [kafka, rabbitmq, activemq, artemis, console, observability]
+annotations:
+  artifacthub.io/license: Apache-2.0

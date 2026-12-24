@@ -72,6 +72,7 @@ class LogTransferExecuteTest {
                 false,
                 Map.of(0, 0L),
                 null,
+                null,
                 null);
         return TransferRunEntity.builder()
                 .mode(TransferMode.COPY)

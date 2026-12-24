@@ -18,6 +18,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { NAME, ORIGIN } from '../src/.vitepress/brand.ts';
+import { chartIndex, type ChartRelease } from './chart-index.ts';
 import { parseCatalogue, renderProblemPages } from './problem-pages.ts';
 import { gitDate, newest, withLastUpdated } from './source-date.ts';
 
@@ -145,7 +146,7 @@ async function copyMarkdown(
 const CALVER = /^(\d{4})\.(\d{2})\.(\d+)$/;
 const RELEASES = 'https://api.github.com/repos/sudoitir/rahdar/releases?per_page=100';
 
-type Release = {
+type Release = ChartRelease & {
   tag_name: string;
   html_url: string;
   body: string | null;
@@ -182,9 +183,11 @@ async function writeReleaseFeed(releases: Release[]) {
     const [x, y] = [parts(a.tag_name), parts(b.tag_name)];
     return y[0] - x[0] || y[1] - x[1] || y[2] - x[2];
   };
-  const feed = releases
-    .filter((r) => !r.draft && !r.prerelease && CALVER.test(r.tag_name))
-    .sort(newestFirst)
+  const stable = releases.filter((r) => !r.draft && !r.prerelease && CALVER.test(r.tag_name)).sort(newestFirst);
+  const charts = chartIndex(stable, 'rahdar', 'One console for Kafka, RabbitMQ, ActiveMQ Classic and Artemis clusters', ORIGIN.replace(/\/$/, ''));
+  await mkdir(join(SRC, 'public/charts'), { recursive: true });
+  await writeFile(join(SRC, 'public/charts/index.yaml'), `${JSON.stringify(charts, null, 2)}\n`);
+  const feed = stable
     .slice(0, FEED_LENGTH)
     .map((r) => ({
       version: r.tag_name,

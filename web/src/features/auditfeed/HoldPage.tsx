@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Button, Group, Text } from '@mantine/core';
 import { useParams } from '@tanstack/react-router';
 
+import { NotRefreshed } from '../../kernel/api/NotRefreshed.tsx';
+import { unreadable } from '../../kernel/api/unreadable.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { Ago } from '../../kernel/time/Ago.tsx';
 import { absoluteLabel, timesInWords, useServerNow } from '../../kernel/time/time.ts';
@@ -114,7 +116,7 @@ export function HoldPage() {
   const [releasing, setReleasing] = useState(false);
   const hold = query.data;
 
-  if (!hold) {
+  if (!hold || unreadable(query)) {
     const gone = query.isError && (query.error.status === 404 || query.error.status === 400);
     return (
       <Page>
@@ -155,19 +157,7 @@ export function HoldPage() {
           ) : null
         }
       />
-      {query.isError ? (
-        <Notice
-          tone="warning"
-          title="This hold could not be refreshed"
-          action={
-            <Button variant="default" size="xs" onClick={() => void query.refetch()}>
-              Retry
-            </Button>
-          }
-        >
-          It may have been released since.
-        </Notice>
-      ) : null}
+      <NotRefreshed query={query} />
       {pending.isError && hold.active ? (
         <Notice tone="warning" title="Waiting releases could not be read">
           The release of this hold may wait for approval.

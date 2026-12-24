@@ -1,6 +1,6 @@
 ---
-title: "یک API جاوا برای Kafka، RabbitMQ و Artemis: OpenBroker"
-description: "OpenBroker درایورهایی به سبک JDBC برای message brokerهاست: یک API جاوا برای بررسی، گرداندن و جابه‌جایی پیام در Kafka، RabbitMQ و ActiveMQ Artemis، همراه با Spring Boot."
+title: "کار با کافکا، RabbitMQ و Artemis در جاوا با یک API: OpenBroker"
+description: "OpenBroker برای message brokerها همان کاری را می‌کند که JDBC برای پایگاه داده کرد: یک API جاوا برای کافکا، RabbitMQ و Artemis، با درایور جدا و Spring Boot."
 date: 2026-12-12
 author: Mahdi Amirabdollahi
 image: /blog/2026-12-one-java-api-for-kafka-rabbitmq-and-artemis/dashboard-clusters-light.webp
@@ -13,23 +13,23 @@ tags:
   - artemis
 ---
 
-# یک API جاوا برای Kafka، RabbitMQ و Artemis: OpenBroker {#one-java-api-for-kafka-rabbitmq-and-artemis-openbroker}
+# کار با کافکا، RabbitMQ و Artemis در جاوا با یک API: OpenBroker {#one-java-api-for-kafka-rabbitmq-and-artemis-openbroker}
 
-ابزاری بنویسید که backlog همهٔ صف‌ها را فهرست کند، و آن را سه بار خواهید نوشت. Kafka کلاینت `Admin` و حساب offset می‌خواهد. RabbitMQ، HTTP API مدیریتش و یک parser برای JSON. ActiveMQ Artemis هم Jolokia یا JMX و فهرستی از نام MBeanها. هر جواب با واژگان خودش برمی‌گردد، با تصور خودش از اینکه «صف» چیست، و هیچ‌کدام نمی‌گوید عدد دقیق است یا نه.
+یک ابزار ساده می‌خواهید که backlog همهٔ صف‌ها را چاپ کند. برای کافکا باید با `Admin` آفست‌ها را بگیرید و از هم کم کنید. برای RabbitMQ سراغ HTTP API مدیریتش می‌روید و JSON می‌خوانید. Artemis هم Jolokia یا JMX می‌خواهد با یک فهرست اسم MBean. عملاً سه ابزار نوشته‌اید. هر کدام هم چیز دیگری را «صف» می‌داند و هیچ‌کدام نمی‌گوید عددی که داده دقیق است یا نه.
 
-جاوا این مسئله را برای پایگاه‌های داده در دههٔ ۱۹۹۰ حل کرد. JDBC به همهٔ پایگاه‌های داده یک API داد و تفاوت‌ها را به درایورهایی سپرد که به class path اضافه می‌کنید. [OpenBroker](https://github.com/sudoitir/openbroker) همین کار را برای message brokerها می‌کند. SDKی است که Rahdar روی آن ساخته شده، مجوز Apache-2.0 دارد و در Maven Central منتشر شده است. این نوشته نشان می‌دهد از دید یک برنامه چه شکلی دارد، با کدی که روی artifactهای منتشرشدهٔ `0.27.0` کامپایل شده است.
+این مشکل را جاوا در دههٔ ۱۹۹۰ برای پایگاه داده حل کرد. JDBC یک API شد و تفاوت‌ها رفتند داخل درایوری که به classpath اضافه می‌کنید. [OpenBroker](https://github.com/sudoitir/openbroker) همین کار را برای message brokerها می‌کند. Rahdar روی آن ساخته شده، مجوزش Apache-2.0 است و در Maven Central هست. اینجا چند نمونه کد می‌بینید که نشان می‌دهد کار با آن در یک برنامه چه شکلی است. کدها با نسخهٔ منتشرشدهٔ `0.27.0` کامپایل شده‌اند.
 
 **خلاصه**
 
-- `openbroker-api` یک API جاوای مستقل از framework است (فقط به JSpecify وابسته است). درایورهای Kafka، RabbitMQ و Artemis مثل درایورهای JDBC از راه `ServiceLoader` وصل می‌شوند.
-- هر منبع یک کلاس مستقل از broker دارد (destination، subscription، consumer و ...) و نوع بومی خودش را هم نگه می‌دارد؛ پس quorum queue در RabbitMQ همچنان quorum queue است.
-- عددها می‌گویند چقدر مطمئن‌اند: دقیق، تخمینی یا ناموجود، و هرگز صفری بی‌صدا. فراخوانی‌هایی که کل کلاستر را می‌گیرند نتیجهٔ هر node را برمی‌گردانند.
-- تغییرها پیش‌نمایش می‌شوند و با یک etag اجرا می‌شوند، پس «همان topicی را حذف کن که الان دیدم» چیزی است که API می‌تواند بیانش کند.
-- یک starter برای Spring Boot 4 فایل `application.yml` را به beanهای `ClusterConnection` تبدیل می‌کند، با health، metric و tracing. هنوز پیش از 1.0 است و API ممکن است بین نسخه‌های minor تغییر کند.
+- `openbroker-api` یک API جاواست که به هیچ framework وابسته نیست (فقط JSpecify را لازم دارد). درایورهای کافکا، RabbitMQ و Artemis مثل درایور JDBC با `ServiceLoader` پیدا می‌شوند.
+- هر منبع یک class مشترک بین همهٔ بروکرها دارد (destination، subscription، consumer و ...) و نوع اصلی‌اش هم حفظ می‌شود. quorum queue در RabbitMQ همچنان quorum queue است.
+- کنار هر عدد معلوم است دقیق است، تخمینی یا ناموجود، و عددی که خوانده نشده هیچ‌وقت صفر نشان داده نمی‌شود. درخواستی که به کل کلاستر می‌رود نتیجهٔ هر نود را جدا برمی‌گرداند.
+- هر تغییر پیش‌نمایش دارد و با etag اجرا می‌شود. پس می‌شود به API گفت «همان تاپیکی را حذف کن که الان دیدم».
+- starter مخصوص Spring Boot 4 از روی `application.yml` برایتان bean از نوع `ClusterConnection` می‌سازد، با health، متریک و tracing. هنوز به 1.0 نرسیده و API ممکن است بین نسخه‌های minor عوض شود.
 
-## اضافه کردنش {#add-it}
+## اضافه کردن به پروژه {#add-it}
 
-BOM را import کنید و API را به‌علاوهٔ درایورهایی که لازم دارید اضافه کنید. درایورها وابستگی runtime هستند، چون کد شما هیچ‌وقت به کلاس‌هایشان دست نمی‌زند:
+BOM را import کنید و بعد خود API و درایورهایی را که لازم دارید بیاورید. scope درایورها runtime است، چون کد شما مستقیم با کلاس‌هایشان کاری ندارد:
 
 ~~~xml
 <dependencyManagement>
@@ -61,11 +61,11 @@ BOM را import کنید و API را به‌علاوهٔ درایورهایی ک
 </dependencies>
 ~~~
 
-جاوا 25 لازم است. `0.27.0` هنگام نوشتن این مطلب آخرین نسخه در Maven Central بود؛ نسخهٔ فعلی را از [نشان README](https://github.com/sudoitir/openbroker) ببینید.
+جاوا 25 لازم است. موقع نوشتن این متن آخرین نسخه در Maven Central `0.27.0` بود. نسخهٔ فعلی را از [badge داخل README](https://github.com/sudoitir/openbroker) ببینید.
 
-## همهٔ backlogها، از دو سیستم متفاوت {#every-backlog-from-two-different-systems}
+## backlog کافکا و RabbitMQ با یک کد {#every-backlog-from-two-different-systems}
 
-این همان ابزار پاراگراف اول است، یک بار، برای یک کلاستر RabbitMQ و یک کلاستر Kafka. فقط `ConnectRequest` فرق می‌کند: RabbitMQ از راه management plane و AMQP در دسترس است و Kafka از راه آدرس bootstrap.
+همان ابزاری که اول نوشته گفتیم اینجا یک برنامه است، برای یک کلاستر RabbitMQ و یک کلاستر کافکا. فقط `ConnectRequest` آن‌ها فرق دارد. به RabbitMQ از طریق management و AMQP وصل می‌شویم و به کافکا با آدرس bootstrap.
 
 ~~~java
 import io.github.sudoitir.openbroker.BrokerDrivers;
@@ -128,15 +128,15 @@ public class Backlogs {
 }
 ~~~
 
-سه چیز در این حلقه نکتهٔ اصلی کتابخانه‌اند:
+به سه چیز در این حلقه دقت کنید:
 
-- **`ResourceClass.SUBSCRIPTION`** یعنی «چیزی که یک consumer از آن می‌خواند». در RabbitMQ صف classic، quorum queue یا stream است؛ در Kafka یک consumer group که یک topic را می‌خواند؛ در Artemis یک صف. شناسهٔ هر ردیف نوع بومی را نگه می‌دارد، مثل `kafka.group-topic`.
-- **`MetricKeys.BACKLOG`** همه‌جا همان کلید است و مقدارش یک `Precision` دارد. عمق صف در Artemis دقیق است. lagی که از offsetها جمع زده شده در Kafka، یا شمارشی که از آمار نمونه‌برداری‌شدهٔ مدیریت RabbitMQ می‌آید، تخمین است و کد بالا آن را با `~` چاپ می‌کند. backlogی که سیستم نمی‌تواند گزارش کند وجود ندارد، و کد به جای 0 می‌نویسد unavailable.
-- **`orThrow()`** یک `Partial` را باز می‌کند. خواندنی که کل کلاستر را می‌گیرد نتیجهٔ هر node را برمی‌گرداند؛ پس ابزاری که می‌خواهد بگوید «دو node از سه جواب دادند» می‌تواند، و ابزاری که اهمیتی نمی‌دهد می‌تواند استثنا پرتاب کند.
+- **`ResourceClass.SUBSCRIPTION`** یعنی جایی که consumer از آن می‌خواند. در RabbitMQ می‌شود classic queue، quorum queue یا stream، در کافکا یک consumer group روی یک تاپیک، و در Artemis یک صف. نوع اصلی در id هر ردیف می‌ماند، مثل `kafka.group-topic`.
+- **`MetricKeys.BACKLOG`** برای همهٔ بروکرها همین کلید است و مقدارش یک `Precision` هم دارد. عمق صف در Artemis دقیق است. lag کافکا که از آفست‌ها حساب شده، یا تعدادی که از آمار نمونه‌برداری‌شدهٔ RabbitMQ می‌آید، تخمینی است و کد بالا جلویش `~` می‌گذارد. اگر سیستم نتواند backlog را گزارش کند اصلاً مقداری نیست و به جای 0 می‌نویسیم unavailable.
+- **`orThrow()`** نتیجه را از داخل `Partial` بیرون می‌آورد. خواندن از کل کلاستر نتیجهٔ هر نود را جدا دارد، پس اگر بخواهید می‌توانید نشان بدهید «دو نود از سه تا جواب دادند». اگر هم برایتان مهم نیست، exception بگیرید.
 
-## تغییرها اول پیش‌نمایش و بعد با یک etag اجرا می‌شوند {#changes-are-previewed-then-run-against-an-etag}
+## پیش‌نمایش، بعد اجرا با etag {#changes-are-previewed-then-run-against-an-etag}
 
-عملیات مخرب در OpenBroker دو گام دارد. `preview` از broker می‌پرسد عملیات چه خواهد کرد و چیزی را تغییر نمی‌دهد؛ `execute` آن را با یک پیش‌شرط اجرا می‌کند. این حذف یک topic در Kafka است:
+عملیاتی که چیزی را پاک یا عوض می‌کنند در OpenBroker دو مرحله دارند. با `preview` از بروکر می‌پرسید چه اتفاقی می‌افتد و چیزی عوض نمی‌شود. با `execute` کار را انجام می‌دهید، به شرطی که وضعیت هنوز همان باشد. حذف یک تاپیک کافکا این‌طور می‌شود:
 
 ~~~java
 import io.github.sudoitir.openbroker.BrokerException;
@@ -175,13 +175,15 @@ public class DeleteTopic {
 }
 ~~~
 
-تخمین پیش‌نمایش یک `Count` است، یک نوع sealed، پس کامپایلر وادارتان می‌کند «نامعلوم» را هم مثل «حدود ۴ میلیون» مدیریت کنید. etag یک topic در Kafka، شناسهٔ topic به‌علاوهٔ تعداد partitionهای آن است: اگر topic بین پیش‌نمایش و حذف با همان نام حذف و دوباره ساخته شده باشد، یا partition اضافه گرفته باشد، `execute` با `FAILED_PRECONDITION` شکست می‌خورد و چیزی حذف نمی‌شود. `BrokerException` یک وضعیت، یک دلیل و اینکه تلاش دوباره امن است یا نه را دارد، پس فراخواننده‌ها لازم نیست پیام‌ها را parse کنند.
+تخمینی که پیش‌نمایش می‌دهد از نوع `Count` است که sealed است. پس کامپایلر نمی‌گذارد حالت «نامعلوم» را جا بیندازید و فقط برای «حدود ۴ میلیون» کد بنویسید.
 
-این همان APIای است که پشت صفحه‌های «پیش‌نمایش، بعد فشار بده و نگه دار» در Rahdar است. جنبهٔ عملیاتی‌اش را در [حذف ایمن topic در Kafka](/fa/blog/2026-12-delete-kafka-topic-safely) نوشته‌ایم.
+etag یک تاپیک از شناسهٔ تاپیک و تعداد پارتیشن‌هایش ساخته می‌شود. اگر بین پیش‌نمایش و حذف، تاپیک را پاک کرده و با همان اسم دوباره ساخته باشند، یا پارتیشن به آن اضافه شده باشد، `execute` با `FAILED_PRECONDITION` خطا می‌دهد و چیزی حذف نمی‌شود. `BrokerException` هم status و دلیل دارد و می‌گوید تلاش دوباره امن است یا نه، پس لازم نیست متن خطا را parse کنید.
 
-## در یک برنامهٔ Spring Boot {#in-a-spring-boot-application}
+صفحه‌هایی از Rahdar که اول پیش‌نمایش نشان می‌دهند و بعد باید دکمه را نگه داشت از همین API استفاده می‌کنند. اینکه در عمل قبل از حذف چه چیزهایی را باید دید در [حذف تاپیک کافکا](/fa/blog/2026-12-delete-kafka-topic-safely) آمده است.
 
-`openbroker-spring-boot-starter` و یک درایور اضافه کنید و اتصال‌ها را در `application.yml` تعریف کنید. اگر یک درایور Kafka یا Artemis روی class path باشد و `spring.kafka.*` یا `spring.artemis.*` از قبل تنظیم شده باشند، starter خودش اتصالی به نام `kafka` یا `artemis` می‌سازد. برای هر چیز دیگر، نامش را بدهید:
+## استفاده در Spring Boot {#in-a-spring-boot-application}
+
+`openbroker-spring-boot-starter` و یک درایور را اضافه کنید و اتصال‌ها را در `application.yml` بنویسید. اگر درایور کافکا یا Artemis روی classpath باشد و `spring.kafka.*` یا `spring.artemis.*` را از قبل تنظیم کرده باشید، starter خودش اتصالی به اسم `kafka` یا `artemis` می‌سازد. بقیه را خودتان تعریف می‌کنید:
 
 ~~~yaml
 openbroker:
@@ -203,7 +205,7 @@ openbroker:
         ssl-bundle: kafka
 ~~~
 
-هر اتصال یک bean از نوع `ClusterConnection` می‌شود (و برای پیام‌رسانی یک bean از نوع `Transport`) که با نامش qualify شده است:
+برای هر اتصال یک bean از نوع `ClusterConnection` ساخته می‌شود (و یکی از نوع `Transport` برای پیام‌رسانی) که با اسمش آن را می‌گیرید:
 
 ~~~java
 import io.github.sudoitir.openbroker.ClusterConnection;
@@ -233,26 +235,30 @@ public class OrdersBacklog {
 }
 ~~~
 
-`system: kafka` را با `rabbitmq` عوض کنید و کلاس تغییری نمی‌کند. گزینه‌ای که غلط تایپ شده، راه‌اندازی را با نام اتصال و کلید متوقف می‌کند، و هرگز مقدار را چاپ نمی‌کند. اگر Actuator روی class path باشد، هر اتصال یک health indicator می‌گیرد؛ metricها به Micrometer و spanها به OpenTelemetry می‌روند، هر جا که حاضر باشند.
+اگر به جای `system: kafka` بنویسید `rabbitmq`، این کلاس تغییری لازم ندارد. اگر اسم یک option را اشتباه نوشته باشید برنامه بالا نمی‌آید و در خطا اسم اتصال و کلید هست، ولی مقدارش هیچ‌وقت چاپ نمی‌شود. با Actuator روی classpath هر اتصال یک health indicator دارد. متریک‌ها هم اگر Micrometer باشد به آن می‌روند و spanها به OpenTelemetry.
 
-## پیام‌رسانی با تضمین‌های اعلام‌شده {#messaging-with-stated-guarantees}
+## فرستادن و گرفتن پیام {#messaging-with-stated-guarantees}
 
-OpenBroker فقط برای مدیریت نیست. `cluster.transport()` یک کلاینت پیام‌رسانی است که در آن هر link تضمینش را اعلام می‌کند (at most once، at least once، تراکنشی) و درایور آنچه را نمی‌تواند نگه دارد رد می‌کند، به جای اینکه بی‌صدا تنزلش دهد. ارسال محدود است و `offer` به جای انتظار بی‌پایان `Full` برمی‌گرداند؛ پردازش در laneهایی روی virtual threadها اجرا می‌شود، با ترتیب برای هر key و retry مدیریت‌شده که به یک dead-letter destination ختم می‌شود. [README](https://github.com/sudoitir/openbroker#messaging) جدولی دارد از اینکه در هر خرابی (قطع link، راه‌اندازی دوبارهٔ broker، failover، از کار افتادن کلاینت، گم شدن پاسخ) برای هر تضمین چه چیزی گم یا تکراری می‌شود.
+با OpenBroker پیام هم می‌شود فرستاد و گرفت. `cluster.transport()` یک کلاینت پیام‌رسانی است که در آن برای هر link می‌گویید چه تضمینی می‌خواهید: at most once، at least once یا transacted. اگر درایور نتواند آن را رعایت کند قبول نمی‌کند، و بی‌خبر تضمین ضعیف‌تری به شما نمی‌دهد.
 
-## درایورها اثبات می‌شوند، نه وعده داده {#drivers-are-proved-not-promised}
+ارسال هم سقف دارد و وقتی پر باشد `offer` به جای اینکه تا ابد منتظر بماند `Full` برمی‌گرداند. پردازش در چند lane روی virtual threadها انجام می‌شود، ترتیب پیام‌های هر key حفظ می‌شود و retry را خود کتابخانه انجام می‌دهد و پیامی که باز هم پردازش نشود به یک dead letter destination می‌رود. در [README](https://github.com/sudoitir/openbroker#messaging) جدولی هست که برای هر تضمین می‌گوید با قطع شدن link، restart بروکر، failover، crash کلاینت یا گم شدن جواب، چه پیامی از دست می‌رود یا تکراری می‌شود.
 
-`openbroker-tck` مجموعه‌ای از تست‌های قراردادی انتزاعی JUnit است که هر درایور روی یک broker واقعی گسترشش می‌دهد. CI آن را برای Kafka 2.1، 3.9 و 4.4، RabbitMQ 3.13 و 4.4، Artemis 2.33 و 2.57، و ActiveMQ Classic 5.18 و 6.4 اجرا می‌کند و پیش از هر انتشار Kafka 3.0 و 4.0 را هم اضافه می‌کند. رفتاری که TCK برای یک سیستم بررسی می‌کند برای همه بررسی می‌شود، و همین است که «عدد گم‌شده هرگز صفر نیست» را در چهار broker بسیار متفاوت درست نگه می‌دارد. اگر به سیستم دیگری نیاز دارید، [نوشتن یک درایور](https://github.com/sudoitir/openbroker/blob/main/docs/writing-a-driver.md) از همین‌جا شروع می‌شود.
+## درایورها چطور تست می‌شوند {#drivers-are-proved-not-promised}
 
-## کی از آن استفاده نکنید {#when-not-to-use-it}
+`openbroker-tck` مجموعه‌ای از تست‌های abstract در JUnit است که هر درایور باید روی بروکر واقعی از آن‌ها رد شود. در CI روی Kafka 2.1، 3.9 و 4.4، RabbitMQ 3.13 و 4.4، Artemis 2.33 و 2.57 و ActiveMQ Classic 5.18 و 6.4 اجرا می‌شود و قبل از هر انتشار Kafka 3.0 و 4.0 هم اضافه می‌شوند.
 
-- **یک سیستم، یک کار.** اگر سرویستان فقط در Kafka تولید می‌کند، `kafka-clients` یا Spring for Apache Kafka مسیر کوتاه‌تری است. OpenBroker وقتی ارزشش را نشان می‌دهد که همان کد با بیش از یک سیستم روبه‌رو شود، یا پیش‌نمایش، شمارش صادقانه و نتیجهٔ هر node را بخواهید.
-- **پایداری بالاتر از همه چیز.** نسخه‌اش `0.x` است: API تا 1.0 ممکن است بین نسخه‌های minor تغییر کند، و تغییرهای ناسازگار در یادداشت‌های انتشار علامت می‌خورند.
-- **چیزی که فقط یک سیستم دارد.** از راه `cluster.unwrap(…)` به آن برسید (`Admin` در Kafka، مدیریت Artemis) و بپذیرید که این بخش از کدتان قابل‌حمل نیست.
+چیزی که برای یک سیستم تست شود برای همه تست می‌شود. مثلاً اینکه عدد ناموجود هیچ‌وقت صفر نشود روی هر چهار بروکر چک می‌شود. اگر سیستم دیگری لازم دارید از [راهنمای نوشتن درایور](https://github.com/sudoitir/openbroker/blob/main/docs/writing-a-driver.md) شروع کنید.
 
-## قدم بعدی {#where-to-go-next}
+## کجا به OpenBroker نیاز ندارید {#when-not-to-use-it}
 
-![هر کلاستر در یک خط، روی Artemis، Kafka، RabbitMQ و ActiveMQ Classic: چه می‌رسد، چه روی یک مقیاس مشترک منتظر است، چه می‌رود و چند نود پاسخ می‌دهد، با ۵ از ۶ به رنگ قرمز. زیر آن‌ها نمودارها، backlogهای دیگر و رویدادها.](/blog/2026-12-one-java-api-for-kafka-rabbitmq-and-artemis/dashboard-clusters-light.webp)
+- **یک سیستم و یک کار دارید.** اگر سرویستان فقط در کافکا پیام می‌نویسد، `kafka-clients` یا Spring for Apache Kafka ساده‌تر است. OpenBroker وقتی می‌ارزد که همان کد با بیش از یک سیستم کار کند، یا پیش‌نمایش و دقت عددها و نتیجهٔ هر نود را بخواهید.
+- **به API کاملاً پایدار نیاز دارید.** نسخه‌اش هنوز `0.x` است و تا 1.0 ممکن است API بین نسخه‌های minor عوض شود. تغییرهای ناسازگار در release notes علامت دارند.
+- **چیزی می‌خواهید که فقط یک بروکر دارد.** با `cluster.unwrap(…)` به آن می‌رسید (`Admin` در کافکا، management در Artemis)، ولی این بخش از کدتان دیگر روی بروکر دیگری کار نمی‌کند.
 
-[README در OpenBroker](https://github.com/sudoitir/openbroker) و سوابق تصمیم‌هایش را بخوانید، یا ببینید یک محصول کامل روی آن چه شکلی دارد: Rahdar کلاسترهای Kafka، RabbitMQ و Artemis را در یک estate می‌گذارد، و [درس‌هایی از ساختن یک کنسول مستقل از broker](/fa/blog/2026-12-lessons-building-a-broker-neutral-console) توضیح می‌دهد چرا واژگانش این شکلی است. [شروع سریع](/fa/guide/quickstart) آن چند دقیقه طول می‌کشد.
+## از کجا ادامه بدهید {#where-to-go-next}
 
-اگر OpenBroker شما را از نوشتن یک ابزار برای بار سوم نجات داد، یک ستاره در [GitHub](https://github.com/sudoitir/openbroker) بهترین راه گفتنش است.
+![هر کلاستر در یک خط، برای Artemis، کافکا، RabbitMQ و ActiveMQ Classic: چقدر پیام می‌آید، چقدر مانده، چقدر می‌رود و چند نود جواب می‌دهند، که ۵ از ۶ قرمز است. پایین‌تر نمودارها، بقیهٔ backlogها و رویدادها آمده‌اند.](/blog/2026-12-one-java-api-for-kafka-rabbitmq-and-artemis/dashboard-clusters-light.webp)
+
+[README خود OpenBroker](https://github.com/sudoitir/openbroker) و تصمیم‌های ثبت‌شده‌اش را بخوانید. برای دیدن محصولی که روی آن ساخته شده هم Rahdar هست که کلاسترهای کافکا، RabbitMQ و Artemis را یک جا نشان می‌دهد و با [شروع سریع](/fa/guide/quickstart) چند دقیقه‌ای بالا می‌آید. در [هفت درس از ساختن یک کنسول برای message broker](/fa/blog/2026-12-lessons-building-a-broker-neutral-console) هم نوشته‌ایم این اصطلاح‌های مشترک از کجا آمده‌اند.
+
+اگر OpenBroker شما را از نوشتن همان ابزار برای بار سوم خلاص کرد، در [GitHub](https://github.com/sudoitir/openbroker) به آن استار بدهید.
