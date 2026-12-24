@@ -19,10 +19,17 @@ export interface Options {
   problemSlugs: string[];
   /** A build with no network has no release list; CI must. */
   requireReleases: boolean;
+  /** A page that is not committed yet has no date; CI builds only committed pages. */
+  requireLastmod: boolean;
+  /** Old address to new address: `page-moves.ts`. */
+  moves: Readonly<Record<string, string>>;
+  /** Every decision record main has ever held, without `.md`: `published-records.ts`. */
+  publishedRecords: string[];
 }
 
 import { ENGLISH_ONLY } from '../src/.vitepress/theme/englishOnly.ts';
 import { NO_COPY } from './agent-markdown.ts';
+import { moveFile } from './page-moves.ts';
 
 type Locale = 'en' | 'fa' | 'zh';
 const LANG: Record<Locale, string> = { en: 'en', fa: 'fa', zh: 'zh-Hans' };
@@ -119,7 +126,8 @@ export function checkBuiltSite(dist: Dist, options: Options): string[] {
   const { origin } = options;
   const abs = (pathname: string) => origin + pathname.replace(/^\//, '');
   const everything = pages(dist);
-  const all = new Map([...everything].filter(([file]) => !isStub(file)));
+  const moved = new Map(Object.entries(options.moves).map(([from, to]) => [moveFile(from), to]));
+  const all = new Map([...everything].filter(([file]) => !isStub(file) && !moved.has(file)));
 
   // 1. Every reference resolves.
   const seenRef = new Set<string>();
@@ -199,6 +207,11 @@ export function checkBuiltSite(dist: Dist, options: Options): string[] {
       const path = internalPath(loc, '/', origin);
       if (path === null || !resolves(path, dist.files)) bad('sitemap.xml', 'reference does not resolve', loc);
     }
+    if (options.requireLastmod) {
+      for (const [, url] of dist.read('sitemap.xml').matchAll(/<url>([\s\S]*?)<\/url>/g)) {
+        if (!/<lastmod>[^<]+<\/lastmod>/.test(url)) bad('sitemap.xml', 'lastmod', `${sitemapLocs(url)[0]} has no date (a generated page takes its source's, see source-date.ts)`);
+      }
+    }
     for (const m of dist.read('sitemap.xml').matchAll(/xhtml:link\b[^>]*href="([^"]+)"/g)) {
       const path = internalPath(decode(m[1]), '/', origin);
       if (path === null || !resolves(path, dist.files)) bad('sitemap.xml', 'reference does not resolve', m[1]);
@@ -241,21 +254,39 @@ export function checkBuiltSite(dist: Dist, options: Options): string[] {
     }
   }
 
-  // The sitemap never offers a stub, and every stub sends a reader to the English page.
-  for (const [file, html] of everything) {
-    if (!isStub(file)) continue;
-    const target = pageUrl(file.replace(/^(?:fa|zh)\//, ''));
+  // The sitemap never offers a stub, and every stub sends a reader on at once and says where.
+  const checkStub = (file: string, html: string, target: string) => {
     if (sitemap?.has(abs(pageUrl(file)))) bad(file, 'sitemap', 'a redirect stub is in sitemap.xml');
-    if (!robotsOf(html).includes('noindex')) bad(file, 'stub', 'a redirect stub is noindex');
     const canonicals = tags(html, 'link').filter((l) => l.rel === 'canonical').map((l) => l.href);
     if (canonicals.length !== 1 || canonicals[0] !== abs(target)) bad(file, 'stub', `the canonical must be ${abs(target)}`);
     const refresh = tags(html, 'meta').find((m) => m['http-equiv']?.toLowerCase() === 'refresh')?.content;
-    if (refresh?.replace(/^\s*\d+\s*;\s*url=/i, '') !== target) bad(file, 'stub', `the refresh must go to ${target}`);
+    if (refresh?.replace(/^\s*0\s*;\s*url=/i, '') !== target) bad(file, 'stub', `the refresh must go to ${target}`);
     if (!tags(html, 'a').some((a) => a.href === target)) bad(file, 'stub', `a plain link to ${target} is missing`);
-    if (!resolves(target, dist.files)) bad(file, 'stub', `the English page ${target} does not exist`);
+    if (!resolves(target, dist.files)) bad(file, 'stub', `the page ${target} does not exist`);
+  };
+  for (const [file, html] of everything) {
+    if (!isStub(file)) continue;
+    checkStub(file, html, pageUrl(file.replace(/^(?:fa|zh)\//, '')));
+    if (!robotsOf(html).includes('noindex')) bad(file, 'stub', 'a redirect stub is noindex');
   }
-  for (const file of everything.keys()) {
-    if (isStub(file) || !ENGLISH_ONLY.test(file)) continue;
+  // A page that moved keeps its place in search only while its old address does not say noindex (ADR-0309).
+  for (const [file, target] of moved) {
+    const html = everything.get(file);
+    if (html === undefined) {
+      bad(file, 'move', `the old address of ${target} has no redirect`);
+      continue;
+    }
+    checkStub(file, html, target);
+    if (robotsOf(html).includes('noindex')) bad(file, 'move', 'the redirect of a moved page must not be noindex');
+    if (moved.has(moveFile(target))) bad(file, 'move', `${target} has moved too: name its last address`);
+  }
+  // A decision record that was published keeps answering at its address, as itself or as a redirect.
+  for (const name of options.publishedRecords) {
+    const file = `reference/adr/${name}.html`;
+    if (!dist.files.has(file)) bad(file, 'published address', 'the record was published here and is gone: add its new address to scripts/page-moves.ts');
+  }
+  for (const file of all.keys()) {
+    if (!ENGLISH_ONLY.test(file)) continue;
     for (const prefix of ['fa/', 'zh/']) if (!dist.files.has(prefix + file)) bad(prefix + file, 'stub', 'an English-only page needs a redirect stub in every other language');
   }
 
