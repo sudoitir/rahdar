@@ -217,13 +217,22 @@ public class AuditFollowers {
     }
 
     /**
-     * The latest time that an audit record of this action and target names in {@code param}; empty when none does. For what a
-     * purge removed this is better evidence than its mark: whoever makes it up leaves a record. It reads the whole trail.
+     * Whether a record that was {@code written} then can name this time, as something that was {@code least} ago. It cannot be
+     * from after {@code now}. Clocks may differ by {@link #CLOCKS}.
+     */
+    public static boolean canName(Instant named, Duration least, Instant written, Instant now) {
+        return !written.isAfter(now.plus(CLOCKS)) && !named.isAfter(written.minus(least.minus(CLOCKS)));
+    }
+
+    /**
+     * The latest time that an audit record of this action and target behind {@code after} names in {@code param}; empty when
+     * none does.
      *
      * <p>A record counts only when it can be what it says: at a position that was given out, not from the future, and with a
-     * time that was {@code least} ago when it was written. Clocks may differ by {@link #CLOCKS}.
+     * time that {@link #canName it can name}.
      */
-    public Optional<Instant> latest(String action, String targetName, String param, Duration least) {
+    public Optional<Instant> latest(
+            AuditPosition after, String action, String targetName, String param, Duration least) {
         return Optional.ofNullable(StatementTimeout.inLongTransaction(
                         jdbc,
                         () -> jdbc.queryForObject(
@@ -232,12 +241,15 @@ public class AuditFollowers {
                                     SELECT ts, CASE WHEN pg_input_is_valid(params ->> ?, 'timestamptz')
                                         THEN (params ->> ?)::timestamptz END AS named
                                     FROM audit_event
-                                    WHERE action = ? AND target_name = ? AND ts <= now() + make_interval(secs => ?)
+                                    WHERE (pos_txid, pos_seq) > (?::text::xid8, ?)
+                                        AND action = ? AND target_name = ? AND ts <= now() + make_interval(secs => ?)
                                         AND pos_txid < (%s)::text::xid8) evidence
                                 WHERE named <= ts - make_interval(secs => ?)""".formatted(GIVEN_OUT_BELOW),
                                 Timestamp.class,
                                 param,
                                 param,
+                                Long.toString(after.txid()),
+                                after.seq(),
                                 action,
                                 targetName,
                                 CLOCKS.toSeconds(),

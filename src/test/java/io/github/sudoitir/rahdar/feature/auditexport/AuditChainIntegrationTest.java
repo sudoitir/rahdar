@@ -30,6 +30,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.LongUnaryOperator;
 import java.util.stream.LongStream;
 import net.javacrumbs.shedlock.core.LockProvider;
 import org.junit.jupiter.api.AfterEach;
@@ -128,11 +129,11 @@ class AuditChainIntegrationTest extends PostgresIntegrationTest {
     }
 
     private Instant written(AuditEvent event) {
-        return feed.byId(event.getId() - 1, 1).getFirst().ts();
+        return feed.byId(event.getId(), 1).getFirst().ts();
     }
 
     private AuditPosition positionOf(long id) {
-        return feed.byId(id - 1, 1).getFirst().position();
+        return feed.byId(id, 1).getFirst().position();
     }
 
     private void chainTheWholeTrail() {
@@ -202,7 +203,12 @@ class AuditChainIntegrationTest extends PostgresIntegrationTest {
         assertThat(from)
                 .isLessThan(positionOf(before.getId()))
                 .isEqualTo(store.state().purgedPosition());
-        assertThat(followers.latest(AuditChain.START, AuditChain.TARGET, AuditChain.RECORDS_FROM, ChainRetention.LEAST))
+        assertThat(followers.latest(
+                        AuditPosition.START,
+                        AuditChain.START,
+                        AuditChain.TARGET,
+                        AuditChain.RECORDS_FROM,
+                        ChainRetention.LEAST))
                 .get()
                 .satisfies(at -> assertThat(at)
                         .isBetween(
@@ -397,7 +403,7 @@ class AuditChainIntegrationTest extends PostgresIntegrationTest {
     void aRecordThatIsBeingChainedWhileRetentionRemovesItIsNoGap() {
         startHere();
         AuditEvent event = record();
-        AuditPosition position = feed.byId(event.getId() - 1, 1).getFirst().position();
+        AuditPosition position = feed.byId(event.getId(), 1).getFirst().position();
         Instant removed = written(event);
 
         Throwable failure = RowRace.against(
@@ -472,7 +478,7 @@ class AuditChainIntegrationTest extends PostgresIntegrationTest {
         AuditEvent event = record();
         chain.start();
         fixture.skipTheTrail();
-        AuditPosition before = feed.byId(event.getId() - 1, 1).getFirst().position();
+        AuditPosition before = feed.byId(event.getId(), 1).getFirst().position();
         // Its place in the trail is behind what it holds, as after a copy that did not set it.
         AuditEvent next = record();
         writer.tick();
@@ -683,6 +689,69 @@ class AuditChainIntegrationTest extends PostgresIntegrationTest {
                 .isEqualTo(1);
     }
 
+    /**
+     * A trail of a page and one record, chained, whose oldest record was then deleted, with a purge record made up to
+     * explain it: with this id, and at a place that is chained already, so it never gets an entry.
+     */
+    private VerificationProgress deletedAndExplainedByAPurgeWithTheId(LongUnaryOperator idByOldest) {
+        emptyTrail();
+        long oldest = insert(ACTION, "orders", "40 days", Map.of());
+        jdbc.update(
+                "INSERT INTO audit_event (action, target_type, outcome) SELECT ?, 'TEST', 'SUCCESS'"
+                        + " FROM generate_series(1, ?)",
+                ACTION,
+                Verifier.PAGE);
+        chainTheWholeTrail();
+        AuditPosition taken = positionOf(oldest);
+        assertThat(jdbc.update("DELETE FROM audit_event WHERE id = ?", oldest)).isEqualTo(1);
+        jdbc.update("UPDATE audit_feed_state SET retained_from = now() - interval '35 days'");
+        tx.executeWithoutResult(_ -> {
+            jdbc.execute("ALTER TABLE audit_event DISABLE TRIGGER tg_audit_event_position");
+            jdbc.update(
+                    "INSERT INTO audit_event (id, ts, action, target_name, outcome, params, pos_txid, pos_seq)"
+                            + " OVERRIDING SYSTEM VALUE VALUES (?, now() + interval '1 second', 'PURGE_STORE', 'audit',"
+                            + " 'SUCCESS', jsonb_build_object('cutoff', ?::text), ?::text::xid8, ?)",
+                    idByOldest.applyAsLong(oldest),
+                    Instant.now().minus(Duration.ofDays(31)).toString(),
+                    Long.toString(taken.txid()),
+                    taken.seq());
+            jdbc.execute("ALTER TABLE audit_event ENABLE TRIGGER tg_audit_event_position");
+        });
+        writer.tick();
+
+        Verification done = finished(verifications.request(List.of()));
+
+        assertThat(done.status()).isEqualTo(AuditVerificationStatus.BROKEN);
+        assertThat(done.progress().removed()).isZero();
+        assertThat(done.progress().finding().code()).isEqualTo(AuditChainFindingCode.RECORD_DELETED);
+        assertThat(done.progress().finding().eventId()).isEqualTo(oldest);
+        return done.progress();
+    }
+
+    @Test
+    void aMadeUpPurgeWithANegativeIdExplainsNothingAndIsFound() {
+        assertThat(deletedAndExplainedByAPurgeWithTheId(_ -> -1).findings()).isEqualTo(2);
+    }
+
+    @Test
+    void aMadeUpPurgeWithTheLowestIdThereIsExplainsNothingAndIsFound() {
+        assertThat(deletedAndExplainedByAPurgeWithTheId(_ -> Long.MIN_VALUE).findings())
+                .isEqualTo(2);
+    }
+
+    @Test
+    void aMadeUpPurgeWithTheIdOfAnotherRecordExplainsNothingAndIsFound() {
+        assertThat(deletedAndExplainedByAPurgeWithTheId(oldest -> oldest + 7).findings())
+                .isEqualTo(2);
+    }
+
+    @Test
+    void aMadeUpPurgeWithTheIdOfTheLastRecordOfAPageExplainsNothingAndIsFound() {
+        assertThat(deletedAndExplainedByAPurgeWithTheId(oldest -> oldest + Verifier.PAGE)
+                        .findings())
+                .isEqualTo(2);
+    }
+
     @Test
     void anInsertedRecordThatIsKeptOutOfTheChainIsFound() {
         emptyTrail();
@@ -741,6 +810,7 @@ class AuditChainIntegrationTest extends PostgresIntegrationTest {
         jdbc.update("DELETE FROM audit_event WHERE id = ?", id);
         jdbc.update("UPDATE audit_feed_state SET retained_from = now() - interval '35 days'");
         purgeRecord("audit", Instant.now().minus(Duration.ofDays(31)), "0");
+        writer.tick();
         hold(ACTION, "5 days");
         hold("SOMETHING_ELSE", "39 days");
 
