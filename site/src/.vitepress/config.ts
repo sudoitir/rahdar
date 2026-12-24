@@ -7,6 +7,8 @@ import { agentMarkdown, copyUrlOf, hasMarkdownCopy, llmsFull, llmsTxt, minimumVe
 import { withBlogCsp } from '../../scripts/blog-csp.ts';
 import { PAGE_MOVES, moveFile } from '../../scripts/page-moves.ts';
 import { moveStub, redirectStub } from '../../scripts/redirect-stub.ts';
+import { readPosts } from '../../scripts/schedule-files.ts';
+import { dateLine, isScheduled, notBefore, scheduledPaths, todayFrom } from '../../scripts/schedule.ts';
 import { securityTxt } from '../../scripts/security-txt.ts';
 import { NAME, ORIGIN as SITE_ORIGIN, REPO as SITE_REPO } from './brand.ts';
 import { ENGLISH_ONLY } from './theme/englishOnly.ts';
@@ -70,6 +72,12 @@ const abs = (path: string): string => ORIGIN + path.replace(/^\//, '');
  */
 const NOINDEX = /^(?:reference\/adr\/[^/]+\.md|(?:reference\/changelog|problems)\/(?!index\.md$)[^/]+\.md|(?:(?:fa|zh)\/)?guide\/sql-console\.md)$/;
 const isPost = (relativePath: string): boolean => /^blog\/(?!index\.md$)[^/]+\.md$/.test(withoutLocale(relativePath));
+
+/** Posts whose day has not come. They are no page of this build, so nothing may list or name them (`schedule.ts`). */
+const TODAY = todayFrom(process.env);
+const POSTS = readPosts(SRC_DIR);
+const SCHEDULED = new Set(scheduledPaths(POSTS, TODAY));
+const POST_DATE = new Map(POSTS.map((p) => [p.path, dateLine(p.text)]));
 
 /** A page's `title` frontmatter, so a sidebar label is the page's own title in its own language. */
 function titleOf(relativePath: string): string | undefined {
@@ -247,7 +255,10 @@ function seoHead(pageData: PageData, fullTitle: string, description: string, src
   ]);
 
   // hreflang only between pages that exist, so no alternate ever points at a 404.
-  const versions = LOCALE_KEYS.filter((l) => existsSync(join(srcDir, LOCALES[l].prefix + base)));
+  const versions = LOCALE_KEYS.filter((l) => {
+    const version = LOCALES[l].prefix + base;
+    return existsSync(join(srcDir, version)) && !SCHEDULED.has(version);
+  });
   if (versions.length > 1) {
     for (const l of versions) {
       head.push(['link', { rel: 'alternate', hreflang: LOCALES[l].lang, href: abs(pathOf(LOCALES[l].prefix + base)) }]);
@@ -362,11 +373,11 @@ function breadcrumbs(locale: Locale, section: string, sectionPath: string, title
   });
 }
 
-/** Posts of one language, newest first, drafts left out. */
+/** Posts of one language, newest first, drafts and scheduled posts left out. */
 async function postsOf(locale: Locale) {
   const glob = `${LOCALES[locale].prefix}blog/*.md`;
   return (await createContentLoader(glob, { render: true }).load())
-    .filter((p) => !p.url.endsWith('/blog/') && !p.frontmatter.draft)
+    .filter((p) => !p.url.endsWith('/blog/') && !p.frontmatter.draft && !isScheduled(p.frontmatter.date, TODAY))
     .sort((a, b) => +new Date(b.frontmatter.date) - +new Date(a.frontmatter.date));
 }
 
@@ -485,11 +496,13 @@ export default defineConfig({
   description:
     'One open-source console for your Apache Kafka, RabbitMQ, Apache ActiveMQ Classic and Apache ActiveMQ Artemis clusters: one estate across systems, honest lag, previews before anything destructive, and an approval gate.',
   cleanUrls: true,
+  srcExclude: [...SCHEDULED],
   transformPageData(page) {
     if (isPost(page.relativePath)) {
       page.frontmatter.pageClass = 'blog-post';
       // A post's headline is the whole search title; " | Rahdar" would push it past what a result shows.
       page.titleTemplate = false;
+      if (page.lastUpdated) page.lastUpdated = notBefore(page.lastUpdated, page.frontmatter.date);
     }
     if (withoutLocale(page.relativePath) === 'blog/index.md') page.frontmatter.pageClass = 'blog-index';
     // The address of the page's Markdown copy: the head names it and the theme's Copy page control fetches it.
@@ -547,6 +560,10 @@ export default defineConfig({
     transformItems: (items) =>
       items
         .filter((item) => !NOINDEX.test(item.url.replace(/^\//, '').replace(/(^|\/)$/, '$1index') + '.md'))
+        .map((item) => {
+          const date = POST_DATE.get(`${item.url}.md`);
+          return date && item.lastmod ? { ...item, lastmod: notBefore(item.lastmod as unknown as number, date) as never } : item;
+        })
         .map((item) => {
           const en = item.links?.find((l: { lang: string }) => l.lang === LOCALES.root.lang);
           return en ? { ...item, links: [...item.links, { lang: 'x-default', url: en.url }] } : item;

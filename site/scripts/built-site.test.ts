@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { checkBuiltSite, internalPath, isStub, pageUrl, resolves, type Dist } from './built-site.ts';
+import { checkBuiltSite, internalPath, isStub, pageUrl, resolves, scheduledProblems, type Dist } from './built-site.ts';
 import { moveStub, redirectStub } from './redirect-stub.ts';
 
 const ORIGIN = 'https://rahdar.dev/';
@@ -261,4 +261,27 @@ test('every address in the sitemap has a date once dates are required', () => {
   has(run(site(), { lastmod: true }), /sitemap.xml: lastmod: https:\/\/rahdar.dev\/guide\/kafka/);
   const dated = site().read('sitemap.xml').replaceAll('</loc>', '</loc><lastmod>2026-12-01T00:00:00.000Z</lastmod>');
   assert.deepEqual(run(site({ 'sitemap.xml': dated }), { lastmod: true }), []);
+});
+
+test('a post that is not out may be named nowhere: page, copy, list, feed, sitemap, llms.txt or script', () => {
+  const scheduled = ['blog/kafka-lag.md', 'fa/blog/kafka-lag.md'];
+  assert.deepEqual(scheduledProblems(site(), scheduled), []);
+  const named: Record<string, string> = {
+    'blog/kafka-lag.html': 'x',
+    'fa/blog/kafka-lag.md': 'x',
+    'blog/index.html': '<a href="/blog/kafka-lag">x</a>',
+    'blog/feed.xml': `<link href="${ORIGIN}blog/kafka-lag"/>`,
+    'sitemap.xml': `<loc>${ORIGIN}fa/blog/kafka-lag</loc>`,
+    'llms-full.txt': `Source: ${ORIGIN}blog/kafka-lag`,
+    'hashmap.json': '{"blog_kafka-lag.md":"abc"}',
+    'assets/chunks/@localSearchIndexroot.abc.js': '{"0":"/blog/kafka-lag#why"}',
+  };
+  for (const [file, text] of Object.entries(named)) {
+    assert.deepEqual(scheduledProblems(site({ [file]: text }), scheduled), [`${file}: scheduled post: kafka-lag is not out yet`]);
+  }
+});
+
+test('another post whose name starts the same, and a release note, do not count as naming it', () => {
+  const dist = site({ 'blog/index.html': '<a href="/blog/kafka-lag-is-an-estimate">x</a>', 'reference/changelog/1.html': '/blog/kafka-lag' });
+  assert.deepEqual(scheduledProblems(dist, ['blog/kafka-lag.md']), []);
 });

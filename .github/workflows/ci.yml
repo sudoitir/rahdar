@@ -595,6 +595,7 @@ jobs:
           cache: npm
           cache-dependency-path: site/package-lock.json
       - run: npm ci
+      # As of today and, when a post is scheduled, first with every scheduled post (site/scripts/build-site.ts).
       - run: npm run build
         env:
           GITHUB_TOKEN: ${{ github.token }}
