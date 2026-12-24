@@ -65,7 +65,8 @@ public record AuditDestinationSettings(
 
         @Schema(
                 requiredMode = NOT_REQUIRED,
-                description = "Certificate authorities to trust besides the well-known ones, as PEM.")
+                description = "Certificate authorities to trust besides the well-known ones, as PEM. Only certificates are"
+                        + " kept, and a private key is refused.")
         String caPem) {
 
     /** It is stored with each destination, so searches there go on working when it changes here. */
@@ -226,6 +227,21 @@ public record AuditDestinationSettings(
         String origin = "https://" + address().getHost() + (port < 0 ? "" : ":" + port);
         return new AuditDestinationSettings(
                 host, this.port, facility, structuredDataId, hostname, origin, index, username, sourceType, caPem);
+    }
+
+    /** Without anything else that was in the text of the certificates, such as a comment. */
+    AuditDestinationSettings withCertificatesOnly() {
+        return new AuditDestinationSettings(
+                host,
+                port,
+                facility,
+                structuredDataId,
+                hostname,
+                url,
+                index,
+                username,
+                sourceType,
+                TlsTrust.certificatesOnly(caPem));
     }
 
     /** With a source type when none was given: the one it has, or the one of a new destination. */

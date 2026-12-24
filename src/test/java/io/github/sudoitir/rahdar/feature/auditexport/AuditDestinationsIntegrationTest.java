@@ -60,6 +60,22 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
     private static final String PATH = "path-token-that-nobody-sees";
     private static final String CONTENT = "name-that-is-in-a-record";
 
+    private static final String KEY =
+            "-----BEGIN PRIVATE KEY-----\nc2VjcmV0\n-----END PRIVATE KEY-----\n"; // not a key: the word secret
+
+    private static final String CA = """
+            -----BEGIN CERTIFICATE-----
+            MIIBejCCASGgAwIBAgIUA30BWA6g+iavszT8XLr8GE7jpW4wCgYIKoZIzj0EAwIw
+            EjEQMA4GA1UEAwwHdGVzdC1jYTAgFw0yNjEyMjQwNTI3MzNaGA8yMTI2MTEzMDA1
+            MjczM1owEjEQMA4GA1UEAwwHdGVzdC1jYTBZMBMGByqGSM49AgEGCCqGSM49AwEH
+            A0IABL9jKjKcu+yoOvXL9NmUaCHqBTlZF9w4srYvIoXeQiD8xcoSTGAIEsubdABX
+            ArECwrJEDn3vmmavCjZxQDxYdlWjUzBRMB0GA1UdDgQWBBQiwLliFc2Q7uPB/jRJ
+            5r1AP2aZBTAfBgNVHSMEGDAWgBQiwLliFc2Q7uPB/jRJ5r1AP2aZBTAPBgNVHRMB
+            Af8EBTADAQH/MAoGCCqGSM49BAMCA0cAMEQCIQD6fQFkEl0GHwK7PDR4pdps6c3p
+            tpKtugEqFiOHTr4sKAIfBv2cS3kDhs6CbM9wPm5nySW6brPYyNWxHKMc/6XQLg==
+            -----END CERTIFICATE-----
+            """;
+
     @Autowired
     AuditDestinations destinations;
 
@@ -436,6 +452,19 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
                 id, new Request("elastic", AuditDestinationKind.ELASTIC, false, withUser, Map.of("password", "pass")));
 
         assertThat(store.secrets(id)).isEqualTo(Map.of("password", "pass"));
+    }
+
+    @Test
+    void aPrivateKeyAmongTheCertificatesIsRefused() {
+        AuditDestinationSettings settings = new AuditDestinationSettings(
+                null, null, null, null, null, "https://10.1.2.3:8088", null, null, null, CA + KEY);
+
+        assertThatThrownBy(() -> destinations.create(new Request(
+                        "splunk", AuditDestinationKind.SPLUNK_HEC, false, settings, Map.of("token", TOKEN))))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageStartingWith("settings.caPem: ")
+                .hasMessageNotContaining("c2VjcmV0");
+        assertThat(destinations.list()).isEmpty();
     }
 
     @Test

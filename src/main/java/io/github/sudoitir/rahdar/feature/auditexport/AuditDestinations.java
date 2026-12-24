@@ -565,7 +565,7 @@ public class AuditDestinations {
         AuditDestinationSettings settings = request.settings().tidied();
         settings.requireValid(kind);
         addresses.requireAllowed("settings", settings.target());
-        return settings;
+        return settings.withCertificatesOnly();
     }
 
     /** The secrets of a request, in the order of their names. */
