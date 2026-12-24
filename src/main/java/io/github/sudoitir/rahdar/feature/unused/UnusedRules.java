@@ -42,7 +42,8 @@ final class UnusedRules {
 
     /** Whole words of the name, whether it separates them by signs or by capitals. */
     private static final Pattern DEAD_LETTERS = Pattern.compile(
-            "(?<![a-z0-9])(dlq|dlt|dlx|dla|dead-?letters?|expiry|expired|errors?|parked|parking|poison)(?![a-z])");
+            "dlq|dead-?letter|expiry-?queue"
+                    + "|(?<![a-z0-9])(dlt|dlx|dla|expiry|expired|errors?|failed|failures?|skipped|parked|parking|poison)(?![a-z])");
 
     private static final Pattern CAPITALS = Pattern.compile("(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])");
 
@@ -54,11 +55,16 @@ final class UnusedRules {
      */
     static boolean namedForDeadLetters(String name) {
         String words = CAPITALS.matcher(name).replaceAll("-").replaceAll("[^A-Za-z0-9]+", "-");
-        return DEAD_LETTERS.matcher(words.toLowerCase(Locale.ROOT)).find();
+        return DEAD_LETTERS.matcher(words.toLowerCase(Locale.ROOT)).find()
+                || DEAD_LETTERS.matcher(name.toLowerCase(Locale.ROOT)).find();
     }
 
-    /** A queue, or a consumer group's reading of a topic. For the second it says only whether anybody still reads. */
-    static Judged subscription(@Nullable Use use, long consumersNow, boolean group, Instant now) {
+    /**
+     * A queue, or a consumer group's reading of a topic. For the second it says only whether anybody still reads.
+     *
+     * @param arrivalsSeen whether a message that came would have been seen
+     */
+    static Judged subscription(@Nullable Use use, long consumersNow, boolean arrivalsSeen, Instant now) {
         if (consumersNow > 0) {
             return Judged.USED;
         }
@@ -69,7 +75,7 @@ final class UnusedRules {
         if (used != null && used.isAfter(now.minus(QUIET))) {
             return Judged.USED;
         }
-        boolean blind = !use.consumersCounted() || !group && !use.arrivalsCounted();
+        boolean blind = !use.consumersCounted() || !arrivalsSeen;
         Instant quietFrom = latest(Stream.of(use.watchedSince(), used));
         if (blind
                 || use.readAt().isBefore(now.minus(FRESH))

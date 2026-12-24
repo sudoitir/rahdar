@@ -22,7 +22,7 @@ CREATE TABLE subscription_use (
 ) WITH (fillfactor = 80, autovacuum_vacuum_scale_factor = 0.05);
 
 COMMENT ON TABLE subscription_use IS 'When each subscription was last used on each node that holds it.';
-COMMENT ON COLUMN subscription_use.holder IS 'The node, or the cluster itself where it answers as one, whichever node carried the answer.';
+COMMENT ON COLUMN subscription_use.holder IS 'The node, or one id for a pair that takes over from each other, or the cluster itself where it answers as one.';
 COMMENT ON COLUMN subscription_use.used_at IS 'The last read that found a counter changed or a consumer attached; null when none has since watched_since.';
 COMMENT ON COLUMN subscription_use.enqueued IS 'The counter as last recorded; null when the system did not give it.';
 

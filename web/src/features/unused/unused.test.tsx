@@ -43,7 +43,7 @@ describe('the unused topics and queues', () => {
     expect(within(grid).getByText('Not counted')).toBeInTheDocument();
     expect(within(grid).getByText('Never in the 40d watched')).toBeInTheDocument();
     expect(screen.getByText('Readers without a consumer group are not seen')).toBeInTheDocument();
-    expect(screen.getByText(/2 of 9 unused · 4 not known yet/)).toBeInTheDocument();
+    expect(screen.getByText(/2 of 9 unused · 4 not known/)).toBeInTheDocument();
   });
 
   it('does not say that all is in use while some could not be judged', async () => {

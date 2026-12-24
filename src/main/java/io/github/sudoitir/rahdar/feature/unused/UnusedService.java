@@ -113,6 +113,11 @@ public class UnusedService {
                 .isPresent();
     }
 
+    /** Whether it was established what the brokers hide from the account, or they are of a system that is not asked. */
+    private boolean visibilityKnown(UUID clusterId) {
+        return extensions.forCluster(clusterId, ListVisibility.class).isEmpty() || gaps.known(clusterId);
+    }
+
     /** Whether no node that may hold a queue of its own went unread; a cluster that answers as one has no such node. */
     private boolean nodesRead(UUID clusterId) {
         return kinds.readAsOne(clusterId)
@@ -141,9 +146,12 @@ public class UnusedService {
                 row -> name(registered, row),
                 now);
         if (!topics(clusterId)) {
-            return evidence.queues(nodesRead(clusterId) && unattended.purposesKnown(clusterId));
+            return evidence.queues(visibilityKnown(clusterId)
+                    && !gaps.any(clusterId, ResourceClass.SUBSCRIPTION.name())
+                    && nodesRead(clusterId)
+                    && unattended.purposesKnown(clusterId));
         }
-        boolean everyReader = gaps.known(clusterId)
+        boolean everyReader = visibilityKnown(clusterId)
                 && !gaps.any(clusterId, ListVisibility.READERS)
                 && !gaps.any(clusterId, ResourceClass.SUBSCRIPTION.name());
         return evidence.topics(logEnds.ofCluster(clusterId), listed(clusterId), everyReader);

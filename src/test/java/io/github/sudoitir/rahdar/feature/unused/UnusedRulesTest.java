@@ -21,7 +21,8 @@ class UnusedRulesTest {
     }
 
     private static Judged queue(Instant used, boolean arrivals, boolean consumers, int since, int read) {
-        return UnusedRules.subscription(new Use("q", used, ago(since), ago(read), arrivals, consumers), 0, false, NOW);
+        return UnusedRules.subscription(
+                new Use("q", used, ago(since), ago(read), arrivals, consumers), 0, arrivals, NOW);
     }
 
     private static LogEnd end(int since, Integer moved, int read) {
@@ -38,7 +39,7 @@ class UnusedRulesTest {
     void anyUseWithinTheTimeOrAConsumerNowKeepsItInUse() {
         assertThat(queue(ago(34), true, true, 60, 0).verdict()).isEqualTo(Verdict.USED);
         assertThat(queue(ago(1), false, false, 2, 1).verdict()).isEqualTo(Verdict.USED);
-        assertThat(UnusedRules.subscription(null, 1, false, NOW).verdict()).isEqualTo(Verdict.USED);
+        assertThat(UnusedRules.subscription(null, 1, true, NOW).verdict()).isEqualTo(Verdict.USED);
     }
 
     @Test
@@ -53,7 +54,7 @@ class UnusedRulesTest {
         assertThat(queue(null, true, false, 60, 0).verdict())
                 .as("consumers not counted")
                 .isEqualTo(Verdict.NOT_KNOWN);
-        assertThat(UnusedRules.subscription(null, 0, false, NOW).verdict()).isEqualTo(Verdict.NOT_KNOWN);
+        assertThat(UnusedRules.subscription(null, 0, true, NOW).verdict()).isEqualTo(Verdict.NOT_KNOWN);
     }
 
     @Test
@@ -116,9 +117,15 @@ class UnusedRulesTest {
                         "OrdersDlq",
                         "ordersDeadLetter",
                         "orders_error",
-                        "orders:dlq"))
+                        "orders:dlq",
+                        "ordersdlq",
+                        "DLQs",
+                        "deadletterqueue",
+                        "DEADLETTERQUEUE",
+                        "expiryqueue",
+                        "orders.failed"))
                 .allMatch(UnusedRules::namedForDeadLetters);
-        assertThat(List.of("orders", "deadline.reminders", "expirydates", "mirrors", "adlqx", "dltools"))
+        assertThat(List.of("orders", "deadline.reminders", "expirydates", "mirrors", "dltools"))
                 .noneMatch(UnusedRules::namedForDeadLetters);
     }
 }

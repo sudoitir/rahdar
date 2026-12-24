@@ -93,6 +93,10 @@ class UnusedControllerTest extends PostgresIntegrationTest {
         jdbc.update("""
                 INSERT INTO cluster_feature_ledger (assessed_at, revision, entries, list_gaps, cluster_id, stale)
                 VALUES (now(), 1, '[]', '{"account": "", "hidden": []}', ?, false)""", kafka);
+        jdbc.update("""
+                INSERT INTO subscription_use (watched_since, read_at, subscription, cluster_id, holder, arrivals_counted,
+                                              consumers_counted)
+                VALUES (now() - interval '60 days', now(), 'billing/other', ?, ?, true, true)""", kafka, kafka);
     }
 
     @Test

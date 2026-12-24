@@ -19,7 +19,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * When each subscription was last used. Its counters are compared with those recorded before, however long ago that was: any
- * difference is a use, a smaller value included, because a counter that started again hides what came in between.
+ * difference is a use, a smaller value included, because a counter that started again hides what came in between. Only one
+ * that starts at nothing within {@link #RESTART} of the last look, with as much waiting as before, is a restart and no more.
  */
 @Component
 @RequiredArgsConstructor
@@ -27,6 +28,12 @@ public class LastUse {
 
     /** How exact a time is. A row is written no more often, though the counters are compared at every read. */
     static final Duration EVERY = Duration.ofHours(1);
+
+    /** How long ago the last look may be for a counter back at nothing to say that nothing came. */
+    private static final Duration RESTART = Duration.ofHours(2);
+
+    /** A longer silence starts the watch again: what was attached or came and went meanwhile may have left no trace. */
+    private static final Duration SILENCE = Duration.ofDays(1);
 
     /** How long a row is kept after its last read: a cluster forgets a group soon after its last member. */
     private static final Duration GONE = Duration.ofDays(40);
@@ -42,14 +49,23 @@ public class LastUse {
                            CASE WHEN NOT :acknowledged = ANY (m.missing) THEN s.acknowledged END AS acknowledged,
                            CASE WHEN NOT :consumers = ANY (m.missing) THEN s.consumer_count END AS consumers
                       FROM subscription_snapshot s
-                     CROSS JOIN LATERAL (SELECT CASE WHEN :asOne THEN s.cluster_id ELSE s.node_id END AS holder) h
+                     CROSS JOIN LATERAL (SELECT CASE WHEN :asOne THEN s.cluster_id
+                                    ELSE coalesce(md5(s.cluster_id || b.native_node_id)::uuid, s.node_id) END AS holder
+                              FROM broker_node b WHERE b.id = s.node_id) h
                      CROSS JOIN LATERAL (
                             SELECT string_to_array(coalesce(s.native_attributes ->> :uncounted, ''), ',') AS missing) m
                      WHERE s.cluster_id = :clusterId
                      ORDER BY s.subscription, h.holder, s.ts DESC) n
             ON CONFLICT (cluster_id, subscription, holder) DO UPDATE SET
                read_at           = EXCLUDED.read_at,
-               used_at           = CASE WHEN EXCLUDED.used_at IS NOT NULL
+               watched_since     = CASE WHEN EXCLUDED.read_at > u.read_at + make_interval(secs => :silence)
+                                        THEN EXCLUDED.read_at ELSE u.watched_since END,
+               used_at           = CASE WHEN EXCLUDED.used_at IS NULL
+                                          AND coalesce(EXCLUDED.enqueued, 0) = 0 AND coalesce(EXCLUDED.acknowledged, 0) = 0
+                                          AND EXCLUDED.backlog IS NOT DISTINCT FROM u.backlog
+                                          AND EXCLUDED.read_at <= u.read_at + make_interval(secs => :restart)
+                                        THEN u.used_at
+                                        WHEN EXCLUDED.used_at IS NOT NULL
                                           OR (EXCLUDED.enqueued, EXCLUDED.acknowledged, EXCLUDED.backlog)
                                              IS DISTINCT FROM (u.enqueued, u.acknowledged, u.backlog)
                                         THEN EXCLUDED.read_at ELSE u.used_at END,
@@ -121,6 +137,8 @@ public class LastUse {
                 .addValue("acknowledged", MetricKeys.ACKNOWLEDGED.name())
                 .addValue("consumers", MetricKeys.CONSUMER_COUNT.name())
                 .addValue("every", (double) EVERY.toSeconds())
+                .addValue("restart", (double) RESTART.toSeconds())
+                .addValue("silence", (double) SILENCE.toSeconds())
                 .addValue("gone", (double) GONE.toSeconds());
         jdbc.update(RECORD, params);
         jdbc.update(REAP, params);

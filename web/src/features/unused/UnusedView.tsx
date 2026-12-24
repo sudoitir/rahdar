@@ -74,7 +74,7 @@ function Nothing({ view: v }: Readonly<{ view: Unused }>) {
     <EmptyState
       kind="empty"
       title="None found yet"
-      description={`${formatNumber(v.notKnown)} of ${formatNumber(v.judged)} cannot be judged yet. That takes ${v.quietDays} watched days.`}
+      description={`${formatNumber(v.notKnown)} of ${formatNumber(v.judged)} cannot be judged: watched for under ${v.quietDays} days, or not fully visible.`}
     />
   ) : (
     <EmptyState
@@ -108,7 +108,7 @@ export function UnusedView() {
           start={
             <Text size="xs" c="dimmed">
               {formatNumber(v.unused.length)} of {formatNumber(v.judged)} unused
-              {v.notKnown > 0 && ` · ${formatNumber(v.notKnown)} not known yet`} · checked {clockLabel(v.at)}
+              {v.notKnown > 0 && ` · ${formatNumber(v.notKnown)} not known`} · checked {clockLabel(v.at)}
             </Text>
           }
         />

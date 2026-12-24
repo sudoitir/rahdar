@@ -9,6 +9,7 @@ import io.github.sudoitir.rahdar.platform.scrape.LogEnds.LogEnd;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots.Totals;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -44,7 +45,9 @@ class UnusedEvidenceTest {
     }
 
     private static Result topic(List<Totals> rows, List<Use> uses, boolean everyReader) {
-        return evidence(rows, uses)
+        List<Use> all = new ArrayList<>(uses);
+        all.add(idle("other/topic"));
+        return evidence(rows, all)
                 .topics(
                         List.of(new LogEnd("orders", 5, ago(80), ago(60), NOW, false)),
                         Map.of("orders", "topic/orders"),
@@ -142,10 +145,38 @@ class UnusedEvidenceTest {
                 .isEqualTo(new Result(List.of(), 1, 1));
     }
 
-    @Test
-    void noTopicIsNamedWhileTheGroupsCannotBeRead() {
-        Use old = new Use("billing/payments", null, ago(60), ago(2), false, true);
+    private static Result withGroup(Use group) {
+        return evidence(List.of(), List.of(group))
+                .topics(
+                        List.of(new LogEnd("orders", 5, ago(80), ago(60), NOW, false)),
+                        Map.of("orders", "topic/orders"),
+                        true);
+    }
 
-        assertThat(topic(List.of(), List.of(old), true)).isEqualTo(new Result(List.of(), 1, 1));
+    @Test
+    void noTopicIsNamedUntilTheGroupsWereWatchedAsLong() {
+        Result none = new Result(List.of(), 1, 1);
+        assertThat(withGroup(new Use("g/other", null, ago(60), ago(2), false, true)))
+                .as("not read")
+                .isEqualTo(none);
+        assertThat(withGroup(new Use("g/other", null, ago(20), NOW, false, true)))
+                .as("too short")
+                .isEqualTo(none);
+        assertThat(withGroup(new Use("g/other", null, ago(60), NOW, false, true))
+                        .unused())
+                .hasSize(1);
+    }
+
+    @Test
+    void aQueueWithoutCountersHadNoMessageWhereOthersHaveThem() {
+        Use bare = new Use("a", null, ago(60), NOW, false, true);
+        assertThat(evidence(List.of(row("a", "a", 0L, 0)), List.of(bare))
+                        .queues(true)
+                        .unused())
+                .isEmpty();
+        assertThat(evidence(List.of(row("a", "a", 0L, 0)), List.of(bare, idle("b")))
+                        .queues(true)
+                        .unused())
+                .hasSize(1);
     }
 }

@@ -82,6 +82,13 @@ class LastUseTest extends PostgresIntegrationTest {
         use.record(cluster, false);
     }
 
+    /** Reads the queue unchanged, twice a day. */
+    private void idle(UUID node, int from, int to, long count) {
+        for (int half = from * 2; half <= to * 2; half++) {
+            read(node, start.plus(12L * half, ChronoUnit.HOURS), count, count, 0, ALL);
+        }
+    }
+
     private Use only() {
         assertThat(use.ofCluster(cluster)).hasSize(1);
         return use.ofCluster(cluster).getFirst();
@@ -89,8 +96,7 @@ class LastUseTest extends PostgresIntegrationTest {
 
     @Test
     void anIdleQueueIsWatchedAndNeverUsed() {
-        read(left, day(0), 500, 500, 0, ALL);
-        read(left, day(9), 500, 500, 0, ALL);
+        idle(left, 0, 9, 500);
 
         assertThat(only()).isEqualTo(new Use("q", null, day(0), day(9), true, true));
     }
@@ -143,9 +149,9 @@ class LastUseTest extends PostgresIntegrationTest {
 
     @Test
     void aSilentNodeLimitsWhatIsKnownOfTheOthers() {
-        read(left, day(0), 1, 1, 0, ALL);
-        read(right, day(2), 1, 1, 0, ALL);
-        read(left, day(9), 1, 1, 0, ALL);
+        idle(left, 0, 2, 1);
+        idle(right, 2, 2, 1);
+        idle(left, 3, 9, 1);
 
         assertThat(only()).isEqualTo(new Use("q", null, day(2), day(2), true, true));
     }
@@ -158,10 +164,41 @@ class LastUseTest extends PostgresIntegrationTest {
         jdbc.update(
                 "UPDATE subscription_snapshot SET node_id = ?, ts = ? WHERE node_id = ?",
                 right,
-                Timestamp.from(day(3)),
+                Timestamp.from(day(1)),
                 left);
         use.record(cluster, true);
 
-        assertThat(only()).isEqualTo(new Use("q", null, day(0), day(3), true, true));
+        assertThat(only()).isEqualTo(new Use("q", null, day(0), day(1), true, true));
+    }
+
+    @Test
+    void aSilenceStartsTheWatchAgain() {
+        read(left, day(0), 0, 0, 0, ALL);
+        read(left, day(5), 0, 0, 0, ALL);
+
+        assertThat(only()).isEqualTo(new Use("q", null, day(5), day(5), true, true));
+    }
+
+    @Test
+    void aRestartIsNoUseUnlessItMayHideOne() {
+        read(left, day(0), 500, 500, 0, ALL);
+        read(left, day(0).plusSeconds(3700), 0, 0, 0, ALL);
+        assertThat(only().usedAt()).as("seen just before").isNull();
+
+        read(left, day(0).plusSeconds(3800), 7, 7, 0, ALL);
+        assertThat(only().usedAt()).isEqualTo(day(0).plusSeconds(3800));
+        read(left, day(1), 0, 0, 0, ALL);
+        assertThat(only().usedAt()).as("not seen for most of a day").isEqualTo(day(1));
+    }
+
+    @Test
+    void aPairThatTakesOverIsOneHolder() {
+        jdbc.update("UPDATE broker_node SET native_node_id = 'pair' WHERE cluster_id = ?", cluster);
+        read(left, day(0), 0, 0, 0, ALL);
+        jdbc.update("DELETE FROM subscription_snapshot WHERE node_id = ?", left);
+        read(right, day(1), 0, 0, 0, ALL);
+
+        assertThat(only().readAt()).isEqualTo(day(1));
+        assertThat(only().watchedSince()).isEqualTo(day(0));
     }
 }
