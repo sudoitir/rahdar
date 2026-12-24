@@ -607,6 +607,39 @@ class AuditHandOverIntegrationTest extends PostgresIntegrationTest {
         refused(() -> stop(false), AuditExportProblems.AUDIT_HAND_OVER_REFUSED, OLD_HOST);
     }
 
+    /** Otherwise nobody would be asked any more who has to be asked today. */
+    @Test
+    void aPolicyThatNamesAnOperationOfThePluginAsksForTheSameOneHere() {
+        keeper.operationTypes = Map.of(PLUGIN + ".delete", "audit-destination.delete");
+        UUID policy = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO approval_policy_version (min_count, version, ttl_seconds, tolerance_pct, name, created_by_username,
+                    types, traits, environment_ids, cluster_ids, policy_id, mfa_required)
+                VALUES (0, 1, 3600, 0, 'Two people', 'erin', ARRAY[?], '{}', '{}', '{}', ?, false)""", PLUGIN + ".delete", policy);
+        try {
+            records(2);
+            pull();
+            administration.start(PLUGIN);
+            pull();
+            copy.tick();
+            assertThat(outlook().policies()).singleElement().satisfies(p -> {
+                assertThat(p.policy()).isEqualTo("Two people");
+                assertThat(p.added()).containsExactly("audit-destination.delete");
+            });
+
+            stop(false);
+
+            assertThat(jdbc.queryForObject(
+                            "SELECT array_to_string(types, ' ') FROM approval_policy_version WHERE policy_id = ?"
+                                    + " ORDER BY version DESC LIMIT 1",
+                            String.class,
+                            policy))
+                    .isEqualTo(PLUGIN + ".delete audit-destination.delete");
+        } finally {
+            jdbc.execute("TRUNCATE approval_policy_version");
+        }
+    }
+
     @Test
     void whatChangedSinceItWasShownIsShownAgain() {
         records(2);
