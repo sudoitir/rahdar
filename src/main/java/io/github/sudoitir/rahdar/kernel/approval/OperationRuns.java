@@ -86,10 +86,11 @@ class OperationRuns {
             String tokenName,
             Map<String, String> approval) {
         UUID id = Ids.v7();
+        Optional<OperationScope> scope = described(type, () -> type.scope(params));
         start(
                 id,
                 type,
-                described(type, () -> type.scope(params)).orElse(OperationScope.GLOBAL),
+                scope.orElse(OperationScope.GLOBAL),
                 described(type, () -> type.summary(params)).orElse(null),
                 described(type, () -> type.display(params)).orElse(List.of()),
                 requester,
@@ -98,7 +99,9 @@ class OperationRuns {
                 new OperationStore.Kind(
                         described(type, () -> type.traits(params)).orElse(null),
                         effect,
-                        described(type, () -> elsewhere(type, params)).orElse(List.of())));
+                        // Without its own place, those beside it are not everywhere it acts.
+                        scope.flatMap(_ -> described(type, () -> elsewhere(type, params)))
+                                .orElse(null)));
         return id;
     }
 
@@ -113,8 +116,7 @@ class OperationRuns {
                 row.requester(),
                 row.tokenName(),
                 approval,
-                new OperationStore.Kind(
-                        row.traits(), row.effect(), row.alsoClusterIds() == null ? List.of() : row.alsoClusterIds()));
+                new OperationStore.Kind(row.traits(), row.effect(), row.alsoClusterIds()));
     }
 
     private void start(

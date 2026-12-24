@@ -53,11 +53,12 @@ class PolicyTrialTest {
         PolicyTrial narrowed =
                 new PolicyTrial(draft("P", "message.*"), withRule(draft("P", "message.*"), 100, 3600, 0, false));
 
-        assertThat(narrowed.judge("message.delete", DESTRUCTIVE, THERE, messages(5)))
+        assertThat(narrowed.judge("message.delete", DESTRUCTIVE, THERE, true, messages(5)))
                 .contains(new Verdict(true, false));
-        assertThat(narrowed.judge("message.delete", DESTRUCTIVE, THERE, messages(500)))
+        assertThat(narrowed.judge("message.delete", DESTRUCTIVE, THERE, true, messages(500)))
                 .contains(new Verdict(true, true));
-        assertThat(new PolicyTrial(null, draft("P", "message.*")).judge("message.delete", DESTRUCTIVE, THERE, null))
+        assertThat(new PolicyTrial(null, draft("P", "message.*"))
+                        .judge("message.delete", DESTRUCTIVE, THERE, true, null))
                 .contains(new Verdict(false, true));
     }
 
@@ -68,14 +69,35 @@ class PolicyTrialTest {
         PolicyDraft bySize = withRule(draft("P", "message.*"), 100, 3600, 0, false);
         List<OperationScope> elsewhere = List.of(OperationScope.cluster(UUID.randomUUID(), UUID.randomUUID()));
 
-        assertThat(PolicyMatcher.covered(byKind, "a", null, THERE, null)).isEmpty();
-        assertThat(PolicyMatcher.covered(byKind, "a", null, elsewhere, null)).contains(false);
-        assertThat(PolicyMatcher.covered(byKind, "a", DESTRUCTIVE, THERE, null)).contains(true);
-        assertThat(PolicyMatcher.covered(bySize, "message.delete", null, THERE, null))
-                .isEmpty();
-        assertThat(PolicyMatcher.covered(bySize, "role.update", null, THERE, null))
+        assertThat(PolicyMatcher.covered(byKind, "a", null, THERE, true, null)).isEmpty();
+        assertThat(PolicyMatcher.covered(byKind, "a", null, elsewhere, true, null))
                 .contains(false);
-        assertThat(PolicyMatcher.covered(draft("P", "message.*"), "message.delete", null, THERE, null))
+        assertThat(PolicyMatcher.covered(byKind, "a", DESTRUCTIVE, THERE, true, null))
+                .contains(true);
+        assertThat(PolicyMatcher.covered(bySize, "message.delete", null, THERE, true, null))
+                .isEmpty();
+        assertThat(PolicyMatcher.covered(bySize, "role.update", null, THERE, true, null))
+                .contains(false);
+        assertThat(PolicyMatcher.covered(draft("P", "message.*"), "message.delete", null, THERE, true, null))
+                .contains(true);
+    }
+
+    @Test
+    void aChangeWhosePlacesAreNotAllKnownIsToldOnlyWhenAKnownOneMatches() {
+        PolicyDraft here = withPlaces(draft("P", "transfer.*"), List.of(), List.of(CLUSTER));
+        List<OperationScope> source = List.of(OperationScope.cluster(UUID.randomUUID(), null));
+
+        assertThat(PolicyMatcher.covered(here, "transfer.execute", DESTRUCTIVE, source, false, null))
+                .as("it may have gone there")
+                .isEmpty();
+        assertThat(PolicyMatcher.covered(here, "transfer.execute", DESTRUCTIVE, source, true, null))
+                .contains(false);
+        assertThat(PolicyMatcher.covered(here, "transfer.execute", DESTRUCTIVE, THERE, false, null))
+                .contains(true);
+        assertThat(PolicyMatcher.covered(here, "role.update", DESTRUCTIVE, source, false, null))
+                .contains(false);
+        assertThat(PolicyMatcher.covered(draft("P"), "transfer.execute", DESTRUCTIVE, source, false, null))
+                .as("a policy for everywhere asks for no place")
                 .contains(true);
     }
 }

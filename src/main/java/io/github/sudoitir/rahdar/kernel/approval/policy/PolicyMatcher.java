@@ -40,17 +40,26 @@ final class PolicyMatcher {
      * Whether a policy would have covered a change that was made; empty when what is known of the change does not say.
      *
      * @param traits {@code null} when they were not recorded
+     * @param allPlaces whether {@code places} are everywhere it acts. One that matches settles it; without one, a place
+     *     that is not known could have
      * @param effect {@code null} when it was not recorded
      */
     static Optional<Boolean> covered(
-            PolicyDraft policy, String type, Set<Trait> traits, Collection<OperationScope> places, Effect effect) {
+            PolicyDraft policy,
+            String type,
+            Set<Trait> traits,
+            Collection<OperationScope> places,
+            boolean allPlaces,
+            Effect effect) {
+        boolean there = in(policy, places);
         if (!ofType(policy, type)
-                || !in(policy, places)
+                || (!there && allPlaces)
                 || (traits != null && !ofKind(policy, traits))
                 || (effect != null && !reaches(policy.minCount(), effect))) {
             return Optional.of(false);
         }
-        boolean known = (traits != null || policy.traits().isEmpty()) && (effect != null || policy.minCount() == 0);
+        boolean known =
+                there && (traits != null || policy.traits().isEmpty()) && (effect != null || policy.minCount() == 0);
         return known ? Optional.of(true) : Optional.empty();
     }
 

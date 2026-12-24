@@ -96,7 +96,7 @@ class OperationStore {
      *
      * @param traits {@code null} when the operation could not say
      * @param effect what it was expected to do; {@code null} while nothing decides about changes, as nobody asks then
-     * @param alsoClusterIds the other clusters it acts on
+     * @param alsoClusterIds the other clusters it acts on; {@code null} when they are not known
      */
     record Kind(Set<Trait> traits, Effect effect, Collection<UUID> alsoClusterIds) {}
 
@@ -105,6 +105,7 @@ class OperationStore {
      *
      * @param traits {@code null} when they were not recorded
      * @param effect {@code null} when it was not recorded; it has no state key
+     * @param alsoClusterIds the other clusters it acts on; {@code null} when they were not recorded
      */
     record Asked(
             UUID id,
@@ -116,6 +117,7 @@ class OperationStore {
             List<UUID> alsoClusterIds,
             String summary,
             UUID userId,
+            UUID tokenId,
             Instant at) {}
 
     /** A run that has not ended, and for how long it has been running. */
@@ -197,7 +199,7 @@ class OperationStore {
                         : array(run.kind().traits().stream().sorted().toList()),
                 run.kind().effect() == null ? null : run.kind().effect().count(),
                 run.kind().effect() == null ? null : run.kind().effect().unit(),
-                array(run.kind().alsoClusterIds())));
+                run.kind().alsoClusterIds() == null ? null : array(run.kind().alsoClusterIds())));
     }
 
     /** How many bytes the input is as it is stored. */
@@ -281,24 +283,31 @@ class OperationStore {
     }
 
     /**
-     * The changes people asked for in the last {@code days}, newest first and at most {@code limit}. Ids are ordered by
-     * time, so each half reads the end of its primary key. What ran without a person is left out: nobody could have
-     * approved it.
+     * What {@link #asked(int, int)} reads. Ids are ordered by time, so each half reads the end of its primary key. The
+     * first id of the days is a subselect on purpose: {@code uuidv7()} is volatile, and compared with it directly every id
+     * down to the oldest would be read and thrown away. A subselect is worked out once and bounds the index.
      */
-    List<Asked> asked(int days, int limit) {
-        return jdbc.query("""
+    static final String ASKED = """
                 (SELECT h.id, h.type, h.traits, (h.effect ->> 'count')::bigint AS effect_count,
                         h.effect ->> 'unit' AS effect_unit, h.cluster_id, h.environment_id, h.also_cluster_ids, h.summary,
-                        h.requester_id AS user_id, h.requested_at AS at
-                 FROM held_operation h WHERE h.id >= uuidv7(make_interval(days => ?)) ORDER BY h.id DESC LIMIT ?)
+                        h.requester_id AS user_id, h.token_id, h.requested_at AS at
+                 FROM held_operation h
+                 WHERE h.id >= (SELECT uuidv7(make_interval(days => ?))) ORDER BY h.id DESC LIMIT ?)
                 UNION ALL
                 (SELECT r.id, r.type, r.traits, r.effect_count, r.effect_unit, r.cluster_id, r.environment_id,
-                        r.also_cluster_ids, r.summary, r.user_id, r.started_at AS at
+                        r.also_cluster_ids, r.summary, r.user_id, r.token_id, r.started_at AS at
                  FROM operation_run r
-                 WHERE r.id >= uuidv7(make_interval(days => ?)) AND r.origin <> 'SYSTEM' AND NOT EXISTS
+                 WHERE r.id >= (SELECT uuidv7(make_interval(days => ?))) AND r.origin <> 'SYSTEM' AND NOT EXISTS
                        (SELECT 1 FROM held_operation h WHERE h.id = r.id)
                  ORDER BY r.id DESC LIMIT ?)
-                ORDER BY id DESC LIMIT ?""", OperationStore::asked, -days, limit, -days, limit, limit);
+                ORDER BY id DESC LIMIT ?""";
+
+    /**
+     * The changes people asked for in the last {@code days}, newest first and at most {@code limit}. What ran without a
+     * person is left out: nobody could have approved it.
+     */
+    List<Asked> asked(int days, int limit) {
+        return jdbc.query(ASKED, OperationStore::asked, -days, limit, -days, limit, limit);
     }
 
     /** When the first change that is still recorded was asked for. */
@@ -324,9 +333,10 @@ class OperationStore {
                 unit == null ? null : new Effect(rs.getLong("effect_count"), unit, "", null),
                 rs.getObject("cluster_id", UUID.class),
                 rs.getObject("environment_id", UUID.class),
-                also == null ? List.of() : List.of((UUID[]) also.getArray()),
+                also == null ? null : List.of((UUID[]) also.getArray()),
                 rs.getString("summary"),
                 rs.getObject("user_id", UUID.class),
+                rs.getObject("token_id", UUID.class),
                 instant(rs, "at"));
     }
 

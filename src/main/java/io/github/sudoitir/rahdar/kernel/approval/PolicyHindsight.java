@@ -8,8 +8,6 @@ import io.github.sudoitir.rahdar.kernel.approval.policy.PolicyTrial.Verdict;
 import io.github.sudoitir.rahdar.kernel.gate.BuiltInApprovalProvider;
 import io.github.sudoitir.rahdar.kernel.gate.HeldState;
 import io.github.sudoitir.rahdar.kernel.gate.OperationScope;
-import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
-import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.kernel.security.RahdarPrincipal;
 import io.github.sudoitir.rahdar.kernel.security.ScopeHierarchy;
 import java.time.Duration;
@@ -46,7 +44,7 @@ class PolicyHindsight {
 
     private final OperationStore store;
     private final ScopeHierarchy scopes;
-    private final PermissionResolver permissions;
+    private final OperationReaders readers;
 
     /** Empty unless {@code row} is an open request to change one of Rahdar's own policies. */
     Optional<Hindsight> of(RahdarPrincipal me, HeldRow row) {
@@ -72,7 +70,8 @@ class PolicyHindsight {
             if (change.id().equals(itself) || EmergencyBrakes.TYPES.contains(change.type())) {
                 continue;
             }
-            Optional<Verdict> verdict = trial.judge(change.type(), change.traits(), places(change), change.effect());
+            Optional<Verdict> verdict = trial.judge(
+                    change.type(), change.traits(), places(change), change.alsoClusterIds() != null, change.effect());
             if (verdict.isEmpty()) {
                 untold++;
                 continue;
@@ -106,20 +105,17 @@ class PolicyHindsight {
         return first.isAfter(start) ? first : start;
     }
 
+    /** Where it acted, as far as that was recorded. */
     private List<OperationScope> places(Asked change) {
         return Stream.concat(
                         Stream.of(new OperationScope(change.clusterId(), change.environmentId())),
-                        change.alsoClusterIds().stream().map(id -> new OperationScope(id, scopes.environmentOf(id))))
+                        Stream.ofNullable(change.alsoClusterIds())
+                                .flatMap(List::stream)
+                                .map(id -> new OperationScope(id, scopes.environmentOf(id))))
                 .toList();
     }
 
-    /** As the list of operations says it: one's own, those of clusters one may read, and the rest for administrators. */
     private boolean readable(RahdarPrincipal me, Asked change) {
-        if (me.userId().equals(change.userId())) {
-            return true;
-        }
-        return change.clusterId() == null || scopes.clusterName(change.clusterId()) == null
-                ? permissions.can(me, null, Permissions.USER_ADMIN)
-                : permissions.can(me, change.clusterId(), Permissions.CLUSTER_READ);
+        return OperationReaders.owns(me, change.userId(), change.tokenId()) || readers.mayRead(me, change.clusterId());
     }
 }

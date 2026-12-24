@@ -50,16 +50,26 @@ public record PolicyTrial(PolicyDraft before, PolicyDraft after) {
      * Empty when what was recorded of the change does not say.
      *
      * @param traits {@code null} when they were not recorded
+     * @param places where it is known to act
+     * @param allPlaces whether that is everywhere it acts
      * @param effect {@code null} when it was not recorded
      */
-    public Optional<Verdict> judge(String type, Set<Trait> traits, Collection<OperationScope> places, Effect effect) {
-        Optional<Boolean> then = side(before, type, traits, places, effect);
-        Optional<Boolean> next = side(after, type, traits, places, effect);
+    public Optional<Verdict> judge(
+            String type, Set<Trait> traits, Collection<OperationScope> places, boolean allPlaces, Effect effect) {
+        Optional<Boolean> then = side(before, type, traits, places, allPlaces, effect);
+        Optional<Boolean> next = side(after, type, traits, places, allPlaces, effect);
         return then.flatMap(b -> next.map(a -> new Verdict(b, a)));
     }
 
     private static Optional<Boolean> side(
-            PolicyDraft policy, String type, Set<Trait> traits, Collection<OperationScope> places, Effect effect) {
-        return policy == null ? Optional.of(false) : PolicyMatcher.covered(policy, type, traits, places, effect);
+            PolicyDraft policy,
+            String type,
+            Set<Trait> traits,
+            Collection<OperationScope> places,
+            boolean allPlaces,
+            Effect effect) {
+        return policy == null
+                ? Optional.of(false)
+                : PolicyMatcher.covered(policy, type, traits, places, allPlaces, effect);
     }
 }
