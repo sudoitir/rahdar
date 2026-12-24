@@ -1,0 +1,30 @@
+[%autowidth.stretch, cols="h,a"]
+|===
+|Base package
+|`io.github.sudoitir.rahdar.platform.governance`
+|Spring components
+|_Services_
+
+* `i.g.s.r.p.g.FindingsService`
+* `i.g.s.r.p.g.GovernanceRuleService`
+
+_Others_
+
+* `i.g.s.r.p.g.ClearViewAudit`
+* `i.g.s.r.p.g.ContentPolicy`
+* `i.g.s.r.p.g.ContentSealer`
+* `i.g.s.r.p.g.GovernanceRemasking`
+* `i.g.s.r.p.g.GovernanceSettings`
+|Bean references
+|* `i.g.s.r.k.a.AuditService` (in Audit log)
+* `i.g.s.r.k.s.ActorResolver` (in Security)
+* `i.g.s.r.k.s.PermissionResolver` (in Security)
+* `i.g.s.r.k.s.SecretVault` (in Security)
+* `i.g.s.r.k.g.OperationGate` (in Approval gate contract)
+* `i.g.s.r.k.a.AuditedChange` (in Audit log)
+* `i.g.s.r.k.r.RahdarBus` (in Replicas)
+|Events listened to
+|* `i.g.s.r.k.r.BusResumed` 
+
+* `i.g.s.r.k.r.ReplicaSignal` 
+|===

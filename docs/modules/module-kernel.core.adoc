@@ -1,0 +1,14 @@
+[%autowidth.stretch, cols="h,a"]
+|===
+|Base package
+|`io.github.sudoitir.rahdar.kernel.core`
+|Spring components
+|_Configuration properties_
+
+* `i.g.s.r.k.c.RahdarProperties`
+
+_Others_
+
+* `i.g.s.r.k.c.HeavyRequests`
+* `i.g.s.r.k.c.ReadRouting`
+|===

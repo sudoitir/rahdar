@@ -1,0 +1,59 @@
+[%autowidth.stretch, cols="h,a"]
+|===
+|Base package
+|`io.github.sudoitir.rahdar.system.kafka`
+|Spring components
+|_Services_
+
+* `i.g.s.r.s.k.KafkaAclChanges`
+* `i.g.s.r.s.k.KafkaAcls`
+* `i.g.s.r.s.k.KafkaBrokerConfigChanges`
+* `i.g.s.r.s.k.KafkaBrokerConfigs`
+* `i.g.s.r.s.k.KafkaConnectorChanges`
+* `i.g.s.r.s.k.KafkaConnectors`
+* `i.g.s.r.s.k.KafkaGroups`
+* `i.g.s.r.s.k.KafkaHangingAborts`
+* `i.g.s.r.s.k.KafkaHangingTransactions`
+* `i.g.s.r.s.k.KafkaOffsetResets`
+* `i.g.s.r.s.k.KafkaOffsets`
+* `i.g.s.r.s.k.KafkaPartitionReads`
+* `i.g.s.r.s.k.KafkaQuotaChanges`
+* `i.g.s.r.s.k.KafkaQuotas`
+* `i.g.s.r.s.k.KafkaRecordDecoder`
+* `i.g.s.r.s.k.KafkaRecordEncoder`
+* `i.g.s.r.s.k.KafkaReplication`
+* `i.g.s.r.s.k.KafkaSchemaBindings`
+* `i.g.s.r.s.k.KafkaSchemaRegistry`
+* `i.g.s.r.s.k.KafkaSchemaReviews`
+* `i.g.s.r.s.k.KafkaTopicConfigChanges`
+* `i.g.s.r.s.k.KafkaTopicConfigs`
+* `i.g.s.r.s.k.KafkaTopicLifecycle`
+* `i.g.s.r.s.k.KafkaTransactionAborts`
+* `i.g.s.r.s.k.KafkaTransactions`
+
+_Others_
+
+* `i.g.s.r.s.k.BootstrapProbe` (via `i.g.s.r.s.k.BootstrapProbe.Socketed`)
+* `i.g.s.r.s.k.KafkaTopologyGraph`
+|Bean references
+|* `i.g.s.r.p.b.BrokerGateway` (in Broker connectivity)
+* `i.g.s.r.k.g.OperationGate` (in Approval gate contract)
+* `i.g.s.r.k.a.AuditService` (in Audit log)
+* `i.g.s.r.k.s.ActorResolver` (in Security)
+* `i.g.s.r.k.s.ClusterAccessGuard` (in Security)
+* `i.g.s.r.k.s.SecretVault` (in Security)
+* `i.g.s.r.p.b.ConnectionSettingsSource` (in Broker connectivity)
+* `i.g.s.r.p.b.EndpointPolicy` (in Broker connectivity)
+* `i.g.s.r.p.s.QueueSnapshots` (in Scraping)
+* `i.g.s.r.p.c.ListGaps` (in Clusters)
+* `i.g.s.r.k.g.WayBack` (in Approval gate contract)
+* `i.g.s.r.k.s.SettingsService` (in Settings)
+* `i.g.s.r.p.b.SchemaBindingLookup` (in Broker connectivity)
+* `i.g.s.r.p.c.ClusterDirectory` (in Clusters)
+* `i.g.s.r.p.c.NodeStateRecorder` (in Clusters)
+* `i.g.s.r.p.s.StreamSignals` (in Scraping)
+* `i.g.s.r.p.c.CreationRules` (in Clusters)
+* `i.g.s.r.p.c.ClusterFeatureService` (in Clusters)
+|Events listened to
+|* `i.g.s.r.k.r.ReplicaSignal` 
+|===

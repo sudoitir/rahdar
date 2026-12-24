@@ -1,0 +1,40 @@
+[%autowidth.stretch, cols="h,a"]
+|===
+|Base package
+|`io.github.sudoitir.rahdar.kernel.stream`
+|Spring components
+|_Event listeners_
+
+* `i.g.s.r.k.s.SseHub`
+* `i.g.s.r.k.s.UserStreamHub`
+
+_Configuration properties_
+
+* `i.g.s.r.k.s.SseProperties`
+
+_Others_
+
+* `i.g.s.r.k.s.StreamAccess` (via `i.g.s.r.k.s.PermissionStreamAccess`)
+* `i.g.s.r.k.s.StreamSettings`
+* `i.g.s.r.k.s.StreamTickets`
+* `i.g.s.r.k.s.StreamTopicRegistry`
+* `i.g.s.r.k.s.UserSignals`
+|Bean references
+|* `i.g.s.r.k.s.PermissionResolver` (in Security)
+* `i.g.s.r.k.r.RahdarBus` (in Replicas)
+* `i.g.s.r.k.s.ActorResolver` (in Security)
+* `i.g.s.r.k.p.FeatureRegistry` (in Plugin contract)
+* `i.g.s.r.k.r.ReplicaRegistry` (in Replicas)
+* `i.g.s.r.k.s.ClusterAccessGuard` (in Security)
+|Events listened to
+|* `i.g.s.r.k.r.BusResumed` 
+* `i.g.s.r.k.r.BusFrame` 
+* `i.g.s.r.k.r.ReplicaSignal` 
+* `i.g.s.r.k.s.SessionIdChanged` 
+* `i.g.s.r.k.r.ReplicaSignal` 
+* `i.g.s.r.k.r.BusResumed` 
+* `i.g.s.r.k.r.ReplicaSignal` 
+* `i.g.s.r.k.s.SessionIdChanged` 
+* `i.g.s.r.k.r.ReplicaSignal` 
+* `i.g.s.r.k.r.ReplicaSignal` 
+|===
