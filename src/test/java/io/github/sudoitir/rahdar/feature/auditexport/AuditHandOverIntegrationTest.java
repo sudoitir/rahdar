@@ -17,6 +17,7 @@ import io.github.sudoitir.rahdar.kernel.audit.AuditKeeper;
 import io.github.sudoitir.rahdar.kernel.audit.AuditKeeper.Hold;
 import io.github.sudoitir.rahdar.kernel.audit.AuditPosition;
 import io.github.sudoitir.rahdar.kernel.audit.AuditReceiver;
+import io.github.sudoitir.rahdar.kernel.audit.AuditRecord;
 import io.github.sudoitir.rahdar.kernel.audit.AuditRetentionHold;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch;
@@ -893,6 +894,66 @@ class AuditHandOverIntegrationTest extends PostgresIntegrationTest {
         stop(false);
         assertThat(lastSwitch("outcome_detail::text")).contains("Audit record " + open.getId());
         assertThat(verified().findings()).isEqualTo(1);
+    }
+
+    /** The record was compared before and has not moved, but the entry is new. */
+    @Test
+    void aWrongEntryAboutARecordThatWasComparedBeforeIsFound() {
+        long id = record();
+        records(2);
+        AuditEvent moved = audit.begin(Actor.ofSystem(), ACTION, "TEST", "x", null, null, Map.of(), false);
+        AuditPosition free = feed.byId(moved.getId(), 1).getFirst().position();
+        audit.succeed(moved, 1);
+        begin();
+        assertThat(outlook().differences()).isNull();
+        forge(id, free, "PENDING", "SUCCESS");
+        copy.tick();
+
+        assertThat(outlook().differences()).as("what differs").isNotNull().satisfies(d -> {
+            assertThat(d.count()).isEqualTo(1);
+            assertThat(d.entry()).isEqualTo(keeper.headSeq());
+            assertThat(d.first()).contains("Audit record " + id);
+        });
+        records(1);
+        pull();
+        copy.tick();
+        assertThat(outlook().differences().count()).as("it is counted once").isEqualTo(1);
+
+        stop(false);
+        assertThat(verified().findings()).isEqualTo(1);
+    }
+
+    @Test
+    void anOutcomeThatIsChainedLateAndWrongIsFoundToo() {
+        AuditEvent open = audit.begin(Actor.ofSystem(), ACTION, "TEST", "x", null, null, Map.of(), false);
+        records(1);
+        begin();
+        keeper.overlooks.add(open.getId());
+        audit.succeed(open, 1);
+        records(1);
+        pull();
+        copy.tick();
+        assertThat(outlook().differences().count()).isEqualTo(1);
+        forge(open.getId(), feed.byId(open.getId(), 1).getFirst().position(), "SUCCESS", "FAILED");
+        copy.tick();
+
+        assertThat(outlook().differences().count()).isEqualTo(2);
+        stop(false);
+        assertThat(verified().finding().eventId()).isEqualTo(open.getId());
+    }
+
+    /** An entry with an outcome that the trail does not have. */
+    private void forge(long id, AuditPosition at, String outcome, String says) {
+        AuditRecord record = feed.byId(id, 1).getFirst();
+        String place = "{\"seq\":%d,\"txid\":%d}";
+        String body = Canonical.of(record)
+                .replace(
+                        place.formatted(
+                                record.position().seq(), record.position().txid()),
+                        place.formatted(at.seq(), at.txid()))
+                .replace("\"" + outcome + "\"", "\"" + says + "\"");
+        assertThat(body).contains("\"outcome\":\"" + says + "\"");
+        keeper.forge(AuditChainEntryKind.EVENT, at, id, record.ts(), body);
     }
 
     @Test

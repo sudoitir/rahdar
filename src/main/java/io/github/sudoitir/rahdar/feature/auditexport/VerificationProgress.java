@@ -188,10 +188,11 @@ public record VerificationProgress(
     }
 
     /**
-     * The same about a record at this place in the trail. The run before has counted it only when the place was within its
-     * reach: a record moves when it gets its outcome, and what is wrong then can be at an entry that was right before.
+     * The same about a record at this place in the trail. The run before has counted it only when it saw both the entry and the
+     * place: a record moves when it gets its outcome, and is wrong then at an entry that was right before, and an entry
+     * that is added can be wrong about a record that has not moved.
      */
     VerificationProgress with(Finding found, AuditPosition place) {
-        return knownPlace != null && place.compareTo(knownPlace) <= 0 ? this : with(found);
+        return knownPlace != null && found.seq() <= knownTo && place.compareTo(knownPlace) <= 0 ? this : with(found);
     }
 }

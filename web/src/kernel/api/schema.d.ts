@@ -10547,7 +10547,10 @@ export interface components {
             text: string;
         };
         AuditChainDifferences: {
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description How many findings there are. It can be higher than what a later verification finds: a record that got its outcome or was deleted while the chain was copied can be counted more than once.
+             */
             count: number;
             /** Format: int64 */
             entry: number;
