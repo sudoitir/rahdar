@@ -6,19 +6,16 @@ import { Link, useParams } from '@tanstack/react-router';
 import { ICON } from '../../ui/icons.ts';
 import linkClasses from '../../ui/InlineLink.module.css';
 import { Section } from '../../ui/Section.tsx';
+import { withoutSingleKeys, useActiveShortcuts, type Shortcut } from '../../ui/shortcuts.ts';
 import { useFeatures } from '../features.ts';
 import { NAV_GROUPS } from '../nav/groups.ts';
 import { offeredOn } from '../registry.ts';
 import { useClusterKinds } from '../shell/useClusterSystem.ts';
 import { featureStatus, supportedFeaturesLink } from '../shell/useClusterFeature.ts';
+import { keyName } from './keys.ts';
 import { setShortcutsHelpOpen, useShortcutsHelpOpen, useSingleKeyShortcuts } from './shortcuts.ts';
 import classes from './ShortcutsHelp.module.css';
-import { ESTATE_KEY, SEARCH_KEY, estateHotkeys, viewHotkeys } from './useKeySequences.ts';
-
-interface Row {
-  keys: string[][];
-  what: string;
-}
+import { SEARCH_KEY, estateHotkeys, viewHotkeys } from './useKeySequences.ts';
 
 function Keys({ keys }: Readonly<{ keys: string[][] }>) {
   return (
@@ -31,9 +28,10 @@ function Keys({ keys }: Readonly<{ keys: string[][] }>) {
             </Text>
           ) : null}
           <span className={classes.combo}>
-            {combo.map((k) => (
-              <Kbd key={k} size="xs">
-                {k}
+            {combo.map((k, at) => (
+              // The same key twice is a shortcut too (`g g`).
+              <Kbd key={`${at}-${k}`} size="xs">
+                {keyName(k)}
               </Kbd>
             ))}
           </span>
@@ -43,11 +41,8 @@ function Keys({ keys }: Readonly<{ keys: string[][] }>) {
   );
 }
 
-/**
- * One group of shortcuts: what each does, in a line read at a glance, then the keys that do it. `note` holds
- * what a line leaves out.
- */
-function Shortcuts({ title, rows, note }: Readonly<{ title: string; rows: Row[]; note?: string }>) {
+/** One group of shortcuts: what each does, in a line read at a glance, then the keys that do it. */
+function Shortcuts({ title, rows }: Readonly<{ title: string; rows: Shortcut[] }>) {
   if (rows.length === 0) return null;
   return (
     <Section title={title} headingLevel={3}>
@@ -59,7 +54,6 @@ function Shortcuts({ title, rows, note }: Readonly<{ title: string; rows: Row[];
           </Fragment>
         ))}
       </dl>
-      {note ? <Text className={classes.note}>{note}</Text> : null}
     </Section>
   );
 }
@@ -69,7 +63,8 @@ function Shortcuts({ title, rows, note }: Readonly<{ title: string; rows: Row[];
  * off: a header button and the popover it opens, like the refresh control beside it. `?` opens the
  * same popover; the button keeps it reachable when the single-key shortcuts are off.
  *
- * It is grouped by level (ADR-0270): in a cluster, "This cluster · <heading>" lists only the views that cluster has,
+ * What works on every page and what the parts on screen answer come first, as they registered it (`useShortcuts`), so
+ * a key that does nothing here is not listed. Then the views, grouped by level (ADR-0270): in a cluster, "This cluster · <heading>" lists only the views that cluster has,
  * with one line saying how many it has not and where to read why; on an estate page, the estate's letters come first
  * and the cluster's views follow as "In a cluster · <heading>", every one of them.
  */
@@ -110,43 +105,13 @@ export function ShortcutsHelp() {
     <Shortcuts key={group.id} title={viewsTitle(group.label)} rows={rows} />
   ));
   const estate = <Shortcuts title="Estate pages" rows={estateRows} />;
-  const search = (
+  const active = useActiveShortcuts().map((group) => (
     <Shortcuts
-      title="Message search"
-      rows={[
-        { keys: [['g', SEARCH_KEY]], what: 'Open Message search from any page' },
-        { keys: [['/']], what: 'Focus the query' },
-        { keys: [['e']], what: 'Expand the editor and focus it' },
-        { keys: [['o']], what: 'Open the Queries drawer' },
-        { keys: [['j'], ['k']], what: 'Next or previous message in the inspector' },
-        {
-          keys: [
-            ['⌘', 'Enter'],
-            ['Ctrl', 'Enter'],
-          ],
-          what: 'Run',
-        },
-        {
-          keys: [
-            ['⌘', 'Shift', 'Enter'],
-            ['Ctrl', 'Shift', 'Enter'],
-          ],
-          what: 'Tail',
-        },
-        {
-          keys: [
-            ['⌘', '.'],
-            ['Ctrl', '.'],
-          ],
-          what: 'Stop, keeping the rows',
-        },
-        { keys: [['Ctrl', 'Space']], what: 'Complete a name' },
-        { keys: [['Escape']], what: 'Close completion, then the inspector, then fold the editor' },
-        { keys: [['F8']], what: 'Go to the next problem' },
-      ]}
-      note="⌘ or Ctrl + . stops a search from the editor or the page; Escape never stops one."
+      key={group.title}
+      title={group.title}
+      rows={enabled ? group.shortcuts : group.shortcuts.flatMap((shortcut) => withoutSingleKeys(shortcut) ?? [])}
     />
-  );
+  ));
   return (
     <Popover
       opened={opened}
@@ -178,7 +143,7 @@ export function ShortcutsHelp() {
         </Tooltip>
       </Popover.Target>
       <Popover.Dropdown aria-label="Keyboard shortcuts" p={0}>
-        <ScrollArea.Autosize mah="min(70vh, 40rem)" type="auto" scrollbars="y">
+        <ScrollArea.Autosize mah="min(70vh, 40rem)" type="auto" scrollbars="y" offsetScrollbars="y">
           <Stack p="md">
             <Section title="Keyboard shortcuts">
               <Switch
@@ -189,32 +154,7 @@ export function ShortcutsHelp() {
                 description="Keys without ⌘ or Ctrl. Turn them off for speech input or if they get in your way. Kept in this browser."
               />
 
-              <Shortcuts
-                title="Everywhere"
-                rows={[
-                  {
-                    keys: [
-                      ['⌘', 'K'],
-                      ['Ctrl', 'K'],
-                    ],
-                    what: 'Search views, clusters and subscriptions',
-                  },
-                  {
-                    keys: [
-                      ['⌘', 'B'],
-                      ['Ctrl', 'B'],
-                    ],
-                    what: 'Collapse or expand the sidebar',
-                  },
-                  ...(enabled
-                    ? [
-                        { keys: [['g', ESTATE_KEY]], what: 'Go to the estate' },
-                        { keys: [['?']], what: 'Show this list' },
-                        { keys: [['/']], what: "Focus the view's filter" },
-                      ]
-                    : []),
-                ]}
-              />
+              {active}
 
               {enabled ? (
                 <>
@@ -235,12 +175,10 @@ export function ShortcutsHelp() {
                         </Text>
                       ) : null}
                       {estate}
-                      {search}
                     </>
                   ) : (
                     <>
                       {estate}
-                      {search}
                       {views}
                     </>
                   )}
@@ -251,51 +189,6 @@ export function ShortcutsHelp() {
                   letter.
                 </Text>
               )}
-
-              <Shortcuts
-                title="In a grid"
-                rows={[
-                  {
-                    keys: [['↑'], ['↓'], ['←'], ['→']],
-                    what: 'Move between cells',
-                  },
-                  {
-                    keys: [['Home'], ['End']],
-                    what: 'First or last cell of the row',
-                  },
-                  {
-                    keys: [
-                      ['Ctrl', 'Home'],
-                      ['Ctrl', 'End'],
-                    ],
-                    what: 'First or last row',
-                  },
-                  ...(enabled ? [{ keys: [['j'], ['k']], what: 'Next or previous row' }] : []),
-                  { keys: [['Enter']], what: 'Open the row' },
-                  { keys: [['Escape']], what: 'Close the open row' },
-                  {
-                    keys: [['Space']],
-                    what: 'Select the row',
-                  },
-                  {
-                    keys: [['Shift', 'F10'], ['Menu']],
-                    what: "Open the row's actions",
-                  },
-                  { keys: [['Ctrl', 'C']], what: "Copy the cell's full value" },
-                ]}
-                note="Space opens the row where a list has no checkboxes. While a row is open beside its list, moving opens the next."
-              />
-
-              <Shortcuts
-                title="In the topology"
-                rows={[
-                  { keys: [['←'], ['→']], what: 'Move between columns of nodes' },
-                  { keys: [['↑'], ['↓']], what: 'Move within a column' },
-                  { keys: [['Home'], ['End']], what: 'First or last node' },
-                  { keys: [['Enter'], ['Space']], what: 'Choose the node and announce it' },
-                  { keys: [['Escape']], what: 'Clear the choice, keeping focus on the node' },
-                ]}
-              />
             </Section>
           </Stack>
         </ScrollArea.Autosize>
