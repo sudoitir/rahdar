@@ -6,7 +6,7 @@ import { DescriptionList, type DescriptionItem } from '../../ui/DescriptionList.
 import { formatNumber } from '../../ui/number.ts';
 import { Section } from '../../ui/Section.tsx';
 import type { Chain, Check } from './api.ts';
-import { counted, headText, isVerdict, reasonsOf, stepsFor, verdictText, verdictTitle, findingText } from './checks.ts';
+import { counted, headText, isVerdict, reasonsOf, stepsFor, verdictText, verdictTitle } from './checks.ts';
 import classes from './Integrity.module.css';
 import { Mark } from './parts.tsx';
 
@@ -51,7 +51,7 @@ export function Found({ check }: Readonly<{ check: Check }>) {
     <ul className={classes.found} aria-label="What was found">
       {finding ? (
         <li data-broken>
-          <p className={classes.what}>{findingText(finding)}</p>
+          <p className={classes.what}>{finding.text}</p>
           {findings > 1 ? (
             <p className={classes.next}>
               The first of {formatNumber(findings)}. The others are at later entries or at the same one.

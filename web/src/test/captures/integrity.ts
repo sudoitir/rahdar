@@ -100,7 +100,7 @@ function checksIn(state: string): Check[] {
             code: 'HEAD_DIFFERS',
             entry: 45_020,
             auditEventId: null,
-            text: 'Entry 45020 has another hash than the head that was given: the chain was written anew.',
+            text: 'Entry 45020 does not have the hash of the head that was given.',
           },
           heads: { given: 1, matched: 0, tooOld: 0 },
         }),

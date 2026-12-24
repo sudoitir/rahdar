@@ -142,13 +142,32 @@ describe('what the last check said', () => {
   });
 
   it('does not take a saved head that differs for proof of a rewrite', async () => {
-    const finding = { code: 'HEAD_DIFFERS', entry: 45_020, auditEventId: null, text: 'The chain was written anew.' };
+    const finding = {
+      code: 'HEAD_DIFFERS',
+      entry: 45_020,
+      auditEventId: null,
+      text: 'Entry 45020 does not have the hash of the head that was given.',
+    };
     serve({ checks: [broken({ findings: 1, finding: finding as Check['finding'] })] });
     renderAppAt(AT);
     const found = await screen.findByRole('list', { name: 'What was found' });
-    expect(found).toHaveTextContent('Entry 45020 does not have the hash of the saved head.');
+    expect(found).toHaveTextContent('Entry 45020 does not have the hash of the head that was given.');
     expect(found).toHaveTextContent('Make sure that the saved head is of this installation');
     expect(screen.queryByText(/written anew/)).not.toBeInTheDocument();
+  });
+
+  it('says that one of two records with the same id was added', async () => {
+    const finding = {
+      code: 'RECORD_REPEATED',
+      entry: 31_477,
+      auditEventId: 90_412,
+      text: 'More than one has the id 90412.',
+    };
+    serve({ checks: [broken({ findings: 1, finding: finding as Check['finding'] })] });
+    renderAppAt(AT);
+    const found = await screen.findByRole('list', { name: 'What was found' });
+    expect(found).toHaveTextContent('Compare every audit record with the id 90412 with a backup');
+    expect(found).toHaveTextContent('one of them was added');
   });
 
   it('does not let a later check hide an earlier finding', async () => {

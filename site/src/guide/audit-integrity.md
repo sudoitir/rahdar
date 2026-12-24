@@ -40,6 +40,15 @@ Choose **Check now**. It runs in the background, one check at a time for everybo
 | **Incomplete** | What was checked matches, but something that has to be there could not be checked. The page says what, and what to do |
 | **Broken** | Something does not match. The page names the first finding and the next steps |
 
+Incomplete can have these reasons:
+
+- **Records were deleted before the chain had them.** It was off or far behind then. They can never be proven.
+- **Records have no entry yet.** Check again once the chain has caught up.
+- **Nobody can say whether a record is as written.** A clean-up that has no entry yet looks like this, because only a clean-up in the
+  chain counts as the reason why something is gone. Check again once the chain has caught up. If it stays, an outcome came more
+  than a week late, or somebody changed or deleted a record.
+- **A saved head is older than the oldest entry.** Compare with a newer one.
+
 **Did not finish** and **Cancelled** say nothing about the trail.
 
 A result is about the moment it was asked for. The page says how many entries were added since. The picture shows the same in
@@ -62,6 +71,9 @@ so save a new one before that.
 1. Copy the database before anything else changes it. Keep the chain on.
 2. Compare the record or entry that is named with a backup, or with a system that receives your audit trail.
 3. Find out who had write access to the database.
+
+When there is **more than one audit record with the same id**, one of them was added in the database: the console writes an id
+once. Compare all of them with the backup.
 
 When a saved head does not match, first make sure that it is of this installation and was copied whole. A database restored from
 a backup also ends earlier than a head saved after that backup.

@@ -90,7 +90,7 @@ export function reasonsOf({ status, entries, records, heads }: Check): Reason[] 
   if (records.notProvable > 0) {
     found.push({
       what: `For ${counted(records.notProvable, 'record')} nobody can say whether ${records.notProvable === 1 ? 'it is' : 'they are'} as written.`,
-      next: 'A clean-up that was not chained yet looks like this. Check again in a few minutes. If it stays, an outcome came more than a week late, or a record was changed.',
+      next: 'A clean-up that has no entry yet looks like this. Check again once the chain has caught up. If it stays, an outcome came more than a week late, or somebody changed or deleted a record.',
     });
   }
   if (heads.tooOld > 0) {
@@ -122,6 +122,13 @@ export function findingKind({ code }: Finding): 'head' | 'chain' | 'record' {
 /** What to do about a finding, in order. */
 export function stepsFor(finding: Finding): string[] {
   const keep = 'Copy the database before anything else changes it, and keep the chain on.';
+  if (finding.code === 'RECORD_REPEATED') {
+    return [
+      keep,
+      `Compare every audit record with the id ${finding.auditEventId} with a backup, or with a system that receives the audit trail. The console writes an id once, so one of them was added.`,
+      'Find out who had write access to the database.',
+    ];
+  }
   switch (findingKind(finding)) {
     case 'head':
       return [
@@ -176,10 +183,6 @@ export function earlierFinding(checks: readonly Check[], shown: Check): Check | 
       status === 'BROKEN' && !(shown.heads.matched > 0 && finding && findingKind(finding) === 'head'),
   );
 }
-
-/** What was found. A head that differs may also be one of another installation, so it is not said to prove a rewrite. */
-export const findingText = ({ code, entry, text }: Finding) =>
-  code === 'HEAD_DIFFERS' ? `Entry ${entry} does not have the hash of the saved head.` : text;
 
 /** A head as one line, which `readHeads` takes back. */
 export const headLine = ({ headEntry, headHash }: Pick<Chain, 'headEntry' | 'headHash'>) => `${headEntry} ${headHash}`;

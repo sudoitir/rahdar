@@ -28,7 +28,7 @@ import {
   type Chain,
   type Check,
 } from './api.ts';
-import { counted, earlierFinding, isVerdict, standingOf, STATUS_WORDS, findingText } from './checks.ts';
+import { counted, earlierFinding, isVerdict, standingOf, STATUS_WORDS } from './checks.ts';
 import { CompareDialog, TurnOffDialog } from './dialogs.tsx';
 import classes from './Integrity.module.css';
 import { KeepHead, Mark } from './parts.tsx';
@@ -196,7 +196,7 @@ function Earlier({ checks, shown }: Readonly<{ checks: readonly Check[]; shown?:
                 </Anchor>
               )}
               <p className={classes.next}>
-                {(check.finding && findingText(check.finding)) ??
+                {check.finding?.text ??
                   (check.entries.from != null && check.entries.to != null
                     ? `Entries ${formatNumber(check.entries.from)} to ${formatNumber(check.entries.to)}`
                     : 'No entry checked')}
@@ -301,8 +301,7 @@ function Standing({ chain, checks }: Readonly<{ chain: Chain; checks: readonly C
             </Button>
           }
         >
-          {earlier.finding && findingText(earlier.finding)} Later checks no longer see it, which does not mean that it
-          was put right.
+          {earlier.finding?.text} Later checks no longer see it, which does not mean that it was put right.
         </Notice>
       ) : null}
       {shown ? <Found check={shown} /> : null}
