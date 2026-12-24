@@ -2724,6 +2724,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/audit-chain/verifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["auditChainVerifications"];
+        put?: never;
+        post: operations["auditChainVerify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audit-chain/verifications/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["auditChainCancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audit-chain/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["auditChainStop"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audit-chain/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["auditChainStart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/approval-policies": {
         parameters: {
             query?: never;
@@ -5132,6 +5196,54 @@ export interface paths {
             cookie?: never;
         };
         get: operations["authSessionMe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audit-chain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["auditChainGet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audit-chain/verifications/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["auditChainVerification"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audit-chain/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["auditChainEntries"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9851,6 +9963,177 @@ export interface components {
             provider?: string | null;
             username: string;
             password: string;
+        };
+        AuditChainHead: {
+            /**
+             * Format: int64
+             * @description The number of an entry, from 1 on.
+             */
+            entry: number;
+            /** @description Its hash, 64 lower-case hex digits. */
+            hash: string;
+        };
+        AuditChainVerificationRequest: {
+            /** @description Entries kept outside this installation to compare the chain with, up to 1000. */
+            heads?: components["schemas"]["AuditChainHead"][] | null;
+        };
+        AuditChainFindingView: {
+            /** @enum {string} */
+            code: "ENTRY_MISSING" | "LINK_BROKEN" | "ENTRY_CHANGED" | "NEWEST_MISSING" | "HEAD_CHANGED" | "RECORD_CHANGED" | "RECORD_REWRITTEN" | "RECORD_DELETED" | "RECORD_NOT_CHAINED" | "RECORD_OUT_OF_REACH" | "RECORD_REPEATED" | "ENTRY_REMOVED" | "HEAD_DIFFERS" | "HEAD_BEYOND";
+            /** Format: int64 */
+            entry: number;
+            /** Format: int64 */
+            auditEventId?: number | null;
+            text: string;
+        };
+        AuditChainVerificationView: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description VERIFIED: everything there is was checked and holds. VERIFIED_WITHIN_RETENTION: the same for everything that has to be there; older entries or records are out of reach because of retention or because the chain began later. INCOMPLETE: what was checked holds, but something that has to be there could not be checked, such as lost or unchained records. BROKEN: something does not hold. FAILED: the run could not go on, which says nothing about the chain. Without a head from outside, this does not show that the newest entries were removed with their records, or that the whole chain was written anew.
+             * @enum {string}
+             */
+            status: "RUNNING" | "VERIFIED" | "VERIFIED_WITHIN_RETENTION" | "INCOMPLETE" | "BROKEN" | "CANCELLED" | "FAILED";
+            requestedBy: string;
+            /** Format: date-time */
+            requestedAt: string;
+            /** Format: date-time */
+            finishedAt?: string | null;
+            entries: components["schemas"]["CheckedEntriesView"];
+            records: components["schemas"]["CheckedRecordsView"];
+            heads: components["schemas"]["CheckedHeadsView"];
+            /**
+             * Format: int64
+             * @description How many things do not hold.
+             */
+            findings: number;
+            /** @description The one with the lowest entry. */
+            finding?: components["schemas"]["AuditChainFindingView"] | null;
+        };
+        /** @description The entries whose links and hashes were checked. */
+        CheckedEntriesView: {
+            /** Format: int64 */
+            checked: number;
+            /** Format: int64 */
+            from?: number | null;
+            /** Format: int64 */
+            to?: number | null;
+            /**
+             * Format: int64
+             * @description The newest entry when the verification was asked for.
+             */
+            head: number;
+            /**
+             * Format: int64
+             * @description How many older entries retention removed, which cannot be checked.
+             */
+            removedByRetention: number;
+            /**
+             * Format: int64
+             * @description How many entries say that records were lost before they were chained.
+             */
+            gaps: number;
+            /**
+             * Format: int64
+             * @description How many records those say were lost.
+             */
+            lostRecords: number;
+            /**
+             * Format: int64
+             * @description How many of the gaps do not know how many were lost.
+             */
+            gapsWithoutCount: number;
+        };
+        /** @description The heads from outside this installation. */
+        CheckedHeadsView: {
+            /** Format: int32 */
+            given: number;
+            /** Format: int32 */
+            matched: number;
+            /**
+             * Format: int32
+             * @description Older than the oldest entry, so not compared.
+             */
+            tooOld: number;
+        };
+        /** @description The audit records that were compared with their entries. */
+        CheckedRecordsView: {
+            /** @description Whether the whole audit trail was compared. It is not when the chain itself is broken. */
+            complete: boolean;
+            /** Format: int64 */
+            checked: number;
+            /**
+             * Format: date-time
+             * @description When the oldest of them was written.
+             */
+            from?: string | null;
+            /**
+             * Format: date-time
+             * @description When the newest of them was written.
+             */
+            to?: string | null;
+            /**
+             * Format: int64
+             * @description Records that have an entry and that retention removed from the audit trail, so they could not be compared.
+             */
+            removedByRetention: number;
+            /**
+             * Format: int64
+             * @description Records in the audit trail that have no entry because retention removed it or the chain began after them, so they could not be compared.
+             */
+            withoutEntry: number;
+            /**
+             * Format: int64
+             * @description Records that were written or got their outcome since the verification was asked for, or shortly before.
+             */
+            later: number;
+            /**
+             * Format: int64
+             * @description Records that should have an entry and have none, because they were written ten minutes or more before the verification was asked for. The chain is behind, or off.
+             */
+            notChained: number;
+            /**
+             * Format: int64
+             * @description Records whose oldest entry was added more than seven days after they were written. An older entry may have been removed by retention, so nobody can say whether they were changed before that. A record that got its outcome so late is one of them too. So is a record or an entry that is gone because of a purge that is not chained yet: verify again when it is.
+             */
+            notProvable: number;
+        };
+        AuditChainView: {
+            /** @description Whether audit records are being added. */
+            running: boolean;
+            /**
+             * Format: date-time
+             * @description When it was last turned on or off.
+             */
+            switchedAt?: string | null;
+            switchedBy?: string | null;
+            /**
+             * Format: int64
+             * @description The number of the newest entry; 0 when there is none.
+             */
+            headEntry: number;
+            /** @description The hash of the newest entry. Keep it with its number outside this installation: only a head from outside shows that the whole chain was written anew. */
+            headHash: string;
+            /**
+             * Format: int64
+             * @description The oldest entry still held; retention removed those before it.
+             */
+            firstEntry: number;
+            /**
+             * Format: date-time
+             * @description When retention last removed entries.
+             */
+            purgedAt?: string | null;
+            /**
+             * Format: date-time
+             * @description When the oldest audit record that is not chained yet was written; null when there is none, and while the chain is off.
+             */
+            waitingSince?: string | null;
+            /**
+             * Format: int32
+             * @description How often in a row adding records failed. It is tried again by itself.
+             */
+            failures: number;
         };
         ApprovalPolicyFile: {
             /** @enum {string} */
@@ -14975,6 +15258,44 @@ export interface components {
         WebAuthnAvailabilityView: {
             available: boolean;
             reason?: string | null;
+        };
+        CursorPageAuditChainVerificationView: {
+            data: components["schemas"]["AuditChainVerificationView"][];
+            /** Format: int32 */
+            pageSize: number;
+            hasNext: boolean;
+            /** @description Pass as `cursor` for the page that follows; null on the last page. */
+            next?: string | null;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
+        };
+        AuditChainEntryView: {
+            /** Format: int64 */
+            entry: number;
+            /**
+             * @description EVENT is an audit record, GAP says that records were lost before they were chained, and ANCHOR repeats the entry before it.
+             * @enum {string}
+             */
+            kind: "EVENT" | "GAP" | "ANCHOR";
+            /**
+             * Format: int64
+             * @description The id of the audit record of an EVENT.
+             */
+            auditEventId?: number | null;
+            /** Format: date-time */
+            at: string;
+            hash: string;
+            previousHash: string;
+        };
+        CursorPageAuditChainEntryView: {
+            data: components["schemas"]["AuditChainEntryView"][];
+            /** Format: int32 */
+            pageSize: number;
+            hasNext: boolean;
+            /** @description Pass as `cursor` for the page that follows; null on the last page. */
+            next?: string | null;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         CursorPageApprovalPolicyView: {
             data: components["schemas"]["ApprovalPolicyView"][];
@@ -30382,6 +30703,313 @@ export interface operations {
             };
         };
     };
+    auditChainVerifications: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CursorPageAuditChainVerificationView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    auditChainVerify: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AuditChainVerificationRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AuditChainVerificationView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    auditChainCancel: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AuditChainVerificationView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    auditChainStop: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AuditChainView"];
+                };
+            };
+            /** @description Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request. */
+            202: {
+                headers: {
+                    /** @description The held operation's id, when the operation was held. */
+                    "X-Rahdar-Held-Operation"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldOutcome"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    auditChainStart: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AuditChainView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     approvalPolicyList: {
         parameters: {
             query?: {
@@ -40422,6 +41050,176 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["MeView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    auditChainGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AuditChainView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    auditChainVerification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AuditChainVerificationView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    auditChainEntries: {
+        parameters: {
+            query?: {
+                cursor?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CursorPageAuditChainEntryView"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */

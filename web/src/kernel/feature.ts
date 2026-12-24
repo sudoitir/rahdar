@@ -45,6 +45,7 @@ export const FEATURE_IDS = [
   'unused',
   'kafka',
   'diagnostics',
+  'auditexport',
   'apitokens',
   'plugins',
   'identity-local',

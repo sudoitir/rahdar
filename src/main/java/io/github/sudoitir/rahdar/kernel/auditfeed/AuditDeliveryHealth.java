@@ -18,6 +18,7 @@ public class AuditDeliveryHealth {
     /**
      * One receiver.
      *
+     * @param pluginId the plugin, or {@code feature:<id>} for a feature of Rahdar's own ({@link AuditFollowers})
      * @param behind it has a gap it was not told about yet, or its oldest unacknowledged record is
      *     older than {@code audit.delivery.alert-after}
      * @param behindSeconds the age of that oldest unacknowledged record, 0 when there is none

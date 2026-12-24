@@ -42,6 +42,16 @@ class AuditDeliveryJob {
 
     private static final int ERROR_LIMIT = 500;
 
+    /** Counts a failure of a receiver and backs it off; the error, then the receiver. */
+    static final String FAILED = """
+            UPDATE audit_receiver
+            SET failures = failures + 1, last_error = ?,
+                next_attempt_at = now() + make_interval(secs => least(2 * power(2::float8, least(failures, 20)), 300))
+            WHERE plugin_id = ?""";
+
+    static final String REMOVE_SETTLED_GAPS =
+            "DELETE FROM audit_receiver_gap WHERE audited_at IS NOT NULL AND delivered_at IS NOT NULL";
+
     /** A gap not yet delivered, with the id that orders it. */
     private record Gap(long id, long count, Instant from, Instant to, String pluginId) {}
 
@@ -165,11 +175,7 @@ class AuditDeliveryJob {
     private void fail(String pluginId, Exception e) {
         String message = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
         String error = SecretRedactor.redact(message);
-        jdbc.update("""
-                UPDATE audit_receiver
-                SET failures = failures + 1, last_error = ?,
-                    next_attempt_at = now() + make_interval(secs => least(2 * power(2::float8, least(failures, 20)), 300))
-                WHERE plugin_id = ?""", error.length() > ERROR_LIMIT ? error.substring(0, ERROR_LIMIT) : error, pluginId);
+        jdbc.update(FAILED, error.length() > ERROR_LIMIT ? error.substring(0, ERROR_LIMIT) : error, pluginId);
         log.warn("Audit receiver {} did not acknowledge: {}", pluginId, error);
     }
 
@@ -232,18 +238,19 @@ class AuditDeliveryJob {
 
     /** A gap that is audited and delivered has nothing left to do, so the table holds only what is open. */
     private void removeSettledGaps() {
-        jdbc.update("DELETE FROM audit_receiver_gap WHERE audited_at IS NOT NULL AND delivered_at IS NOT NULL");
+        jdbc.update(REMOVE_SETTLED_GAPS);
     }
 
     /** Only a failed {@code begin} gives the claim back; once the event exists, a second one would be a duplicate. */
     private void writeGapEvent(Gap gap) {
+        boolean feature = gap.pluginId().startsWith(AuditFollowers.PREFIX);
         AuditEvent event;
         try {
             event = audit.begin(
                     Actor.ofSystem(),
                     "AUDIT_GAP",
-                    "PLUGIN",
-                    gap.pluginId(),
+                    feature ? "FEATURE" : "PLUGIN",
+                    feature ? gap.pluginId().substring(AuditFollowers.PREFIX.length()) : gap.pluginId(),
                     null,
                     null,
                     Map.of(

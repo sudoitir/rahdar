@@ -105,6 +105,11 @@ class GateCoverageTest extends PostgresIntegrationTest {
             Map.entry(
                     "feature.apitokens.web.TokensController.rotate",
                     "replaces one's own token with one of the same grants; it grants nothing new"),
+            Map.entry("feature.auditexport.web.AuditChainController.cancel", CONTROLS),
+            Map.entry(
+                    "feature.auditexport.web.AuditChainController.start",
+                    "only adds evidence; audit-chain.stop gates the way back"),
+            Map.entry("feature.auditexport.web.AuditChainController.verify", READS),
             Map.entry("feature.bulk.web.BulkController.stop", "only ends a run that was allowed or approved"),
             Map.entry(
                     "feature.plugins.web.PluginAdminController.checkUpdates",

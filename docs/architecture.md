@@ -40,7 +40,8 @@ startup toggle and the manifest entry.
 | | `scrape` | the tiered scrape, `subscription_snapshot`, the metric samples |
 | | `mcp` | the MCP server, the tool catalogue, help, resources and runbook prompts (optional) |
 | system | `artemis` | what only Artemis has: the one use of the SDK's `ArtemisManagement` extension, MBean operations, the capability probe and its `broker.xml` remedies (ADR-0203) |
-| feature | `overview` | a cluster's Overview, `GET /api/v1/clusters/{id}/overview`: health, attention, key figures, recent activity and nodes, assembled in one time-boxed read from the estate digest, the topology graph, audit and every `ClusterSignalSource` (ADR-0272) |
+| feature | `auditexport` | the hash chain over the audit trail (off until somebody turns it on), its place in the trail, and its verification |
+| | `overview` | a cluster's Overview, `GET /api/v1/clusters/{id}/overview`: health, attention, key figures, recent activity and nodes, assembled in one time-boxed read from the estate digest, the topology graph, audit and every `ClusterSignalSource` (ADR-0272) |
 | | everything else | one module per capability, each with its own tables, endpoints, jobs, topics and tools |
 
 The generated module graph and one canvas per module are in `docs/modules/` in the repository,

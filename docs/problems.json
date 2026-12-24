@@ -85,6 +85,42 @@
     "statuses" : [ 409 ],
     "title" : "Too few approvers"
   }, {
+    "description" : "Retention is deleting old audit records at this moment, and the chain cannot be turned on in between, so nothing was changed. Try again in a minute.",
+    "module" : "feature.auditexport",
+    "slug" : "audit-chain-busy",
+    "statuses" : [ 409 ],
+    "title" : "Old audit records are being deleted"
+  }, {
+    "description" : "There is nothing to verify yet. Turn the chain on, and verify it once it has entries.",
+    "module" : "feature.auditexport",
+    "slug" : "audit-chain-empty",
+    "statuses" : [ 409 ],
+    "title" : "The audit chain has no entries"
+  }, {
+    "description" : "No audit records are being added to the chain, so there is nothing to turn off.",
+    "module" : "feature.auditexport",
+    "slug" : "audit-chain-off",
+    "statuses" : [ 409 ],
+    "title" : "The audit chain is off already"
+  }, {
+    "description" : "Audit records are being added to the chain, so there is nothing to turn on. Read the chain to see since when.",
+    "module" : "feature.auditexport",
+    "slug" : "audit-chain-on",
+    "statuses" : [ 409 ],
+    "title" : "The audit chain is on already"
+  }, {
+    "description" : "Only a running verification can be cancelled. Read this one to see how it ended.",
+    "module" : "feature.auditexport",
+    "slug" : "audit-verification-ended",
+    "statuses" : [ 409 ],
+    "title" : "The verification has ended"
+  }, {
+    "description" : "The audit chain is verified by one run at a time. Wait for the one that is running, or cancel it.",
+    "module" : "feature.auditexport",
+    "slug" : "audit-verification-running",
+    "statuses" : [ 409 ],
+    "title" : "A verification is running"
+  }, {
     "description" : "The request could not be read or completed: a malformed body, an unreadable parameter or another client error the framework reports.",
     "module" : "kernel.core",
     "slug" : "bad-request",

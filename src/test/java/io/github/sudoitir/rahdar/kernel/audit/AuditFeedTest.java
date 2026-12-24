@@ -57,12 +57,37 @@ class AuditFeedTest extends PostgresIntegrationTest {
 
         audit.succeed(event, 2);
 
-        AuditRecord done = feed.byId(event.getId() - 1, 1).getFirst();
+        AuditRecord done = feed.byId(event.getId(), 1).getFirst();
         assertThat(done.outcome()).isEqualTo("SUCCESS");
         assertThat(done.position()).isGreaterThan(pending);
         assertThat(feed.after(pending, AuditFeed.MAX_LIMIT))
                 .extracting(AuditRecord::id)
                 .contains(event.getId());
+    }
+
+    @Test
+    void recordsWithTheSameIdAreNotSplitAndOneBelowZeroIsRead() {
+        String action = unique();
+        try {
+            jdbc.update(
+                    "INSERT INTO audit_event (id, ts, action) OVERRIDING SYSTEM VALUE VALUES"
+                            + " (?, now(), ?), (?, now() - interval '1 second', ?), (?, now(), ?)",
+                    Long.MIN_VALUE,
+                    action,
+                    Long.MIN_VALUE,
+                    action,
+                    -1,
+                    action);
+
+            assertThat(feed.byId(Long.MIN_VALUE, 1))
+                    .extracting(AuditRecord::id)
+                    .containsExactly(Long.MIN_VALUE, Long.MIN_VALUE);
+            assertThat(feed.byId(Long.MIN_VALUE + 1, 1))
+                    .extracting(AuditRecord::action)
+                    .containsExactly(action);
+        } finally {
+            jdbc.update("DELETE FROM audit_event WHERE action = ?", action);
+        }
     }
 
     @Test
@@ -80,7 +105,7 @@ class AuditFeedTest extends PostgresIntegrationTest {
                         "headers", List.of(Map.of("name", "trace", "bytes", 3, "sha256", "aa3"))),
                 false);
 
-        assertThat(feed.byId(event.getId() - 1, 1).getFirst().params())
+        assertThat(feed.byId(event.getId(), 1).getFirst().params())
                 .contains("trace", "6", "7")
                 .doesNotContain("sha256", "aa1", "aa2", "aa3");
     }
@@ -97,7 +122,7 @@ class AuditFeedTest extends PostgresIntegrationTest {
                 Map.of("paramsHash", "abc", "type", "t"),
                 false);
 
-        assertThat(feed.byId(event.getId() - 1, 1).getFirst().params())
+        assertThat(feed.byId(event.getId(), 1).getFirst().params())
                 .contains("type")
                 .doesNotContain("abc");
     }
