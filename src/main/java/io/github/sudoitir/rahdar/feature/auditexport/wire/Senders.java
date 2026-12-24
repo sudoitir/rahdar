@@ -50,7 +50,12 @@ public class Senders {
     }
 
     static URI below(URI base, String path) {
-        return URI.create(base.toString().replaceAll("/+$", "") + path);
+        String address = base.toString();
+        int end = address.length();
+        while (address.charAt(end - 1) == '/') {
+            end--;
+        }
+        return URI.create(address.substring(0, end) + path);
     }
 
     /** Sends a batch and gives it up after {@link #BATCH_LIMIT}: no timeout of a socket bounds all of it. */

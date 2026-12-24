@@ -1,4 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
+import { NotRefreshed } from '../../kernel/api/NotRefreshed.tsx';
+import { unreadable } from '../../kernel/api/unreadable.ts';
 import type { MetricRange } from '../../kernel/time/ranges.ts';
 import { Button, Chip, Group, SegmentedControl, Select, Splitter, Text, VisuallyHidden } from '@mantine/core';
 import { useLocalStorage, useReducedMotion } from '@mantine/hooks';
@@ -129,7 +131,7 @@ function FlowResult({
   rank: FlowRank;
   setSearch: SetSearch;
 }>) {
-  if (graph.isError) {
+  if (unreadable(graph)) {
     return <ErrorState error={graph.error} onRetry={() => void graph.refetch()} />;
   }
   if (graph.data === undefined) {
@@ -141,14 +143,17 @@ function FlowResult({
     );
   }
   return (
-    <FlowBody
-      clusterId={clusterId}
-      data={graph.data}
-      breakdownPending={graph.isPlaceholderData}
-      search={search}
-      rank={rank}
-      setSearch={setSearch}
-    />
+    <>
+      <NotRefreshed query={graph} />
+      <FlowBody
+        clusterId={clusterId}
+        data={graph.data}
+        breakdownPending={graph.isPlaceholderData}
+        search={search}
+        rank={rank}
+        setSearch={setSearch}
+      />
+    </>
   );
 }
 

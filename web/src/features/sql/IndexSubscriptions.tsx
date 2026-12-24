@@ -11,6 +11,8 @@ import {
   type SqlIndexSubscriptionRequest,
 } from './api.ts';
 import classes from './IndexSubscriptions.module.css';
+import { NotRefreshed } from '../../kernel/api/NotRefreshed.tsx';
+import { unreadable } from '../../kernel/api/unreadable.ts';
 import { nameOf } from '../../kernel/api/resourceId.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { useClusters } from '../clusters/index.ts';
@@ -658,15 +660,16 @@ export function IndexSubscriptions() {
     [clusterId, canWrite, canCapture],
   );
 
-  if (subscriptions.isError) {
+  if (unreadable(subscriptions)) {
     return <ErrorState error={subscriptions.error} onRetry={() => void subscriptions.refetch()} />;
   }
-  if (subscriptions.isPending) {
+  if (!subscriptions.data) {
     return <LoadingState label="Loading index subscriptions" blockSize="8rem" />;
   }
 
   return (
     <Stack gap="var(--as-space-group)">
+      <NotRefreshed query={subscriptions} />
       <Section title="Subscriptions" headingLevel={3}>
         <DataTable
           variant="static"

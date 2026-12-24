@@ -205,6 +205,19 @@ const STATES: Record<string, State> = {
       await page.getByRole('dialog', { name: 'Keyboard shortcuts' }).waitFor();
     },
   },
+  // A change that can be taken back, just after it was made.
+  undo: {
+    screens: ['subscriptions'],
+    act: async (page) => {
+      await rowNamed(page, 6).hover();
+      await rowNamed(page, 6)
+        .getByRole('button', { name: /^Actions for/ })
+        .click();
+      await page.getByRole('menuitem', { name: 'No consumers expected…' }).click();
+      await page.getByRole('button', { name: 'Save', exact: true }).click();
+      await page.getByRole('button', { name: 'Undo', exact: true }).waitFor();
+    },
+  },
   // A row read beside the list, reached with the keyboard: opened, then the next one.
   peek: {
     screens: PEEKED,

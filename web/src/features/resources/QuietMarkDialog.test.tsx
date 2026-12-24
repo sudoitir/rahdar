@@ -1,7 +1,8 @@
 import { http, HttpResponse } from 'msw';
+import { Notifications, notifications } from '@mantine/notifications';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { renderWithProviders } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
@@ -40,11 +41,18 @@ function open(subscription = queue()) {
       return new HttpResponse(null, { status: 204 });
     }),
   );
-  renderWithProviders(<QuietMarkDialog clusterId="c1" subscription={subscription} opened onClose={onClose} />);
+  renderWithProviders(
+    <>
+      <Notifications />
+      <QuietMarkDialog clusterId="c1" subscription={subscription} opened onClose={onClose} />
+    </>,
+  );
   return { sent, onClose, user: userEvent.setup() };
 }
 
 const save = () => screen.getByRole('button', { name: 'Save' });
+
+afterEach(() => notifications.clean());
 
 describe('what it means that nobody consumes a subscription', () => {
   it('offers a round limit above what waits now, and keeps the note', async () => {
@@ -73,6 +81,15 @@ describe('what it means that nobody consumes a subscription', () => {
     await marked.user.click(screen.getByRole('radio', { name: "As the broker's settings say" }));
     await marked.user.click(save());
     await waitFor(() => expect(marked.sent).toEqual([{ method: 'DELETE', body: null }]));
+  });
+
+  it('puts the earlier answer back with Undo', async () => {
+    const { sent, user } = open(queue({ quietMark: mark(500, 'Audit') }));
+    await user.click(await screen.findByRole('radio', { name: 'Always a problem' }));
+    await user.click(save());
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]).toEqual({ method: 'PUT', body: { quietUpTo: 500, note: 'Audit' } });
   });
 
   it('offers no settings where the broker names no dead-letter queues: without a mark consumers are expected', async () => {

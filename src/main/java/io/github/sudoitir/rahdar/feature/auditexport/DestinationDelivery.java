@@ -242,7 +242,10 @@ class DestinationDelivery {
         } catch (SendException e) {
             // Only "REFUSED entry" offers to leave it out: nothing is wrong with one that arrived during an outage.
             String at = e.reason() == SendException.Reason.REFUSED && !e.isContentRefused() ? " at" : "";
-            refused(batch.destination(), e.reason() + at + batch.shown() + e.getMessage(), e.reason().name());
+            refused(
+                    batch.destination(),
+                    e.reason() + at + batch.shown() + e.getMessage(),
+                    e.reason().name());
         } catch (RuntimeException e) {
             failed(id, "FAILED: " + kindOf(e), kindOf(e));
         } finally {

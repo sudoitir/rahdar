@@ -1,5 +1,7 @@
 import { Stack } from '@mantine/core';
 
+import { NotRefreshed } from '../../kernel/api/NotRefreshed.tsx';
+import { unreadable } from '../../kernel/api/unreadable.ts';
 import { useServerNow } from '../../kernel/time/time.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
@@ -138,10 +140,15 @@ function Loaded({ health }: Readonly<{ health: Health }>) {
 export function RahdarHealth() {
   const health = useRahdarHealth();
 
-  if (health.isError) {
+  if (unreadable(health)) {
     return <ErrorState error={health.error} onRetry={() => void health.refetch()} />;
   }
   // The final layout is several tables tall; the frame holds that height so the sections do not push anything.
-  if (health.isPending) return <LoadingState label="Loading Rahdar health" blockSize="40rem" />;
-  return <Loaded health={health.data} />;
+  if (!health.data) return <LoadingState label="Loading Rahdar health" blockSize="40rem" />;
+  return (
+    <Stack gap="var(--as-space-controls)">
+      <NotRefreshed query={health} />
+      <Loaded health={health.data} />
+    </Stack>
+  );
 }

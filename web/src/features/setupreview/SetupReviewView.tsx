@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Button, SegmentedControl, Switch, Text } from '@mantine/core';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 
+import { NotRefreshed } from '../../kernel/api/NotRefreshed.tsx';
+import { unreadable } from '../../kernel/api/unreadable.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { clockLabel } from '../../kernel/time/time.ts';
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
@@ -169,7 +171,7 @@ export function SetupReviewView() {
       </Page>
     );
   }
-  if (review.isError) {
+  if (!review.data || unreadable(review)) {
     return (
       <Page>
         {header}
@@ -219,6 +221,7 @@ export function SetupReviewView() {
   return (
     <Page>
       {header}
+      <NotRefreshed query={review} />
 
       <ReviewSummary review={v} />
 

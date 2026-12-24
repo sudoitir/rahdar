@@ -4,7 +4,7 @@
 
 # Rahdar
 
-**面向 Apache Kafka®、RabbitMQ、Apache ActiveMQ® Classic 与 Apache ActiveMQ® Artemis 的开源运维控制台。**
+**面向 Apache Kafka®、RabbitMQ、Apache ActiveMQ® Classic 与 Apache ActiveMQ® Artemis 的开源 Web UI 与运维控制台。**
 
 你运行的每一个集群都在同一个资产视图中，延迟如实标为估算值，破坏性操作先预览，审批闸门对人和助手一视同仁。
 

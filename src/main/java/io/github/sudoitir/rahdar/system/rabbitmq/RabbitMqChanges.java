@@ -9,8 +9,10 @@ import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
 import io.github.sudoitir.rahdar.kernel.gate.Operation;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
+import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.platform.broker.IdentityBasis;
+import io.github.sudoitir.rahdar.platform.clusters.ResourceCreated;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqOps.Verb;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.CreatedView;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.RabbitMqChangeResult;
@@ -19,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 /**
@@ -182,6 +185,7 @@ public class RabbitMqChanges {
     private final OperationGate gate;
     private final AuditService audit;
     private final ActorResolver actors;
+    private final ApplicationEventPublisher events;
 
     @Gated("namespace.create")
     RabbitMqChangeResult namespaceCreate(NamespaceCreate change) {
@@ -333,11 +337,12 @@ public class RabbitMqChanges {
             requireCurrent(change);
             ops.execute(clusterId, id, Verb.CREATE, attributes, etag);
             audit.finish(event, false, 1, null, Map.of("id", id.format()));
-            return new CreatedView(id.format());
         } catch (RuntimeException e) {
             audit.fail(event, e.getMessage());
             throw e;
         }
+        events.publishEvent(new ResourceCreated(clusterId, ResourceType.valueOf(change.type().target), id.name()));
+        return new CreatedView(id.format());
     }
 
     private RabbitMqChangeResult run(Change change) {
