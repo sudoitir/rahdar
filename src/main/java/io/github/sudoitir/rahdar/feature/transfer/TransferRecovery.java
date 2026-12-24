@@ -29,7 +29,8 @@ import org.springframework.stereotype.Component;
 class TransferRecovery {
 
     static final String INTERRUPTED =
-            "Rahdar stopped while this run was executing. Its messages are intact: resume it to continue.";
+            "Rahdar stopped or lost its database while this run was executing. Its messages are intact: resume it to"
+                    + " continue.";
 
     static final String LOST_TRACK =
             "Rahdar could not record how this run went on, for example because its database was away. Its messages are"

@@ -8,7 +8,13 @@
  *   2. starts it again, and stops the other one gracefully: every stream is told to `reconnect`, not one request
  *      fails, and scraping carries on.
  *
- * Throughout, every persisted broker event between a stream's first and last id must have reached that stream.
+ * Throughout, every persisted broker event between a stream's first and last id must have reached that stream. Then, with
+ * both replicas up:
+ *
+ *   3. SIGKILLs the replica that executes a bulk run: the other one marks the run interrupted, with what was done;
+ *   4. stops Postgres for 20 s during a bulk run: requests are answered again within seconds without a restart of Rahdar, the
+ *      run ends, and the cluster takes the next one;
+ *   5. stops the broker: Rahdar stays ready and keeps answering, and scrapes again once the broker is back.
  *
  *   COMPOSE='docker compose -p rahdar-ha-test --env-file deploy/compose/dev/ha/test.env \
  *            -f deploy/compose/compose.ha.yaml -f deploy/compose/dev/compose.ha.test.yaml' \
@@ -265,6 +271,11 @@ class Stream {
 
 const failures: { at: number; what: string }[] = [];
 const sent = { reads: 0, writes: 0 };
+/** The queues of a bulk run: pausing them one after the other is long enough to be cut off. */
+const DRILL_QUEUES = 100;
+/** Recovery looks every 30 s, needs two looks for a run of its own replica, and a dead replica's ttl is 15 s. */
+const RUN_ENDS_MS = 100_000;
+
 /** How long each read took, to say how slow the slowest was while a replica went away. */
 const latencies: { at: number; ms: number }[] = [];
 
@@ -335,6 +346,153 @@ async function checkNoGap(cluster: string, streams: Stream[]) {
       `stream ${i + 1} missed ${missed.length} of the persisted events: ${missed.slice(0, 10).join(', ')}`,
     );
   });
+}
+
+// ── a bulk run that is cut off ───────────────────────────────────────────────
+
+const sql = async (query: string) =>
+  (await compose('exec', '-T', 'postgres', 'psql', '-U', 'rahdar', '-d', 'rahdar', '-Atc', query)).trim();
+
+const selection = (operation: 'PAUSE' | 'RESUME') => ({ operation, q: 'ha.drill.', disconnectConsumers: false });
+
+interface Item {
+  status: string;
+  error: string | null;
+}
+
+/** Starts a bulk run over the drill's queues and returns its id once it has acted on some of them. */
+async function bulkUnderWay(cluster: string, operation: 'PAUSE' | 'RESUME'): Promise<string> {
+  const id = await startBulk(cluster, operation);
+  await until('the bulk run to act on a queue', 30_000, async () => {
+    const run = await call('GET', `/clusters/${cluster}/bulk/runs/${id}`);
+    if (run.status === 200 && run.body.run.finishedAt)
+      throw new Error(`the bulk run ended ${run.body.run.status} before it could be cut off: ${run.body.run.error}`);
+    return run.status === 200 && run.body.run.succeeded > 0;
+  });
+  return id;
+}
+
+async function startBulk(cluster: string, operation: 'PAUSE' | 'RESUME'): Promise<string> {
+  const preview = await expectStatus(
+    await call('POST', `/clusters/${cluster}/bulk/preview`, selection(operation), 30_000),
+    201,
+    'preview the bulk run',
+  );
+  await expectStatus(
+    await call('POST', `/clusters/${cluster}/bulk/runs/${preview.run.id}/execute`, {
+      planHash: preview.run.planHash,
+      override: true,
+      continueOnFailure: true,
+    }),
+    202,
+    'execute the bulk run',
+  );
+  return preview.run.id;
+}
+
+/** The run once it has ended, however it did. */
+const endOf = (cluster: string, id: string) =>
+  until('the bulk run to end', RUN_ENDS_MS, async () => {
+    const run = await call('GET', `/clusters/${cluster}/bulk/runs/${id}`);
+    return run.status === 200 && run.body.run.finishedAt ? run.body : undefined;
+  });
+
+/** A run that was cut off says of every queue what became of it, and does not claim to know more than it does. */
+function checkCutOff(run: { run: { status: string; error: string | null }; items: Item[] }, what: string) {
+  const count = (status: string) => run.items.filter((i) => i.status === status).length;
+  const open = count('PENDING') + count('RUNNING');
+  check(
+    run.run.status !== 'SUCCEEDED' && open === 0 && count('UNKNOWN') <= 1 && count('SUCCEEDED') > 0,
+    `${what}: ${run.run.status}, ${count('SUCCEEDED')} done, ${count('UNKNOWN')} unknown, ${count('CANCELLED')} not acted on`,
+    `${what}: ${JSON.stringify(run.run)}, ${open} queues still open, ${count('UNKNOWN')} unknown, ${count('SUCCEEDED')} done`,
+  );
+}
+
+const bothReady = () =>
+  until('both replicas ready', 180_000, async () => (await replicas()).filter((r) => r.state === 'READY').length === 2);
+
+async function drills(cluster: string) {
+  step(`create ${DRILL_QUEUES} queues`);
+  for (let i = 0; i < DRILL_QUEUES; i += 10)
+    await Promise.all(
+      Array.from({ length: 10 }, async (_, n) => {
+        const name = `ha.drill.${i + n}`;
+        const created = await call(
+          'POST',
+          `/clusters/${cluster}/subscriptions`,
+          {
+            kind: 'artemis.queue',
+            name,
+            destination: `artemis.address/${encodeURIComponent(name)}`,
+            attributes: { routingType: 'ANYCAST' },
+          },
+          20_000,
+        );
+        await expectStatus(created, 200, `create ${name}`);
+      }),
+    );
+  let answer: Result | undefined;
+  await until('every queue to be scraped', 60_000, async () => {
+    answer = await call('POST', `/clusters/${cluster}/bulk/preview`, selection('PAUSE'), 30_000);
+    return answer.status === 201 && answer.body.run.total === DRILL_QUEUES;
+  }).catch((e) => {
+    throw new Error(`${e.message}; the last answer: ${answer?.status} ${JSON.stringify(answer?.body).slice(0, 500)}`);
+  });
+
+  // ── 3. the replica that executes a bulk run dies ──
+  const paused = await bulkUnderWay(cluster, 'PAUSE');
+  const executor = await sql(
+    `SELECT r.host FROM bulk_run b JOIN rahdar_replica r ON r.id = b.replica_id WHERE b.id = '${paused}'`,
+  );
+  step(`SIGKILL ${executor}, which executes a bulk run`);
+  await run('docker', ['kill', (await compose('ps', '-q', executor)).trim()]);
+  const cut = await endOf(cluster, paused);
+  checkCutOff(cut, 'the run of the replica that died');
+  await compose('start', executor);
+  await bothReady();
+  await sleep(4_000);
+
+  // ── 4. Postgres restarts ──
+  const resumed = await bulkUnderWay(cluster, 'RESUME');
+  step('stop Postgres for 20 s during a bulk run');
+  await compose('stop', 'postgres');
+  await sleep(20_000);
+  await compose('start', 'postgres');
+  const back = Date.now();
+  await until('requests to be answered again', 60_000, async () => (await call('GET', '/clusters')).status === 200);
+  console.log(`${clock()}   answered again ${((Date.now() - back) / 1000).toFixed(1)} s after Postgres was back`);
+  const ended = await endOf(cluster, resumed);
+  console.log(`${clock()}   the run ended ${ended.run.status}: ${ended.run.error ?? 'no error'}`);
+  if (ended.run.status !== 'SUCCEEDED') checkCutOff(ended, 'the run that lost its database');
+  await bothReady();
+  const next = await endOf(cluster, await startBulk(cluster, 'RESUME'));
+  check(
+    next.run.status === 'SUCCEEDED',
+    'the cluster takes the next bulk run, which finishes what was cut off',
+    `the next bulk run ended ${next.run.status}: ${next.run.error}`,
+  );
+
+  // ── 5. the broker is away ──
+  step('stop the broker');
+  await compose('stop', 'artemis-primary');
+  const away = Date.now();
+  let refused = 0;
+  while (Date.now() - away < 30_000) {
+    const ready = await fetch(`${BASE}/readyz`, { signal: AbortSignal.timeout(4_000) }).catch(() => undefined);
+    if (!ready?.ok || (await call('GET', `/clusters/${cluster}/topology`)).status !== 200) refused++;
+    await sleep(500);
+  }
+  check(
+    refused === 0,
+    'Rahdar stays ready and answers without its broker',
+    `${refused} requests failed without the broker`,
+  );
+  await compose('start', 'artemis-primary');
+  const started = Date.now();
+  await until('the broker to be scraped again', 120_000, async () => (await scrapedAt(cluster)) > started);
+  console.log(
+    `${clock()}   scraped again ${((Date.now() - started) / 1000).toFixed(1)} s after the broker was started`,
+  );
 }
 
 async function main() {
@@ -472,6 +630,12 @@ async function main() {
   step('every persisted event reached every stream');
   await checkNoGap(cluster, streams);
   await Promise.all(streams.map((s) => s.stop()));
+
+  step(`start ${survivor} again`);
+  await compose('start', survivor);
+  await bothReady();
+  await sleep(4_000);
+  await drills(cluster);
 }
 
 main()

@@ -93,6 +93,16 @@ ready again.
 If a replica dies instead, its running operations are recorded as interrupted within a minute, and its
 clusters move to the others as in the table above.
 
+## When something fails
+
+CI rehearses each of these on every change to the image.
+
+| What fails | What Rahdar does | What you do |
+| --- | --- | --- |
+| A replica, during a bulk run or a transfer | Marks the run **Interrupted** within a minute, and does not resume it by itself | Bulk run: check the one queue marked unknown, then run it again for the rest. Transfer: resume it, its messages are intact |
+| PostgreSQL | Fails requests while it is away, and goes on by itself within seconds of its return | Nothing. A run that could not record its end is marked **Interrupted** within two minutes; treat it as above |
+| A broker | Stays ready, shows the cluster as unreachable, and scrapes it again when it is back | Nothing in Rahdar |
+
 ## Your own load balancer
 
 Any HTTP load balancer works if it:

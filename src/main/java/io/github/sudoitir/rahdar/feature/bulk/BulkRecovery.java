@@ -80,7 +80,9 @@ class BulkRecovery {
                     (int) rows.stream().filter(i -> i.getStatus().skipped()).count());
             run.finish(
                     BulkRunStatus.INTERRUPTED,
-                    lostTrack ? LOST_TRACK : "Rahdar stopped while this run was executing. It was not resumed.",
+                    lostTrack
+                            ? LOST_TRACK
+                            : "Rahdar stopped or lost its database while this run was executing. It was not resumed.",
                     now);
             runs.save(run);
             if (run.getAuditEventId() != null) {
