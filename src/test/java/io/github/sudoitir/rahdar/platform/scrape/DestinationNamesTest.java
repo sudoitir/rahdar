@@ -115,6 +115,16 @@ class DestinationNamesTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void theNamespacesOfANameAreKept() {
+        Name exchange =
+                new Name(clusterId, "rabbitmq.exchange", "exchange", "orders", List.of("prod/orders", "test/orders"));
+        names.replace(clusterId, List.of(exchange, topic("payments")));
+
+        assertThat(names.ofCluster(clusterId)).containsExactly(exchange, topic("payments"));
+        assertThat(names.matching(List.of(clusterId), "ord", 10)).containsExactly(exchange);
+    }
+
+    @Test
     void theLimitCapsTheRows() {
         names.replace(clusterId, List.of(topic("a1"), topic("a2"), topic("a3")));
 
