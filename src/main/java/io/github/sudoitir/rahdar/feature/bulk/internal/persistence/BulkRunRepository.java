@@ -27,13 +27,27 @@ public interface BulkRunRepository extends JpaRepository<BulkRunEntity, UUID> {
             UUID clusterId, BulkRunStatus status, Pageable page);
 
     /**
-     * Move a preview to executing, once: zero when it was not a preview any more. Fails on the partial
-     * unique index when another run is executing on the cluster.
+     * Move a preview to executing by {@code replicaId}, once: zero when it was not a preview any more. Fails on the
+     * partial unique index when another run is executing on the cluster. The replica is written with the status:
+     * recovery interrupts an executing run that names none.
      */
     @Modifying
     @Transactional
-    @Query("update BulkRunEntity r set r.status = :to where r.id = :id and r.status = :from")
-    int transition(@Param("id") UUID id, @Param("from") BulkRunStatus from, @Param("to") BulkRunStatus to);
+    @Query("update BulkRunEntity r set r.status = io.github.sudoitir.rahdar.feature.bulk.BulkRunStatus.RUNNING,"
+            + " r.replicaId = :replicaId"
+            + " where r.id = :id and r.status = io.github.sudoitir.rahdar.feature.bulk.BulkRunStatus.PREVIEWED")
+    int claim(@Param("id") UUID id, @Param("replicaId") UUID replicaId);
+
+    /**
+     * Mark a run that {@code replicaId} was executing as interrupted, once: zero when it is not executing any more, or
+     * another replica executes it. Null is a run that names no replica.
+     */
+    @Modifying
+    @Transactional
+    @Query("update BulkRunEntity r set r.status = io.github.sudoitir.rahdar.feature.bulk.BulkRunStatus.INTERRUPTED"
+            + " where r.id = :id and r.status = io.github.sudoitir.rahdar.feature.bulk.BulkRunStatus.RUNNING"
+            + " and r.replicaId is not distinct from :replicaId")
+    int interrupt(@Param("id") UUID id, @Param("replicaId") UUID replicaId);
 
     /**
      * Keep a preview that is held for approval until {@code to}, so it is still there when the hold is approved:

@@ -146,8 +146,8 @@ describe('FlowInspector other resources', () => {
     inspect({ id: 'subscription:q', kind: 'SUBSCRIPTION', label: 'q' });
 
     const details = screen.getByRole('complementary', { name: 'Details of Subscription q' });
-    expect(details).toHaveTextContent('Backlognot swept yet');
-    expect(details).toHaveTextContent('Consumersnot swept yet');
+    expect(details).toHaveTextContent('Backlognot read yet');
+    expect(details).toHaveTextContent('Consumersnot read yet');
     expect(details).not.toHaveTextContent('0 waiting');
   });
 

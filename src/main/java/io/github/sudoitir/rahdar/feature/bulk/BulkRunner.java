@@ -409,6 +409,10 @@ class BulkRunner {
                     write(run, () -> items.save(item));
                 }
             }
+            if (error != null) {
+                // The outcome of the last queue may be what could not be written.
+                write(run, () -> items.saveAll(rows));
+            }
         } catch (RunLost e) {
             tookOver(run, e);
             return;

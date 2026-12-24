@@ -50,7 +50,7 @@ class LogTransferExecuteTest {
     void previewedRun() {
         run = run(List.of(), 10L, Instant.now().plusSeconds(60));
         when(f.runs.findById(any())).thenAnswer(call -> Optional.of(run));
-        when(f.runs.transition(any(), any(), eq(TransferState.RUNNING))).thenReturn(1);
+        when(f.runs.claim(any(), any(), eq(TransferState.RUNNING), any())).thenReturn(1);
         when(f.handoff.capture()).thenReturn(operator);
         when(f.gate.run(any(), any())).thenAnswer(call -> ((Supplier<?>) call.getArgument(1)).get());
     }
@@ -131,7 +131,7 @@ class LogTransferExecuteTest {
 
     @Test
     void aRunWhoseRowWasTakenBetweenTheChecksAndTheStartIsRefused() {
-        when(f.runs.transition(any(), any(), eq(TransferState.RUNNING))).thenReturn(0);
+        when(f.runs.claim(any(), any(), eq(TransferState.RUNNING), any())).thenReturn(0);
 
         assertThatThrownBy(() -> f.service.execute(f.source, run, confirm(List.of(), false)))
                 .isInstanceOfSatisfying(
@@ -269,7 +269,7 @@ class LogTransferExecuteTest {
         assertThat(view.state()).isEqualTo(TransferState.RUNNING);
         verify(f.runner).start(any(), eq(operator));
 
-        when(f.runs.transition(any(), any(), eq(TransferState.RUNNING))).thenReturn(0);
+        when(f.runs.claim(any(), any(), eq(TransferState.RUNNING), any())).thenReturn(0);
         TransferRunEntity again = inState(run(List.of(), 10L, Instant.now()), TransferState.FAILED);
         assertThatThrownBy(() -> f.service.resume(f.source, again))
                 .isInstanceOfSatisfying(

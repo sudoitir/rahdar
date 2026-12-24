@@ -11,10 +11,17 @@ import java.util.stream.Collectors;
  */
 final class WildcardMatcher {
 
+    /** What ActiveMQ Classic writes, as the last word, for {@code #}. */
+    private static final String REST = ">";
+
     private WildcardMatcher() {}
 
     static boolean isWildcard(String address) {
-        return address != null && (address.contains("#") || address.contains("*"));
+        return address != null
+                && (address.contains("#")
+                        || address.contains("*")
+                        || address.equals(REST)
+                        || address.endsWith("." + REST));
     }
 
     static boolean matches(String pattern, String address) {
@@ -25,7 +32,11 @@ final class WildcardMatcher {
     }
 
     static String[] words(String address) {
-        return address.split("\\.", -1);
+        String[] words = address.split("\\.", -1);
+        if (words[words.length - 1].equals(REST)) {
+            words[words.length - 1] = "#";
+        }
+        return words;
     }
 
     /** What every address that matches begins with: the words before the first wildcard. */

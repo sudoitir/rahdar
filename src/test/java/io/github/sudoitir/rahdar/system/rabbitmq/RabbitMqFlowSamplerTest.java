@@ -18,6 +18,8 @@ import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.FlowSampler.FlowMember;
 import io.github.sudoitir.rahdar.platform.broker.FlowSampler.FlowRoute;
 import io.github.sudoitir.rahdar.platform.broker.FlowSampler.FlowSample;
+import io.github.sudoitir.rahdar.system.rabbitmq.internal.persistence.RabbitMqConnectionEntity;
+import io.github.sudoitir.rahdar.system.rabbitmq.internal.persistence.RabbitMqConnectionRepository;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -31,6 +33,7 @@ class RabbitMqFlowSamplerTest {
     private static final UUID CLUSTER = UUID.randomUUID();
 
     private final Resources resources = mock(Resources.class);
+    private final RabbitMqConnectionRepository connections = mock(RabbitMqConnectionRepository.class);
     private final RabbitMqFlowSampler sampler;
 
     RabbitMqFlowSamplerTest() {
@@ -38,7 +41,7 @@ class RabbitMqFlowSamplerTest {
         ClusterConnection connection = mock(ClusterConnection.class);
         when(gateway.cluster(CLUSTER)).thenReturn(connection);
         when(connection.resources()).thenReturn(resources);
-        sampler = new RabbitMqFlowSampler(gateway);
+        sampler = new RabbitMqFlowSampler(gateway, connections);
     }
 
     private void kind(String kind, Resource... found) {
@@ -51,6 +54,18 @@ class RabbitMqFlowSamplerTest {
 
     private static Resource resource(String kind, Attributes attributes, String... path) {
         return new Resource(ResourceId.of(kind, path), attributes, List.of(), List.of(), Instant.now());
+    }
+
+    @Test
+    void tellsTheAddressesAClusterWasRegisteredWith() {
+        when(connections.findAll())
+                .thenReturn(List.of(
+                        new RabbitMqConnectionEntity(
+                                CLUSTER, 10, "http://r:15672", "amqp://a:5672,amqps://b:5671", "PASSWORD", "/"),
+                        new RabbitMqConnectionEntity(UUID.randomUUID(), 10, "http://s:15672", null, "PASSWORD", "/")));
+
+        assertThat(sampler.registeredAddresses())
+                .containsExactly(Map.entry(CLUSTER, List.of("amqp://a:5672", "amqps://b:5671")));
     }
 
     @Test

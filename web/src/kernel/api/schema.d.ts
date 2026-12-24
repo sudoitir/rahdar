@@ -4196,6 +4196,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dependencies/applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["dependencyApplications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/data/stores": {
         parameters: {
             query?: never;
@@ -13265,6 +13281,26 @@ export interface components {
             cut: boolean;
             /** @description Whether the caller may read only part of the estate, so that there may be more. */
             partial: boolean;
+        };
+        ApplicationMatch: {
+            name: string;
+            /**
+             * @description What its name was taken from.
+             * @enum {string}
+             */
+            namedBy: "CLIENT_ID" | "USER" | "HOST" | "NOTHING";
+            /**
+             * Format: uuid
+             * @description The cluster to ask with; null when it is one application everywhere.
+             */
+            clusterId?: string | null;
+            /** @description The names of the clusters where the caller may see it. */
+            clusters: string[];
+        };
+        ApplicationMatches: {
+            items: components["schemas"]["ApplicationMatch"][];
+            /** @description Whether more match than are listed. */
+            cut: boolean;
         };
         DetachedPartitionView: {
             name: string;
@@ -38644,6 +38680,63 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["DependencyView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    dependencyApplications: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApplicationMatches"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
