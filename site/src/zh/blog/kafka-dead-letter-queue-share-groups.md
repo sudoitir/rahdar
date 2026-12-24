@@ -182,6 +182,6 @@ Offset:3	source:web	A-2	{"order":"A-2"}
 
 ## Rahdar 目前的情况 {#where-rahdar-stands}
 
-[Rahdar](https://github.com/sudoitir/rahdar) 是面向 Kafka、RabbitMQ、ActiveMQ Classic 和 Artemis 的开源控制台。它的 Dead letters 页面会列出共享组指定的死信 topic，你可以在那里查看记录和 header。它目前还不会把 `__dlq.errors.topic` 当作来源读取，所以不要用它的重投功能处理这些记录，请用上面的命令。它对 topic 和消费组还能做什么，见 [Kafka 指南](/zh/guide/kafka)。
+[Rahdar](https://github.com/sudoitir/rahdar) 是面向 Kafka、RabbitMQ、ActiveMQ Classic 和 Artemis 的开源控制台。它的 Dead letters 页面会列出共享组指定的死信 topic，你可以在那里查看记录和 header。从 2026.12.34 版本起，它会把 `__dlq.errors.topic` 当作来源读取。带有 key 和 value 的记录可以在预览后重投回原 topic，只有 header 的记录则不会发送，请用上面的命令处理。它对 topic 和消费组还能做什么，见 [Kafka 指南](/zh/guide/kafka)。
 
 <small>Apache Kafka、Apache ActiveMQ Artemis 和 RabbitMQ 是各自所有者的商标。Rahdar 与它们没有隶属关系，也未获其认可。</small>
