@@ -45,7 +45,8 @@ public final class WebhookSender implements Sender {
                         SIGNATURE_HEADER, "t=" + at + ",v1=" + hmac(at + "." + body),
                         DELIVERY_HEADER,
                                 batch.getFirst().seq() + "-" + batch.getLast().seq()),
-                body);
+                body,
+                (status, _) -> HttpPost.isOnContent(status));
     }
 
     private String hmac(String text) {

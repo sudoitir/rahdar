@@ -68,3 +68,8 @@ Rahdar از JMX استفاده نمی‌کند. بستر مدیریت Jolokia ر
 - **[پیکربندی broker](/fa/guide/broker-configuration)**: address settingها، security settingها، divertها، addressها و queueهایی را که یک کلاستر باید اجرا کند اعلام کنید، اول روی canary اعمال کنید و drift هر نود را ببینید.
 - **[Setup review](/fa/guide/setup-review)** برای پیکربندی HA، کلاسترینگ، پایداری داده و ایمنی پیام.
 - **[Flow](/fa/guide/flow)** و ردیابی request-reply، که نمای flowهایش فقط روی کلاسترهای Artemis ارائه می‌شود.
+
+## نوشته‌های مرتبط {#related-posts}
+
+- [داشبورد ActiveMQ Artemis](/fa/blog/2026-12-artemis-dashboard): live، backup و split brain در یک نگاه.
+- [high availability در Artemis](/fa/blog/2026-12-artemis-high-availability-live-backup-split-brain): چطور یک جفت به دو broker با نقش live می‌رسد.

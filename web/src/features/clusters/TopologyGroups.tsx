@@ -15,6 +15,7 @@ import { Button, VisuallyHidden } from '@mantine/core';
 
 import { useSlot } from '../../kernel/slots.ts';
 import { GroupHeader } from '../../ui/graph/GroupHeader.tsx';
+import { useShortcuts } from '../../ui/shortcuts.ts';
 import { LinkEntry } from '../../ui/graph/LinkEntry.tsx';
 import { STATE_ORDER, STATE_SHORT, type Tone } from '../../ui/graph/state.ts';
 import { StateGlyph } from '../../ui/graph/StateGlyph.tsx';
@@ -337,6 +338,17 @@ export function TopologyGroups({
   const root = useRef<HTMLDivElement>(null);
   const shown = tileOrder(views.filter((v) => open[v.group.id]));
   const tabStop = [focused, selectedId].find((id) => id && shown.includes(id)) ?? shown[0] ?? null;
+  useShortcuts({
+    title: 'In the topology',
+    order: 20,
+    shortcuts: [
+      { what: 'Next or previous node', keys: [['←'], ['→']] },
+      { what: 'Node above or below', keys: [['↑'], ['↓']] },
+      { what: 'First or last node', keys: [['Home'], ['End']] },
+      { what: 'Choose the node', keys: [['Enter'], ['Space']] },
+      { what: 'Clear the choice', keys: [['Escape']] },
+    ],
+  });
   const latestViews = useRef(views);
   latestViews.current = views;
 

@@ -22,7 +22,7 @@ Event Collector and Elasticsearch.
 - **The names in the formats are neutral and fixed:** the syslog app name and the Splunk source `rahdar`, the message ids and kinds
   `EVENT`, `GAP` and `ANCHOR`, and the webhook headers `X-Audit-Signature` and `X-Audit-Delivery`. The Splunk source type is a
   setting, `rahdar:audit` for a new destination. It is stored with each one and stays when a change leaves it out, because
-  searches name it: one that was taken over keeps the source type it had, such as `artemis:audit`.
+  searches name it.
 - **Elasticsearch needs a mapping for `body.params` and `body.outcomeDetail`,** because each action has parameters of its own. Left
   to itself, it takes the type of a field from the first record and refuses a later one with another type, and any with more than
   1,000 fields in all, and then the destination stands still. An index template that is there before the first record prevents that:
@@ -56,7 +56,9 @@ Event Collector and Elasticsearch.
   }
   ```
 
-- **Elasticsearch keeps one document for each number in an index.** In a data stream that holds for the newest index behind it: a
+- **The id of a document is the entry's number and hash.** Every chain begins at 1, so with the number alone the records of a second
+  installation in the same index, or those after a restore from a backup, would be taken for ones that are there already.
+- **Elasticsearch keeps one document for each entry in an index.** In a data stream that holds for the newest index behind it: a
   batch that is sent again after a rollover is there twice.
 - **Adding a destination turns the chain on,** which is recorded and shown to whoever approves it. The chain cannot be turned off
   while there is a destination, also a paused one.
@@ -75,7 +77,10 @@ Event Collector and Elasticsearch.
 - **At most 200 entries or 1 MiB in a batch.** After a failure it begins with one message and doubles. So the entries before one that
   is refused arrive, and the refused one is known by its number.
 - **An entry that is always refused is left out only by hand:** `POST /audit-destinations/{id}/skip` with its number. It works only
-  for the entry that was refused alone and is next, it is recorded, and the destination gets a GAP in its place. An outage never offers it.
+  for the entry that was refused alone and is next, it is recorded, and the destination gets a GAP in its place. An outage never offers it:
+  the receiver's answer has to blame the content. That is 400, 413 or 422 from a webhook; 413, or 400 with the code 6, 12, 13 or 15,
+  from Splunk; and 413, or an entry with the status 400, 413 or 422, from Elasticsearch, unless the error is about the index. Wrong
+  credentials (401, 403), 404, 429, 5xx, a redirect and an answer that is not understood hold it up and are tried again.
 - **What was sent can be sent again from a time on,** by hand: `audit-destination.resend`. Nobody can see from here what a
   receiver lost on its own side, above all over syslog.
   - The destination moves back to the first entry of that time and goes on from there, with the same numbers and hashes. It
@@ -93,8 +98,9 @@ Event Collector and Elasticsearch.
 
 ### Where it may be sent
 
-- **Private addresses are allowed,** because security tools stand there. Refused are this machine, link-local, multicast and
-  unspecified addresses, and the metadata services of clouds, also when an IPv6 address has one of them in it.
+- **Private addresses are allowed,** because security tools stand there. Refused are loopback, link-local, multicast and
+  unspecified addresses, and the metadata services of clouds, also when an IPv6 address has one of them in it. An address this machine
+  has in the network is not refused.
 - **What counts is the address that is connected to.** The socket itself checks it, for every connection. A name that stands for
   another address by then gets nothing. When a destination is saved, its host is checked too, so that a mistake shows at once.
 - **A redirect is a refusal.** No proxy is used: behind one, nobody could check the address.
@@ -108,8 +114,9 @@ Event Collector and Elasticsearch.
 - **The path and the query of an address are a secret too,** because for a webhook they often are the credential. Everybody, also
   who may change the destination, sees scheme, host and port, and whether there is a path. An address without a path keeps the
   stored one; one that ends with `/` after the host removes it.
-- **Another host, port or certificate authority needs them again.** Otherwise somebody who may not know a secret could have it
-  sent to a place of their own. Another path does not need the other secrets again.
+- **Another host, port, path or certificate authority needs them again.** Otherwise somebody who may not know a secret could have it
+  sent to a place of their own, and behind one gateway another path can be another application. An address without a path changes
+  nothing about it. Any path that is entered counts as another one, the stored one too, so nobody can find out what it is.
 
 ### Who may
 
@@ -118,29 +125,19 @@ Event Collector and Elasticsearch.
   hide what happens next, so a second person is asked under any approval policy. Adding one takes nothing away and is a
   change of access. A test is recorded and not held, because it goes where the records go already.
 
-### Importing destinations later
-
-Destinations that another sender on the same machine serves today can be taken over with their place in the chain. It is not built
-yet. These have to hold:
-
-- An import is paused and keeps its number; the numbers of the chain go on. It can be repeated. Secrets are sealed again. The
-  limit of 20 destinations does not apply.
-- **Two kinds cannot be sent to from here, and that has to be shown before the old sender is stopped,** as "will be paused" with the
-  reason. Nobody may find out from a feed that is silent:
-  1. **The address is this machine, link-local or multicast,** such as a forwarder on the same host. There is no list of exceptions;
-     the forwarder needs an address of its own.
-  2. **A proxy is configured in this JVM for the host.** The other sender may have gone through it, and Rahdar does not. This is
-     enough to say so. When a direct connection works in a test, an administrator turns the destination on.
-- `DestinationAddresses.hindrance` answers this and neither creates nor connects anything.
-- A paused import counts as behind: retention waits and the alert fires.
-
 ## Consequences
 
 - **None can be added while a replica of an older release runs,** which the replica registry knows. One that joins later is not stopped.
 - **During a rolling upgrade, or when an older replica joins later,** an older replica keeps the new rows of `audit_receiver`, waits for them and alerts on them by their id
   instead of their name. It does not send. When it purges the trail past the limit it notes a gap for a destination, although
   the chain still has the entries. Then no GAP is sent, only the `AUDIT_GAP` record stays.
-- **After going back to an older release** nothing is sent. Retention waits up to the limit and the alert fires.
+- **After going back to an older release** nothing is sent. The trail waits up to the limit and the alert fires. **The chain does not
+  wait:** a release that has a chain and knows no destinations removes entries by age alone, and notes nothing. This release sees
+  it by the number. When the first entry left is not the one after the last delivered and no loss is noted, it notes one, with its
+  alert and its `AUDIT_GAP` record, and the destination gets a GAP before anything else. Its beginning is the time of the last record
+  the destination has, or when it was added if that record is gone too, so it can say more than is missing. The same holds when a
+  replica started with the feature off and removed the note. When a loss is noted and an older release then removes more, the GAP
+  names the first part only, and the numbers show the rest.
 - With a destination there is always a chain, with its cost (ADR-0306).
 - An installation that reaches its security tools only through a proxy cannot use this directly.
 

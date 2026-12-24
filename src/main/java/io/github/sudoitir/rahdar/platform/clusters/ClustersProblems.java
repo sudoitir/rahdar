@@ -61,5 +61,11 @@ public final class ClustersProblems {
             "The connected cluster cannot do this: the feature is not available on it, or a node still runs an older release. The detail says what is needed.",
             CONFLICT);
 
+    public static final ProblemType CREATION_RULE = ProblemType.define(
+            "creation-rule",
+            "Not allowed by the creation rules",
+            "The name or a property breaks a rule an administrator set for new resources. The errors property lists each field with its reason; correct it and retry. The rules are under Settings, Clusters.",
+            CONFLICT);
+
     private ClustersProblems() {}
 }

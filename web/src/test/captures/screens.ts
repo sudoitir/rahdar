@@ -38,6 +38,9 @@ export const SCREENS = {
   subscriptions: `/clusters/${CLUSTER_IDS['eu-west-artemis']}/subscriptions?sort=-depth`,
   messages: `/clusters/${CLUSTER_IDS['us-east-kafka']}/subscriptions/${encodeURIComponent(BROWSED)}/messages?from=latest`,
   queue: `/clusters/${CLUSTER_IDS['eu-west-artemis']}/subscriptions/DLQ/messages`,
+  audit: `/clusters/${CLUSTER_IDS['eu-west-artemis']}/audit`,
+  events: `/clusters/${CLUSTER_IDS['eu-west-artemis']}/events`,
+  'dead-letters': `/clusters/${CLUSTER_IDS['eu-west-artemis']}/dead-letters`,
   alert: '/alerts/9041',
   approvals: '/admin?tab=approvals',
   'approvals-new': '/admin/approvals/new?from=destructive',
@@ -53,6 +56,7 @@ export const SCREENS = {
   'holds-new': '/admin/legal-holds/new?user=jonas.weber&from=2026-06-01T00:00:00Z&to=2026-08-31T12:00:00Z',
   'holds-audit': `/clusters/${CLUSTER_IDS['us-east-kafka']}/audit`,
   'holds-data': '/admin?tab=data',
+  integrity: '/admin?tab=integrity',
 } as const;
 
 export type ScreenName = keyof typeof SCREENS;

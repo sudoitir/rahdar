@@ -31,6 +31,7 @@ import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
+import io.github.sudoitir.rahdar.platform.clusters.CreationRulesFixture;
 import io.github.sudoitir.rahdar.platform.clusters.ListGaps;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.Change;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.ExchangeCreate;
@@ -234,7 +235,7 @@ class RabbitMqVhostsTest {
 
     @Test
     void aQueueIsCreatedOfTheKindItsTypeNames() {
-        RabbitMqQueues creates = new RabbitMqQueues(access, ops, changes);
+        RabbitMqQueues creates = new RabbitMqQueues(access, ops, changes, CreationRulesFixture.none());
         when(ops.preview(eq(CLUSTER), any(), eq(Verb.CREATE), any())).thenReturn(preview(ETAG, 0));
         QueueRequest request =
                 new QueueRequest("/", "q", "stream", null, true, Map.of("x-max-length-bytes", 100), null);
@@ -256,7 +257,7 @@ class RabbitMqVhostsTest {
 
     @Test
     void aQueueNeedsAKnownTypeAVhostAndAName() {
-        RabbitMqQueues creates = new RabbitMqQueues(access, ops, changes);
+        RabbitMqQueues creates = new RabbitMqQueues(access, ops, changes, CreationRulesFixture.none());
 
         var queueRequest = new QueueRequest("/", "q", "lazy", null, null, null, null);
         assertThatThrownBy(() -> creates.create(CLUSTER, queueRequest)).isInstanceOf(IllegalArgumentException.class);
@@ -269,8 +270,8 @@ class RabbitMqVhostsTest {
     @Test
     void aCreateWithoutThePermissionIsNeverEstimatedOrRunAgain() {
         doThrow(new NotFoundException("cluster", CLUSTER)).when(access).requireCluster(any(), any());
-        RabbitMqQueues queues = new RabbitMqQueues(access, ops, changes);
-        RabbitMqExchanges exchanges = new RabbitMqExchanges(access, ops, changes);
+        RabbitMqQueues queues = new RabbitMqQueues(access, ops, changes, CreationRulesFixture.none());
+        RabbitMqExchanges exchanges = new RabbitMqExchanges(access, ops, changes, CreationRulesFixture.none());
         QueueCreate queue = new QueueCreate(CLUSTER, "rabbitmq.classic-queue/%2F/q", Map.of(), null);
         ExchangeCreate exchange = new ExchangeCreate(CLUSTER, "rabbitmq.exchange/%2F/e", Map.of(), null);
 
@@ -284,7 +285,7 @@ class RabbitMqVhostsTest {
 
     @Test
     void anExchangeIsCreatedAsADestination() {
-        RabbitMqExchanges creates = new RabbitMqExchanges(access, ops, changes);
+        RabbitMqExchanges creates = new RabbitMqExchanges(access, ops, changes, CreationRulesFixture.none());
         when(ops.preview(eq(CLUSTER), any(), eq(Verb.CREATE), any())).thenReturn(preview(ETAG, 0));
         ExchangeRequest request = new ExchangeRequest("/", "events", "topic", true, null, null, null, null);
 

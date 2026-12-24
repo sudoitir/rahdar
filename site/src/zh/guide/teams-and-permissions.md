@@ -48,6 +48,34 @@ Rahdar 内置 **Administrator**、**Operator** 和 **Viewer** 三个角色，以
 - 移动或转移消息，要求对两端都有权限。
 - 实时更新、审计记录、指标、告警、Message search、捕获、API token 和 MCP 工具，都遵循同样的规则。
 
+## 新名称与新主题的规则 {#rules-for-new-names-and-topics}
+
+管理员在 **Settings → Clusters → Creation rules** 中设定新资源必须遵守的规则。未设定规则时没有任何限制。
+
+| 规则 | 检查时机 |
+| --- | --- |
+| **Allowed names**：例如 `*.*.#` 的模式 | 创建队列、主题、地址或交换机时 |
+| **Lower-case names only** | 同上 |
+| **Most partitions of a topic** | 创建主题或增加分区时 |
+| **Fewest replicas of a topic** | 创建主题时 |
+| **Longest retention of a topic** | 创建主题，或修改其 `retention.ms` 或 `cleanup.policy` 时 |
+
+规则对所有人生效，包括管理员；控制台、API 和 MCP 完全一致，已批准的变更在执行时会再次检查。规则通过之前不会请求代理。设定了主题限制后，创建主题时必须写明对应的值，因为集群的默认值可能超出限制。仅压缩的主题没有保留时间限制。
+
+**Exempt environments** 按环境名称（例如 `development`）豁免其中的集群。如果环境改名，规则会对它生效，直到这项设置也随之修改。
+
+已有的资源保持不变。规则不涵盖应用自行创建的资源、代理在首条消息到达时自动创建的地址，也不涵盖[声明式代理配置](./broker-configuration.md)所应用的内容。
+
+## 请求 {#requests}
+
+无权创建主题或队列的人可以提出请求：在集群列表上使用 **Request**，或在 **Requests** 页面使用 **New request**。发送前会先检查上文的命名规则。
+
+拥有该名称的团队中，有权创建它的成员会在收件箱中收到通知。如果没有这样的成员，则通知所有在整个集群上有创建权限的人。RabbitMQ 始终属于这种情况，因为创建队列或 exchange 需要整个集群上的权限。
+
+**Create it** 会打开该集群自己的创建表单，并填好名称。资源以实际创建者的权限创建，而不是以请求者的权限创建。随后用 **Mark as created** 关闭请求；**Decline** 必须填写原因。两者都会通知请求者。请求本身不授予任何权限。
+
+其他人看不到该请求，但审计记录会显示谁请求了哪个名称。API 密钥可以处理请求，但不能提出请求。已关闭的请求保留一年，可在 **Settings → Data** 中修改。
+
 ## 查看访问权限的来源 {#explaining-access}
 
 **Access check**（在 Users 下的某个用户上）可以针对一个集群，也可以再指定某个 subscription 或 destination，列出该用户在此拥有的每项权限，以及它的来源：角色授权、团队角色或共享。subscription 的 **Access** 面板显示它的所有者，以及谁可以对它执行操作。

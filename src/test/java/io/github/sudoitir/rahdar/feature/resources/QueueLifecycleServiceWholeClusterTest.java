@@ -58,10 +58,12 @@ import io.github.sudoitir.rahdar.platform.broker.QueueCounters;
 import io.github.sudoitir.rahdar.platform.broker.WholeClusterOperations;
 import io.github.sudoitir.rahdar.platform.clusters.BrokerCommands;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
+import io.github.sudoitir.rahdar.platform.clusters.CreationRulesFixture;
 import io.github.sudoitir.rahdar.platform.clusters.LifecycleOutcome;
 import io.github.sudoitir.rahdar.platform.clusters.LifecycleOutcome.NodeOutcome;
 import io.github.sudoitir.rahdar.platform.clusters.LifecycleOutcome.NodeStatus;
 import io.github.sudoitir.rahdar.platform.clusters.ResourceTargets.Target;
+import io.github.sudoitir.rahdar.platform.scrape.DestinationNames;
 import io.github.sudoitir.rahdar.platform.scrape.QueueLocator;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshotUpsert;
 import java.util.Collection;
@@ -125,7 +127,9 @@ class QueueLifecycleServiceWholeClusterTest {
                 kinds,
                 new WholeClusterLifecycle(
                         new WholeClusterOperations(gateway), audit, mock(ActorResolver.class), settings),
-                mock(SubscriptionStates.class));
+                mock(SubscriptionStates.class),
+                CreationRulesFixture.none(),
+                mock(DestinationNames.class));
     }
 
     @Test

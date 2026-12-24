@@ -4,8 +4,10 @@ import java.io.IOException;
 import java.security.GeneralSecurityException;
 import java.security.KeyStore;
 import java.security.MessageDigest;
+import java.security.cert.CertificateEncodingException;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.HexFormat;
 import java.util.List;
 import javax.net.ssl.SSLContext;
@@ -50,6 +52,34 @@ public final class TlsTrust {
             throw new IllegalStateException("A certificate cannot be fingerprinted in this JVM", e);
         }
         return prints;
+    }
+
+    /**
+     * The certificates of this text and nothing else that is in it; null when there is no text.
+     *
+     * @throws IllegalArgumentException when it holds none, or a private key, which nobody here needs
+     */
+    public static String certificatesOnly(String pem) {
+        if (pem == null || pem.isBlank()) {
+            return null;
+        }
+        if (pem.contains("PRIVATE KEY")) {
+            throw new IllegalArgumentException(
+                    "settings.caPem: it holds a private key. Give the certificate alone, and replace the key if others"
+                            + " can have seen it");
+        }
+        Base64.Encoder base64 = Base64.getMimeEncoder(64, new byte[] {'\n'});
+        StringBuilder only = new StringBuilder();
+        try {
+            for (X509Certificate certificate : certificates(pem)) {
+                only.append("-----BEGIN CERTIFICATE-----\n")
+                        .append(base64.encodeToString(certificate.getEncoded()))
+                        .append("\n-----END CERTIFICATE-----\n");
+            }
+        } catch (CertificateEncodingException e) {
+            throw new IllegalStateException("A certificate cannot be encoded in this JVM", e);
+        }
+        return only.toString().strip();
     }
 
     private static List<X509Certificate> certificates(String pem) {

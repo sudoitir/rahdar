@@ -42,6 +42,7 @@ import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.BrokerSettings;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureService;
 import io.github.sudoitir.rahdar.platform.clusters.ClustersProblems;
+import io.github.sudoitir.rahdar.platform.clusters.CreationRulesFixture;
 import io.github.sudoitir.rahdar.platform.clusters.ListGaps;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTopicLifecycle.ClusterOutcome;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTopicLifecycle.CreateRequest;
@@ -98,8 +99,8 @@ class KafkaTopicLifecycleApiTest {
                 })
                 .when(gate)
                 .run(any(), any());
-        KafkaTopicLifecycle lifecycle =
-                new KafkaTopicLifecycle(gateway, access, gate, audit, actors, settings, mock(ListGaps.class));
+        KafkaTopicLifecycle lifecycle = new KafkaTopicLifecycle(
+                gateway, access, gate, audit, actors, settings, mock(ListGaps.class), CreationRulesFixture.none());
         http = new KafkaController(null, null, null, null, null, null, null, null, null, null, null, lifecycle);
         tools = new KafkaMcpActionTools(null, null, null, null, null, null, null, lifecycle, null, features, access);
     }

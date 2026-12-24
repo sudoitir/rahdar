@@ -44,7 +44,8 @@ public record AuditDestinationSettings(
                 description = "Webhook: the https address. Splunk and Elasticsearch: the https address of the server,"
                         + " without the path of the API. A path or query is kept as a secret: it is never returned, and hasPath"
                         + " says that there is one. On a change, an address without a path keeps the stored one, and one"
-                        + " that ends with / after the host and port removes it. Another host or port needs it again.")
+                        + " that ends with / after the host and port removes it. Another host or port needs it again."
+                        + " Whoever enters a path, the stored one too, or removes it enters the other secrets again.")
         String url,
 
         @Schema(requiredMode = NOT_REQUIRED, description = "Elasticsearch: the index or data stream.")
@@ -64,7 +65,9 @@ public record AuditDestinationSettings(
 
         @Schema(
                 requiredMode = NOT_REQUIRED,
-                description = "Certificate authorities to trust besides the well-known ones, as PEM.")
+                description =
+                        "Certificate authorities to trust besides the well-known ones, as PEM. Only certificates are"
+                                + " kept, and a private key is refused.")
         String caPem) {
 
     /** It is stored with each destination, so searches there go on working when it changes here. */
@@ -225,6 +228,21 @@ public record AuditDestinationSettings(
         String origin = "https://" + address().getHost() + (port < 0 ? "" : ":" + port);
         return new AuditDestinationSettings(
                 host, this.port, facility, structuredDataId, hostname, origin, index, username, sourceType, caPem);
+    }
+
+    /** Without anything else that was in the text of the certificates, such as a comment. */
+    AuditDestinationSettings withCertificatesOnly() {
+        return new AuditDestinationSettings(
+                host,
+                port,
+                facility,
+                structuredDataId,
+                hostname,
+                url,
+                index,
+                username,
+                sourceType,
+                TlsTrust.certificatesOnly(caPem));
     }
 
     /** With a source type when none was given: the one it has, or the one of a new destination. */

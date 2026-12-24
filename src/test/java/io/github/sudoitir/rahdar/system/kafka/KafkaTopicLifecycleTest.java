@@ -44,9 +44,14 @@ import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.BrokerSettings;
 import io.github.sudoitir.rahdar.platform.broker.BulkCapExceededException;
+import io.github.sudoitir.rahdar.platform.clusters.CreationRefusedException;
+import io.github.sudoitir.rahdar.platform.clusters.CreationRules.Rules;
+import io.github.sudoitir.rahdar.platform.clusters.CreationRulesFixture;
 import io.github.sudoitir.rahdar.platform.clusters.ListGaps;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTopicLifecycle.ClusterOutcome;
+import io.github.sudoitir.rahdar.system.kafka.KafkaTopicLifecycle.CreateParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTopicLifecycle.CreateRequest;
+import io.github.sudoitir.rahdar.system.kafka.KafkaTopicLifecycle.PartitionsParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTopicLifecycle.PartitionsRequest;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTopicLifecycle.PreviewView;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTopicLifecycle.TopicApplyRequest;
@@ -72,10 +77,10 @@ class KafkaTopicLifecycleTest {
     private final AuditService audit = mock(AuditService.class);
     private final SettingsService settings = mock(SettingsService.class);
     private final ListGaps gaps = mock(ListGaps.class);
+    private final BrokerGateway gateway = mock(BrokerGateway.class);
     private final KafkaTopicLifecycle lifecycle;
 
     KafkaTopicLifecycleTest() {
-        BrokerGateway gateway = mock(BrokerGateway.class);
         ClusterConnection connection = mock(ClusterConnection.class);
         when(gateway.cluster(CLUSTER)).thenReturn(connection);
         when(connection.operations()).thenReturn(operations);
@@ -91,7 +96,8 @@ class KafkaTopicLifecycleTest {
                 })
                 .when(gate)
                 .run(any(), any());
-        lifecycle = new KafkaTopicLifecycle(gateway, access, gate, audit, actors, settings, gaps);
+        lifecycle = new KafkaTopicLifecycle(
+                gateway, access, gate, audit, actors, settings, gaps, CreationRulesFixture.none());
     }
 
     @BeforeEach
@@ -188,6 +194,30 @@ class KafkaTopicLifecycleTest {
         CreateRequest request = new CreateRequest("orders", 6, 3, Map.of("cleanup.policy", "delete"), null);
         assertThatThrownBy(() -> lifecycle.previewCreate(CLUSTER, request)).isInstanceOf(NotFoundException.class);
         verify(operations, never()).preview(any(), any(), any());
+    }
+
+    @Test
+    void theCreationRulesRefuseACreateAnIncreaseAndAnApprovedReplayBeforeTheBrokerIsAsked() {
+        KafkaTopicLifecycle limited = new KafkaTopicLifecycle(
+                gateway,
+                access,
+                gate,
+                audit,
+                mock(ActorResolver.class),
+                settings,
+                gaps,
+                CreationRulesFixture.of(new Rules(List.of("*.*"), false, 12, null, null), new KafkaCreationLimits()));
+
+        assertThatThrownBy(() -> limited.previewCreate(CLUSTER, new CreateRequest("orders", 13, 3, null, null)))
+                .isInstanceOfSatisfying(
+                        CreationRefusedException.class,
+                        e -> assertThat(e.violations()).hasSize(2));
+        assertThatThrownBy(() -> limited.replayCreate(new CreateParams(CLUSTER, "a.orders", 13, 3, null, "e")))
+                .isInstanceOf(CreationRefusedException.class);
+        assertThatThrownBy(() -> limited.replayPartitions(new PartitionsParams(CLUSTER, "orders", 13, "e")))
+                .isInstanceOf(CreationRefusedException.class);
+        verify(operations, never()).preview(any(), any(), any());
+        verify(operations, never()).execute(any(), any(), any(), any());
     }
 
     @Test

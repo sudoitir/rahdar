@@ -125,6 +125,7 @@ It is also worth knowing what no tool can do for you. A preview names groups tha
 
 - [Reset Kafka consumer group offsets safely](/blog/2026-12-reset-kafka-consumer-group-offsets-safely), the same preview and hold for moving a group.
 - [Why Kafka consumer lag is an estimate](/blog/2026-12-kafka-consumer-lag-is-an-estimate), the arithmetic behind the record count.
+- [acks=all and min.insync.replicas](/blog/2026-12-kafka-durability-acks-min-insync-replicas), what protects the records of the topics you keep.
 - The [Kafka guide](/guide/kafka) for topics, groups, ACLs and transactions in Rahdar.
 
 Rahdar is open source under Apache-2.0 and starts from one compose file: the [quickstart](/guide/quickstart) takes a few minutes. If this checklist saved you a bad night, a star on [GitHub](https://github.com/sudoitir/rahdar) helps other operators find it.

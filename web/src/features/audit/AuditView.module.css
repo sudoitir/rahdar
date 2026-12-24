@@ -1,0 +1,7 @@
+.params {
+  max-block-size: 20rem;
+  overflow: auto;
+  padding: var(--mantine-spacing-md);
+  background: var(--as-surface-sunken);
+  font-size: var(--mantine-font-size-xs);
+}

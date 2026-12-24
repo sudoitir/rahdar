@@ -9,6 +9,7 @@ import io.github.sudoitir.rahdar.platform.broker.Attempt;
 import io.github.sudoitir.rahdar.platform.broker.BrokerAccount;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterService;
+import io.github.sudoitir.rahdar.platform.clusters.CreationRules;
 import io.github.sudoitir.rahdar.platform.clusters.TopologyGraphService;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.NodeOverrideRequest;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest;
@@ -55,6 +56,7 @@ public class ClusterController {
 
     private final ClusterService service;
     private final TopologyGraphService topologyGraphs;
+    private final CreationRules creationRules;
     private final HeavyRequests heavy;
     private final ActorResolver actors;
 
@@ -113,6 +115,12 @@ public class ClusterController {
     @PostMapping("/{clusterId}/features/check")
     public ClusterFeatureCheckView checkFeatures(@PathVariable UUID clusterId) {
         return service.checkFeatures(clusterId);
+    }
+
+    /** What a new resource on the cluster must keep to, so a form can say so before the broker is asked. */
+    @GetMapping("/{clusterId}/creation-rules")
+    public CreationRules.Rules creationRules(@PathVariable UUID clusterId) {
+        return creationRules.shown(clusterId);
     }
 
     @GetMapping("/{clusterId}/topology")

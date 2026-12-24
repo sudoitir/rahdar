@@ -26,6 +26,7 @@ import {
   auditOf,
   NOTICES,
 } from './data.ts';
+import { DEAD_LETTERS, HAPPENINGS, TRAIL } from './activity.ts';
 import { queued, queuedMessage, QUEUE_RESOURCE } from './queue.ts';
 
 /**
@@ -137,9 +138,16 @@ function clusterAnswer(id: string, path: string, url: URL): unknown {
         url,
       );
     case '/audit':
-      return pageOf(auditOf(cluster.name), url);
+      // The alert's page asks for the changes and the events around it; their own pages list more.
+      return pageOf(
+        !url.searchParams.has('from') && cluster.name === 'eu-west-artemis' ? TRAIL : auditOf(cluster.name),
+        url,
+      );
     case '/events':
-      return pageOf(cluster.name === 'eu-west-artemis' ? NOTICES : [], url);
+      if (cluster.name !== 'eu-west-artemis') return pageOf([], url);
+      return { ...pageOf(url.searchParams.has('from') ? NOTICES : HAPPENINGS, url), dropped: 0, oldestRetained: null };
+    case '/dead-letters':
+      return cluster.name === 'eu-west-artemis' ? DEAD_LETTERS : undefined;
     case '/kafka/schemas/bindings':
       return cluster.name === 'us-east-kafka' ? BINDINGS : undefined;
     case records:
@@ -168,6 +176,9 @@ export function answer(url: URL): unknown {
       return { unread: 2, capped: false } satisfies S['CountView'];
     case '/time':
       return { nowMs: NOW } satisfies S['TimeView'];
+    case '/users':
+    case '/legal-holds':
+      return pageOf([], url);
     case '/environments':
       return pageOf(environments, url);
     case '/clusters':
@@ -177,6 +188,9 @@ export function answer(url: URL): unknown {
         listed(estateSubscriptions, url, (r) => r.subscription),
         url,
       );
+    // Only what the captures type: an action and a name, which names no resource.
+    case '/estate/find':
+      return { items: [], truncated: 0 } satisfies S['FindResult'];
     case '/estate/overview':
       return estateOverview;
     case '/estate/series':

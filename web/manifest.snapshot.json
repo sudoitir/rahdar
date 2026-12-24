@@ -112,6 +112,10 @@
     "kind" : "PLATFORM",
     "required" : true
   }, {
+    "id" : "requests",
+    "kind" : "FEATURE",
+    "required" : false
+  }, {
     "id" : "resources",
     "kind" : "FEATURE",
     "required" : false

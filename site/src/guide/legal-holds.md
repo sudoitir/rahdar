@@ -47,7 +47,7 @@ is the retention: what lies before it would be gone without the hold.
 Holds also appear where they matter, for people with `audit:hold`:
 
 - in a cluster's audit log, a held record says **Held**, and its details link to the hold;
-- under **Administration → Data**, next to the retention. The preview of a shorter retention says how many records holds keep. Without `audit:hold` it says at most that some records are kept longer.
+- under **Administration → Data**, next to the retention. The preview of a shorter retention says how many records holds keep. Without `audit:hold` it says at most that some records may be kept longer.
 
 ## Release a hold {#release}
 
@@ -59,7 +59,7 @@ Releasing lets the retention delete what only this hold kept. That cannot be und
 3. Say why, then press and hold the button.
 
 With any [approval policy](./approvals.md), a second person has to approve the release. Until then the hold keeps its records, and its
-page says who asked. Records are then deleted at the first clean-up after the approval.
+page says who asked. Records are then deleted at the first clean-up after the approval, and more may be old enough by then.
 
 A released hold stays in the list under **Released**, with who released it and why.
 

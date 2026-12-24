@@ -267,6 +267,18 @@ public class AuditFollowers {
                 .findFirst();
     }
 
+    /** When the record at this position was written; empty when there is none, or none any more. */
+    public Optional<Instant> writtenAt(AuditPosition position) {
+        return jdbc
+                .query(
+                        "SELECT ts FROM audit_event WHERE pos_txid = ?::text::xid8 AND pos_seq = ?",
+                        (rs, _) -> rs.getTimestamp(1).toInstant(),
+                        Long.toString(position.txid()),
+                        position.seq())
+                .stream()
+                .findFirst();
+    }
+
     /** How the delivery to {@code featureId} stands; empty when it does not follow. */
     public Optional<Delivery> delivery(String featureId) {
         return jdbc

@@ -5,6 +5,7 @@ import { useForm } from '@mantine/form';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
 import type { ActionVerb } from '../../ui/notify.ts';
+import { nameRule, nameRuleProblem, useCreationRules } from '../clusters/index.ts';
 import { op, useChange, useVhosts } from './api.ts';
 import { argumentsOf, type ArgumentRow } from './arguments.ts';
 import { ArgumentRows } from './ArgumentRows.tsx';
@@ -37,16 +38,27 @@ export function CreateQueueForm({
   clusterId,
   opened,
   onClose,
-}: Readonly<{ clusterId: string; opened: boolean; onClose: () => void }>) {
+  name = '',
+  kind,
+}: Readonly<{ clusterId: string; opened: boolean; onClose: () => void; name?: string; kind?: string }>) {
   const vhosts = useVhosts(clusterId);
   const names = vhosts.data?.pages.flatMap((p) => p.data.map((v) => v.name)) ?? [];
   const [formOpen, setFormOpen] = useState(true);
+  const rules = useCreationRules(clusterId, opened);
   const form = useForm<QueueForm>({
-    initialValues: { vhost: '', name: '', type: 'quorum', durable: true, deliveryLimit: '', maxAge: '', arguments: [] },
+    initialValues: {
+      vhost: '',
+      name,
+      type: QUEUE_TYPES.find((t) => kind?.startsWith(`rabbitmq.${t}`)) ?? 'quorum',
+      durable: true,
+      deliveryLimit: '',
+      maxAge: '',
+      arguments: [],
+    },
     validateInputOnBlur: true,
     validate: {
       vhost: (v) => (v ? null : 'Choose the virtual host.'),
-      name: (v) => (v.trim() ? null : 'Enter the name of the queue.'),
+      name: (v) => (v.trim() ? nameRuleProblem(rules, v) : 'Enter the name of the queue.'),
       arguments: { k: (v) => (v.trim() ? null : 'Name the argument, or remove the row.') },
     },
   });
@@ -86,7 +98,7 @@ export function CreateQueueForm({
               placeholder="Choose a virtual host"
               {...form.getInputProps('vhost')}
             />
-            <TextInput label="Name" data-autofocus {...form.getInputProps('name')} />
+            <TextInput label="Name" description={nameRule(rules)} data-autofocus {...form.getInputProps('name')} />
             <Radio.Group label="Type" {...form.getInputProps('type')}>
               <Stack gap="xs" mt="xs">
                 {QUEUE_TYPES.map((t) => (

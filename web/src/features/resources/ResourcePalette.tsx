@@ -26,6 +26,7 @@ export const ResourcePalette: PaletteSource = ({ clusterId, query, report }) => 
     report([
       {
         group: 'Search live views',
+        fallback: true,
         actions: VIEWS.map(({ view, noun, by }) => ({
           id: `search-${view}`,
           label: `Search ${noun} for "${query}"`,

@@ -153,6 +153,7 @@ Rahdar 的前端规则里有一句话，上面所有做法都由它而来：缺�
 
 - [快速开始](/zh/guide/quickstart)：运行 Rahdar 并注册集群。
 - [Kafka 指南](/zh/guide/kafka)：消费者组、lag 和偏移量重置。
+- [Kafka 仪表盘](/zh/blog/2026-12-kafka-dashboard)：除 lag 之外还值得关注的数字。
 - [Dashboard 指南](/zh/guide/dashboard)：全局视图的汇总值，以及每个值如何标明精确程度。
 
 Rahdar 和 OpenBroker 都使用 Apache-2.0 许可证。上面引用的 lag 代码在 Kafka 驱动的 [`Subscriptions.java`](https://github.com/sudoitir/openbroker/blob/main/openbroker-kafka/src/main/java/io/github/sudoitir/openbroker/kafka/admin/Subscriptions.java) 中。

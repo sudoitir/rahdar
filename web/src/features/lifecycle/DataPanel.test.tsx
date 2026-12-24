@@ -157,7 +157,7 @@ describe('RetentionTable', () => {
 
     await user.click(await screen.findByText('Broker events'));
     await user.click(await screen.findByRole('button', { name: 'Preview' }));
-    const said = await screen.findByText(/Some records are kept longer\./);
+    const said = await screen.findByText(/Some records may be kept longer\./);
     expect(said).not.toHaveTextContent(/held|hold/);
   });
 

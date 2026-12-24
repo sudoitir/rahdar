@@ -722,4 +722,52 @@ public final class EstateViews {
 
             @Schema(requiredMode = REQUIRED, description = "How many more matched than the list holds.")
             int truncated) {}
+
+    /** What is being lost, or runs out, in the order it needs somebody. */
+    public enum OutlookKind {
+        /** Messages deleted before the group reached them, by retention or by somebody. */
+        LOST,
+        /** Unread messages that are, or soon will be, older than the log keeps messages for. */
+        EXPIRING,
+        /** A node's storage. */
+        STORAGE
+    }
+
+    /**
+     * @param subject the subscription or the node
+     * @param subjectId the subscription's id; null for a node, and where the destination is
+     * @param destination what the subscription reads; null when the caller may not read it, and for a node
+     * @param messages how many are lost or expiring, an estimate; null for storage
+     * @param since when messages were first found lost; null otherwise
+     * @param by when all of the expiring messages are old enough to be deleted, which the system may do later, or the day
+     *     the storage is full; null when it has happened
+     * @param usedPercent how much of the storage's limit is used; null where only free space is known
+     */
+    public record OutlookItem(
+            @Schema(requiredMode = REQUIRED) OutlookKind kind,
+            @Schema(requiredMode = REQUIRED) EstateClusterRef cluster,
+            @Schema(requiredMode = REQUIRED) String subject,
+            @Schema(nullable = true) String subjectId,
+            @Schema(nullable = true) String destination,
+            @Schema(nullable = true) Long messages,
+            @Schema(nullable = true) Instant since,
+            @Schema(nullable = true) Instant by,
+            @Schema(nullable = true) Integer usedPercent) {}
+
+    /**
+     * @param storageNotKnown nodes whose storage is watched but not long or steadily enough to give a date
+     * @param storageNotReported clusters none of whose nodes says how full its storage is
+     * @param notChecked subscriptions of which it is not known whether they lose messages
+     * @param clustersNotChecked clusters whose subscriptions have not been gone through yet
+     * @param readersNotSeen whether a cluster may have readers that are no subscription, as Kafka Streams applications of
+     *     the classic protocol are, of which it is not known whether they lose messages
+     */
+    public record OutlookView(
+            @Schema(requiredMode = REQUIRED) Instant at,
+            @Schema(requiredMode = REQUIRED) List<OutlookItem> items,
+            @Schema(requiredMode = REQUIRED) int storageNotKnown,
+            @Schema(requiredMode = REQUIRED) int storageNotReported,
+            @Schema(requiredMode = REQUIRED) int notChecked,
+            @Schema(requiredMode = REQUIRED) int clustersNotChecked,
+            @Schema(requiredMode = REQUIRED) boolean readersNotSeen) {}
 }

@@ -42,6 +42,21 @@ class GovernanceAuditParamsFilterTest {
     }
 
     @Test
+    void aDigestOrAnIdWhoseDigitsPassForACardNumberIsKept() {
+        when(policy.governText(anyString()))
+                .thenAnswer(call -> Detectors.scan(call.getArgument(0)).isEmpty() ? call.getArgument(0) : "masked");
+        String card = "4111111111111111";
+        String planHash = "abcdef01" + "a" + card + "bcdefab";
+        String digest = planHash + "c".repeat(32);
+        String id = "abcdef41-1111-1111-1111-11abcdefabcd";
+
+        assertThat(filter.filter(Map.of("requestDigest", digest, "planHash", planHash, "id", id)))
+                .isEqualTo(Map.of("requestDigest", digest, "planHash", planHash, "id", id));
+        assertThat(filter.filter(Map.of("card", card, "said", "paid with " + card + " for " + id)))
+                .isEqualTo(Map.of("card", "masked", "said", "masked"));
+    }
+
+    @Test
     void nestedParametersAreWalkedAndKeysKept() {
         Map<String, Object> out = filter.filter(
                 Map.of("filter", "customerEmail <> 'x'", "ids", List.of("customerEmail = 'y'"), "count", 3));

@@ -43,3 +43,7 @@ Rahdar در هر نمونه‌برداری از همه‌ی گره‌ها می�
 ## سیاست endpoint {#the-endpoint-policy}
 
 هر آدرسی که Rahdar به آن وصل می‌شود اول بررسی می‌شود. آدرس‌های link-local، از جمله metadata ابری، به‌طور پیش‌فرض رد می‌شوند. **Settings → Installation** بازه‌ها را رد یا مجاز می‌کند و الگوهای نام میزبان را رد می‌کند ([Configuration](/fa/guide/configuration)).
+
+## نوشته‌های مرتبط {#related-posts}
+
+- [داشبورد ActiveMQ Classic](/fa/blog/2026-12-activemq-classic-dashboard): روی یک broker یا جفت shared-store چه چیزی را ببینیم.

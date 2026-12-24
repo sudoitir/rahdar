@@ -38,7 +38,8 @@ public final class AuditDestinationViews {
                     nullable = true,
                     description = "By name: signingKey for a webhook, token for Splunk, apiKey or password for"
                             + " Elasticsearch, none for syslog. One that is left out stays as it is, unless the host, the port"
-                            + " or the trusted certificates change: then it is needed again.")
+                            + " or the trusted certificates change or the address is given with a path: then it is needed"
+                            + " again.")
             Map<String, String> secrets) {
 
         AuditDestinations.Request toRequest() {
@@ -134,7 +135,7 @@ public final class AuditDestinationViews {
 
             @Schema(
                     nullable = true,
-                    description = "When the oldest audit record it does not have was written; null when there is none.")
+                    description = "When the oldest entry it does not have was written; null when there is none.")
             Instant waitingSince,
 
             @Schema(
@@ -158,8 +159,9 @@ public final class AuditDestinationViews {
             @Schema(
                     nullable = true,
                     description =
-                            "The entry the receiver refused when it was sent alone. Everything after it waits until"
-                                    + " the receiver takes it or it is left out.")
+                            "The entry the receiver refused when it was sent alone, with an answer that blames its"
+                                    + " content. Everything after it waits until the receiver takes it or it is left out."
+                                    + " Null when the receiver is not well or refuses the credentials.")
             Long refusedEntry) {
 
         static AuditDestinationDeliveryView of(Status status) {
@@ -169,7 +171,7 @@ public final class AuditDestinationViews {
                     d.kind() != AuditDestinationKind.SYSLOG,
                     d.cursor(),
                     Math.max(0, status.head() - d.cursor()),
-                    delivery.map(Delivery::waitingSince).orElse(null),
+                    status.waitingSince(),
                     status.keptUntil(),
                     delivery.map(Delivery::deliveredAt).orElse(null),
                     delivery.map(Delivery::failures).orElse(0),

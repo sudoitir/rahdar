@@ -103,7 +103,7 @@ Rahdar نقش HA را هرگز از تنظیمات حدس نمی‌زند. در 
 
 Rahdar این را روی یک صفحه و برای کل estate نشان می‌دهد. متن‌باز است و اگر به کارتان آمد، یک ستاره در [GitHub](https://github.com/sudoitir/rahdar) به اپراتورهای دیگر کمک می‌کند آن را پیدا کنند. با یک فایل compose در چند دقیقه بالا می‌آید: [شروع سریع](/fa/guide/quickstart).
 
-Rahdar در اینجا محدودیت هم دارد. آنچه node‌ها دربارهٔ خودشان می‌گویند را گزارش می‌کند، پس می‌تواند بگوید دو node live هستند، ولی تنظیماتی را که management API نشان نمی‌دهد، مثل `network-check-list`، نمی‌بیند و به‌جای حدس زدن همین را می‌گوید. [راهنمای Artemis](/fa/guide/artemis) نقش‌های live و backup را که Rahdar از هر node می‌پرسد توضیح می‌دهد و [راهنمای high availability](/fa/guide/high-availability#broker-pairs-in-topology) همهٔ وضعیت‌های صفحهٔ Topology را فهرست می‌کند.
+Rahdar در اینجا محدودیت هم دارد. آنچه node‌ها دربارهٔ خودشان می‌گویند را گزارش می‌کند، پس می‌تواند بگوید دو node live هستند، ولی تنظیماتی را که management API نشان نمی‌دهد، مثل `network-check-list`، نمی‌بیند و به‌جای حدس زدن همین را می‌گوید. [راهنمای Artemis](/fa/guide/artemis) نقش‌های live و backup را که Rahdar از هر node می‌پرسد توضیح می‌دهد و [راهنمای high availability](/fa/guide/high-availability#broker-pairs-in-topology) همهٔ وضعیت‌های صفحهٔ Topology را فهرست می‌کند. اینکه هر روز چه چیزی را جلوی چشم نگه دارید در [داشبورد ActiveMQ Artemis](/fa/blog/2026-12-artemis-dashboard) آمده است.
 
 ## چک‌لیست پیش از اینکه به یک جفت اعتماد کنید {#a-checklist-before-you-trust-a-pair}
 

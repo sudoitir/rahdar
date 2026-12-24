@@ -131,7 +131,7 @@ Honest limits matter more in a comparison than in a pitch:
 - It supports Kafka from 2.1, RabbitMQ from 3.13, ActiveMQ Classic from 5.18 and Artemis from 2.33.0. Older clusters are refused with the supported range named.
 - It is not a message-queue client. The SQL Console is read-only.
 
-Per-system detail is in the guides for [Kafka](/guide/kafka), [RabbitMQ](/guide/rabbitmq) and [Artemis](/guide/artemis).
+Per-system detail is in the guides for [Kafka](/guide/kafka), [RabbitMQ](/guide/rabbitmq) and [Artemis](/guide/artemis). If the estate still has ActiveMQ Classic, see [what to watch on it](/blog/2026-12-activemq-classic-dashboard).
 
 ## FAQ
 

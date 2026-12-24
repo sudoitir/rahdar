@@ -16,7 +16,7 @@ export interface DeadLetterRow {
  * The depth the nodes reported. Null is unknown, never zero. A total that leaves some nodes out says so,
  * because those nodes are not counted as empty.
  */
-function deadLetterDepth(subscription: DeadLetterSubscription): string | number {
+export function deadLetterDepth(subscription: DeadLetterSubscription): string | number {
   if (subscription.totalDepth == null) return 'Unknown';
   if (subscription.unknownDepthNodes > 0) {
     const nodes = subscription.unknownDepthNodes === 1 ? '1 node' : `${subscription.unknownDepthNodes} nodes`;

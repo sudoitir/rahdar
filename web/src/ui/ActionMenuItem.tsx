@@ -1,6 +1,7 @@
-import { useId, type MouseEvent, type ReactNode } from 'react';
+import { useContext, useEffect, useId, useRef, type MouseEvent, type ReactNode } from 'react';
 import { Menu } from '@mantine/core';
 
+import { ActionCollectorContext, type CollectAction } from './actionCollector.ts';
 import type { GateVerdict } from './permissionGate.ts';
 import classes from './ActionMenu.module.css';
 
@@ -19,6 +20,17 @@ function hintFor(verdict: GateVerdict): string | null {
   return verdict.note ?? 'Not yet proven on this connection; the first attempt settles it.';
 }
 
+export interface ActionMenuItemProps {
+  label: string;
+  icon?: ReactNode;
+  verdict?: GateVerdict;
+  /** `danger` for an action that destroys something; the word still carries it. */
+  tone?: 'danger';
+  href?: string;
+  onSelect: () => void;
+  onExplain?: (verdict: Blocked) => void;
+}
+
 /**
  * One item of a row's action menu (ADR-0107).
  *
@@ -30,7 +42,36 @@ function hintFor(verdict: GateVerdict): string | null {
  * <p>A navigation item takes `href`, so it can be opened in a new tab; a plain activation still goes
  * through `onSelect`, which navigates inside the app.
  */
-export function ActionMenuItem({
+export function ActionMenuItem(props: Readonly<ActionMenuItemProps>) {
+  const collect = useContext(ActionCollectorContext);
+  return collect ? <CollectedItem {...props} collect={collect} /> : <MenuItem {...props} />;
+}
+
+/** The item handed to a collector instead of drawn. */
+function CollectedItem({
+  label,
+  icon,
+  verdict = { kind: 'allowed', uncertain: false },
+  tone,
+  onSelect,
+  onExplain,
+  collect,
+}: Readonly<ActionMenuItemProps & { collect: CollectAction }>) {
+  const id = useId();
+  const select = () => (verdict.kind === 'blocked' ? onExplain?.(verdict) : onSelect());
+  const latest = useRef({ select, icon });
+  useEffect(() => {
+    latest.current = { select, icon };
+  });
+  const hint = hintFor(verdict);
+  useEffect(() => {
+    collect(id, { label, icon: latest.current.icon, tone, hint, select: () => latest.current.select() });
+  }, [collect, id, label, tone, hint]);
+  useEffect(() => () => collect(id, null), [collect, id]);
+  return null;
+}
+
+function MenuItem({
   label,
   icon,
   verdict = { kind: 'allowed', uncertain: false },
@@ -38,16 +79,7 @@ export function ActionMenuItem({
   href,
   onSelect,
   onExplain,
-}: {
-  label: string;
-  icon?: ReactNode;
-  verdict?: GateVerdict;
-  /** `danger` for an action that destroys something; the word still carries it. */
-  tone?: 'danger';
-  href?: string;
-  onSelect: () => void;
-  onExplain?: (verdict: Blocked) => void;
-}) {
+}: Readonly<ActionMenuItemProps>) {
   const hintId = useId();
   const blocked = verdict.kind === 'blocked';
   const hint = hintFor(verdict);

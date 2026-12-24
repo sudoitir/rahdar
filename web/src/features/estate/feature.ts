@@ -1,5 +1,5 @@
 import { createElement } from 'react';
-import { IconBook2, IconListDetails } from '@tabler/icons-react';
+import { IconBook2, IconHourglassLow, IconListDetails } from '@tabler/icons-react';
 import { createRoute } from '@tanstack/react-router';
 
 import { CONTRACT, defineFeature } from '../../kernel/feature.ts';
@@ -25,11 +25,18 @@ const catalogRoute = createRoute({
   component: lazyFeatureView('estate', () => import('./CatalogPage.tsx'), 'CatalogPage'),
 });
 
+/** What is lost or runs out, in every cluster. */
+const outlookRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'outlook',
+  component: lazyFeatureView('estate', () => import('./OutlookPage.tsx'), 'OutlookPage'),
+});
+
 /** The estate level: what is true across every cluster the viewer may read. */
 export const estateFeature = defineFeature({
   contract: CONTRACT,
   id: 'estate',
-  routes: { root: [subscriptionsRoute, catalogRoute] },
+  routes: { root: [subscriptionsRoute, catalogRoute, outlookRoute] },
   palette: EstatePalette,
   slots: {
     'estate.dashboard': [
@@ -60,6 +67,13 @@ export const estateFeature = defineFeature({
       label: 'Catalog',
       icon: IconBook2,
       path: 'catalog',
+    },
+    {
+      group: 'overview',
+      order: 30,
+      label: 'Outlook',
+      icon: IconHourglassLow,
+      path: 'outlook',
     },
   ],
 });

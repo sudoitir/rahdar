@@ -47,8 +47,11 @@ public class NodeCapacity {
         }
     }
 
-    /** One day's reading that was nearest to its bound. */
-    public record Day(UUID nodeId, Measure measure, LocalDate day, double value, double bound) {}
+    /**
+     * @param value the day's reading that was nearest to its bound
+     * @param latest its last one
+     */
+    public record Day(UUID nodeId, Measure measure, LocalDate day, double value, double latest, double bound) {}
 
     /** A node is described every few seconds, and storage does not fill in minutes. */
     static final Duration EVERY = Duration.ofMinutes(10);
@@ -56,11 +59,12 @@ public class NodeCapacity {
     private static final int KEPT_DAYS = 400;
 
     private static final String RECORD = """
-            INSERT INTO node_capacity_day AS d (day, node_id, measure, value, bound)
-            SELECT (now() AT TIME ZONE 'UTC')::date, id, :measure, :value, :bound FROM broker_node WHERE id = :node
-            ON CONFLICT (node_id, measure, day) DO UPDATE SET value = EXCLUDED.value, bound = EXCLUDED.bound
-             WHERE CASE WHEN :rises THEN EXCLUDED.value - EXCLUDED.bound > d.value - d.bound
-                        ELSE EXCLUDED.value - EXCLUDED.bound < d.value - d.bound END
+            INSERT INTO node_capacity_day AS d (day, node_id, measure, value, latest, bound)
+            SELECT (now() AT TIME ZONE 'UTC')::date, id, :measure, :value, :value, :bound FROM broker_node WHERE id = :node
+            ON CONFLICT (node_id, measure, day) DO UPDATE SET
+               value  = CASE WHEN :rises THEN greatest(EXCLUDED.value, d.value) ELSE least(EXCLUDED.value, d.value) END,
+               latest = EXCLUDED.latest,
+               bound  = EXCLUDED.bound
             """;
 
     private final JdbcClient jdbc;
@@ -80,7 +84,9 @@ public class NodeCapacity {
         for (Measure measure : Measure.values()) {
             Optional<Double> value = attributes.get(measure.value).map(MetricValue::value);
             Optional<Double> bound = attributes.get(measure.bound).map(MetricValue::value);
-            if (value.isPresent() && bound.isPresent() && bound.get() > 0) {
+            // A standby broker does not measure its disk and gives a usage of nothing.
+            boolean measured = measure != Measure.DISK_USAGE || value.orElse(0.0) > 0;
+            if (measured && value.isPresent() && bound.isPresent() && bound.get() > 0) {
                 jdbc.sql(RECORD)
                         .param("measure", measure.name())
                         .param("value", value.get())
@@ -95,18 +101,21 @@ public class NodeCapacity {
                 .update();
     }
 
-    /** Every recorded day of the cluster's nodes, oldest first. */
+    /** The days of the cluster's nodes that {@link RunOut} looks at, oldest first. */
     @Transactional(readOnly = true)
     public List<Day> ofCluster(UUID clusterId) {
-        return jdbc.sql("SELECT d.node_id, d.measure, d.day, d.value, d.bound FROM node_capacity_day d"
-                        + " JOIN broker_node n ON n.id = d.node_id WHERE n.cluster_id = ?"
-                        + " ORDER BY d.node_id, d.measure, d.day")
-                .param(clusterId)
+        return jdbc.sql(
+                        "SELECT d.node_id, d.measure, d.day, d.value, coalesce(d.latest, d.value) AS latest, d.bound FROM node_capacity_day d"
+                                + " JOIN broker_node n ON n.id = d.node_id WHERE n.cluster_id = ?"
+                                + " AND d.day > (now() AT TIME ZONE 'UTC')::date - ?"
+                                + " ORDER BY d.node_id, d.measure, d.day")
+                .params(clusterId, RunOut.DAYS)
                 .query((rs, _) -> new Day(
                         rs.getObject("node_id", UUID.class),
                         Measure.valueOf(rs.getString("measure")),
                         rs.getObject("day", LocalDate.class),
                         rs.getDouble("value"),
+                        rs.getDouble("latest"),
                         rs.getDouble("bound")))
                 .list();
     }

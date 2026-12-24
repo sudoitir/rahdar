@@ -77,15 +77,18 @@ const messagesRoute = createRoute({
 
 /** The dead-letter view's navigable state: which kind of naming to show (ADR-0021). Absent reads every row. */
 export interface DeadLettersSearch {
+  /** The subscription open beside the list, after its destination: `DLQ/DLQ.orders`. */
+  open?: string;
   source?: 'broker' | 'operator' | 'rule';
 }
 
 const SOURCES: readonly string[] = ['broker', 'operator', 'rule'];
 
 function validateDeadLettersSearch(raw: Record<string, unknown>): DeadLettersSearch {
+  const open = typeof raw.open === 'string' && raw.open !== '' ? { open: raw.open } : {};
   return typeof raw.source === 'string' && SOURCES.includes(raw.source)
-    ? { source: raw.source as DeadLettersSearch['source'] }
-    : {};
+    ? { ...open, source: raw.source as DeadLettersSearch['source'] }
+    : open;
 }
 
 const deadLettersRoute = createRoute({
