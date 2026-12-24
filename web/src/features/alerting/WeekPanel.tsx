@@ -6,7 +6,7 @@ import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { formatNumber } from '../../ui/number.ts';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
-import { DataTable, type Column } from '../../ui/table/index.ts';
+import { DataTable, MiddleTruncate, type Column } from '../../ui/table/index.ts';
 import { useAlertWeek, type AlertWeekRow } from './api.ts';
 import { FiringPlace, NameWithMark } from './cells.tsx';
 import { subjectWords } from './words.ts';
@@ -51,8 +51,8 @@ const columns = (names: ReadonlyMap<string, string>): Column<AlertWeekRow>[] => 
     id: 'subject',
     header: 'Subject',
     accessor: (r) => subjectWords(r.subjectKey),
-    kind: 'code',
-    wrap: true,
+    cell: (r) => <MiddleTruncate text={subjectWords(r.subjectKey)} />,
+    kind: 'identifier',
     priority: 'essential',
   },
   {
@@ -99,7 +99,7 @@ export function WeekPanel({ names }: Readonly<{ names: ReadonlyMap<string, strin
   return (
     <>
       {notes.length > 0 && (
-        <Text size="xs" c="dimmed" mb="xs">
+        <Text size="xs" c="dimmed">
           {notes.join(' ')}
         </Text>
       )}
