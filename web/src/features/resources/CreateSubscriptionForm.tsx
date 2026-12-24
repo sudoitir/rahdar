@@ -17,7 +17,7 @@ import { useForm } from '@mantine/form';
 
 import { useCreateRule } from '../../kernel/auth/useCreateRule.ts';
 import { kindOfRole } from '../../kernel/api/resourceId.ts';
-import { useCluster, useRoleIds } from '../clusters/index.ts';
+import { nameRule, nameRuleProblem, useCluster, useCreationRules, useRoleIds } from '../clusters/index.ts';
 import { useCreateSubscription, type CreateSubscriptionRequest, type LifecycleOutcomeView } from './api.ts';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { ICON } from '../../ui/icons.ts';
@@ -84,6 +84,7 @@ export function CreateSubscriptionForm({
   const system = cluster.data?.system?.id;
   const bound = system === undefined || system === 'artemis';
   const ids = useRoleIds(clusterId);
+  const rules = useCreationRules(clusterId, opened);
   const subscriptionRule = useCreateRule(clusterId, 'subscription');
   const destinationRule = useCreateRule(clusterId, 'destination');
   const form = useForm<FormState>({
@@ -96,7 +97,8 @@ export function CreateSubscriptionForm({
         if (!bound) return null;
         return value.trim() ? destinationRule.problem(value) : 'Name a destination.';
       },
-      name: (value) => (value.trim() ? subscriptionRule.problem(value) : 'Name the subscription.'),
+      name: (value) =>
+        value.trim() ? (subscriptionRule.problem(value) ?? nameRuleProblem(rules, value)) : 'Name the subscription.',
     },
     // What was previewed or created no longer describes the form once a field changes.
     onValuesChange: () => {
@@ -179,7 +181,7 @@ export function CreateSubscriptionForm({
             ) : null}
             <TextInput
               label="Name"
-              description={subscriptionRule.restriction ?? undefined}
+              description={[subscriptionRule.restriction, nameRule(rules)].filter(Boolean).join(' ') || undefined}
               {...form.getInputProps('name')}
               required
               withAsterisk={false}

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { renderWithProviders } from '../../test/render.tsx';
+import type { CreationRules } from '../clusters/creationRules.ts';
 import { CreateTopicForm } from './CreateTopicForm.tsx';
 import type { TopicCreateBody, TopicPreview } from './api.ts';
 
@@ -12,6 +13,7 @@ const calls = vi.hoisted(() => ({
   held: false,
   brokers: 3 as number | null,
   brokersReached: 3 as number | null,
+  rules: undefined as CreationRules | undefined,
 }));
 
 vi.mock('./api.ts', () => ({
@@ -59,7 +61,9 @@ vi.mock('./api.ts', () => ({
   }),
 }));
 
-vi.mock('../clusters/index.ts', () => ({
+vi.mock('../clusters/index.ts', async () => ({
+  ...(await vi.importActual<object>('../clusters/creationRules.ts')),
+  useCreationRules: () => calls.rules,
   useTopologyGraph: () => ({
     data:
       calls.brokers == null
@@ -103,6 +107,39 @@ describe('creating a topic', () => {
     calls.held = false;
     calls.brokers = 3;
     calls.brokersReached = 3;
+    calls.rules = undefined;
+  });
+
+  it('says which creation rule each value breaks and previews only once they hold', async () => {
+    const user = userEvent.setup();
+    calls.rules = {
+      namePatterns: ['*.*.#'],
+      lowerCase: true,
+      maxPartitions: 12,
+      minReplicationFactor: 3,
+      maxRetentionMs: 604_800_000,
+    };
+    renderForm('light');
+    expect(screen.getByText('Matches *.*.#, lower case only.')).toBeInTheDocument();
+    await fill('Name', 'orders');
+    await fill('Partition count', '13');
+    await fill('Replication factor', '2');
+    await user.click(screen.getByRole('button', { name: 'Preview topic' }));
+
+    expect(screen.getByText('A new name must match *.*.#.')).toBeInTheDocument();
+    expect(screen.getByText('At most 12 partitions are allowed.')).toBeInTheDocument();
+    expect(screen.getByText('At least 3 replicas are required.')).toBeInTheDocument();
+    // The retention is asked for, so the closed part of the form opens on it.
+    expect(screen.getByText('Enter at most 604800000 (7 days).')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Hide advanced configuration' })).toBeInTheDocument();
+    expect(calls.preview).toHaveLength(0);
+
+    await fill('Name', 'payments.orders');
+    await fill('Partition count', '12');
+    await fill('Replication factor', '3');
+    await fill('retention.ms', '604800000');
+    await user.click(screen.getByRole('button', { name: 'Preview topic' }));
+    expect(calls.preview).toHaveLength(1);
   });
 
   it.each(['light', 'dark'] as const)(

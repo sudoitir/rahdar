@@ -206,7 +206,9 @@ public final class KafkaViews {
             @Schema(nullable = true, description = "The value the setting falls back to, for a removal.")
             String fallback,
 
-            @Schema(nullable = true, description = "The broker's validation message; nothing is applied then.")
+            @Schema(
+                    nullable = true,
+                    description = "Why the broker or a creation rule refuses the value; nothing is applied then.")
             String error) {}
 
     public record ConfigPreview(
