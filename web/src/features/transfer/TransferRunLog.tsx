@@ -21,7 +21,7 @@ import { Stat } from '../../ui/Stat.tsx';
 import { DataTable, type Column } from '../../ui/table/index.ts';
 import { useTransferCommand, type LogProgress, type LogTransferRunView as Run } from './api.ts';
 import classes from './TransferRunView.module.css';
-import { logStateWords, LOG_ACTIVE, PURPOSE, plural, RESOLUTION_BASIS, toneColor } from './words.ts';
+import { logStateWords, LOG_ACTIVE, notSent, PURPOSE, plural, RESOLUTION_BASIS, toneColor } from './words.ts';
 import { formatNumber } from '../../ui/number.ts';
 
 const STOP: ActionVerb = { verb: 'Stop', past: 'Stopped', progressive: 'Stopping' };
@@ -39,6 +39,9 @@ function sentence(run: Run): string {
     case 'DONE':
       return `Done. ${plural(run.copied, 'record')} copied, and the target keeps them.`;
     case 'PARTIAL':
+      if (run.purpose === 'REDRIVE') {
+        return `Finished with ${plural(run.copied, 'record')} copied and ${plural(run.missing, 'record')} left out: not sent, or gone before they were read.`;
+      }
       return `Finished, but ${plural(run.missing, 'selected record')} were gone before they were read (retention or compaction removed them). The ${plural(run.copied, 'record')} that were there are copied.`;
     case 'STOPPED':
       return `Stopped. ${plural(run.copied, 'record')} are copied and stay on the target.${run.resumable ? ' Resume continues from the last batch the target acknowledged.' : ''}`;
@@ -63,7 +66,7 @@ const PARTITION_COLUMNS: Column<LogProgress>[] = [
     priority: 'essential',
   },
   { id: 'copied', header: 'Copied', accessor: (p) => p.copied, kind: 'number', priority: 'high' },
-  { id: 'missing', header: 'Gone before read', accessor: (p) => p.missing, kind: 'number', priority: 'high' },
+  { id: 'missing', header: 'Not copied', accessor: (p) => p.missing, kind: 'number', priority: 'high' },
   {
     id: 'inDoubt',
     header: 'In doubt',
@@ -108,7 +111,7 @@ function Figures({ run }: Readonly<{ run: Run }>) {
         <Stat label="Copied" value={n(run.copied)} />
       </div>
       <div className={classes.stage} data-tone={run.missing > 0 ? 'warning' : undefined}>
-        <Stat label="Gone before read" value={n(run.missing)} />
+        <Stat label="Not copied" value={n(run.missing)} />
       </div>
       <div className={classes.stage} data-tone={run.inDoubt > 0 ? 'warning' : undefined}>
         <Stat label="In doubt" value={n(run.inDoubt)} />
@@ -146,15 +149,7 @@ function Route({ run, clusterName }: Readonly<{ run: Run; clusterName: (id: stri
           }`,
           value: plural(t.count, 'record'),
         })),
-        ...(run.unresolved > 0
-          ? [
-              {
-                term: 'Not sent',
-                value: plural(run.unresolved, 'record'),
-                hint: 'Their origin topic could not be resolved, so they stay where they are',
-              },
-            ]
-          : []),
+        ...notSent(run),
         { term: 'Partitions', value: run.partitionRuleWords },
       ]}
     />

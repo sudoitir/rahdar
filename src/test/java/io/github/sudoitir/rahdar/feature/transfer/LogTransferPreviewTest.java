@@ -15,6 +15,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.github.sudoitir.openbroker.messaging.Message;
 import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.rahdar.feature.messages.DeadLetterConventions.NameOrigin;
 import io.github.sudoitir.rahdar.feature.messages.DeadLetterMappings.Mapped;
@@ -35,6 +36,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.LongStream;
 import org.junit.jupiter.api.Test;
 
 /** What a preview on a log freezes, resolves and refuses before anything is written (ADR-0243). */
@@ -258,6 +260,93 @@ class LogTransferPreviewTest {
         assertThat(none.findings())
                 .extracting(Finding::code, Finding::kind)
                 .containsExactly(tuple("no-origin", FindingKind.REFUSE));
+    }
+
+    @Test
+    void aDeadLetterThatHoldsOnlyHeadersIsCountedNotSentAndSaidWhy() {
+        f.sourceHas(ends(0, 3));
+        f.withOrigins();
+        f.targetHas("kafka.topic/payments", ends(0, 1));
+        // A mapping gives every record an origin, headers or not.
+        Mapped mapping = new Mapped(TOPIC, List.of("kafka.topic/payments"), Map.of());
+        when(f.mappings.mappingOf(f.source, TOPIC)).thenReturn(Optional.of(mapping));
+        Message named = record(0, "payments");
+        Message nameless = record(1, null);
+        when(f.origins.headersOnly(named)).thenReturn(true);
+        when(f.origins.headersOnly(nameless)).thenReturn(true);
+        when(f.link.read(eq(0), eq(0L), anyInt())).thenReturn(List.of(named, nameless, record(2, "payments")));
+
+        LogTransferRunView mixed = f.service.preview(f.source, redrive(range(null, null, null)));
+
+        assertThat(mixed.targets())
+                .extracting(t -> t.topic() + "=" + t.count())
+                .containsExactly("kafka.topic/payments=1");
+        assertThat(mixed.headersOnly()).isEqualTo(2);
+        assertThat(mixed.unresolved()).isZero();
+        assertThat(mixed.findings())
+                .extracting(Finding::code, Finding::kind)
+                .containsExactly(tuple("headers-only-records", FindingKind.WARN));
+        assertThat(mixed.findings().getFirst().words())
+                .startsWith("2 dead letters hold only headers, not the original record");
+    }
+
+    @Test
+    void aRedriveOfNothingButDeadLettersThatHoldOnlyHeadersIsRefusedForThatReason() {
+        f.sourceHas(ends(0, 1));
+        f.withOrigins();
+        Message note = record(0, "payments");
+        when(f.origins.headersOnly(note)).thenReturn(true);
+        when(f.link.read(eq(0), eq(0L), anyInt())).thenReturn(List.of(note));
+
+        LogTransferRunView view = f.service.preview(f.source, redrive(range(null, null, null)));
+
+        assertThat(view.findings())
+                .extracting(Finding::code, Finding::kind)
+                .containsExactly(tuple("headers-only-records", FindingKind.REFUSE));
+    }
+
+    /** A page of records from an offset on: the first {@code headersOnly} of the topic hold only headers. */
+    private void sourceReads(long headersOnly) {
+        when(f.origins.headersOnly(any())).thenAnswer(call -> {
+            Message letter = call.getArgument(0);
+            return Long.parseLong(letter.ref().position()) < headersOnly;
+        });
+        when(f.link.read(eq(0), anyLong(), anyInt())).thenAnswer(call -> {
+            long from = call.getArgument(1);
+            int count = call.getArgument(2);
+            return LongStream.range(from, from + count)
+                    .mapToObj(offset -> record(offset, "payments"))
+                    .toList();
+        });
+    }
+
+    @Test
+    void aPreviewThatStoppedReadingEarlySaysWhatTheRunDoesWithTheRest() {
+        f.sourceHas(ends(0, 200_005));
+        f.withOrigins();
+        f.targetHas("kafka.topic/payments", ends(0, 1));
+        sourceReads(0);
+
+        LogTransferRunView view = f.service.preview(f.source, redrive(range(null, null, null)));
+
+        assertThat(view.findings())
+                .extracting(Finding::code, Finding::kind)
+                .containsExactly(tuple("preview-limit", FindingKind.WARN));
+    }
+
+    @Test
+    void aPreviewThatStoppedReadingBeforeAnythingToSendAsksForALaterStart() {
+        f.sourceHas(ends(0, 200_005));
+        f.withOrigins();
+        sourceReads(200_000);
+
+        LogTransferRunView view = f.service.preview(f.source, redrive(range(null, null, null)));
+
+        assertThat(view.findings())
+                .extracting(Finding::code, Finding::kind)
+                .containsExactly(
+                        tuple("headers-only-records", FindingKind.WARN), tuple("preview-limit", FindingKind.REFUSE));
+        assertThat(view.findings().getLast().words()).contains("Start from a later offset");
     }
 
     @Test

@@ -136,7 +136,8 @@ public class LogTransferService {
             boolean wholeRange,
             Map<Integer, Long> targetEndBefore,
             @JsonInclude(JsonInclude.Include.NON_NULL) String nameOrigin,
-            @JsonInclude(JsonInclude.Include.NON_NULL) String nameRule) {}
+            @JsonInclude(JsonInclude.Include.NON_NULL) String nameRule,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Long headersOnly) {}
 
     // ---- preview ----------------------------------------------------------------
 
@@ -217,7 +218,8 @@ public class LogTransferService {
                 whole,
                 targetEnd,
                 named == null ? null : named.origin(),
-                named == null ? null : named.pattern());
+                named == null ? null : named.pattern(),
+                resolved.headersOnly() == 0 ? null : resolved.headersOnly());
         Instant now = Instant.now();
         String planJson = json.writeValueAsString(plan);
         TransferRunEntity run = TransferRunEntity.builder()
@@ -245,7 +247,7 @@ public class LogTransferService {
         return view(run);
     }
 
-    record Targets(List<LogTarget> targets, long unresolved, Set<ResourceId> topics) {}
+    record Targets(List<LogTarget> targets, long unresolved, long headersOnly, Set<ResourceId> topics) {}
 
     record Rule(PartitionRule rule, String words, Map<Integer, Long> targetEnds) {}
 
@@ -268,7 +270,7 @@ public class LogTransferService {
         if (!exists(targetCluster, target)) {
             findings.add(missing(target));
         }
-        return new Targets(List.of(new LogTarget(target.format(), count, null)), 0, Set.of(target));
+        return new Targets(List.of(new LogTarget(target.format(), count, null)), 0, 0, Set.of(target));
     }
 
     private Targets redriveTargets(
@@ -287,7 +289,9 @@ public class LogTransferService {
         DeadLetterOrigins origins =
                 extensions.forCluster(clusterId, DeadLetterOrigins.class).orElse(null);
         long unresolved = 0;
+        long headersOnly = 0;
         long scanned = 0;
+        boolean cutShort = false;
         for (LogSpan span : spans) {
             long next = span.from();
             while (next < span.until() && scanned < SCAN_CAP) {
@@ -305,6 +309,10 @@ public class LogTransferService {
                     if (!selected(request.selection(), span.partition(), offset)) {
                         continue;
                     }
+                    if (LogCopyRunner.headersOnly(origins, record)) {
+                        headersOnly++;
+                        continue;
+                    }
                     String topic = LogCopyRunner.targetOf(origins, record, mappingOrigin, nameOrigin, source);
                     if (topic == null) {
                         unresolved++;
@@ -316,6 +324,7 @@ public class LogTransferService {
                     }
                 }
             }
+            cutShort |= next < span.until() && scanned >= SCAN_CAP;
         }
         List<LogTarget> targets = new ArrayList<>();
         Set<ResourceId> topics = new LinkedHashSet<>();
@@ -336,7 +345,13 @@ public class LogTransferService {
             }
         }
         access.requireClusters(produce);
-        if (targets.isEmpty()) {
+        if (headersOnly > 0) {
+            findings.add(headersOnly(headersOnly, targets.isEmpty() && !cutShort));
+        }
+        if (cutShort) {
+            findings.add(cutShort(targets.isEmpty()));
+        }
+        if (targets.isEmpty() && !cutShort && (unresolved > 0 || headersOnly == 0)) {
             findings.add(new Finding(
                     FindingKind.REFUSE,
                     "no-origin",
@@ -359,7 +374,36 @@ public class LogTransferService {
                             + named.pattern() + ".",
                     null));
         }
-        return new Targets(targets, unresolved, topics);
+        return new Targets(targets, unresolved, headersOnly, topics);
+    }
+
+    /** What the preview did not read, the run decides: it sends only to the topics listed, whose rights were checked. */
+    private static Finding cutShort(boolean nothingToSend) {
+        String read = "The preview reads " + SCAN_CAP + " records at most";
+        return nothingToSend
+                ? new Finding(
+                        FindingKind.REFUSE,
+                        "preview-limit",
+                        read + " and found none it can send. Start from a later offset.",
+                        null)
+                : new Finding(
+                        FindingKind.WARN,
+                        "preview-limit",
+                        read
+                                + ". Of the later ones, only those for the topics listed here are sent; the others stay for"
+                                + " another re-drive.",
+                        null);
+    }
+
+    /** Sending such a dead letter would put an empty record on the topic it came from, so it is never sent. */
+    private static Finding headersOnly(long count, boolean nothingToSend) {
+        return new Finding(
+                nothingToSend ? FindingKind.REFUSE : FindingKind.WARN,
+                "headers-only-records",
+                count + (count == 1 ? " dead letter holds" : " dead letters hold")
+                        + " only headers, not the original record, so there is nothing to send. The original may still"
+                        + " be in the topic it came from.",
+                null);
     }
 
     /** A re-drive target and how its records were resolved: one topic may appear once for each way. */
@@ -694,6 +738,7 @@ public class LogTransferService {
                 new LogEnd(run.getTargetClusterId(), clusters.labelOf(run.getTargetClusterId()), plan.targetTopic()),
                 plan.targets(),
                 plan.unresolved(),
+                plan.headersOnly() == null ? 0 : plan.headersOnly(),
                 run.getEstimate(),
                 run.getEstimateBytes(),
                 plan.rule(),
