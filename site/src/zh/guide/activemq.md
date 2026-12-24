@@ -46,4 +46,4 @@ Rahdar 连接的每个地址都会先经过检查。默认拒绝链路本地地�
 
 ## 相关文章 {#related-posts}
 
-- [ActiveMQ Classic 仪表盘](/zh/blog/2026-12-activemq-classic-dashboard)：在单个 broker 或共享存储主备对上该看什么。
+- [ActiveMQ Classic 仪表盘](/zh/blog/2026-12-activemq-classic-dashboard)：12 条死信怎样占满存储，哪些数字能提前发现。

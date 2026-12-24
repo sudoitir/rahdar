@@ -6,7 +6,7 @@ description: "Rahdar از کدام نسخه‌های Apache Artemis، Apache Kaf
 
 # نسخه‌ها و قابلیت‌های پشتیبانی‌شده {#supported-versions-and-features}
 
-Rahdar سه سیستم broker را مدیریت می‌کند. هر کدام بازه‌ی نسخه‌ی خودش را دارد و هر کلاستر با بازه‌ی همان سیستمی سنجیده می‌شود که اجرا می‌کند.
+Rahdar چهار سیستم broker را مدیریت می‌کند. هر کدام بازه‌ی نسخه‌ی خودش را دارد و هر کلاستر با بازه‌ی همان سیستمی سنجیده می‌شود که اجرا می‌کند.
 
 ## قابلیت‌ها به تفکیک سیستم {#features-by-system}
 
@@ -15,15 +15,15 @@ Rahdar سه سیستم broker را مدیریت می‌کند. هر کدام ب�
 | قابلیت | Kafka | RabbitMQ | Artemis | ActiveMQ Classic |
 | --- | --- | --- | --- | --- |
 | مرور پیام‌ها | topicها | فقط streamها | صف‌ها | صف‌ها، به صورت پنجره |
-| Message search | topicها | فقط streamها | صف‌ها، با شاخص پیام اختیاری | خیر |
-| ضبط پیام (Message capture) | خیر | خیر | بله | خیر |
+| Message search | topicها | streamها، و صف‌هایی که ضبط برایشان روشن است | صف‌ها، با شاخص پیام اختیاری | صف‌ها، با شاخص پیام اختیاری |
+| ضبط پیام (Message capture) | خیر | بله، روی صف‌هایی که bindingی جز default exchange دارند | بله | بله، با روشن بودن queue mirroring |
 | انتقال پیام (Message transfer) | خیر | خیر | بله | بله، از Classic |
 | پیکربندی broker | خیر | خیر | بله | خیر |
 | بازبینی راه‌اندازی (Setup review) | بله | بله | بله | بله |
 | بازنشانی offset | بله | خیر | خیر | خیر |
 | تراکنش‌ها | بله | خیر | خیر | خیر |
 
-صف‌های classic و quorum در RabbitMQ را نمی‌شود مرور کرد یا کوئری زد، چون RabbitMQ پیام‌های آن‌ها را فقط به یک consumer تحویل می‌دهد.
+صف‌های classic و quorum در RabbitMQ را تا وقتی ضبط برایشان روشن نشده نمی‌شود مرور کرد یا کوئری زد، چون RabbitMQ پیام‌های آن‌ها را فقط به یک consumer تحویل می‌دهد.
 
 ## Apache Kafka {#apache-kafka}
 

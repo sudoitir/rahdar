@@ -145,4 +145,4 @@ AI 助手可以通过五个只读工具读取 RabbitMQ 集群：`rabbitmq_list_v
 
 - [RabbitMQ 管理界面的替代方案](/zh/blog/2026-12-rabbitmq-management-ui-alternative)：自带界面何时够用，在哪里止步。
 - [死信队列](/zh/blog/2026-12-dead-letter-queues-kafka-rabbitmq-artemis)：在 RabbitMQ、Kafka 和 Artemis 中如何工作，以及怎样把消息移回去。
-- [Kafka、RabbitMQ 与 Artemis 对比](/zh/blog/2026-12-kafka-vs-rabbitmq-vs-artemis-mixed-estate)：各自适合什么场景。
+- [Kafka、RabbitMQ、ActiveMQ 对比](/zh/blog/2026-12-kafka-vs-rabbitmq-vs-artemis-mixed-estate)：各自适合什么场景。

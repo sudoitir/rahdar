@@ -219,4 +219,5 @@ group on topic 的指标历史是每分钟一个样本，共六个序列，不�
 - [acks=all 与 min.insync.replicas](/zh/blog/2026-12-kafka-durability-acks-min-insync-replicas)：哪些设置在保护记录。
 - [安全重置 consumer group offset](/zh/blog/2026-12-reset-kafka-consumer-group-offsets-safely)：可放进运维手册的检查清单。
 - [安全删除 Kafka topic](/zh/blog/2026-12-delete-kafka-topic-safely)：谁还在读，会丢失什么。
+- [Kafka 消费者 lag](/zh/blog/2026-12-kafka-consumer-lag-is-an-estimate)：持续增长、居高不变、分布不均，以及为什么只是估算值。
 - [死信队列](/zh/blog/2026-12-dead-letter-queues-kafka-rabbitmq-artemis)：在 Kafka 中如何工作，以及怎样把记录移回去。

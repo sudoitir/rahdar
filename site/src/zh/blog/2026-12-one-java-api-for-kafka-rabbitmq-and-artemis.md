@@ -17,7 +17,7 @@ tags:
 
 写一个列出所有队列积压的小工具，你会把它写三遍。Kafka 要用 `Admin` 客户端再做 offset 运算；RabbitMQ 要调管理 HTTP API 再解析 JSON；ActiveMQ Artemis 要走 Jolokia 或 JMX，再记一串 MBean 名字。每个答案都用自己的术语返回，各有各的“队列”概念，而且没有一个会告诉你这个数字是否精确。
 
-Java 在 1990 年代就为数据库解决了这个问题。JDBC 给所有数据库一套 API，把差异交给放进 class path 的驱动。[OpenBroker](https://github.com/sudoitir/openbroker) 为消息 broker 做了同样的事。它是 Rahdar 所依托的 SDK，采用 Apache-2.0 协议，已发布到 Maven Central。本文从应用程序的角度展示它的用法，所有代码都针对已发布的 `0.16.0` 构件编译过。
+Java 在 1990 年代就为数据库解决了这个问题。JDBC 给所有数据库一套 API，把差异交给放进 class path 的驱动。[OpenBroker](https://github.com/sudoitir/openbroker) 为消息 broker 做了同样的事。它是 Rahdar 所依托的 SDK，采用 Apache-2.0 协议，已发布到 Maven Central。本文从应用程序的角度展示它的用法，所有代码都针对已发布的 `0.27.0` 构件编译过。
 
 **要点速览**
 
@@ -37,7 +37,7 @@ Java 在 1990 年代就为数据库解决了这个问题。JDBC 给所有数据�
     <dependency>
       <groupId>io.github.sudoitir</groupId>
       <artifactId>openbroker-bom</artifactId>
-      <version>0.16.0</version>
+      <version>0.27.0</version>
       <type>pom</type>
       <scope>import</scope>
     </dependency>
@@ -61,7 +61,7 @@ Java 在 1990 年代就为数据库解决了这个问题。JDBC 给所有数据�
 </dependencies>
 ~~~
 
-需要 Java 25。写作本文时 Maven Central 上的最新版本是 `0.16.0`；当前版本请看 [README 徽章](https://github.com/sudoitir/openbroker)。
+需要 Java 25。写作本文时 Maven Central 上的最新版本是 `0.27.0`；当前版本请看 [README 徽章](https://github.com/sudoitir/openbroker)。
 
 ## 两个不同系统的所有积压 {#every-backlog-from-two-different-systems}
 
@@ -241,7 +241,7 @@ OpenBroker 不只用于管理。`cluster.transport()` 是一个消息客户端�
 
 ## 驱动靠证明，而不是承诺 {#drivers-are-proved-not-promised}
 
-`openbroker-tck` 是一组抽象的 JUnit 契约测试，每个驱动都要针对真实 broker 继承并运行。CI 在 Kafka 3.0、3.9、4.0 和 4.4，RabbitMQ 3.13 和 4.4，以及 Artemis 2.33 和 2.57 上运行它。TCK 为一个系统检查的行为，会为所有系统检查，“缺失的数字绝不为 0”正是这样在三个差异很大的 broker 上保持成立的。如果你需要第四个系统，从[编写驱动](https://github.com/sudoitir/openbroker/blob/main/docs/writing-a-driver.md)开始。
+`openbroker-tck` 是一组抽象的 JUnit 契约测试，每个驱动都要针对真实 broker 继承并运行。CI 在 Kafka 2.1、3.9 和 4.4，RabbitMQ 3.13 和 4.4，Artemis 2.33 和 2.57，以及 ActiveMQ Classic 5.18 和 6.4 上运行它，发布之前还会加上 Kafka 3.0 和 4.0。TCK 为一个系统检查的行为，会为所有系统检查，“缺失的数字绝不为 0”正是这样在四个差异很大的 broker 上保持成立的。如果你需要其他系统，从[编写驱动](https://github.com/sudoitir/openbroker/blob/main/docs/writing-a-driver.md)开始。
 
 ## 什么时候不该用它 {#when-not-to-use-it}
 

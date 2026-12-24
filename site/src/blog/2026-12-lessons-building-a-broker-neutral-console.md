@@ -88,12 +88,12 @@ Several of our screens were written for Artemis and listed for every cluster. On
 
 [ADR-0222](/reference/adr/0222-a-view-is-listed-only-where-its-system-has-what-it-shows) decided that a view is listed only where its system has what it shows. The rail, the command palette and the keyboard shortcuts leave it out, and the route answers not-found, as the API does. The honest half is that nothing is silently missing: the [supported versions and features](/guide/supported-versions#features-by-system) page lists each feature by system, and a cluster whose version cannot do something says why. A Kafka 2.8 cluster cannot list transactions, because that needs Kafka 3.0 (KIP-664), and the capability says so.
 
-| Feature | Kafka | RabbitMQ | Artemis |
-| --- | --- | --- | --- |
-| Offset reset | Yes | No | No |
-| Transactions | Yes | No | No |
-| Message capture | No | No | Yes |
-| Broker configuration | No | No | Yes |
+| Feature | Kafka | RabbitMQ | Artemis | ActiveMQ Classic |
+| --- | --- | --- | --- | --- |
+| Offset reset | Yes | No | No | No |
+| Transactions | Yes | No | No | No |
+| Message capture | No | Yes, on queues with a binding | Yes | Yes, with queue mirroring on |
+| Broker configuration | No | No | Yes | No |
 
 Two limits keep this honest. A view that applies to every system but has nothing to show on one keeps its empty state and is not hidden. A capability that the system lacks but the operator could add stays in its view, disabled, with the reason.
 
