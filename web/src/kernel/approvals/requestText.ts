@@ -24,9 +24,33 @@ export function says(text: string, value: string): boolean {
   return false;
 }
 
-/** A short value, such as "yes" or "3", is said only where what it is about is said too. */
-const saysRow = (text: string, row: HeldDisplayRow) =>
-  row.to != null && says(text, row.to) && (row.to.length >= 4 || says(text, row.label));
+/** From the first quotation mark to the last: names that people chose, which may read like anything else on the page. */
+const QUOTED = /["“].*["”]/gs;
+
+const unquoted = (text: string) => text.replace(QUOTED, ' ');
+
+/** Whether a sentence says that something is at the place `name`, and not that something else is called so. */
+export const saysPlace = (text: string, name: string) =>
+  ['on', 'in', 'cluster', 'environment'].some((word) => says(unquoted(text), `${word} ${name}`));
+
+const saysLabelled = (text: string, label: string, value: string) =>
+  says(text, `${label} ${value}`) || says(text, `${label}: ${value}`);
+
+/**
+ * Whether the title or the sentences under it say a row already. The requester chooses the names in the title, and a
+ * policy may well be called "30 days": a value counts as said there only with its label. The sentences are the
+ * server's own, so a value in them is enough, unless the title has it too and it may be such a name.
+ */
+function saysRow(summary: string, sentences: string, { label, to }: HeldDisplayRow): boolean {
+  if (to == null) return false;
+  const title = unquoted(summary);
+  const names = (summary.match(QUOTED)?.[0] ?? '').split(/["“”]/).filter((name) => name.trim() !== '');
+  if (saysLabelled(title, label, to)) return true;
+  if (names.includes(to) && (label === 'Name' || says(title, label))) return true;
+  const own = names.reduce((text, name) => text.replaceAll(name, ' '), sentences);
+  if (saysLabelled(own, label, to)) return true;
+  return !says(title, to) && says(own, to) && (to.length >= 4 || says(own, label));
+}
 
 export type RequestText = Readonly<{
   /** What it does, when that is more than the title says. */
@@ -43,19 +67,21 @@ export type RequestText = Readonly<{
 /** What a page says about a request under its title, each fact once. */
 export function requestText({ operation, effect, display, clusterName }: HeldOperationDetail): RequestText {
   const [lead, more] = firstSentence(timesInWords(effect?.detail ?? ''));
-  const said = `${operation.summary}\n${lead}\n${more}`;
+  const sentences = `${lead}\n${more}`;
   const rows = display.filter((row) => {
-    if (row.from != null) return row.from !== row.to || row.from === '[redacted]';
+    // A change is never left out, also when both sides read the same: a secret does, before and after.
+    if (row.from != null) return true;
     if (row.label === 'Cluster' && clusterName != null && row.to === clusterName) return false;
-    return !saysRow(said, row);
+    return !saysRow(operation.summary, sentences, row);
   });
   const listed = effect != null && rows.filter((row) => row.from != null).length >= effect.count;
   const reach =
     !listed &&
     effect &&
     effect.count > 1 &&
-    !says(said, formatNumber(effect.count)) &&
-    !says(said, String(effect.count))
+    !says(sentences, formatNumber(effect.count)) &&
+    !says(sentences, String(effect.count)) &&
+    !says(unquoted(operation.summary), effectLabel(effect))
       ? effectLabel(effect)
       : null;
   return { lead: lead || null, more, rows, reach, listed };

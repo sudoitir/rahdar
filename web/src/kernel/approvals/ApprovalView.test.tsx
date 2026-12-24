@@ -81,6 +81,7 @@ describe('ApprovalRequest', () => {
           detail: '1,204 messages in orders.dlq on prod-eu will be deleted for good. Some nodes did not answer.',
         },
         approvers: { usernames: ['alice.m', 'bob'], more: false },
+        clusterName: 'prod-eu',
         environmentName: 'production',
       }),
     );
@@ -139,6 +140,35 @@ describe('ApprovalRequest', () => {
     expect(await screen.findByText('Can decide: carol, dave and others.')).toBeInTheDocument();
   });
 
+  it('says that nobody can approve it any more, and that it can still be rejected', async () => {
+    serve(detail({ approvers: { usernames: [], more: false } }));
+    renderPage();
+    expect(await screen.findByText('Nobody can approve it now. You can reject it.')).toBeInTheDocument();
+  });
+
+  it('shows a changed secret on the page and where the decision is confirmed', async () => {
+    serve(
+      detail({
+        display: [
+          { label: 'ssl.key.password', from: 'set, sensitive', to: 'a new value, not shown' },
+          { label: 'Token', from: '••••', to: '••••' },
+        ],
+        clusterName: 'prod-eu',
+        mfaVerified: true,
+      }),
+    );
+    renderPage();
+    const same = '••••, which reads the same before and after';
+    const change = await screen.findByLabelText('The change');
+    expect(change).toHaveTextContent('ssl.key.password');
+    expect(change).toHaveTextContent('a new value, not shown');
+    expect(change).toHaveTextContent(same);
+    await userEvent.click(screen.getByRole('button', { name: 'Approve…' }));
+    const recap = await screen.findByLabelText('The request');
+    expect(recap).toHaveTextContent('set, sensitive → a new value, not shown');
+    expect(recap).toHaveTextContent(same);
+  });
+
   it('repeats the hint of a plugin that decides, whose approvers are not known', async () => {
     serve(detail());
     renderPage();
@@ -153,7 +183,7 @@ describe('ApprovalRequest', () => {
     const { unmount } = renderPage();
     const tried = await screen.findByRole('region', { name: 'Tried on earlier changes' });
     expect(tried).toHaveTextContent('Would have held 14 of 212 changes in the last 30 days.');
-    expect(tried).toHaveTextContent('3 more cannot be judged: their kind or size was not recorded.');
+    expect(tried).toHaveTextContent('3 more cannot be judged: their kind, size or clusters were not recorded.');
     expect(within(tried).getByRole('link', { name: example.summary })).toHaveAttribute('href', '/operations/e-1');
     unmount();
 

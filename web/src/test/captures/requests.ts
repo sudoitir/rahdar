@@ -130,7 +130,6 @@ const ROLE = request(
     traits: ['ACCESS_CONTROL'],
     typeVersion: 1,
     display: [
-      { label: 'Role', from: 'Operator', to: 'Operator' },
       { label: 'Permissions gained', from: null, to: 'message:delete, subscription:purge' },
       { label: 'Permissions lost', from: 'message:send', to: null },
       { label: 'Requires a second factor', from: 'no', to: 'yes' },

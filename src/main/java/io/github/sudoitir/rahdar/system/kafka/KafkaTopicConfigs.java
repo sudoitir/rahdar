@@ -40,6 +40,8 @@ public class KafkaTopicConfigs {
 
     /** What stands for the value of a sensitive setting, old or new, wherever one would be shown or recorded. */
     static final String MASKED = "set, sensitive";
+    /** Stands for the value a sensitive setting gets: unlike {@link #MASKED}, or nothing would seem to change. */
+    static final String CHANGED = "a new value, not shown";
 
     private final KafkaAdminReads admin;
     private final BrokerGateway gateway;
@@ -210,7 +212,7 @@ public class KafkaTopicConfigs {
             rows.add(new ConfigChangeRow(
                     change.getKey(),
                     shown(before),
-                    before.sensitive() ? MASKED : change.getValue(),
+                    before.sensitive() ? CHANGED : change.getValue(),
                     null,
                     refusal(error, before)));
         }

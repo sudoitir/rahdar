@@ -8349,7 +8349,7 @@ export interface components {
             held?: number | null;
             /**
              * Format: int32
-             * @description How many more there were that cannot be told, because their kind or size was not recorded: those of an earlier release, and those made while nothing decided about changes. They are not in changes.
+             * @description How many more there were that cannot be told, because their kind, size or clusters were not recorded: those of an earlier release, and those made while nothing decided about changes. They are not in changes.
              */
             untold: number;
             /** @description Up to three of the changes it makes a difference to, the latest first, that the current user may read. */

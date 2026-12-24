@@ -56279,7 +56279,7 @@
           "untold" : {
             "type" : "integer",
             "format" : "int32",
-            "description" : "How many more there were that cannot be told, because their kind or size was not recorded: those of an earlier release, and those made while nothing decided about changes. They are not in changes."
+            "description" : "How many more there were that cannot be told, because their kind, size or clusters were not recorded: those of an earlier release, and those made while nothing decided about changes. They are not in changes."
           },
           "examples" : {
             "type" : "array",

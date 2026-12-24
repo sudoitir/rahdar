@@ -111,7 +111,10 @@ class KafkaTopicConfigsTest {
                     .doesNotContain(NEW)
                     .doesNotContain(DEFAULT);
         }
-        assertThat(set.changes().getFirst().after()).isEqualTo(KafkaTopicConfigs.MASKED);
+        assertThat(set.changes()).singleElement().satisfies(row -> {
+            assertThat(row.before()).isEqualTo(KafkaTopicConfigs.MASKED);
+            assertThat(row.after()).as("it reads as a change").isEqualTo("a new value, not shown");
+        });
         assertThat(set.valid()).isFalse();
     }
 
@@ -152,7 +155,7 @@ class KafkaTopicConfigsTest {
         assertThat(changes.rows(params))
                 .extracting(DisplayRow::label, DisplayRow::to)
                 .containsExactlyInAnyOrder(
-                        tuple("ssl.key.password", KafkaTopicConfigs.MASKED), tuple("retention.ms", "5"));
+                        tuple("ssl.key.password", KafkaTopicConfigs.CHANGED), tuple("retention.ms", "5"));
 
         // The preview's etag is what a real run must carry; the audit row records the masked changes.
         ConfigPreview preview = configs.preview(CLUSTER, "orders", new ConfigChangeRequest(params.set(), null, null));

@@ -108,7 +108,9 @@ class RoleOperations {
             public List<DisplayRow> display(UpdateRole p) {
                 RoleEntity now = words.role(p.roleId());
                 List<DisplayRow> rows = new ArrayList<>();
-                rows.add(new DisplayRow("Role", now.getName(), p.name()));
+                if (!now.getName().equals(p.name())) {
+                    rows.add(new DisplayRow("Role", now.getName(), p.name()));
+                }
                 rows.addAll(words.permissionRows(words.permissions(p.roleId()), p.permissions()));
                 if (now.isRequiresMfa() != p.requiresMfa()) {
                     rows.add(

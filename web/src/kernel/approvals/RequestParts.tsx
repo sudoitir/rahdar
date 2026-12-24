@@ -15,16 +15,18 @@ import { Ago } from '../time/Ago.tsx';
 import { absoluteLabel, timesInWords, useServerNow } from '../time/time.ts';
 import type { HeldDisplayRow, HeldOperationDetail } from './api.ts';
 import { ClusterName } from './ClusterName.tsx';
-import { valueText } from './columns.tsx';
+import { sameText, valueText } from './columns.tsx';
 import { ExpiresIn } from './ExpiresIn.tsx';
 import classes from './Request.module.css';
-import { bulkRunPath, requestText, says } from './requestText.ts';
+import { bulkRunPath, requestText, saysPlace } from './requestText.ts';
 import { STATE, eventWord, signedInWith } from './words.ts';
 
 type Detail = Readonly<{ detail: HeldOperationDetail }>;
 
 /** A value that is set, one that takes the place of another, or one that goes. */
 function RowValue({ row }: Readonly<{ row: HeldDisplayRow }>) {
+  const same = sameText(row);
+  if (same) return <>{timesInWords(same)}</>;
   const from = row.from == null ? null : timesInWords(valueText(row.from, ''));
   const to = row.to == null ? null : timesInWords(valueText(row.to, ''));
   if (from === null) return <>{to ?? 'Not set'}</>;
@@ -56,15 +58,17 @@ function OtherClusters({ detail }: Detail) {
 }
 
 /** Where it acts, as far as the title does not say it. */
-function places(detail: HeldOperationDetail, said: string): DescriptionItem[] {
-  const { operation, clusterName, environmentName } = detail;
+function places(detail: HeldOperationDetail): DescriptionItem[] {
+  const { operation, clusterName, environmentName, effect } = detail;
+  const said = (name: string | null | undefined) =>
+    name != null && (saysPlace(operation.summary, name) || saysPlace(effect?.detail ?? '', name));
   const items: DescriptionItem[] = [];
-  if (operation.clusterId && !(clusterName && says(said, clusterName))) {
+  if (operation.clusterId && !said(clusterName)) {
     items.push({ term: 'Cluster', value: <ClusterName id={operation.clusterId} name={clusterName} /> });
   }
-  const others = detail.alsoActsOn.filter((other) => !(other.name && says(said, other.name)));
+  const others = detail.alsoActsOn.filter((other) => !said(other.name));
   if (others.length > 0) items.push({ term: 'Also acts on', value: <OtherClusters detail={detail} /> });
-  if (environmentName && !says(said, environmentName)) items.push({ term: 'Environment', value: environmentName });
+  if (environmentName && !said(environmentName)) items.push({ term: 'Environment', value: environmentName });
   return items;
 }
 
@@ -96,7 +100,7 @@ export function Change({
   const { effect, operation } = detail;
   const items: DescriptionItem[] = [
     ...rows.map((row) => ({ term: row.label, value: <RowValue row={row} /> })),
-    ...places(detail, `${operation.summary} ${lead ?? ''}`),
+    ...places(detail),
   ];
   if (reach) items.push({ term: 'Affects', value: reach });
   const unknown = !effect
@@ -160,7 +164,7 @@ function Hindsight({ detail }: Detail) {
       ) : null}
       {untold > 0 ? (
         <p className={classes.quiet}>
-          {formatNumber(untold)} more cannot be judged: their kind or size was not recorded.
+          {formatNumber(untold)} more cannot be judged: their kind, size or clusters were not recorded.
         </p>
       ) : null}
     </section>
@@ -354,7 +358,12 @@ export function Deciders({ detail }: Detail) {
   const own = me.data?.username;
   const others = approvers.usernames.filter((name) => name !== own);
   const names = [...(others.length < approvers.usernames.length ? ['you'] : []), ...others];
-  if (names.length === 0) return <p className={classes.quiet}>Nobody can decide it now.</p>;
+  if (names.length === 0)
+    return (
+      <p className={classes.quiet}>
+        {detail.canDecide ? 'Nobody can approve it now. You can reject it.' : 'Nobody can approve it now.'}
+      </p>
+    );
   if (names.length === 1 && !approvers.more) {
     return <p className={classes.quiet}>Only {names[0]} can decide it.</p>;
   }

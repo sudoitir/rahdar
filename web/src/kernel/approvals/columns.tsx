@@ -28,8 +28,19 @@ export function targetText(row: HeldDisplayRow): string {
   return valueText(row.to, 'Removed');
 }
 
+/**
+ * What a changed row says when its value reads the same before and after, or null when it does not. That is no proof
+ * that nothing changes: a value that is masked reads the same too.
+ */
+export function sameText(row: HeldDisplayRow): string | null {
+  if (row.from == null || row.from !== row.to) return null;
+  return row.from === REDACTED ? 'Hidden before and after' : `${row.from}, which reads the same before and after`;
+}
+
 /** A change row in words, as a confirmation repeats it: `before → after`. */
 export function changeText(row: HeldDisplayRow): string {
+  const same = sameText(row);
+  if (same) return same;
   return `${valueText(row.from, 'Not set')} → ${valueText(row.to, 'Removed')}`;
 }
 
