@@ -8,8 +8,10 @@ import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.rahdar.feature.auditexport.AuditDestinations.Request;
 import io.github.sudoitir.rahdar.feature.auditexport.AuditDestinations.Status;
+import io.github.sudoitir.rahdar.feature.auditexport.wire.DestinationAddresses;
 import io.github.sudoitir.rahdar.feature.auditexport.wire.SendException;
 import io.github.sudoitir.rahdar.feature.auditexport.wire.Sender;
+import io.github.sudoitir.rahdar.feature.auditexport.wire.Senders;
 import io.github.sudoitir.rahdar.feature.auditexport.wire.WireEvent;
 import io.github.sudoitir.rahdar.feature.auditexport.wire.WireEvent.Kind;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
@@ -18,6 +20,7 @@ import io.github.sudoitir.rahdar.kernel.auditfeed.AuditDeliveryHealth;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditFollowers;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.ProblemType;
+import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
 import io.github.sudoitir.rahdar.kernel.security.Actor;
 import io.github.sudoitir.rahdar.support.AuditChainFixture;
 import io.github.sudoitir.rahdar.support.GateProbe;
@@ -317,6 +320,30 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
         destinations.update(id, splunk("renamed", "https://10.1.2.4:8088/", "another-token"));
         assertThat(store.secrets(id)).isEqualTo(Map.of("token", "another-token"));
         assertThat(destination(id).name()).isEqualTo("renamed");
+    }
+
+    /** Whoever sends read the destination a moment ago, and it was moved since. */
+    @Test
+    void aNewSecretIsNeverSentToTheAddressBefore() throws Exception {
+        UUID id = created();
+        AuditDestination before = destination(id);
+        destinations.update(id, splunk("splunk", "https://10.1.2.4:8088", "another-token"));
+
+        Senders wire = new Senders(new DestinationAddresses(), clock);
+        DestinationSenders senders = new DestinationSenders(store, wire);
+        assertThatThrownBy(() -> senders.open(before)).isInstanceOf(StalePreviewException.class);
+        try (Sender sender = senders.open(destination(id))) {
+            assertThat(sender).hasToString("SplunkHecSender[10.1.2.4]");
+        }
+
+        waiting(id, 1);
+        DestinationSenders late = mock(DestinationSenders.class);
+        when(late.open(any())).thenThrow(new StalePreviewException("changed"));
+        delivery = new DestinationDelivery(store, chainStore, followers, late, transactionManager, clock);
+        run(id);
+        assertThat(status(id).delivery()).hasValueSatisfying(d -> assertThat(d.failures())
+                .as("it is no failure of the receiver")
+                .isZero());
     }
 
     @Test

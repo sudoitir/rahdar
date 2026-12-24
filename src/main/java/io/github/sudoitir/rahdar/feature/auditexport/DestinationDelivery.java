@@ -10,6 +10,7 @@ import io.github.sudoitir.rahdar.kernel.auditfeed.AuditFollowers;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditFollowers.Delivery;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditFollowers.Untold;
 import io.github.sudoitir.rahdar.kernel.core.Ids;
+import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
 import jakarta.annotation.PreDestroy;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
@@ -227,6 +228,8 @@ class DestinationDelivery {
                 }
                 size = Math.min(BATCH, size * 2);
             }
+        } catch (StalePreviewException _) {
+            // Changed since the batch was read. The next pass sends it to where it goes now.
         } catch (SendException e) {
             // Only "REFUSED entry" offers to leave it out: nothing is wrong with one that arrived during an outage.
             String at = e.reason() == SendException.Reason.REFUSED && !e.isContentRefused() ? " at" : "";

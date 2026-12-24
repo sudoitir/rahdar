@@ -16,6 +16,7 @@ import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.Ids;
 import io.github.sudoitir.rahdar.kernel.core.LockTimeouts;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
 import io.github.sudoitir.rahdar.kernel.gate.Operation;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
@@ -464,6 +465,9 @@ public class AuditDestinations {
             Thread.currentThread().interrupt();
             audit.fail(event, "Interrupted");
             return new TestResult(false, SendException.Reason.TIMEOUT.name(), "The test was interrupted.");
+        } catch (StalePreviewException e) {
+            audit.fail(event, "Changed in the meantime");
+            throw e;
         } catch (RuntimeException e) {
             // Its message, or that of a cause, could quote the address.
             audit.fail(event, e.getClass().getSimpleName());
