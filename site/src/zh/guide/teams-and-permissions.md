@@ -48,6 +48,24 @@ Rahdar 内置 **Administrator**、**Operator** 和 **Viewer** 三个角色，以
 - 移动或转移消息，要求对两端都有权限。
 - 实时更新、审计记录、指标、告警、Message search、捕获、API token 和 MCP 工具，都遵循同样的规则。
 
+## 新名称与新主题的规则 {#rules-for-new-names-and-topics}
+
+管理员在 **Settings → Clusters → Creation rules** 中设定新资源必须遵守的规则。未设定规则时没有任何限制。
+
+| 规则 | 检查时机 |
+| --- | --- |
+| **Allowed names**：例如 `*.*.#` 的模式 | 创建队列、主题、地址或交换机时 |
+| **Lower-case names only** | 同上 |
+| **Most partitions of a topic** | 创建主题或增加分区时 |
+| **Fewest replicas of a topic** | 创建主题时 |
+| **Longest retention of a topic** | 创建主题，或修改其 `retention.ms` 或 `cleanup.policy` 时 |
+
+规则对所有人生效，包括管理员；控制台、API 和 MCP 完全一致，已批准的变更在执行时会再次检查。规则通过之前不会请求代理。设定了主题限制后，创建主题时必须写明对应的值，因为集群的默认值可能超出限制。仅压缩的主题没有保留时间限制。
+
+**Exempt environments** 按环境名称（例如 `development`）豁免其中的集群。如果环境改名，规则会对它生效，直到这项设置也随之修改。
+
+已有的资源保持不变。规则不涵盖应用自行创建的资源、代理在首条消息到达时自动创建的地址，也不涵盖[声明式代理配置](./broker-configuration.md)所应用的内容。
+
 ## 查看访问权限的来源 {#explaining-access}
 
 **Access check**（在 Users 下的某个用户上）可以针对一个集群，也可以再指定某个 subscription 或 destination，列出该用户在此拥有的每项权限，以及它的来源：角色授权、团队角色或共享。subscription 的 **Access** 面板显示它的所有者，以及谁可以对它执行操作。

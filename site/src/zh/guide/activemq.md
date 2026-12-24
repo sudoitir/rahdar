@@ -43,3 +43,7 @@ Rahdar 每次采集都询问每个节点是否持有锁，从不依赖注册时�
 ## 端点策略 {#the-endpoint-policy}
 
 Rahdar 连接的每个地址都会先经过检查。默认拒绝链路本地地址（包括云元数据地址）；**Settings → Installation** 可以拒绝或允许地址范围，并拒绝主机名模式（[配置](/zh/guide/configuration)）。
+
+## 相关文章 {#related-posts}
+
+- [ActiveMQ Classic 仪表盘](/zh/blog/2026-12-activemq-classic-dashboard)：在单个 broker 或共享存储主备对上该看什么。

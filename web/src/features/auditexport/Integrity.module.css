@@ -1,0 +1,400 @@
+/* The verdict: a mark, a sentence, and what limits it. Each has a mark of its own, so none is told apart by colour only. */
+.verdict {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--mantine-spacing-xs) var(--mantine-spacing-md);
+  align-items: start;
+  max-inline-size: 52rem;
+}
+
+.mark {
+  display: flex;
+  color: var(--as-text);
+}
+
+.verdict[data-status='INCOMPLETE'] .mark {
+  color: var(--as-warning);
+}
+
+.verdict[data-status='BROKEN'] .mark {
+  color: var(--as-danger);
+}
+
+.verdict[data-status='none'] .mark,
+.verdict[data-status='FAILED'] .mark,
+.verdict[data-status='CANCELLED'] .mark {
+  color: var(--as-text-dimmed);
+}
+
+.said {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xxs);
+  min-inline-size: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--mantine-font-size-xl);
+  font-weight: var(--as-font-weight-medium);
+  line-height: var(--mantine-line-height-xs);
+  text-wrap: balance;
+}
+
+.said p {
+  margin: 0;
+  max-inline-size: 70ch;
+}
+
+.when {
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-sm);
+}
+
+.limit {
+  font-size: var(--mantine-font-size-sm);
+}
+
+/* What does not match, or could not be checked, and what to do about it. */
+.found {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-md);
+  max-inline-size: 52rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.found > li {
+  padding-inline-start: var(--mantine-spacing-md);
+  border-inline-start: var(--as-border-w-strong) solid var(--as-tone-warning-border);
+}
+
+.found > li[data-broken] {
+  border-inline-start-color: var(--as-danger);
+}
+
+.what {
+  margin: 0;
+  font-weight: var(--as-font-weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.next {
+  margin: 0;
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-sm);
+}
+
+.steps {
+  margin: var(--mantine-spacing-xs) 0 0;
+  padding-inline-start: 1.25rem;
+  font-size: var(--mantine-font-size-sm);
+}
+
+.steps > li + li {
+  margin-block-start: var(--mantine-spacing-xxs);
+}
+
+/* The trail in time. The lines share one axis, and the shade of what has no entry runs through all of them. */
+.picture {
+  --name: 11rem;
+
+  container: picture / inline-size;
+  margin: 0;
+}
+
+.rows {
+  position: relative;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: var(--name) minmax(0, 1fr);
+  align-items: center;
+}
+
+.name {
+  display: flex;
+  flex-direction: column;
+  padding-block: var(--mantine-spacing-xs);
+  font-size: var(--mantine-font-size-sm);
+  line-height: var(--mantine-line-height-xs);
+}
+
+.amount {
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.track {
+  position: relative;
+  align-self: stretch;
+  min-block-size: 2.75rem;
+}
+
+.shades {
+  position: absolute;
+  inset-block: 0 1.75rem;
+  inset-inline: var(--name) 0;
+}
+
+.shade {
+  display: block;
+  block-size: 100%;
+  border-inline-end: var(--as-border-w) dashed var(--as-border-strong);
+  background: var(--as-surface-sunken);
+}
+
+.track > span {
+  position: absolute;
+  inset-block-start: calc(50% - 0.25rem);
+  block-size: 0.5rem;
+  min-inline-size: 0.25rem;
+}
+
+.track > .records {
+  border-radius: var(--as-radius-control);
+  background: var(--as-border-strong);
+}
+
+.track > .records[data-open] {
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+  mask-image: linear-gradient(to left, black calc(100% - 1.5rem), transparent);
+}
+
+.track > .held {
+  border: var(--as-border-w) solid var(--as-text-dimmed);
+  border-radius: var(--as-radius-control);
+}
+
+/* Links of a chain: the entries hang on each other. */
+.track > .chained {
+  background: repeating-linear-gradient(to right, var(--as-text-dimmed) 0 0.625rem, transparent 0.625rem 0.75rem);
+}
+
+.track > .chained[data-whole] {
+  border-inline-start: var(--as-border-w-strong) solid var(--as-text);
+}
+
+.track > .checked,
+.track > .running {
+  inset-block-start: calc(50% - 0.375rem);
+  block-size: 0.75rem;
+  border-radius: var(--as-radius-control);
+  background: var(--as-text);
+}
+
+.track > .checked[data-status='INCOMPLETE'],
+.key > span[data-of='INCOMPLETE']::before {
+  background: repeating-linear-gradient(-45deg, var(--as-warning) 0 0.1875rem, transparent 0.1875rem 0.375rem);
+  outline: var(--as-border-w) solid var(--as-warning);
+  outline-offset: calc(-1 * var(--as-border-w));
+}
+
+.track > .checked[data-status='BROKEN'],
+.track > .checked[data-status='FAILED'],
+.track > .checked[data-status='CANCELLED'],
+.key > span[data-of='BROKEN']::before,
+.key > span[data-of='FAILED']::before,
+.key > span[data-of='CANCELLED']::before {
+  border: var(--as-border-w) solid var(--as-text-dimmed);
+  background: none;
+}
+
+.track > .running {
+  background: var(--as-accent);
+  transition: inline-size 400ms var(--as-ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track > .running {
+    transition: none;
+  }
+}
+
+.track > .unchecked {
+  inset-block-start: calc(50% - var(--as-border-w-strong) / 2);
+  block-size: 0;
+  min-inline-size: 0;
+  border-block-start: var(--as-border-w-strong) dotted var(--as-text-dimmed);
+}
+
+.track > .finding {
+  inset-block: 0.375rem;
+  block-size: auto;
+  inline-size: 0.25rem;
+  background: var(--as-danger);
+  transform: translateX(-50%);
+}
+
+.scale {
+  position: relative;
+  block-size: 1.75rem;
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.first,
+.tick,
+.last {
+  position: absolute;
+  inset-block-start: var(--mantine-spacing-xxs);
+}
+
+.first {
+  inset-inline-start: 0;
+}
+
+.tick {
+  color: var(--as-text);
+  transform: translateX(-50%);
+}
+
+.tick[data-start] {
+  transform: none;
+}
+
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--mantine-spacing-md);
+  margin-inline-start: var(--name);
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+}
+
+.key > span::before {
+  display: inline-block;
+  inline-size: 0.75rem;
+  block-size: 0.5rem;
+  margin-inline-end: var(--mantine-spacing-xs);
+  background: var(--as-text);
+  content: '';
+}
+
+.key > span[data-of='running']::before {
+  background: var(--as-accent);
+}
+
+.key > span[data-of='unchecked']::before {
+  block-size: 0;
+  margin-block-end: 0.1875rem;
+  border-block-start: var(--as-border-w-strong) dotted var(--as-text-dimmed);
+  background: none;
+}
+
+.key > span[data-of='shade']::before {
+  border: var(--as-border-w) dashed var(--as-border-strong);
+  background: var(--as-surface-sunken);
+}
+
+.key > span[data-of='finding']::before {
+  inline-size: 0.25rem;
+  block-size: 0.75rem;
+  background: var(--as-danger);
+  vertical-align: middle;
+}
+
+@container picture (max-width: 40rem) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .track {
+    min-block-size: 1.75rem;
+  }
+
+  .name {
+    padding-block-end: 0;
+  }
+
+  .shades,
+  .key > span[data-of='shade'] {
+    display: none;
+  }
+
+  .key {
+    margin-inline-start: 0;
+  }
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--mantine-spacing-xs);
+}
+
+/* All of the hash, on as many lines as it takes: a part of it is worth nothing. */
+.head code {
+  align-self: stretch;
+  padding: var(--mantine-spacing-xs);
+  border-radius: var(--as-radius-control);
+  background: var(--as-code-bg);
+  font-family: var(--mantine-font-family-monospace);
+  font-size: var(--mantine-font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+/* A date is not broken at its hyphens. */
+.moment {
+  display: inline-block;
+}
+
+/* The facts of a check, and the head to keep beside them. */
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(16rem, 2fr);
+  gap: var(--mantine-spacing-xl) var(--mantine-spacing-xxl);
+  align-items: start;
+  margin-block-start: var(--mantine-spacing-md);
+}
+
+@container page (max-width: 56rem) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0 var(--mantine-spacing-sm);
+  align-items: center;
+  padding-block: var(--mantine-spacing-xs);
+  border-block-start: var(--as-border-w) solid var(--as-border);
+}
+
+.item .next {
+  overflow-wrap: anywhere;
+}
+
+/* Before the chain is on: what it shows, what it does not, and what it costs, side by side. */
+.offer {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr));
+  gap: var(--mantine-spacing-lg) var(--mantine-spacing-xl);
+  max-inline-size: 60rem;
+}
+
+.offer ul {
+  margin: 0;
+  padding-inline-start: 1.125rem;
+  font-size: var(--mantine-font-size-sm);
+}
+
+.offer li + li {
+  margin-block-start: var(--mantine-spacing-xs);
+}

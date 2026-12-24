@@ -91,7 +91,7 @@ Artemis 把规则放在 `broker.xml` 的 address settings 里，按地址或通�
 
 ## Rahdar 如何显示和移动死信 {#how-rahdar-shows-and-moves-dead-letters}
 
-[Rahdar](https://github.com/sudoitir/rahdar) 是面向 Kafka、RabbitMQ 和 Artemis 的开源（Apache-2.0）控制台。它的 **Dead letters** 页面建立在上面这些规则之上，并且如实说明三个系统之间的差异。
+[Rahdar](https://github.com/sudoitir/rahdar) 是面向 Kafka、RabbitMQ、ActiveMQ Classic 和 Artemis 的开源（Apache-2.0）控制台。它的 **Dead letters** 页面建立在上面这些规则之上，并且如实说明三个系统之间的差异。
 
 **Artemis。** 页面列出 broker 的 address settings 声明的死信和过期目标。Rahdar 从发现（discovery）填充的缓存里读取它们，所以打开页面不需要读 broker。移动消息走的是[消息转移](/zh/guide/message-transfer)：把消息移动或复制到另一个节点、或另一个已注册集群的队列。你确认之前不会碰任何 broker，预览会说明检查结果：被拒绝、需要你确认，还是无法检查。移动时消息先暂存在源 broker 的一个持久队列里，所以 Rahdar 手里永远不是唯一的副本。中断的运行会显示为 **Interrupted**，消息仍在源 broker 上，并提供 **Resume** 或 **Return to source**。
 
@@ -99,7 +99,7 @@ Artemis 把规则放在 `broker.xml` 的 address settings 里，按地址或通�
 
 ![orders.dlt topic 的重投预览：9 条记录发往 orders，3 条因无法确定来源而不发送，保留分区，一条需要确认的警告，以及一个按住确认的按钮](/blog/2026-12-dead-letter-queues-kafka-rabbitmq-artemis/dead-letters-light.webp)
 
-这张截图里的预览就是演练（dry run）。它说明：9 条记录（3.6 KB）会回到各自的来源 topic，源 topic 不变、什么都不会删除；3 条记录因为无法确定来源 topic 而留下；分区数不同，所以记录按 key 分配。你必须勾选确认，再按住按钮才能执行。这次运行是复制：每个分区一个游标，只有在目标确认收到一批之后才前进，每批在 500 条记录或 8 MiB 时结束，投递语义是至少一次。崩溃最多留下一批悬而未决，运行结果会报告“up to N possibly duplicated”。对同一段范围重投两次，记录就会发送两次，如果这段范围与已经重投过的部分重叠，预览会给出警告。
+这张截图里的预览就是演练（dry run）。它说明：9 条记录（3.6 KB）会回到各自的来源 topic，源 topic 不变、什么都不会删除；3 条记录因为无法确定来源 topic 而留下；两个 topic 都是 3 个分区，所以保留分区。这段范围有一部分以前重投过，所以你必须勾选确认，再按住按钮才能执行。这次运行是复制：每个分区一个游标，只有在目标确认收到一批之后才前进，每批在 500 条记录或 8 MiB 时结束，投递语义是至少一次。崩溃最多留下一批悬而未决，运行结果会报告“up to N possibly duplicated”。对同一段范围重投两次，记录就会发送两次。对于运维人员已建立映射的 topic，Rahdar 会记住每个分区重投到了哪里，范围与之重叠时预览会给出警告。
 
 一句话总结：**移动死信，应该像你手动做那样，但前提是控制台已经把数量、目标，以及它会留下的记录都摆在你面前。** Rahdar 在一个页面上对 Kafka 和 Artemis 做到了这一点。它是开源的，如果它对你有用，欢迎在 [GitHub](https://github.com/sudoitir/rahdar) 上点个 Star，让更多运维人员找到它。
 
@@ -125,6 +125,6 @@ Artemis 把规则放在 `broker.xml` 的 address settings 里，按地址或通�
 
 ### 移动之后，可以从死信队列里删除消息吗？ {#can-i-delete-a-message-from-a-dead-letter-queue-after-i-move-it}
 
-在 RabbitMQ 和 Artemis 上，移动会把消息从源队列中移除。在 Kafka 上无法删除单条记录，所以重投是复制，原记录还在。Rahdar 为每个分区维护一个水位线，以便在同一段范围被重复发送之前提醒你。
+在 RabbitMQ 和 Artemis 上，移动会把消息从源队列中移除。在 Kafka 上无法删除单条记录，所以重投是复制，原记录还在。对于已建立映射的死信 topic，Rahdar 为每个分区维护一个水位线，以便在同一段范围被重复发送之前提醒你。
 
 <small>Apache Kafka、Apache ActiveMQ Artemis 和 RabbitMQ 是各自所有者的商标。Rahdar 与它们没有隶属关系，也未获其认可。</small>

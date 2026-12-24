@@ -30,8 +30,10 @@ function Reach({ preview, held }: Readonly<{ preview: ReleasePreview; held: bool
   let next = retention.nextPurgeAt ? `by ${absoluteLabel(retention.nextPurgeAt)}` : 'at the next clean-up';
   if (held) next = 'at the first clean-up after approval';
   let loss = 'No record is deleted now.';
-  if (due > 0) loss = `${sentence(records(due, atLeast))} ${due === 1 ? 'is' : 'are'} deleted ${next}.`;
+  // Until somebody approves, more records get old enough.
+  if (due > 0) loss = `${sentence(records(due, atLeast || held))} ${due === 1 ? 'is' : 'are'} deleted ${next}.`;
   else if (lossUnknown(preview)) loss = `How many records are deleted ${next} is not known.`;
+  else if (held && later > 0 && limit) loss = `No record is old enough yet. Some may be ${next}.`;
   return (
     <>
       <p className={classes.reach} data-loss={due > 0 || undefined}>
@@ -74,7 +76,7 @@ function confirmLabel(preview: ReleasePreview | undefined, failed: boolean, held
   if (failed || (preview && lossUnknown(preview))) return `${ask} an unknown number of records`;
   if (!preview) return `${ask} the hold`;
   const { due } = totals(preview);
-  return due > 0 ? `${ask} and delete ${records(due, preview.atLeast)}` : `${ask} the hold`;
+  return due > 0 ? `${ask} and delete ${records(due, preview.atLeast || held)}` : `${ask} the hold`;
 }
 
 /**

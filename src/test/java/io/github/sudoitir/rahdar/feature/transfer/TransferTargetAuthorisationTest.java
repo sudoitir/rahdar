@@ -7,6 +7,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -19,6 +21,9 @@ import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard.Requirement;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
+import io.github.sudoitir.rahdar.platform.clusters.CreationRules;
+import io.github.sudoitir.rahdar.platform.scrape.DestinationNames;
+import io.github.sudoitir.rahdar.platform.scrape.QueueLocator;
 import io.github.sudoitir.rahdar.platform.scrape.QueueLocator.QueueLocation;
 import java.util.List;
 import java.util.Optional;
@@ -44,6 +49,15 @@ class TransferTargetAuthorisationTest {
     @Mock
     TransferNodes nodes;
 
+    @Mock
+    QueueLocator locator;
+
+    @Mock
+    CreationRules rules;
+
+    @Mock
+    DestinationNames destinations;
+
     @InjectMocks
     TransferService service;
 
@@ -53,6 +67,19 @@ class TransferTargetAuthorisationTest {
 
     private static Optional<QueueLocation> boundTo(String queue, String address) {
         return Optional.of(new QueueLocation(UUID.randomUUID(), queue, address, "ANYCAST", 0L));
+    }
+
+    @Test
+    void aNewTargetNameIsHeldToTheCreationRulesAndOneTheClusterHasIsNot() {
+        when(locator.locate(CLUSTER, "Legacy"))
+                .thenReturn(List.of(new QueueLocation(UUID.randomUUID(), "Legacy", "Legacy", "ANYCAST", 0L)));
+        when(destinations.exists(CLUSTER, "Legacy")).thenReturn(true);
+
+        service.authorisedTargetAddress(CLUSTER, target("Legacy", null), Optional.empty());
+        verify(rules, never()).requireName(any(), any(), any());
+
+        service.authorisedTargetAddress(CLUSTER, target("New", null), Optional.empty());
+        verify(rules, times(2)).requireName(CLUSTER, "target", "New");
     }
 
     @Test

@@ -5,6 +5,7 @@ import { useForm } from '@mantine/form';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
 import type { ActionVerb } from '../../ui/notify.ts';
+import { nameRule, nameRuleProblem, useCreationRules } from '../clusters/index.ts';
 import { op, useChange, useVhosts } from './api.ts';
 import { argumentsOf, type ArgumentRow } from './arguments.ts';
 import { ArgumentRows } from './ArgumentRows.tsx';
@@ -42,6 +43,7 @@ export function CreateExchangeForm({
   const vhosts = useVhosts(clusterId);
   const names = vhosts.data?.pages.flatMap((p) => p.data.map((v) => v.name)) ?? [];
   const [formOpen, setFormOpen] = useState(true);
+  const rules = useCreationRules(clusterId, opened);
   const form = useForm<ExchangeForm>({
     initialValues: {
       vhost: '',
@@ -55,7 +57,7 @@ export function CreateExchangeForm({
     validateInputOnBlur: true,
     validate: {
       vhost: (v) => (v ? null : 'Choose the virtual host.'),
-      name: (v) => (v.trim() ? null : 'Enter the name of the exchange.'),
+      name: (v) => (v.trim() ? nameRuleProblem(rules, v) : 'Enter the name of the exchange.'),
       arguments: { k: (v) => (v.trim() ? null : 'Name the argument, or remove the row.') },
     },
   });
@@ -99,7 +101,7 @@ export function CreateExchangeForm({
               placeholder="Choose a virtual host"
               {...form.getInputProps('vhost')}
             />
-            <TextInput label="Name" data-autofocus {...form.getInputProps('name')} />
+            <TextInput label="Name" description={nameRule(rules)} data-autofocus {...form.getInputProps('name')} />
             <Radio.Group label="Type" {...form.getInputProps('type')}>
               <Stack gap="xs" mt="xs">
                 {EXCHANGE_TYPES.map((t) => (

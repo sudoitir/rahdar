@@ -207,7 +207,7 @@ it honest.
 | --- | --- |
 | `Page` | The frame of a page: parts in one column, on the one rhythm. |
 | `PageHeader` | One line: the way back to the cluster, the page's one h1, what qualifies it, what is wrong with the cluster, and the actions at the end. A description only where the title does not say what the page is. |
-| `Split`, `DetailHead` | A list and, beside it, what its open row holds; each scrolls on its own. |
+| `Split`, `DetailHead` | A list and, beside it, what its open row holds; each scrolls on its own. Escape closes it, and moving in the list takes it along. |
 | `Section` | A titled region named by its heading, h2 by default and h3 inside another; `card` is a raised bordered panel. |
 | `Toolbar` | The labelled row of controls above a view: `start`, `end`, and `primary` last. A table right under it adds its count and Columns to the row. `arrowNavigation` only for a row of several. |
 | `TabsRow` | A page's tabs, with the count and Columns of the table under them at the end of the same row. |

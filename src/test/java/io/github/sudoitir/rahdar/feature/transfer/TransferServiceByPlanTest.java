@@ -22,7 +22,9 @@ import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.kernel.security.ResourceIdTexts;
 import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
+import io.github.sudoitir.rahdar.platform.clusters.CreationRulesFixture;
 import io.github.sudoitir.rahdar.platform.clusters.WriteEvidence;
+import io.github.sudoitir.rahdar.platform.scrape.DestinationNames;
 import io.github.sudoitir.rahdar.platform.scrape.QueueLocator;
 import java.util.List;
 import java.util.UUID;
@@ -53,7 +55,9 @@ class TransferServiceByPlanTest {
             mock(ReplicaRegistry.class),
             mock(OperationGate.class),
             mock(ResourceIdTexts.class),
-            logs);
+            logs,
+            CreationRulesFixture.none(),
+            mock(DestinationNames.class));
 
     private final UUID aliceId = UUID.randomUUID();
     private final UUID bobId = UUID.randomUUID();

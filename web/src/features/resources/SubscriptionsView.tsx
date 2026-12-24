@@ -17,7 +17,7 @@ import {
   useSubscriptions,
   type SubscriptionView,
 } from './api.ts';
-import { DataTable } from '../../ui/table/index.ts';
+import { DataTable, focusList } from '../../ui/table/index.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import linkClasses from '../../ui/InlineLink.module.css';
@@ -42,7 +42,7 @@ import type { SubscriptionsSearch } from './feature.ts';
 import { SubscriptionPane } from './SubscriptionPane.tsx';
 import barClasses from './laneCells.module.css';
 import { laneColumns, type LaneBook } from './laneColumns.ts';
-import { focusList, useUrlFilter } from './listState.ts';
+import { useUrlFilter } from './listState.ts';
 import { alertsOn, standingOf } from './standing.ts';
 import { formatNumber } from '../../ui/number.ts';
 import { useDrawnOnce } from '../../ui/useDrawnOnce.ts';
@@ -309,8 +309,8 @@ export function SubscriptionsView() {
   const { clusterId } = useParams({ strict: false }) as { clusterId: string };
   const search = useSearch({ strict: false }) as SubscriptionsSearch;
   const navigate = useNavigate();
-  const setSearch = (next: Partial<SubscriptionsSearch>) =>
-    void navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, ...next }) });
+  const setSearch = (next: Partial<SubscriptionsSearch>, replace = false) =>
+    void navigate({ to: '.', replace, search: (prev: Record<string, unknown>) => ({ ...prev, ...next }) });
   const page = search.page ?? 1;
   const filter = useUrlFilter(search.q, (q) => setSearch({ q, page: undefined }));
 
@@ -476,6 +476,7 @@ export function SubscriptionsView() {
       <Split
         detailLabel="The open subscription"
         offered={offered !== undefined}
+        onClose={closePane}
         detail={
           failed ? (
             <ErrorState error={failed} />
@@ -515,6 +516,7 @@ export function SubscriptionsView() {
             sort={sort}
             onSortChange={setSort}
             onRowClick={(r) => setSearch({ subscription: r.id, pane: undefined })}
+            onFollow={(r) => setSearch({ subscription: r.id, pane: undefined }, true)}
             rowKey={rowKey}
             selectable
             selected={selectedKeys}

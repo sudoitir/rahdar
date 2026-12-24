@@ -30,7 +30,7 @@ interface State {
   screens: readonly ScreenName[];
   /** The healthy estate. */
   quiet?: boolean;
-  /** What the server says about approvals, and legal holds, by the names in `approvals.ts`, `plugins.ts` and `holds.ts` of `src/test/captures`. */
+  /** What the server says about approvals, and legal holds, by the names in `approvals.ts`, `plugins.ts`, `holds.ts` and `integrity.ts` of `src/test/captures`. */
   case?: string;
   window?: { width: number; height: number };
   /** The window is this many times smaller and each pixel as many times larger, which is what zoom does. */
@@ -41,13 +41,24 @@ interface State {
   act?: (page: Page) => Promise<unknown>;
 }
 
-const EVERY = ['dashboard', 'overview', 'subscriptions', 'messages', 'queue', 'alert'] as const;
+const EVERY = [
+  'dashboard',
+  'overview',
+  'subscriptions',
+  'messages',
+  'queue',
+  'audit',
+  'events',
+  'dead-letters',
+  'alert',
+] as const;
 const APPROVALS = [
   ...(['approvals', 'approvals-new', 'approvals-policy', 'approvals-edit', 'approvals-request'] as const),
   ...(['approvals-import', 'approval-notices'] as const),
 ] as const;
 const HOLDS = ['holds', 'holds-released', 'holds-one', 'holds-new', 'holds-audit', 'holds-data'] as const;
 const LISTS = ['subscriptions', 'messages', 'queue'] as const;
+const PEEKED = ['audit', 'events', 'dead-letters'] as const;
 const rowNamed = (page: Page, n: number) => page.getByRole('grid').getByRole('row').nth(n);
 
 /** A state of the approval screens: all of it, in the narrowest window they are made for. */
@@ -73,6 +84,12 @@ const holds = (screens: readonly ScreenName[], name?: string, act?: State['act']
   approvals({ screens, case: name, act, ...more });
 const releasing = (page: Page) => page.getByRole('button', { name: 'Release…' }).click();
 const ZOOMED = { window: { width: 640, height: 400 }, zoom: 2 };
+
+/** The integrity of the audit trail, in a state of `integrity.ts`. */
+const integrity = (name?: string, act?: State['act'], more?: State): State =>
+  approvals({ screens: ['integrity'], case: name, act, ...more });
+const comparing = (page: Page) => page.getByRole('button', { name: 'Compare with a saved head…' }).click();
+const turningOff = (page: Page) => page.getByRole('button', { name: 'Turn off…' }).click();
 
 /** What channels are told, in a state of `notices.ts`. */
 const notices = (name?: string, act?: State['act']): State =>
@@ -161,6 +178,20 @@ const STATES: Record<string, State> = {
     },
   },
   row: { screens: LISTS, act: (page) => rowNamed(page, 8).getByRole('rowheader').click() },
+  // A row read beside the list, reached with the keyboard: opened, then the next one.
+  peek: {
+    screens: PEEKED,
+    act: async (page) => {
+      await rowNamed(page, 1).getByRole('rowheader').click();
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('ArrowUp');
+    },
+  },
+  peek1280: {
+    screens: PEEKED,
+    window: { width: 1280, height: 800 },
+    act: (page) => rowNamed(page, 1).getByRole('rowheader').click(),
+  },
   selected: {
     screens: LISTS,
     act: async (page) => {
@@ -348,11 +379,31 @@ const STATES: Record<string, State> = {
   'h-event': holds(['holds-audit'], undefined, (page) =>
     page.getByRole('grid').getByRole('row').nth(3).getByRole('rowheader').click(),
   ),
+  // The integrity of the audit trail: the chain, what a check said, and the ways on.
+  'i-narrow': integrity(),
+  'i-zoomed': integrity(undefined, undefined, { screens: ['integrity'], ...ZOOMED }),
+  ...Object.fromEntries(
+    [
+      ...['never', 'started', 'unchecked', 'first', 'verified', 'compared', 'incomplete', 'broken', 'cut', 'rewritten'],
+      ...['earlier', 'running', 'comparing', 'unfinished', 'off', 'behind', 'failing', 'waiting', 'forever'],
+      ...['auditor', 'forbidden', 'loading'],
+    ].map((name) => [`i-${name}`, integrity(name)]),
+  ),
+  'i-error': integrity('error', (page) => page.getByRole('alert').first().waitFor()),
+  'i-broken-zoomed': integrity('broken', undefined, { screens: ['integrity'], ...ZOOMED }),
+  'i-compare': integrity(undefined, comparing),
+  'i-compare-wrong': integrity(undefined, async (page) => {
+    await comparing(page);
+    await page.getByRole('textbox', { name: 'Saved heads' }).fill('48211 9f3c1b7e52d8');
+    await page.getByRole('button', { name: 'Check and compare' }).click();
+  }),
+  'i-turn-off': integrity(undefined, turningOff),
+  'i-turn-off-held': integrity('held', turningOff),
 };
 
 /** Every picture there is, by the name of its file. */
 const SHOTS = new Map<string, { screen: ScreenName; state?: State }>([
-  ...[...EVERY, ...APPROVALS, ...HOLDS].map((screen) => [screen, { screen }] as const),
+  ...[...EVERY, ...APPROVALS, ...HOLDS, 'integrity' as const].map((screen) => [screen, { screen }] as const),
   ...Object.entries(STATES).flatMap(([name, state]) =>
     state.screens.map((screen) => [`${screen}-${name}`, { screen, state }] as const),
   ),
@@ -364,7 +415,7 @@ const chosen =
   only.length === 0
     ? [...SHOTS.keys()]
     : only.flatMap((name) =>
-        name === 'states' ? [...SHOTS.keys()].slice(EVERY.length + APPROVALS.length + HOLDS.length) : name,
+        name === 'states' ? [...SHOTS.keys()].slice(EVERY.length + APPROVALS.length + HOLDS.length + 1) : name,
       );
 const unknown = chosen.filter((name) => !SHOTS.has(name));
 if (!outDir || unknown.length > 0) {

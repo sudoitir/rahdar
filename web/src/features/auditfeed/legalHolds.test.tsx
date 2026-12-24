@@ -221,7 +221,7 @@ describe('releasing', () => {
     );
     const dialog = await open();
     expect(await within(dialog).findByText(/A second person must approve it first/)).toBeInTheDocument();
-    expect(dialog).toHaveTextContent('12,480 records are deleted at the first clean-up after approval.');
+    expect(dialog).toHaveTextContent('At least 12,480 records are deleted at the first clean-up after approval.');
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Why it is released' }), 'Case closed');
     serve({ outcome: 'HOLD', pending: [pendingRelease()] });
     server.use(
@@ -232,7 +232,9 @@ describe('releasing', () => {
         ),
       ),
     );
-    await holdButton(within(dialog).getByRole('button', { name: /^Ask to release and delete 12,480 records/ }));
+    await holdButton(
+      within(dialog).getByRole('button', { name: /^Ask to release and delete at least 12,480 records/ }),
+    );
     expect(await screen.findByText('Its release waits for a second person')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Release…' })).not.toBeInTheDocument();
   });

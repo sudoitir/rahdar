@@ -107,8 +107,10 @@ long form. A page is what people send each other.
 - A pane the page opened itself is `offered` and gives way in a narrow window. Closing it is remembered (`pane=closed`).
 - The pane takes 20 to 25rem, so the toolbar wraps in what is left. Use container queries (`@container page`), because
   the sidebar and the pane take room the window width does not show.
-- Closing returns focus, scroll, filter and selection as they were. `Split` and `DetailHead` give a close button only: Escape
-  is the page's to handle, as `features/sql/SearchView.tsx` does.
+- Closing returns focus, scroll, filter and selection as they were: `onClose` calls `focusList` and clears the address, and
+  `Split` calls it on Escape. Give `DataTable` an `onFollow` too, so moving from row to row reads one after another.
+- Facts in a pane are one column (`DescriptionList aligned`): two do not fit 20rem. A column that says how a row ended stays
+  when the pane narrows the list.
 
 ## Live data
 
