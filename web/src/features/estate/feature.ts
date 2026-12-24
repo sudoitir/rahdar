@@ -69,7 +69,7 @@ export const estateFeature = defineFeature({
       path: 'catalog',
     },
     {
-      group: 'messaging',
+      group: 'overview',
       order: 30,
       label: 'Outlook',
       icon: IconHourglassLow,
