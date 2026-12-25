@@ -92,8 +92,8 @@ to Maven Central → Run workflow with the release's version, or
 `gh workflow run publish-central.yml -f version=YYYY.MM.N`. One run of `publish-central.yml` publishes:
 
 - the plugin API, `io.github.sudoitir:rahdar`, when `src/main` or `pom.xml` changed since the newest
-  version on Central, and attests the files it deployed. japicmp refuses an incompatible change to a `@PluginApi` type
-  unless `Contract.VERSION` changed since that version;
+  version on Central, and attests the files it deployed. Pull requests already compared the plugin API with the newest
+  release (`scripts/plugin-api-compat.sh`);
 - the Java client, `io.github.sudoitir:rahdar-client`, generated from the release's `web/openapi.json`, when that
   document or `clients/java` changed since the newest version on Central.
 

@@ -31,8 +31,9 @@ function underPrefix(path: string, id: string): boolean {
 }
 
 /** Why the exported feature is not the one the manifest names, or null when it is. */
-function identityProblem(id: string, feature: RahdarFeature): string | null {
-  if (feature.contract !== CONTRACT) {
+function identityProblem(id: string, feature: Omit<RahdarFeature, 'contract'> & { contract?: number }): string | null {
+  // A bundle that names none was judged by the server, from the api in its manifest.
+  if (feature.contract !== undefined && feature.contract !== CONTRACT) {
     return `it was built for extension contract ${String(feature.contract)}, and this Rahdar has ${CONTRACT}`;
   }
   return feature.id === id ? null : `its bundle calls itself ${String(feature.id)}`;
@@ -136,7 +137,7 @@ function checkSlots(id: string, feature: RahdarFeature): { slots: SlotContributi
 
 /**
  * Accepts what a plugin's bundle exported only when it keeps to its own namespace (ADR-0100):
- * the contract it was built for, its own id, routes and navigation under `p/<id>/`, slot entries
+ * the contract it was built for when it names one, its own id, routes and navigation under `p/<id>/`, slot entries
  * named `<id>.…`, only the stream topics its descriptor declared, and navigation and administration
  * groups the shell has. Its estate entries are listed under Messaging when they name it and under Plugins whatever other heading they name, and are gated only by
  * the `globalPermissions` the manifest lists. Every component it contributes to a shared screen is wrapped so a throw stays its own.

@@ -370,8 +370,13 @@ operator.
 **What a plugin builds against:**
 
 - **Java.** `io.github.sudoitir:rahdar` from Maven Central, `provided`. Use only the types
-  marked `@PluginApi`: those are kept stable within a contract version. Anything else can change in
-  any release.
+  marked `@PluginApi`: anything else can change in any release. Rahdar checks a plugin's code, not
+  only its number: every type and member of Rahdar that your classes name must exist. The check runs in
+  your build, at upload and before each start, and names what is missing.
+- **The API number.** With `"schemaVersion": 2`, `plugin.json` names an `api`, now `1`, instead of a
+  `contract`. It is raised only when something keeps its shape and changes its meaning. A plugin with
+  `"schemaVersion": 1` and contract 21 keeps running. While a replica of an older release runs, Rahdar
+  refuses to install a plugin with the second version.
 - **UI.** [`@rahdar/plugin-sdk`](https://www.npmjs.com/package/@rahdar/plugin-sdk)
   from npm. Its Vite preset, `rahdarPlugin({ id })`, builds a Module Federation bundle that takes
   React, Mantine and TanStack from Rahdar, so one bundle is small and matches Rahdar's look.
@@ -599,7 +604,7 @@ class NoteCounts implements PluginMetricSource {
   - Each value is per Rahdar instance.
 - **Rules.** Threshold rules can watch the metric, with Rahdar's comparators, durations,
   severities and channels. A scope's `subjectPattern` narrows a rule to some subjects.
-  - `alertRules` are created once on every cluster, when the plugin first runs and for clusters
+  - `alertRules` are created once on every broker cluster, when the plugin first runs and for clusters
     registered later. An operator's edit or deletion is never undone.
   - While the plugin is not running, its rules show "source unavailable" and do not fire.
 - **Charts.** `MetricChart` from the SDK draws Rahdar's own chart of one subject:

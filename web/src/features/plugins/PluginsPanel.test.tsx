@@ -111,6 +111,8 @@ const PLAN: PluginPlanView = {
     identityProvidersRemoved: [],
     auditAdded: [],
     auditRemoved: [],
+    clusterKindsAdded: [],
+    clusterKindsRemoved: [],
   },
   rolesLosingPermission: {},
   compatible: true,

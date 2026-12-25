@@ -70,13 +70,16 @@ public class ReplicaRegistry implements SmartLifecycle {
     /** This release never takes a service account for a person who approves, administers or reads a notice. */
     public static final String SERVICE_ACCOUNTS = "service-accounts";
 
+    /** This release reads a plugin manifest with {@code schemaVersion} 2. */
+    public static final String PLUGIN_MANIFEST_2 = "plugin-manifest-2";
+
     /**
      * What this release does that an installation may not start to rely on while a replica of an older one runs. Each
      * replica records it, and a release that does not know the column records nothing, which says that it does none of
      * it. Names are only added.
      */
-    private static final List<String> CAPABILITIES =
-            List.of(APPROVAL_POLICIES, LEGAL_HOLDS, AUDIT_DESTINATIONS, AUDIT_HAND_OVER, SERVICE_ACCOUNTS);
+    private static final List<String> CAPABILITIES = List.of(
+            APPROVAL_POLICIES, LEGAL_HOLDS, AUDIT_DESTINATIONS, AUDIT_HAND_OVER, SERVICE_ACCOUNTS, PLUGIN_MANIFEST_2);
 
     private final UUID id = UUID.randomUUID();
     private final JdbcTemplate jdbc;

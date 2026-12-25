@@ -14,6 +14,10 @@ function plugin(overrides: Record<string, unknown> = {}) {
 }
 
 describe('checkPlugin', () => {
+  it('accepts a plugin that leaves the version to its manifest', () => {
+    expect(checkPlugin(entry, plugin({ contract: undefined })).ok).toBe(true);
+  });
+
   it('accepts a plugin that keeps to its namespace', () => {
     const route = createRoute({ getParentRoute: () => clusterRoute, path: 'p/acme-notes/notes', component: Panel });
     const checked = checkPlugin(

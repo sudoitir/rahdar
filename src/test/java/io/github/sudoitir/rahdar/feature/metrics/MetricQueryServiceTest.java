@@ -257,7 +257,7 @@ class MetricQueryServiceTest {
     private PluginMetrics.Declared editsMetric() {
         return new PluginMetrics.Declared(
                 "acme-notes",
-                new PluginDescriptor.Metric("acme-notes:edits", "Edits", "count", "note", "acme-notes:stats"));
+                new PluginDescriptor.Metric("acme-notes:edits", "Edits", "count", "note", "acme-notes:stats", null));
     }
 
     @Test
