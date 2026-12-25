@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.platform.broker.web;
 
 import io.github.sudoitir.rahdar.kernel.core.ProblemType;
 import io.github.sudoitir.rahdar.kernel.core.Problems;
+import io.github.sudoitir.rahdar.kernel.core.UnknownOutcome;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException.Kind;
 import io.github.sudoitir.rahdar.platform.broker.BrokerProblems;
@@ -39,7 +40,11 @@ class BrokerProblemAdvice {
     @ExceptionHandler(BrokerConnectionException.class)
     ProblemDetail onBrokerConnection(BrokerConnectionException e, HttpServletRequest request) {
         String system = e.system() != null ? e.system() : systemOf(request);
-        ProblemType type = e instanceof ChangeInDoubtException ? BrokerProblems.OUTCOME_UNKNOWN : typeFor(e.kind());
+        boolean inDoubt = e instanceof ChangeInDoubtException;
+        if (inDoubt) {
+            UnknownOutcome.mark(request);
+        }
+        ProblemType type = inDoubt ? BrokerProblems.OUTCOME_UNKNOWN : typeFor(e.kind());
         ProblemDetail problem = Problems.of(type, e.getMessage());
         problem.setProperty("brokerErrorKind", e.kind().name());
         if (system != null) {

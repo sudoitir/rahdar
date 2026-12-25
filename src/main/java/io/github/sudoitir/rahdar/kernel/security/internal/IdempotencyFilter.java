@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.kernel.security.internal;
 
 import io.github.sudoitir.rahdar.kernel.core.ProblemType;
 import io.github.sudoitir.rahdar.kernel.core.Problems;
+import io.github.sudoitir.rahdar.kernel.core.UnknownOutcome;
 import io.github.sudoitir.rahdar.kernel.gate.GateContext;
 import io.github.sudoitir.rahdar.kernel.security.RahdarPrincipal;
 import io.github.sudoitir.rahdar.kernel.security.SecurityProblems;
@@ -138,8 +139,10 @@ class IdempotencyFilter extends OncePerRequestFilter {
             int status = wrapped.getStatus();
             byte[] body = wrapped.getContentAsByteArray();
             // A server error, a refusal that says nothing about the request (authorization, the rate limit)
-            // and an answer too large to keep are not results: the retry runs.
-            if (status < 500 && status != 401 && status != 403 && status != 429 && body.length <= MAX_BODY) {
+            // and an answer too large to keep are not results: the retry runs. A change that may have happened is
+            // one, whatever its status: a retry would do it twice.
+            boolean result = status < 500 || UnknownOutcome.marked(request);
+            if (result && status != 401 && status != 403 && status != 429 && body.length <= MAX_BODY) {
                 records.complete(user, key, status, wrapped.getContentType(), headersOf(wrapped), body);
                 recorded = true;
             }

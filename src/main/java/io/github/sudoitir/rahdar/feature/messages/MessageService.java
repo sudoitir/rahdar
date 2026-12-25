@@ -36,6 +36,7 @@ import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.ScanView;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
+import io.github.sudoitir.rahdar.kernel.core.Counts;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.core.ResourceForbiddenException;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
@@ -86,6 +87,7 @@ import io.github.sudoitir.rahdar.platform.governance.Location;
 import io.github.sudoitir.rahdar.platform.governance.MessageContent;
 import io.github.sudoitir.rahdar.platform.scrape.QueueLocator;
 import io.github.sudoitir.rahdar.platform.scrape.QueueLocator.QueueLocation;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -192,8 +194,9 @@ public class MessageService {
         record LogPurgeDryRun(long skipped, long cap, UUID node) implements Outcome {}
 
         /**
-         * An operation by ids that stopped part-way: {@code count} were acted on, and
-         * {@code notDone} holds every id that was not — refused, or never sent after {@code error}.
+         * An operation that did not reach every message, or not surely: {@code count} were acted on,
+         * {@code notDone} holds every id that was not (gone, refused, or never sent), and {@code unconfirmed} the
+         * ids that were sent and not confirmed.
          */
         record Partial(long count, List<String> notDone, List<String> unconfirmed, String error, UUID node)
                 implements Outcome {
@@ -1557,25 +1560,10 @@ public class MessageService {
             }
 
             QueueAction call = new QueueAction(clusterId, resolved, queueName, action, req, scope);
-            if (idBased) {
-                return executeByIds(event, call, clusterId, queueName, node);
-            }
-            long affected = perform(call);
-            audit.succeed(event, affected);
-            publishQueuesAfterCommit(clusterId, queueName);
-            return new Attempt.Ok<>(new Outcome.Affected(affected, node));
+            BulkResult result = idBased ? performByIds(call) : perform(call);
+            return concluded(event, clusterId, queueName, node, result);
         } catch (ChangeInDoubtException e) {
-            return inDoubt(event, clusterId, queueName, node, 0, e);
-        } catch (PartWay e) {
-            if (e.failure instanceof ChangeInDoubtException doubt) {
-                return inDoubt(event, clusterId, queueName, node, e.done, doubt);
-            }
-            audit.failPartial(event, e.done, e.getMessage());
-            publishQueuesAfterCommit(clusterId, queueName);
-            if (e.failure instanceof BrokerConnectionException connection) {
-                return new Attempt.Failed<>(connection.kind(), connection.getMessage());
-            }
-            throw e.failure;
+            return inDoubt(event, clusterId, queueName, node, e);
         } catch (BrokerConnectionException e) {
             audit.fail(event, e.getMessage());
             return new Attempt.Failed<>(e.kind(), e.getMessage());
@@ -1588,13 +1576,12 @@ public class MessageService {
         }
     }
 
-    /** Closes the row of a change the broker did not confirm; {@code done} messages were acted on before it. */
+    /** Closes the row of a change that the broker counts itself, and did not confirm: there are no ids to name. */
     private Attempt<Outcome> inDoubt(
-            AuditEvent event, UUID clusterId, String queueName, UUID node, long done, ChangeInDoubtException e) {
-        String detail = done == 0 ? e.getMessage() : done + " message(s) were acted on before it. " + e.getMessage();
-        audit.inDoubt(event, done, detail, null);
+            AuditEvent event, UUID clusterId, String queueName, UUID node, ChangeInDoubtException e) {
+        audit.inDoubt(event, e.getMessage());
         publishQueuesAfterCommit(clusterId, queueName);
-        return new Attempt.Ok<>(new Outcome.InDoubt(detail, node));
+        return new Attempt.Ok<>(new Outcome.InDoubt(e.getMessage(), node));
     }
 
     private void requireMoveTarget(AuditEvent event, MessageAction action, MessageActionRequest req) {
@@ -1618,36 +1605,32 @@ public class MessageService {
         return params;
     }
 
-    private Attempt<Outcome> executeByIds(
-            AuditEvent event, QueueAction call, UUID clusterId, String queueName, UUID node) {
-        BulkResult result = performByIds(call);
-        MessageActionRequest req = call.req();
+    /** Closes the row of an action by what it did, and answers with the ids it did not do or could not confirm. */
+    private Attempt<Outcome> concluded(
+            AuditEvent event, UUID clusterId, String queueName, UUID node, BulkResult result) {
         publishQueuesAfterCommit(clusterId, queueName);
-        if (!result.unconfirmed().isEmpty()) {
-            audit.inDoubt(
-                    event,
-                    result.affected(),
-                    "%d of %d done, %d not confirmed, %d not done: %s"
-                            .formatted(
-                                    result.affected(),
-                                    req.ids().size(),
-                                    result.unconfirmed().size(),
-                                    result.notDone().size(),
-                                    result.error()),
-                    null);
-            return new Attempt.Ok<>(new Outcome.Partial(
-                    result.affected(), result.notDone(), result.unconfirmed(), result.error(), node));
+        long done = result.affected();
+        if (!result.partial()) {
+            audit.succeed(event, done);
+            return new Attempt.Ok<>(new Outcome.Affected(done, node));
         }
-        if (result.partial()) {
-            // Reported as partial, never as a plain failure: some messages already moved.
-            audit.failPartial(
-                    event,
-                    result.affected(),
-                    "Stopped after " + result.affected() + " of " + req.ids().size() + ": " + result.error());
-            return new Attempt.Ok<>(new Outcome.Partial(result.affected(), result.notDone(), result.error(), node));
+        // Reported as partial, never as a plain failure: some messages may already be changed.
+        int notDone = result.notDone().size();
+        int unconfirmed = result.unconfirmed().size();
+        String summary = "%d of %d done%s, %d not done: %s"
+                .formatted(
+                        done,
+                        done + unconfirmed + notDone,
+                        unconfirmed == 0 ? "" : ", " + unconfirmed + " not confirmed",
+                        notDone,
+                        result.error());
+        if (unconfirmed == 0) {
+            audit.failPartial(event, done, summary);
+        } else {
+            audit.inDoubt(event, done, summary, null);
         }
-        audit.succeed(event, result.affected());
-        return new Attempt.Ok<>(new Outcome.Affected(result.affected(), node));
+        return new Attempt.Ok<>(
+                new Outcome.Partial(done, result.notDone(), result.unconfirmed(), result.error(), node));
     }
 
     // ---- purge (Slice 7) ---------------------------------------------
@@ -1707,7 +1690,7 @@ public class MessageService {
             publishQueuesAfterCommit(clusterId, id.name());
             return new Attempt.Ok<>(new Outcome.Affected(removed, null));
         } catch (ChangeInDoubtException e) {
-            return inDoubt(event, clusterId, id.name(), null, 0, e);
+            return inDoubt(event, clusterId, id.name(), null, e);
         } catch (BrokerException e) {
             RuntimeException translated = BrokerFailures.translate(e);
             audit.fail(event, translated.getMessage());
@@ -1775,7 +1758,7 @@ public class MessageService {
             audit.succeed(event, preview.records());
             return new Attempt.Ok<>(new Outcome.LogPurged(preview.records(), null));
         } catch (ChangeInDoubtException e) {
-            return inDoubt(event, clusterId, subscription.format(), null, 0, e);
+            return inDoubt(event, clusterId, subscription.format(), null, e);
         } catch (RuntimeException e) {
             audit.fail(event, e.getMessage());
             throw e;
@@ -1814,7 +1797,7 @@ public class MessageService {
             publishQueuesAfterCommit(clusterId, queueName);
             return new Attempt.Ok<>(new Outcome.Affected(removed, node));
         } catch (ChangeInDoubtException e) {
-            return inDoubt(event, clusterId, queueName, node, 0, e);
+            return inDoubt(event, clusterId, queueName, node, e);
         } catch (BrokerConnectionException e) {
             audit.fail(event, e.getMessage());
             return new Attempt.Failed<>(e.kind(), e.getMessage());
@@ -1914,66 +1897,61 @@ public class MessageService {
     }
 
     /** A retry-all or a by-filter operation, which the broker counts itself. */
-    private long perform(QueueAction call) {
+    private BulkResult perform(QueueAction call) {
         MessageActionRequest req = call.req();
         UUID node = call.resolved().node().getId();
         if (call.action() == MessageAction.RETRY && req.ids().isEmpty()) {
             return call.scope().restricted()
                     ? retryFromCheckedOrigins(call)
-                    : messages.byFilter(call.clusterId(), node, call.queue(), null, Optional.empty(), new Retry())
-                            .done();
+                    : result(messages.byFilter(
+                            call.clusterId(), node, call.queue(), null, Optional.empty(), new Retry()));
         }
         return switch (call.action()) {
             case MOVE ->
-                messages.byFilter(
-                                call.clusterId(),
-                                node,
-                                call.queue(),
-                                req.filter(),
-                                Optional.empty(),
-                                new Move(messages.queueId(call.clusterId(), req.targetQueue())))
-                        .done();
+                result(messages.byFilter(
+                        call.clusterId(),
+                        node,
+                        call.queue(),
+                        req.filter(),
+                        Optional.empty(),
+                        new Move(messages.queueId(call.clusterId(), req.targetQueue()))));
             case DELETE ->
-                messages.byFilter(call.clusterId(), node, call.queue(), req.filter(), Optional.empty(), new Delete())
-                        .done();
-            case EXPIRE -> expiry.byFilter(call.clusterId(), node, call.queue(), req.filter());
+                result(messages.byFilter(
+                        call.clusterId(), node, call.queue(), req.filter(), Optional.empty(), new Delete()));
+            case EXPIRE ->
+                new BulkResult(expiry.byFilter(call.clusterId(), node, call.queue(), req.filter()), List.of(), null);
             case RETRY -> throw new IllegalStateException("unreachable");
         };
+    }
+
+    /** What the driver says it did. A message it left out makes the action partial, whether or not it says why. */
+    private static BulkResult result(BulkOutcome outcome) {
+        List<String> notDone =
+                outcome.notDone().stream().map(MessageRef::position).toList();
+        String why = outcome.notDoneReason().isEmpty() ? "The broker gave no reason." : outcome.notDoneReason();
+        return new BulkResult(
+                outcome.done(),
+                notDone,
+                notDone.isEmpty() && outcome.notDoneReason().isEmpty() ? null : why);
     }
 
     /**
      * A retry sends each message back to the address it came from, which the caller was checked against
      * a moment ago. Retrying the whole queue would also retry what arrived since, so the messages to
-     * retry are the ones from the checked addresses: a message from another address is not among them.
+     * retry are the ones from the checked addresses: a message from another address is not among them. They are
+     * listed first and retried by id, so that the ids of a request the broker did not confirm can be named.
      */
-    private long retryFromCheckedOrigins(QueueAction call) {
-        long retried = 0;
+    private BulkResult retryFromCheckedOrigins(QueueAction call) {
+        long started = System.nanoTime();
+        Set<String> ids = new LinkedHashSet<>();
         for (String origin : call.scope().addresses()) {
-            try {
-                retried += messages.byFilter(
-                                call.clusterId(),
-                                call.resolved().node().getId(),
-                                call.queue(),
-                                originFilter(origin),
-                                new Retry())
-                        .done();
-            } catch (RuntimeException e) {
-                throw retried == 0 ? e : new PartWay(retried, e);
-            }
+            ids.addAll(idsFrom(call, origin));
         }
-        return retried;
+        return performIds(call, List.copyOf(ids), List.of(), started);
     }
 
-    /** An action that failed after it had acted on some messages. */
-    private static final class PartWay extends RuntimeException {
-        private final long done;
-        private final RuntimeException failure;
-
-        PartWay(long done, RuntimeException failure) {
-            super(failure.getMessage(), failure);
-            this.done = done;
-            this.failure = failure;
-        }
+    private Set<String> idsFrom(QueueAction call, String origin) {
+        return messages.ids(call.clusterId(), call.resolved().node().getId(), call.queue(), originFilter(origin));
     }
 
     /**
@@ -1984,8 +1962,7 @@ public class MessageService {
     private List<String> fromOrigins(QueueAction call, Set<String> origins, List<String> chosen) {
         Set<String> allowed = new HashSet<>();
         for (String origin : origins) {
-            allowed.addAll(
-                    messages.ids(call.clusterId(), call.resolved().node().getId(), call.queue(), originFilter(origin)));
+            allowed.addAll(idsFrom(call, origin));
         }
         return chosen.stream().filter(allowed::contains).toList();
     }
@@ -1995,6 +1972,7 @@ public class MessageService {
     }
 
     private BulkResult performByIds(QueueAction call) {
+        long started = System.nanoTime();
         MessageActionRequest req = call.req();
         List<String> ids = req.ids();
         List<String> skipped = List.of();
@@ -2002,21 +1980,8 @@ public class MessageService {
             ids = fromOrigins(call, retryOrigins(call), req.ids());
             Set<String> retriable = new HashSet<>(ids);
             skipped = req.ids().stream().filter(id -> !retriable.contains(id)).toList();
-            if (ids.isEmpty()) {
-                return new BulkResult(0, skipped, skipped.isEmpty() ? null : NO_ORIGIN_REASON);
-            }
         }
-        BulkResult result = performIds(call, ids);
-        if (skipped.isEmpty()) {
-            return result;
-        }
-        List<String> notDone = new ArrayList<>(result.notDone());
-        notDone.addAll(skipped);
-        return new BulkResult(
-                result.affected(),
-                notDone,
-                result.unconfirmed(),
-                result.error() == null ? NO_ORIGIN_REASON : result.error());
+        return performIds(call, ids, skipped, started);
     }
 
     /** The addresses a retry's messages may come from: the ones the caller was checked against, or all the queue has. */
@@ -2034,41 +1999,101 @@ public class MessageService {
     /** Ids asked for in one call, which is what the drivers send to the broker in one request. */
     private static final int ID_BATCH = 50;
 
+    /** Up to this many reasons are told for the ids that were not done. */
+    private static final int REASONS_TOLD = 3;
+
+    /**
+     * How long an action by ids goes on starting requests. Each request has the connection's own time limit, so
+     * without this many slow ones would add up.
+     */
+    Duration idsWithin = Duration.ofSeconds(30);
+
     /**
      * Acts on the ids one request at a time. A driver given more than one request's worth reports the ids of a request
-     * that timed out as not done, with no word that they may have been; alone, that request fails and says so. A
-     * request that fails stops the run, and a failure before anything was done is thrown.
+     * that timed out as not done, with no word that they may have been; alone, that request fails and says so.
+     *
+     * <p>A request that fails as a whole stops the run, and what was not sent is not done. A message that the broker
+     * did not act on does not stop it: the drivers answer alike for one that is gone and one that was refused.
+     * A failure before anything was done or left out is thrown.
+     *
+     * @param skipped the ids left out before the first request, because they do not say where they came from
+     * @param started when the action began, as {@link System#nanoTime}
      */
-    private BulkResult performIds(QueueAction call, List<String> ids) {
+    private BulkResult performIds(QueueAction call, List<String> chosen, List<String> skipped, long started) {
+        List<String> ids = inOrder(chosen);
         long affected = 0;
-        List<String> notDone = new ArrayList<>();
+        List<String> notDone = new ArrayList<>(skipped);
+        List<String> unconfirmed = List.of();
         Set<String> reasons = new LinkedHashSet<>();
-        for (int from = 0; from < ids.size(); from += ID_BATCH) {
-            int to = Math.min(ids.size(), from + ID_BATCH);
+        if (!skipped.isEmpty()) {
+            reasons.add(NO_ORIGIN_REASON);
+        }
+        String stopped = null;
+        for (int from = 0; from < ids.size() && stopped == null; from += ID_BATCH) {
+            List<String> batch = ids.subList(from, Math.min(ids.size(), from + ID_BATCH));
+            List<String> later = ids.subList(from + batch.size(), ids.size());
+            if (from > 0 && System.nanoTime() - started >= idsWithin.toNanos()) {
+                stopped = "This took longer than " + idsWithin.toSeconds() + " seconds, so the rest was not started.";
+                notDone.addAll(batch);
+                notDone.addAll(later);
+                break;
+            }
             try {
-                BulkResult result = performBatch(call, ids.subList(from, to));
+                BulkResult result = performBatch(call, batch);
                 affected += result.affected();
                 notDone.addAll(result.notDone());
                 if (result.partial()) {
                     reasons.add(result.error());
                 }
             } catch (ChangeInDoubtException e) {
-                if (ids.size() <= ID_BATCH) {
-                    throw e;
-                }
-                notDone.addAll(ids.subList(to, ids.size()));
-                reasons.add(e.getMessage());
-                return new BulkResult(affected, notDone, ids.subList(from, to), String.join("; ", reasons));
+                unconfirmed = batch;
+                notDone.addAll(later);
+                stopped = e.getMessage();
             } catch (RuntimeException e) {
                 if (affected == 0 && notDone.isEmpty()) {
                     throw e;
                 }
-                notDone.addAll(ids.subList(from, ids.size()));
-                reasons.add(e.getMessage());
-                break;
+                notDone.addAll(batch);
+                notDone.addAll(later);
+                stopped =
+                        Objects.requireNonNullElse(e.getMessage(), e.getClass().getSimpleName());
             }
         }
-        return new BulkResult(affected, notDone, reasons.isEmpty() ? null : String.join("; ", reasons));
+        return new BulkResult(affected, notDone, unconfirmed, why(stopped, reasons));
+    }
+
+    /** What stopped the run, then why single messages were not done; null when all were. */
+    private static @Nullable String why(@Nullable String stopped, Set<String> reasons) {
+        List<String> told = new ArrayList<>();
+        if (stopped != null) {
+            told.add(stopped);
+        }
+        reasons.stream().limit(REASONS_TOLD).forEach(told::add);
+        if (reasons.size() > REASONS_TOLD) {
+            told.add("and " + Counts.of(reasons.size() - REASONS_TOLD, "more reason", "more reasons"));
+        }
+        return told.isEmpty() ? null : String.join("; ", told);
+    }
+
+    /**
+     * Each id once, numbers ascending, which is the order their messages were sent in: a selection moved in more than
+     * one request keeps that order. An id that is not a number goes first and otherwise stays where it was, so a
+     * system that numbers its messages refuses it before anything is done.
+     */
+    private static List<String> inOrder(List<String> ids) {
+        return ids.stream()
+                .distinct()
+                .sorted(Comparator.comparing(
+                        MessageService::numberOrNull, Comparator.nullsFirst(Comparator.naturalOrder())))
+                .toList();
+    }
+
+    private static @Nullable Long numberOrNull(String id) {
+        try {
+            return Long.valueOf(id.trim());
+        } catch (NumberFormatException _) {
+            return null;
+        }
     }
 
     private BulkResult performBatch(QueueAction call, List<String> ids) {
@@ -2084,11 +2109,7 @@ public class MessageService {
                     case DELETE -> new Delete();
                     case EXPIRE -> throw new IllegalStateException("unreachable");
                 };
-        BulkOutcome outcome = messages.byIds(call.clusterId(), node, call.queue(), ids, act);
-        List<String> notDone =
-                outcome.notDone().stream().map(MessageRef::position).toList();
-        return new BulkResult(
-                outcome.done(), notDone, outcome.notDoneReason().isEmpty() ? null : outcome.notDoneReason());
+        return result(messages.byIds(call.clusterId(), node, call.queue(), ids, act));
     }
 
     private static final String NO_ORIGIN_REASON =

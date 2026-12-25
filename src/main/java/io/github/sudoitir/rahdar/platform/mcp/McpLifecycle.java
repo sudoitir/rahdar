@@ -29,9 +29,7 @@ public final class McpLifecycle {
         List<McpViews.LifecycleNode> nodes = outcome.nodes().stream()
                 .map(n -> new McpViews.LifecycleNode(n.nodeName(), n.status().name(), n.affected(), n.error()))
                 .toList();
-        boolean partial = !dryRun
-                && nodes.stream().anyMatch(n -> "APPLIED".equals(n.status()) || "ALREADY".equals(n.status()))
-                && nodes.stream().anyMatch(n -> "FAILED".equals(n.status()) || "SKIPPED_NOT_LIVE".equals(n.status()));
+        boolean partial = !dryRun && outcome.partial();
         return new McpViews.LifecycleOutcomeSummary(
                 action.toLowerCase(Locale.ROOT),
                 subject,

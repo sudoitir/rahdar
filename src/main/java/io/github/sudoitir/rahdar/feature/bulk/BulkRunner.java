@@ -444,7 +444,7 @@ class BulkRunner {
     private static final int TOLD = 5;
 
     /**
-     * Why queues failed: a line for each cause with the queues it struck, so that whoever reads the operation need not
+     * Why queues failed or were not confirmed: a line for each cause with the queues it struck, so that whoever reads the operation need not
      * look them up. The run's own page has all of them.
      */
     static String failures(List<BulkRunItemEntity> rows) {
@@ -466,7 +466,7 @@ class BulkRunner {
         if (untold > 0) {
             said.append('\n')
                     .append(Counts.of(untold, "more queue", "more queues"))
-                    .append(" failed for other reasons.");
+                    .append(", for other reasons.");
         }
         return said.toString();
     }

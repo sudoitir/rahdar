@@ -40,6 +40,14 @@ export function announceResult(
     return;
   }
   if ('notDone' in result) {
+    if (result.affectedCount === 0 && result.notDone.length === 0 && result.unconfirmed.length > 0) {
+      notify.inDoubt({
+        action: VERBS[kind],
+        subject: `${messageCount(result.unconfirmed.length)} in subscription "${subscriptionName}"`,
+        detail: `${result.error} Messages: ${result.unconfirmed.join(', ')}.`,
+      });
+      return;
+    }
     const past = VERBS[kind].past.toLowerCase();
     const left = result.notDone.length > 0 ? ` Not ${past}: ${result.notDone.join(', ')}.` : '';
     const unconfirmed =

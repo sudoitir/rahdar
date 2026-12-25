@@ -91,6 +91,19 @@ public record LifecycleOutcome(
         return nodes.stream().anyMatch(n -> n.status() == NodeStatus.IN_DOUBT);
     }
 
+    /**
+     * Whether a real run landed unevenly: at least one node changed or was already in the requested state, and at least
+     * one did not receive it, refused it or did not confirm it.
+     */
+    public boolean partial() {
+        return !dryRun
+                && nodes.stream().anyMatch(n -> n.status() == NodeStatus.APPLIED || n.status() == NodeStatus.ALREADY)
+                && nodes.stream()
+                        .anyMatch(n -> n.status() == NodeStatus.FAILED
+                                || n.status() == NodeStatus.SKIPPED_NOT_LIVE
+                                || n.status() == NodeStatus.IN_DOUBT);
+    }
+
     /** The total messages destroyed, or that would be destroyed, across every node. */
     public long totalAffected() {
         return nodes.stream()

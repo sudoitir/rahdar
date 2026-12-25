@@ -16527,7 +16527,7 @@
             }
           },
           "202" : {
-            "description" : "The change was sent, but the broker did not confirm it: it may or may not have happened.; or held for approval: the operation has not run",
+            "description" : "The change was sent, and the broker did not confirm it: it may or may not have happened.; or held for approval: the operation has not run",
             "headers" : {
               "X-Rahdar-Held-Operation" : {
                 "description" : "The held operation's id, when the operation was held.",
@@ -16538,7 +16538,7 @@
               }
             },
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "oneOf" : [ {
                     "$ref" : "#/components/schemas/InDoubtView"
@@ -17325,7 +17325,7 @@
             }
           },
           "202" : {
-            "description" : "The change was sent, but the broker did not confirm it: it may or may not have happened.; or held for approval: the operation has not run",
+            "description" : "The change was sent, and the broker did not confirm it: it may or may not have happened. Only for a change that the broker counts itself, by filter or of the whole subscription. A change by ids answers 200 and names the ids in unconfirmed.; or held for approval: the operation has not run",
             "headers" : {
               "X-Rahdar-Held-Operation" : {
                 "description" : "The held operation's id, when the operation was held.",
@@ -17336,7 +17336,7 @@
               }
             },
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "oneOf" : [ {
                     "$ref" : "#/components/schemas/InDoubtView"
@@ -22974,6 +22974,7 @@
     "/api/v1/clusters/{clusterId}/kafka/groups/{group}/offsets:reset" : {
       "post" : {
         "tags" : [ "Kafka" ],
+        "description" : "Moves a group's offsets, one topic after another. When the cluster does not confirm the only topic, the answer is 502 outcome-unknown; of several topics, it is 200 with the topic in unconfirmedTopics.",
         "operationId" : "kafkaResetOffsets",
         "parameters" : [ {
           "name" : "clusterId",
@@ -59551,7 +59552,7 @@
           },
           "partial" : {
             "type" : "boolean",
-            "description" : "Whether some nodes applied the command and others did not."
+            "description" : "Whether some nodes applied the command and others did not, or did not confirm it."
           },
           "totalAffected" : {
             "type" : "integer",
@@ -60153,6 +60154,7 @@
           },
           "notDone" : {
             "type" : "array",
+            "description" : "Ids that were not acted on: gone, refused by the broker, or never sent. A message that is not acted on does not stop the rest.",
             "items" : {
               "type" : "string"
             }

@@ -2285,6 +2285,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description Moves a group's offsets, one topic after another. When the cluster does not confirm the only topic, the answer is 502 outcome-unknown; of several topics, it is 200 with the topic in unconfirmedTopics. */
         post: operations["kafkaResetOffsets"];
         delete?: never;
         options?: never;
@@ -9374,7 +9375,7 @@ export interface components {
             cap: number;
             /** @description Whether the summed estimate exceeds the cap. */
             overCap: boolean;
-            /** @description Whether some nodes applied the command and others did not. */
+            /** @description Whether some nodes applied the command and others did not, or did not confirm it. */
             partial: boolean;
             /**
              * Format: int64
@@ -9659,6 +9660,7 @@ export interface components {
         PartialView: {
             /** Format: int64 */
             affectedCount: number;
+            /** @description Ids that were not acted on: gone, refused by the broker, or never sent. A message that is not acted on does not stop the rest. */
             notDone: string[];
             /** @description Ids the broker did not confirm: each may have been acted on. Check before trying them again. */
             unconfirmed: string[];
@@ -27224,7 +27226,7 @@ export interface operations {
                     "*/*": components["schemas"]["AffectedView"] | components["schemas"]["DryRunView"] | components["schemas"]["PartialView"];
                 };
             };
-            /** @description The change was sent, but the broker did not confirm it: it may or may not have happened.; or held for approval: the operation has not run */
+            /** @description The change was sent, and the broker did not confirm it: it may or may not have happened.; or held for approval: the operation has not run */
             202: {
                 headers: {
                     /** @description The held operation's id, when the operation was held. */
@@ -27232,7 +27234,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["InDoubtView"] | components["schemas"]["HeldOutcome"];
+                    "application/json": components["schemas"]["InDoubtView"] | components["schemas"]["HeldOutcome"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -27606,7 +27608,7 @@ export interface operations {
                     "*/*": components["schemas"]["AffectedView"] | components["schemas"]["DryRunView"] | components["schemas"]["PartialView"];
                 };
             };
-            /** @description The change was sent, but the broker did not confirm it: it may or may not have happened.; or held for approval: the operation has not run */
+            /** @description The change was sent, and the broker did not confirm it: it may or may not have happened. Only for a change that the broker counts itself, by filter or of the whole subscription. A change by ids answers 200 and names the ids in unconfirmed.; or held for approval: the operation has not run */
             202: {
                 headers: {
                     /** @description The held operation's id, when the operation was held. */
@@ -27614,7 +27616,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["InDoubtView"] | components["schemas"]["HeldOutcome"];
+                    "application/json": components["schemas"]["InDoubtView"] | components["schemas"]["HeldOutcome"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */

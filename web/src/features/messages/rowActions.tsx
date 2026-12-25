@@ -217,7 +217,9 @@ function OneMessageDialog({
             onClose();
             return;
           }
-          if ('notDone' in r || r.affectedCount !== 1) {
+          if ('notDone' in r && r.unconfirmed.length > 0) {
+            notify.inDoubt({ action: VERBS[action], subject, detail: r.error });
+          } else if ('notDone' in r || r.affectedCount !== 1) {
             notify.failed({
               action: VERBS[action],
               subject,

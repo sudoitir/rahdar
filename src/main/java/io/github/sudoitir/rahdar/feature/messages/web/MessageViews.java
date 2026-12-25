@@ -592,17 +592,23 @@ public final class MessageViews {
             long skippedCount) {}
 
     /**
-     * An operation by ids that stopped part-way. Some messages were acted on, so this is never
-     * reported as a plain failure: the operator needs to know what already changed.
+     * An operation that did not reach every message, or not surely. It is never reported as a plain failure: the
+     * operator needs to know what already changed. An operation by ids that the broker did not confirm always
+     * answers with this, so the ids to check are named.
      *
      * @param affectedCount how many were acted on
-     * @param notDone every id that was not acted on: refused by the broker, or never sent after the failure
+     * @param notDone every id that was not acted on: gone, refused by the broker, or never sent
      * @param unconfirmed every id that was sent and not confirmed, which may have been acted on
-     * @param error why it stopped
+     * @param error why
      */
     public record PartialView(
             @Schema(requiredMode = REQUIRED) long affectedCount,
-            @Schema(requiredMode = REQUIRED) List<String> notDone,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "Ids that were not acted on: gone, refused by the broker, or never sent. A message"
+                            + " that is not acted on does not stop the rest.")
+            List<String> notDone,
 
             @Schema(
                     requiredMode = REQUIRED,

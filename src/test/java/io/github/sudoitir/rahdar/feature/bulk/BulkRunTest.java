@@ -209,7 +209,7 @@ class BulkRunTest extends BulkTestSupport {
                         "cause 2: orders.2.",
                         "cause 3: orders.3.",
                         "cause 4: orders.4.",
-                        "2 more queues failed for other reasons.");
+                        "2 more queues, for other reasons.");
     }
 
     private static BulkRunItemEntity failed(String queue, String error) {

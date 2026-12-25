@@ -361,7 +361,8 @@ public class MessagesMcpActionTools {
                                 null,
                                 false,
                                 String.valueOf(node),
-                                "Partially applied: " + count + " message(s) were acted on before it stopped ("
+                                (unconfirmed.isEmpty() ? "Partially applied: " : "In doubt: ") + count
+                                        + " message(s) were acted on ("
                                         + error + ")."
                                         + ids(unconfirmed, "were not confirmed and may have been done")
                                         + ids(notDone, "were not done"));

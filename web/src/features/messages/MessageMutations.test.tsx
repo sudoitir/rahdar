@@ -201,7 +201,13 @@ describe('MessageActions', () => {
     signedInWith(['*']);
     server.use(
       http.post('*/api/v1/clusters/c1/resources/artemis.queue/ORDERS/messages:delete', () =>
-        HttpResponse.json({ inDoubt: true, detail: 'It may have happened.', node: null }, { status: 202 }),
+        HttpResponse.json({
+          affectedCount: 0,
+          notDone: [],
+          unconfirmed: ['1', '2'],
+          error: 'It may have happened.',
+          partial: true,
+        }),
       ),
     );
     const user = userEvent.setup();
@@ -211,7 +217,9 @@ describe('MessageActions', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Delete 2 messages' });
     await holdButton(within(dialog).getByRole('button', { name: 'Delete 2 messages' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Not confirmed: deleting messages in subscription');
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Not confirmed: deleting 2 messages in subscription "ORDERS"');
+    expect(alert).toHaveTextContent('It may have happened. Messages: 1, 2.');
   });
 
   it('reports a by-id operation that stopped part-way, naming the ids left undone', async () => {
