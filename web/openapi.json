@@ -62125,30 +62125,37 @@
         "properties" : {
           "principal" : {
             "type" : "string",
+            "description" : "Who the rule is for, as User:name. User:* is everybody.",
             "example" : "User:app"
           },
           "host" : {
             "type" : "string",
+            "description" : "The address the client connects from, or * for any.",
             "example" : "*"
           },
           "operation" : {
             "type" : "string",
+            "description" : "all, read, write, create, delete, alter, describe, cluster_action, describe_configs, alter_configs, idempotent_write, create_tokens or describe_tokens.",
             "example" : "read"
           },
           "permission" : {
             "type" : "string",
+            "description" : "A deny wins over every allow.",
             "enum" : [ "allow", "deny" ]
           },
           "resourceType" : {
             "type" : "string",
+            "description" : "topic, group, cluster, transactional_id, delegation_token or user.",
             "example" : "topic"
           },
           "pattern" : {
             "type" : "string",
+            "description" : "Whether name is the whole name or how it starts.",
             "enum" : [ "literal", "prefixed" ]
           },
           "name" : {
-            "type" : "string"
+            "type" : "string",
+            "description" : "The resource's name, or * with the literal pattern for every one. The cluster's is kafka-cluster."
           }
         },
         "required" : [ "host", "name", "operation", "pattern", "permission", "principal", "resourceType" ]

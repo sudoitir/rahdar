@@ -10463,18 +10463,37 @@ export interface components {
             etag?: string;
         };
         Acl: {
-            /** @example User:app */
+            /**
+             * @description Who the rule is for, as User:name. User:* is everybody.
+             * @example User:app
+             */
             principal: string;
-            /** @example * */
+            /**
+             * @description The address the client connects from, or * for any.
+             * @example *
+             */
             host: string;
-            /** @example read */
+            /**
+             * @description all, read, write, create, delete, alter, describe, cluster_action, describe_configs, alter_configs, idempotent_write, create_tokens or describe_tokens.
+             * @example read
+             */
             operation: string;
-            /** @enum {string} */
+            /**
+             * @description A deny wins over every allow.
+             * @enum {string}
+             */
             permission: "allow" | "deny";
-            /** @example topic */
+            /**
+             * @description topic, group, cluster, transactional_id, delegation_token or user.
+             * @example topic
+             */
             resourceType: string;
-            /** @enum {string} */
+            /**
+             * @description Whether name is the whole name or how it starts.
+             * @enum {string}
+             */
             pattern: "literal" | "prefixed";
+            /** @description The resource's name, or * with the literal pattern for every one. The cluster's is kafka-cluster. */
             name: string;
         };
         AclChangeRequest: {

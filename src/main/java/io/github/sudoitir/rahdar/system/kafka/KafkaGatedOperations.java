@@ -377,6 +377,8 @@ class KafkaGatedOperations {
     }
 
     private static String text(Acl a) {
-        return a.permission() + " " + a.principal() + " " + a.operation() + " on " + a.resourceType() + " " + a.name();
+        return a.permission() + " " + a.principal() + " " + a.operation() + " on " + a.resourceType() + " "
+                + ("prefixed".equals(a.pattern()) ? "names starting with " : "") + a.name()
+                + ("*".equals(a.host()) ? "" : " from host " + a.host());
     }
 }

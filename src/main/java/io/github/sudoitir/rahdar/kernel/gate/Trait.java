@@ -11,7 +11,7 @@ public enum Trait {
     BULK,
     /** Changes Rahdar's operational settings. */
     SETTINGS,
-    /** Changes who may do what: users, roles, teams, tokens, plugins, clusters. */
+    /** Changes who may do what: users, roles, teams, tokens, plugins, clusters, broker access rules. */
     ACCESS_CONTROL,
     /** Could weaken or switch off the gate itself; a provider should always hold it. */
     GATE_INTEGRITY
