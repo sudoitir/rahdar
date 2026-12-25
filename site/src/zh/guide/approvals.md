@@ -14,10 +14,22 @@ Rahdar 可以把一项变更挂起，等第二个人批准后再执行，例如�
 
 1. **准备两名可以批准的人。** 两人都需要在整个安装范围内拥有 `approval:decide`。**Administrator** 角色自带这项权限；其他人则在 **Administration → Roles** 中把它加入某个角色，再授予该角色。
 2. 打开 **Administration → Approvals**。如果还缺什么，页面会直接说明。
-3. **从现成的策略开始**，例如 *Everything destructive in production*，或者选择 **Write your own**。
-4. 看一下表单旁边的 **What this policy does**，然后点击 **Create policy**。第一条策略立即生效。
+3. 在 **What to hold first** 中选一项，例如 *Everything destructive in production*。旁边会显示它本会挂起最近 30 天中的多少项变更，并附上例子。然后点击 **Review the policy**，或者选择 **Write your own**。
+4. 点击 **Create policy**。第一条策略立即生效。
+
+![审批关闭时的 Approvals 页面：两名可以批准的人，三条可供开始的策略以及各自本会挂起最近 30 天中的多少项变更，旁边按天列出这些变更并附例子](/img/readme/approvals-setup-light.webp)
 
 创建和修改策略需要 `approval:manage`，**Administrator** 同样拥有。有了第一条策略之后，再新建、修改或删除策略，也要由第二个人批准。
+
+## 查看覆盖范围 {#what-is-covered}
+
+![Approvals 页面：三项等待中的变更以及谁可以处理，生产环境、预发布环境和整个安装中各类变更是否挂起，谁可以批准，以及最近 30 天有多少变更等待过](/img/readme/approvals-light.webp)
+
+**Administration → Approvals** 最上面是当前等待的变更，以及谁可以处理。如果那里显示 **Nobody**，或者只有一个名字，就需要你来处理，否则请求可能会过期。
+
+**What waits for a second person** 列出每类变更在每个环境中的情况。**Held** 表示会挂起，**Runs at once** 表示直接执行，**Partly held** 会写明受什么限制，例如数量或集群。*Whole installation* 一列是不属于任何环境的变更，例如角色变更。
+
+统计范围是最近 30 天。如果记录开始得更晚，或者变更超过 5,000 项，则从页面写明的那一天算起。统计包含你无权查看的集群上的变更，但例子中不会出现。只有审批开启时才会记录变更的数量，所以设了最小数量的策略一开始会显示 **Unknown**，而不是 0。审批人的角色只有拥有 `user:admin` 的人才能看到。
 
 ## 变更挂起之后 {#what-happens}
 
@@ -31,12 +43,14 @@ Rahdar 可以把一项变更挂起，等第二个人批准后再执行，例如�
 
 ## 策略可以规定什么 {#what-a-policy-can-say}
 
+![一条针对生产环境破坏性变更的新策略：每类变更旁边是该类的数量，侧栏显示这条策略本会挂起什么](/img/readme/approvals-policy-light.webp)
+
 | 字段 | 含义 |
 | --- | --- |
 | **What to hold** | 按 **Kinds of change** 选（见下文），或按 **Single actions** 选，例如 *Purge a queue or subscription*、*Reset the offsets of a group* |
 | **Environments**、**Clusters** | 适用范围，留空表示全部。两项都填时，集群必须属于所选环境之一 |
 | **From this many messages** | 低于这个数量的变更直接执行。只统计消息和记录；批量执行统计的是队列，所以始终会挂起 |
-| **May grow by** | 执行时的影响范围最多可以比批准时多出多少。设为 10% 时，按 10,000 条消息批准的清空操作最多可以清空 11,000 条 |
+| **May affect more than approved** | 执行时的影响范围最多可以比批准时多出多少。设为 10% 时，按 10,000 条消息批准的清空操作最多可以清空 11,000 条 |
 | **Waits at most** | 请求多久后过期，从 1 分钟到 30 天 |
 | **Approving needs a second factor** | 只有登录 Rahdar 时使用了第二因素的人才能批准 |
 | **Name** | 审批人在每个请求上都会看到 |
