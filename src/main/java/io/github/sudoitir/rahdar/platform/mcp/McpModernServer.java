@@ -87,9 +87,12 @@ final class McpModernServer implements McpRequestManager {
     @Override
     public Mono<McpTransportResponse> handleBlocking(McpTransportContext context, JsonRpc.JSONRPCRequest request) {
         // The instructions name only what this caller is offered, so discovery is answered per caller.
-        McpServer target =
-                McpSchema.METHOD_SERVER_DISCOVER.equals(request.method()) ? build(instructions.get()) : server;
-        return target.handleBlocking(context, request);
+        // Deferred, so that a failure to build them is answered by the transport like any other.
+        return Mono.defer(() -> {
+            McpServer target =
+                    McpSchema.METHOD_SERVER_DISCOVER.equals(request.method()) ? build(instructions.get()) : server;
+            return target.handleBlocking(context, request);
+        });
     }
 
     @Override
