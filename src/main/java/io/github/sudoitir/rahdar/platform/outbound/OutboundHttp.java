@@ -4,6 +4,7 @@ import io.github.sudoitir.rahdar.kernel.plugin.PluginApi;
 import io.github.sudoitir.rahdar.platform.outbound.OutboundException.Reason;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -69,6 +70,21 @@ public interface OutboundHttp extends AutoCloseable {
             return new Request(method, target, headers, body, value);
         }
 
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof Request that
+                    && method.equals(that.method)
+                    && target.equals(that.target)
+                    && headers.equals(that.headers)
+                    && Arrays.equals(body, that.body)
+                    && Objects.equals(timeout, that.timeout);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(method, target, headers, Arrays.hashCode(body), timeout);
+        }
+
         /** Without the query, the headers and the body, which may hold a secret. */
         @Override
         public String toString() {
@@ -108,6 +124,19 @@ public interface OutboundHttp extends AutoCloseable {
         /** The body as UTF-8. */
         public String text() {
             return new String(body, StandardCharsets.UTF_8);
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof Response that
+                    && status == that.status
+                    && headers.equals(that.headers)
+                    && Arrays.equals(body, that.body);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(status, headers, Arrays.hashCode(body));
         }
 
         @Override

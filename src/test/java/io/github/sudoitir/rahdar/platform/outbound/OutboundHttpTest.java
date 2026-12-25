@@ -32,6 +32,7 @@ import java.util.Base64;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -535,5 +536,18 @@ class OutboundHttpTest {
         rules.set(new Rules(List.of("127.0.0.0/8"), List.of(), List.of()));
         assertThat(reasonOf(() -> outbound.requireAllowed("server", "service.test:6379")))
                 .isEqualTo(Reason.REFUSED_ADDRESS);
+    }
+
+    @Test
+    void requestsAndAnswersAreComparedByWhatIsInTheirBody() {
+        assertThat(Request.of("POST", "/a").withJson("{}"))
+                .isEqualTo(Request.of("POST", "/a").withJson("{}"));
+        assertThat(Request.of("POST", "/a").withJson("{}"))
+                .isNotEqualTo(Request.of("POST", "/a").withJson("[]"));
+        Response answer = new Response(200, Map.of(), new byte[] {1});
+        assertThat(answer)
+                .isEqualTo(new Response(200, Map.of(), new byte[] {1}))
+                .hasSameHashCodeAs(new Response(200, Map.of(), new byte[] {1}))
+                .isNotEqualTo(new Response(200, Map.of(), new byte[] {2}));
     }
 }
