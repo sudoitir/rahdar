@@ -960,16 +960,16 @@ class KafkaConnectorChangesTest {
     /** A request held by an earlier release holds the driver's etag, and so does one that is held now. */
     @Test
     void aHeldChangeRunsAgainstTheDriversEtagAndItsReaderNeverSeesIt() {
-        when(catalog.previewUpdate(eq(NAME), any())).thenReturn(updatePreview("e1"));
+        when(catalog.previewUpdate(eq(NAME), any())).thenReturn(updatePreview("the-drivers-etag"));
         when(catalog.update(eq(NAME), any(), any())).thenReturn(connector(ConnectorState.RUNNING));
         ConnectorChangeParams held = new ConnectorChangeParams(
-                CLUSTER, "update", NAME, Map.of("tasks.max", "4"), Map.of(), List.of(), Map.of(), "e1");
+                CLUSTER, "update", NAME, Map.of("tasks.max", "4"), Map.of(), List.of(), Map.of(), "the-drivers-etag");
 
-        assertThat(changes.estimate(held).etag()).isEqualTo("e1");
+        assertThat(changes.estimate(held).etag()).isEqualTo("the-drivers-etag");
         changes.replay(held);
 
-        verify(catalog).update(eq(NAME), any(), eq(Precondition.ifMatch("e1")));
-        assertThat(held.toString()).doesNotContain("e1");
+        verify(catalog).update(eq(NAME), any(), eq(Precondition.ifMatch("the-drivers-etag")));
+        assertThat(held.toString()).doesNotContain("the-drivers-etag");
         ClusterEnvironmentIndex clusters = mock(ClusterEnvironmentIndex.class);
         KafkaGatedOperations operations = new KafkaGatedOperations();
         assertThat(operations.connectorChange(changes, clusters).redactedPaths())
