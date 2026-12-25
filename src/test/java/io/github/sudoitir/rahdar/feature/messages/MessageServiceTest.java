@@ -78,6 +78,7 @@ import io.github.sudoitir.rahdar.platform.broker.BulkResult;
 import io.github.sudoitir.rahdar.platform.broker.IdentityBasis;
 import io.github.sudoitir.rahdar.platform.broker.LogBounds;
 import io.github.sudoitir.rahdar.platform.broker.LogPage;
+import io.github.sudoitir.rahdar.platform.broker.ManagementRefusal;
 import io.github.sudoitir.rahdar.platform.broker.MessageExpiry;
 import io.github.sudoitir.rahdar.platform.broker.MessageKind;
 import io.github.sudoitir.rahdar.platform.broker.MessageLookup;
@@ -944,6 +945,18 @@ class MessageServiceTest {
         assertThat(service.purge(CLUSTER, "orders", null, false, false))
                 .isEqualTo(new Attempt.Failed<Outcome>(BrokerConnectionException.Kind.UNREACHABLE, "down"));
         verify(audit).fail(event, "down");
+    }
+
+    @Test
+    void aPurgeTheBrokerRefusesIsAuditedAsFailed() {
+        counts(null, 3L);
+        when(messages.purge(CLUSTER, NODE_B, "orders"))
+                .thenThrow(new ManagementRefusal(ManagementRefusal.Kind.ALREADY, "The queue is gone."));
+
+        assertThatThrownBy(() -> service.purge(CLUSTER, "orders", null, false, false))
+                .isInstanceOf(ManagementRefusal.class);
+
+        verify(audit).fail(event, "The queue is gone.");
     }
 
     // ---- what each operation asks of the caller's access -----------------------------------------------

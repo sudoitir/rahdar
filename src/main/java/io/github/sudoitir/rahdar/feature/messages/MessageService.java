@@ -38,7 +38,6 @@ import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.core.ResourceForbiddenException;
-import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
 import io.github.sudoitir.rahdar.kernel.gate.Operation;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
@@ -1560,8 +1559,10 @@ public class MessageService {
         } catch (BrokerConnectionException e) {
             audit.fail(event, e.getMessage());
             return new Attempt.Failed<>(e.kind(), e.getMessage());
-        } catch (IllegalArgumentException e) {
-            // A filter the broker rejected. The row is closed as failed rather than left pending.
+        } catch (BulkCapExceededException e) {
+            throw e;
+        } catch (RuntimeException e) {
+            // Such as a filter the broker rejected. The row is closed as failed rather than left pending.
             audit.fail(event, e.getMessage());
             throw e;
         }
@@ -1668,7 +1669,9 @@ public class MessageService {
                 return new Attempt.Failed<>(connection.kind(), connection.getMessage());
             }
             throw translated;
-        } catch (StalePreviewException e) {
+        } catch (BulkCapExceededException e) {
+            throw e;
+        } catch (RuntimeException e) {
             audit.fail(event, e.getMessage());
             throw e;
         }
@@ -1765,6 +1768,12 @@ public class MessageService {
         } catch (BrokerConnectionException e) {
             audit.fail(event, e.getMessage());
             return new Attempt.Failed<>(e.kind(), e.getMessage());
+        } catch (BulkCapExceededException e) {
+            throw e;
+        } catch (RuntimeException e) {
+            // Such as a queue that is gone: the row is closed as failed rather than left pending.
+            audit.fail(event, e.getMessage());
+            throw e;
         }
     }
 
