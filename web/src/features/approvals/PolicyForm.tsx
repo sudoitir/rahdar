@@ -22,11 +22,13 @@ import { heldOf } from '../../ui/held.ts';
 import { Notice } from '../../ui/Notice.tsx';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { Section } from '../../ui/Section.tsx';
-import { FieldGroups, FormFoot, WithSide } from '../../ui/WithSide.tsx';
+import { useServerNow } from '../../kernel/time/time.ts';
+import { FormFoot, WithSide } from '../../ui/WithSide.tsx';
 import { actionGroups } from './actions.ts';
 import {
   useChangePolicy,
   useGatedTypes,
+  useTrials,
   type Draft,
   type Places,
   type Policy,
@@ -35,9 +37,11 @@ import {
 } from './api.ts';
 import { policyPath } from './columns.tsx';
 import { Blocker } from './parts.tsx';
+import a11y from '../../ui/a11y.module.css';
 import classes from './Policies.module.css';
 import { draftOf, KINDS, MAX_NAME, problems, sameDraft, suggestedName } from './policy.ts';
 import { PolicySummary } from './PolicySummary.tsx';
+import { heldText, isUnknown, periodTitle, saidOf, triedOf, type Tried } from './tried.ts';
 
 const CREATE: ActionVerb = { verb: 'Create', past: 'Created', progressive: 'Creating' };
 const SAVE: ActionVerb = { verb: 'Save', past: 'Saved', progressive: 'Saving' };
@@ -130,6 +134,21 @@ function placeOptions(known: { id: string; name: string }[], chosen: string[], n
   return ids.map((id) => ({ value: id, label: nameOf(id) }));
 }
 
+const holdsNothing = (tried: Tried): Tried => ({
+  ...tried,
+  held: 0,
+  untold: 0,
+  days: tried.days.map((day) => ({ ...day, held: 0 })),
+  examples: [],
+});
+
+/** How many of a kind there were. Where most of a kind cannot be, none there is said in words: 0 would read as none made. */
+function KindCount({ tried, inPlace }: Readonly<{ tried: Tried; inPlace: boolean }>) {
+  const text = heldText(tried);
+  const words = isUnknown(tried) ? text : inPlace && text === '0' ? 'None there' : undefined;
+  return <span className={classes.kindCount}>{words ? <span>{words}</span> : text}</span>;
+}
+
 /**
  * Writes a policy, new or changed, with what it adds up to beside it. What saving does comes from the server: once
  * there is a policy, the change itself waits for a second person, and that is a normal end of this form.
@@ -180,6 +199,13 @@ export function PolicyForm({
   const { values } = form;
   const draft = complete(values);
   const chosen = Object.keys(nothingChosen(values)).length === 0;
+  const now = useServerNow(30_000);
+  // Each kind alone, and the policy itself: with nothing chosen it would be a rule for everything.
+  const alone = KINDS.map((kind) => ({ ...draft, types: [], traits: [kind.value] }));
+  const trials = useTrials([...alone, chosen ? draft : alone[0]]).data;
+  const own = trials ? triedOf(trials, KINDS.length, draft) : undefined;
+  const tried = own && !chosen ? holdsNothing(own) : own;
+  const placed = draft.environmentIds.length > 0 || draft.clusterIds.length > 0;
   const wrong = chosen ? Object.values(problems(draft, taken))[0] : 'Choose what to hold first.';
   const asked: PolicyChange = base
     ? { kind: 'update', policyId: base.id, baseVersion: base.version, policy: draft }
@@ -240,13 +266,15 @@ export function PolicyForm({
     problemSlug(change.error) !== 'stale-preview'
       ? change.error
       : null;
+  const unread = places.error ? 'These could not be read. Reload the page to choose others.' : undefined;
   const units = start.ttlSeconds % 60 === 0 ? UNITS : [...UNITS, SECONDS];
 
   return (
     <WithSide
-      sideLabel="What this policy does"
+      sideLabel="What this policy would do"
       side={
         <PolicySummary
+          tried={tried}
           draft={draft}
           base={base}
           places={places}
@@ -280,146 +308,173 @@ export function PolicyForm({
           </Notice>
         ) : null}
 
-        <Section title="What to hold">
-          <div>
-            <SegmentedControl
-              size="xs"
-              aria-label="Hold changes by"
-              data={[
-                { value: 'kinds', label: 'Kinds of change' },
-                { value: 'actions', label: 'Single actions' },
-              ]}
-              value={values.by}
-              onChange={(by) => form.setFieldValue('by', by as Values['by'])}
-            />
-          </div>
-          {values.by === 'kinds' ? (
-            <div ref={kindsRef}>
-              {/* Leaving one box for the next is not leaving the group: it is checked when the form is sent. */}
-              <Checkbox.Group aria-label="Kinds of change" {...form.getInputProps('kinds')} onBlur={undefined}>
-                <div className={classes.kinds}>
-                  {KINDS.map((kind) => (
-                    <Checkbox key={kind.value} value={kind.value} label={kind.label} description={kind.about} />
-                  ))}
+        <div className={classes.bands}>
+          <Section title="What to hold">
+            <div className={classes.band}>
+              <div className={classes.kindHead}>
+                <SegmentedControl
+                  size="xs"
+                  aria-label="Hold changes by"
+                  data={[
+                    { value: 'kinds', label: 'Kinds of change' },
+                    { value: 'actions', label: 'Single actions' },
+                  ]}
+                  value={values.by}
+                  onChange={(by) => form.setFieldValue('by', by as Values['by'])}
+                />
+                {values.by === 'kinds' && trials ? <span>{periodTitle(trials, now)}</span> : null}
+              </div>
+              {values.by === 'kinds' ? (
+                <div ref={kindsRef}>
+                  {/* Leaving one box for the next is not leaving the group: it is checked when the form is sent. */}
+                  <Checkbox.Group
+                    label="Kinds of change"
+                    labelProps={{ className: a11y.visuallyHidden }}
+                    {...form.getInputProps('kinds')}
+                    onBlur={undefined}
+                  >
+                    <div className={classes.kindRows}>
+                      {KINDS.map((kind, i) => {
+                        const about = (placed && kind.placed) || kind.about;
+                        const count = trials && triedOf(trials, i, draft);
+                        return (
+                          <div key={kind.value} className={classes.kindRow}>
+                            <Checkbox value={kind.value} label={kind.label} description={about} />
+                            {count ? <KindCount tried={count} inPlace={about === kind.placed} /> : null}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </Checkbox.Group>
                 </div>
-              </Checkbox.Group>
+              ) : (
+                <>
+                  <FieldRow>
+                    <MultiSelect
+                      label="Actions"
+                      description="Search by what it does, such as purge or offsets."
+                      searchable
+                      clearable
+                      nothingFoundMessage="No action matches"
+                      data={actionGroups(types.data ?? [], values.actions)}
+                      {...form.getInputProps('actions')}
+                      error={
+                        form.errors.actions ??
+                        (types.isError ? 'The actions could not be read. Reload the page to choose others.' : undefined)
+                      }
+                    />
+                  </FieldRow>
+                  {start.types.length > 0 && start.traits.length > 0 ? (
+                    <Checkbox.Group
+                      label="Only those of these kinds"
+                      description="With none chosen, every one of the actions above."
+                      {...form.getInputProps('only')}
+                    >
+                      <div className={classes.kinds}>
+                        {KINDS.map((kind) => (
+                          <Checkbox key={kind.value} value={kind.value} label={kind.label} />
+                        ))}
+                      </div>
+                    </Checkbox.Group>
+                  ) : null}
+                </>
+              )}
             </div>
-          ) : (
-            <>
+          </Section>
+
+          <Section title="Where">
+            <div className={classes.band}>
               <FieldRow>
                 <MultiSelect
-                  label="Actions"
-                  description="Search by what it does, such as purge or offsets."
+                  label="Environments"
+                  description="Empty means every environment."
                   searchable
                   clearable
-                  nothingFoundMessage="No action matches"
-                  data={actionGroups(types.data ?? [], values.actions)}
-                  {...form.getInputProps('actions')}
-                  error={
-                    form.errors.actions ??
-                    (types.isError ? 'The actions could not be read. Reload the page to choose others.' : undefined)
-                  }
+                  data={placeOptions(places.environments, values.environmentIds, places.environmentName)}
+                  {...form.getInputProps('environmentIds')}
+                  error={form.errors.environmentIds ?? unread}
+                />
+                <MultiSelect
+                  label="Clusters"
+                  description="Empty means every cluster."
+                  searchable
+                  clearable
+                  data={placeOptions(places.clusters, values.clusterIds, places.clusterName)}
+                  {...form.getInputProps('clusterIds')}
+                  error={form.errors.clusterIds ?? unread}
                 />
               </FieldRow>
-              {start.types.length > 0 && start.traits.length > 0 ? (
-                <Checkbox.Group
-                  label="Only those of these kinds"
-                  description="With none chosen, every one of the actions above."
-                  {...form.getInputProps('only')}
-                >
-                  <div className={classes.kinds}>
-                    {KINDS.map((kind) => (
-                      <Checkbox key={kind.value} value={kind.value} label={kind.label} />
-                    ))}
-                  </div>
-                </Checkbox.Group>
-              ) : null}
-            </>
-          )}
-        </Section>
-
-        <FieldGroups>
-          <Section title="Where">
-            <FieldRow>
-              <MultiSelect
-                label="Environments"
-                description="Empty means every environment."
-                searchable
-                clearable
-                data={placeOptions(places.environments, values.environmentIds, places.environmentName)}
-                {...form.getInputProps('environmentIds')}
-              />
-              <MultiSelect
-                label="Clusters"
-                description="Empty means every cluster."
-                searchable
-                clearable
-                data={placeOptions(places.clusters, values.clusterIds, places.clusterName)}
-                {...form.getInputProps('clusterIds')}
-              />
-            </FieldRow>
+            </div>
           </Section>
 
           <Section title="How large">
-            <FieldRow>
-              <NumberInput
-                label="From this many messages"
-                description="Counts messages and records only. All else is always held: bulk runs, which count queues, and unknown numbers."
-                min={0}
-                allowNegative={false}
-                allowDecimal={false}
-                clampBehavior="none"
-                thousandSeparator=","
-                {...form.getInputProps('minCount')}
-              />
-              <NumberInput
-                label="May grow by"
-                description="How much more than approved it may affect when it runs."
-                min={0}
-                max={1000}
-                allowNegative={false}
-                allowDecimal={false}
-                clampBehavior="none"
-                suffix="%"
-                {...form.getInputProps('tolerancePct')}
-              />
-            </FieldRow>
+            <div className={classes.band}>
+              <FieldRow>
+                <NumberInput
+                  label="From this many messages"
+                  description="What is not counted in messages is held whatever its size."
+                  min={0}
+                  allowNegative={false}
+                  allowDecimal={false}
+                  clampBehavior="none"
+                  thousandSeparator=","
+                  {...form.getInputProps('minCount')}
+                />
+                <NumberInput
+                  label="May affect more than approved"
+                  description="For a queue that fills while the request waits."
+                  min={0}
+                  max={1000}
+                  allowNegative={false}
+                  allowDecimal={false}
+                  clampBehavior="none"
+                  suffix="%"
+                  {...form.getInputProps('tolerancePct')}
+                />
+              </FieldRow>
+            </div>
           </Section>
 
           <Section title="Approval">
-            <FieldRow>
-              <NumberInput
-                label="Waits at most"
-                description="Then the request expires. Up to 30 days."
-                min={1}
-                allowNegative={false}
-                allowDecimal={false}
-                clampBehavior="none"
-                {...form.getInputProps('wait')}
+            <div className={classes.band}>
+              <FieldRow>
+                <NumberInput
+                  label="Waits at most"
+                  description="Then the request expires. Up to 30 days."
+                  min={1}
+                  allowNegative={false}
+                  allowDecimal={false}
+                  clampBehavior="none"
+                  {...form.getInputProps('wait')}
+                />
+                <Select label="Unit" allowDeselect={false} data={units} {...form.getInputProps('unit')} />
+              </FieldRow>
+              <Switch
+                label="Approving needs a second factor"
+                description="Only somebody who signed in with one can approve."
+                {...form.getInputProps('mfaRequired', { type: 'checkbox' })}
               />
-              <Select label="Unit" allowDeselect={false} data={units} {...form.getInputProps('unit')} />
-            </FieldRow>
-            <Switch
-              label="Approving needs a second factor"
-              description="Only somebody who signed in with one can approve."
-              {...form.getInputProps('mfaRequired', { type: 'checkbox' })}
-            />
+            </div>
           </Section>
 
-          <Section title="What it is called">
-            <TextInput
-              label="Name"
-              description="Approvers see it on each request."
-              maxLength={MAX_NAME}
-              {...form.getInputProps('name')}
-              value={named ? values.name : draft.name}
-              onChange={(event) => {
-                setNamed(true);
-                form.setFieldValue('name', event.currentTarget.value);
-              }}
-            />
+          <Section title="Name">
+            <div className={classes.band}>
+              <FieldRow>
+                <TextInput
+                  aria-label="Name"
+                  description="Approvers see it on each request."
+                  maxLength={MAX_NAME}
+                  {...form.getInputProps('name')}
+                  value={named ? values.name : draft.name}
+                  onChange={(event) => {
+                    setNamed(true);
+                    form.setFieldValue('name', event.currentTarget.value);
+                  }}
+                />
+              </FieldRow>
+            </div>
           </Section>
-        </FieldGroups>
+        </div>
 
         <FormFoot notice={failed ? <Blocker error={failed} onRetry={() => change.reset()} /> : null}>
           <Button
@@ -433,6 +488,7 @@ export function PolicyForm({
           <Button variant="default" disabled={change.isPending} onClick={cancel}>
             Cancel
           </Button>
+          {tried && chosen ? <span className={classes.footTried}>{saidOf(tried, now).said}</span> : null}
           {base && unchanged ? (
             <Text id="policy-unchanged" size="sm" c="dimmed">
               Nothing is changed yet.

@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.kernel.approval;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -34,6 +35,7 @@ import io.github.sudoitir.rahdar.kernel.gate.HeldState;
 import io.github.sudoitir.rahdar.kernel.gate.Operation;
 import io.github.sudoitir.rahdar.kernel.gate.OperationDeniedException;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
+import io.github.sudoitir.rahdar.kernel.gate.OperationHeldException;
 import io.github.sudoitir.rahdar.kernel.gate.Trait;
 import io.github.sudoitir.rahdar.kernel.gate.Vote;
 import io.github.sudoitir.rahdar.kernel.security.ApproverHeadcount;
@@ -60,6 +62,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -85,6 +88,9 @@ class ApprovalPolicyIntegrationTest extends GatedAccessTestBase {
 
     @Autowired
     ApprovalPolicies policies;
+
+    @Autowired
+    PolicyActivity activity;
 
     @Autowired
     OperationTypes types;
@@ -136,6 +142,7 @@ class ApprovalPolicyIntegrationTest extends GatedAccessTestBase {
         service.copiedTo.clear();
         service.tokens.set(0);
         service.duringPurge = () -> {};
+        service.duringCopy = params -> {};
         alice = newUser(GateTestKit.SERVICE_PERMISSION);
         bob = newUser(ApprovalPermissions.DECIDE, ApprovalPermissions.MANAGE);
         carol = newUser(ApprovalPermissions.DECIDE, ApprovalPermissions.MANAGE);
@@ -309,6 +316,58 @@ class ApprovalPolicyIntegrationTest extends GatedAccessTestBase {
     }
 
     @Test
+    void theActivitySaysWhatEachPolicyHeldAndWhoCanApprove() {
+        PolicyVersion policy = turnOn(purges());
+        PolicyActivity.Activity before = activity.activity();
+        signIn(alice);
+        service.createToken(new TokenParams("at-once"));
+        UUID waiting = holdPurge();
+
+        signIn(bob);
+        PolicyActivity.Activity after = activity.activity();
+
+        assertThat(after.changes() - before.changes()).isEqualTo(2);
+        assertThat(after.held() - before.held()).isEqualTo(1);
+        assertThat(after.byPolicy()).containsEntry(policy.policyId().toString(), 1);
+        assertThat(after.waiting() - before.waiting()).isEqualTo(1);
+        assertThat(after.oldestWaiting()).isNotNull();
+        assertThat(after.days().getLast().held())
+                .isGreaterThan(before.days().getLast().held());
+        assertThat(after.approvers())
+                .containsExactlyInAnyOrder(
+                        new PolicyActivity.Approver(bob.username(), null),
+                        new PolicyActivity.Approver(carol.username(), null));
+
+        PolicyActivity.Tried tried =
+                activity.tried(List.of(purges())).policies().getFirst();
+        assertThat(tried.held()).isPositive();
+        assertThat(tried.examples())
+                .as("bob may not read what alice did")
+                .extracting(PolicyActivity.Example::id)
+                .doesNotContain(waiting);
+
+        signIn(alice);
+        assertThatThrownBy(() -> activity.activity()).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> activity.tried(List.of(purges()))).isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    void aListSaysWhoMayApproveWhatWaitsWhenItIsAsked() {
+        turnOn(purges());
+        UUID id = holdPurge();
+
+        signIn(alice);
+        assertThat(approvals.list(Approvals.Scope.MINE, List.of(), null, 10).approvers())
+                .isEmpty();
+        assertThat(approvals
+                        .list(Approvals.Scope.MINE, List.of(), null, 10, true)
+                        .approvers()
+                        .get(id)
+                        .usernames())
+                .containsExactlyInAnyOrder(bob.username(), carol.username());
+    }
+
+    @Test
     void aDeletedPolicyIsTriedToo() {
         turnOn(policy("Tokens", "test.token", 0, false));
         PolicyVersion second = approvedPolicy(purges());
@@ -333,11 +392,8 @@ class ApprovalPolicyIntegrationTest extends GatedAccessTestBase {
     void aTokenIsShownNoExampleOfWhatItsOwnerDidWithoutIt() {
         turnOn(policy("Tokens", "test.token", 0, false));
         Person dave = newUser(GateTestKit.SERVICE_PERMISSION, ApprovalPermissions.MANAGE);
-        UUID create = hold(dave, () -> policies.create(purges()));
+        signIn(dave);
         service.purge(new PurgeParams("by-hand", null));
-        assertThat(approvals.get(create).hindsight().examples())
-                .extracting(Approvals.Example::summary)
-                .contains("Purge queue by-hand");
 
         TokenPrincipal token = new TokenPrincipal(
                 dave.id(),
@@ -350,7 +406,15 @@ class ApprovalPolicyIntegrationTest extends GatedAccessTestBase {
                 .setAuthentication(
                         UsernamePasswordAuthenticationToken.authenticated(token, null, token.getAuthorities()));
 
+        OperationHeldException held =
+                catchThrowableOfType(OperationHeldException.class, () -> policies.create(purges()));
+        UUID create = held.heldId();
         assertThat(approvals.get(create).hindsight().examples()).isEmpty();
+
+        signIn(dave);
+        assertThat(approvals.get(create).hindsight().examples())
+                .extracting(Approvals.Example::summary)
+                .contains("Purge queue by-hand");
     }
 
     @Test
@@ -925,15 +989,24 @@ class ApprovalPolicyIntegrationTest extends GatedAccessTestBase {
 
     /** Someone who may approve on these clusters and nowhere else. */
     private Person approverOn(UUID... on) {
+        return holderOn(ApprovalPermissions.DECIDE, on);
+    }
+
+    private Person holderOn(String permission, UUID... on) {
         Person person = newUser();
         RoleEntity role = roles.save(new RoleEntity("role-" + UUID.randomUUID(), false));
-        rolePermissions.save(new RolePermissionEntity(role.getId(), ApprovalPermissions.DECIDE));
+        rolePermissions.save(new RolePermissionEntity(role.getId(), permission));
         for (UUID cluster : on) {
             userRoles.save(new UserRoleEntity(person.id(), role.getId(), Grant.ScopeType.CLUSTER.name(), cluster));
         }
         SecurityContextHolder.clearContext();
         accessChanges.changedFor(person.id());
         return person;
+    }
+
+    /** Someone who may read these clusters and nothing else. */
+    private Person readerOn(UUID... on) {
+        return holderOn(Permissions.CLUSTER_READ, on);
     }
 
     private void mayDecideOn(UUID cluster, Person... people) {
@@ -991,6 +1064,129 @@ class ApprovalPolicyIntegrationTest extends GatedAccessTestBase {
             clusters.deleteById(source);
             clusters.deleteById(target);
         }
+    }
+
+    @Test
+    void whyARequestFailedIsNotShownToWhoMayNotReadEveryClusterItActsOn() {
+        UUID source = cluster("source-");
+        UUID target = cluster("target-");
+        try {
+            Person ofBoth = approverOn(source, target);
+            Person second = approverOn(source, target);
+            mayDecideOn(source, ofBoth, second);
+            mayDecideOn(target, ofBoth, second);
+            turnOn(policy("Copies", "test.copy", 0, false));
+            service.duringCopy = params -> {
+                throw new IllegalStateException("Queue payroll is full.");
+            };
+            UUID id = hold(alice, () -> service.copy(new CopyParams(source, target)));
+            approve(ofBoth, id);
+            awaitState(id, HeldState.FAILED);
+
+            signIn(ofBoth);
+            assertThat(approvals.get(id).view().outcomeDetail()).contains("payroll");
+
+            signIn(readerOn(source));
+            Approvals.Detail shown = approvals.get(id);
+            assertThat(shown.view().outcomeDetail()).isNotBlank().doesNotContain("payroll");
+            assertThat(shown.events())
+                    .extracting(event -> String.valueOf(event.detail()))
+                    .noneMatch(said -> said.contains("payroll"));
+        } finally {
+            clusters.deleteById(source);
+            clusters.deleteById(target);
+        }
+    }
+
+    @Test
+    void anApiTokenReadsTheRequestsMadeWithItAndNotAllItsOwnerMade() {
+        turnOn(purges());
+        UUID id = holdPurge();
+        TokenPrincipal token =
+                new TokenPrincipal(alice.id(), alice.username(), Set.of(), UUID.randomUUID(), "narrow", Set.of());
+        SecurityContextHolder.getContext()
+                .setAuthentication(UsernamePasswordAuthenticationToken.authenticated(token, null, List.of()));
+
+        assertThatThrownBy(() -> approvals.get(id)).isInstanceOf(NotFoundException.class);
+        assertThat(approvals.list(Approvals.Scope.MINE, List.of(), null, 50).items())
+                .isEmpty();
+    }
+
+    @Test
+    void anApiTokenIsGivenNothingToDecide() {
+        turnOn(purges());
+        UUID id = holdPurge();
+        signIn(carol);
+        assertThat(approvals
+                        .list(Approvals.Scope.DECIDABLE, List.of(), null, 50)
+                        .items())
+                .extracting(HeldOperationView::id)
+                .contains(id);
+
+        signInWithTokenOf(carol);
+
+        assertThat(approvals
+                        .list(Approvals.Scope.DECIDABLE, List.of(), null, 50)
+                        .items())
+                .isEmpty();
+    }
+
+    @Test
+    void anApiTokenCancelsOnlyWhatWasAskedForWithIt() {
+        turnOn(purges());
+        Person dave = newUser(GateTestKit.SERVICE_PERMISSION, Permissions.CLUSTER_READ, Permissions.USER_ADMIN);
+        UUID id = hold(dave, () -> service.purge(ORDERS));
+        signInWithTokenOf(dave, Permissions.CLUSTER_READ, Permissions.USER_ADMIN);
+        assertThat(approvals.get(id).canCancel()).isFalse();
+
+        assertThatThrownBy(() -> approvals.cancel(id)).isInstanceOf(AccessDeniedException.class);
+
+        assertThat(jdbc.queryForObject("SELECT state FROM held_operation WHERE id = ?", String.class, id))
+                .isEqualTo("HELD");
+    }
+
+    @Test
+    void theNoticeOfAFailureLeavesOutACauseItsRequesterMayNotRead() {
+        UUID source = cluster("source-");
+        UUID target = cluster("target-");
+        try {
+            Person ofBoth = approverOn(source, target);
+            Person second = approverOn(source, target);
+            mayDecideOn(source, ofBoth, second);
+            mayDecideOn(target, ofBoth, second);
+            turnOn(policy("Copies", "test.copy", 0, false));
+            service.duringCopy = params -> {
+                throw new IllegalStateException("Queue payroll is full.");
+            };
+            UUID id = hold(alice, () -> service.copy(new CopyParams(source, target)));
+            approve(ofBoth, id);
+            awaitState(id, HeldState.FAILED);
+
+            assertThat(jdbc.queryForList(
+                            "SELECT body FROM inbox_item WHERE recipient_id = ? AND dedupe_key = ?",
+                            String.class,
+                            alice.id(),
+                            "held-outcome:" + id))
+                    .singleElement()
+                    .satisfies(body -> assertThat(body).isNotBlank().doesNotContain("payroll"));
+        } finally {
+            clusters.deleteById(source);
+            clusters.deleteById(target);
+        }
+    }
+
+    private static void signInWithTokenOf(Person owner, String... permissions) {
+        TokenPrincipal token = new TokenPrincipal(
+                owner.id(),
+                owner.username(),
+                Arrays.stream(permissions)
+                        .map(permission -> TokenGrant.of(Grant.ScopeType.GLOBAL, ScopeIds.GLOBAL, permission))
+                        .collect(Collectors.toSet()),
+                UUID.randomUUID(),
+                "narrow",
+                Set.of());
+        SecurityContextHolder.getContext()
+                .setAuthentication(UsernamePasswordAuthenticationToken.authenticated(token, null, List.of()));
     }
 
     @Test

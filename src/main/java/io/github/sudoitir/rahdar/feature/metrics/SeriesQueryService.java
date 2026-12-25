@@ -16,6 +16,7 @@ import io.github.sudoitir.rahdar.platform.broker.ResourceIds.SubjectName;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.RegisteredCluster;
+import io.github.sudoitir.rahdar.platform.scrape.MetricCatalogue;
 import io.github.sudoitir.rahdar.platform.scrape.MetricWindow;
 import io.github.sudoitir.rahdar.platform.scrape.MetricWindow.Window;
 import io.github.sudoitir.rahdar.platform.scrape.SeriesHistory;
@@ -145,7 +146,7 @@ public class SeriesQueryService {
             Map<Subject, SeriesSubscription> said = named(drawn);
             Map<Subject, NavigableMap<Instant, Double>> before =
                     query.compare() ? before(query, scope, window, drawn, deadline) : Map.of();
-            boolean gauge = MetricQueryService.isGauge(query.metric());
+            boolean gauge = MetricCatalogue.isGauge(query.metric());
             return new SeriesQueryResponse(
                     query.metric(),
                     gauge ? "GAUGE" : "RATE",
@@ -177,7 +178,7 @@ public class SeriesQueryService {
     }
 
     private static void requireValid(SeriesQuery query) {
-        if (!MetricQueryService.isKnown(query.metric())) {
+        if (!MetricCatalogue.hasHistory(query.metric())) {
             throw new IllegalArgumentException("unknown metric: " + query.metric());
         }
         if (!query.from().isBefore(query.to())) {
@@ -346,7 +347,7 @@ public class SeriesQueryService {
             SeriesQuery query, Scope scope, Instant from, Instant to, Duration step, Deadline deadline) {
         Stream<SubscriptionSeries.SubjectBucket> totals = history
                 .byCluster(
-                        MetricQueryService.isGauge(query.metric()),
+                        MetricCatalogue.isGauge(query.metric()),
                         scope.whole(),
                         List.of(query.metric()),
                         from,
@@ -407,7 +408,7 @@ public class SeriesQueryService {
             Duration step,
             Deadline deadline) {
         return new Reading(
-                MetricQueryService.isGauge(query.metric()), query.metric(), subjects, from, to, step, deadline.left());
+                MetricCatalogue.isGauge(query.metric()), query.metric(), subjects, from, to, step, deadline.left());
     }
 
     private static QueriedSeries view(

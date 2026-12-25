@@ -50,7 +50,8 @@ function serve({
   plugin,
   permissions = ALL,
   enforcing = true,
-}: { plugin?: string; permissions?: string[]; enforcing?: boolean } = {}) {
+  breakGlass = false,
+}: { plugin?: string; permissions?: string[]; enforcing?: boolean; breakGlass?: boolean } = {}) {
   server.use(
     holding(...permissions),
     http.get('*/api/v1/auth/me', () =>
@@ -66,7 +67,7 @@ function serve({
         armed: enforcing,
         providerId: enforcing ? (plugin ?? 'builtin') : null,
         attached: true,
-        breakGlass: false,
+        breakGlass,
         enforcing,
         approvers: 3,
         quorate: true,
@@ -260,6 +261,20 @@ describe('importing policies', () => {
     expect(await screen.findByText('Everything in this file is here already.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Import/ })).not.toBeInTheDocument();
   });
+
+  it.each([true, false])(
+    'says that nothing is held while break-glass is on, with policies here: %s',
+    async (enforcing) => {
+      serve({ enforcing, breakGlass: true });
+      imports(answer());
+      renderAppAt(PAGE);
+      await choose();
+      expect(
+        await screen.findByText('It is imported at once. Policies hold nothing while break-glass is on.'),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/second person/)).not.toBeInTheDocument();
+    },
+  );
 
   it('says what is missing when the server refuses, with the page that fixes it', async () => {
     serve({ enforcing: false });

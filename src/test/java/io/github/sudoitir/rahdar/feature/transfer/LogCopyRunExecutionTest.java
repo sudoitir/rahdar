@@ -56,6 +56,7 @@ import java.util.TreeMap;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -412,6 +413,14 @@ class LogCopyRunExecutionTest {
 
         assertThat(run.getState()).isEqualTo(TransferState.FAILED);
         assertThat(run.getLastError()).startsWith("A cluster failed mid-run: boom");
+        assertThat(auditedError(sourceEvent)).contains("boom");
+        assertThat(auditedError(targetEvent)).contains("source cluster").doesNotContain("boom");
+    }
+
+    private String auditedError(AuditEvent event) {
+        ArgumentCaptor<String> error = ArgumentCaptor.forClass(String.class);
+        verify(audit).fail(eq(event), error.capture());
+        return error.getValue();
     }
 
     @Test
@@ -484,6 +493,8 @@ class LogCopyRunExecutionTest {
 
         assertThat(run.getState()).isEqualTo(TransferState.STOPPED);
         assertThat(run.getLastError()).contains("on topic orders-copy was withdrawn");
+        assertThat(auditedError(sourceEvent)).contains("target").doesNotContain("orders-copy");
+        assertThat(auditedError(targetEvent)).contains("on topic orders-copy was withdrawn");
     }
 
     @Test

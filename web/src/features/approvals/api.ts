@@ -1,10 +1,24 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type UseQueryResult,
+} from '@tanstack/react-query';
+import { useDebouncedValue } from '@mantine/hooks';
 
 import type { CursorPage, PagedView } from '../../kernel/api/paging.ts';
 import { MAX_PAGE_SIZE } from '../../kernel/api/paging.ts';
 import { heldOperationsKey, request, type ApiError } from '../../kernel/api/request.ts';
 import type { components } from '../../kernel/api/schema.d.ts';
-import { BUILT_IN_PROVIDER, heldKeys, useGateStatus } from '../../kernel/approvals/api.ts';
+import {
+  BUILT_IN_PROVIDER,
+  heldKeys,
+  useGateStatus,
+  useHeldList,
+  type HeldOperationSummary,
+} from '../../kernel/approvals/api.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import type { OperationPlan } from '../../kernel/operations/api.ts';
 import { useClusters, useEnvironments } from '../clusters/index.ts';
@@ -16,6 +30,12 @@ export type PendingChange = Schemas['PendingPolicyChangeView'];
 /** What a policy says, without who wrote it and when. */
 export type Draft = Required<Schemas['ApprovalPolicyRequest']>;
 export type Trait = Draft['traits'][number];
+
+/** What approvals did lately, and who can approve. */
+export type Activity = Schemas['ApprovalActivityView'];
+export type Trials = Schemas['PolicyTrialsView'];
+/** What of a policy says which changes it holds. */
+export type Rule = Pick<Draft, 'types' | 'traits' | 'environmentIds' | 'clusterIds' | 'minCount'>;
 
 /** A change of the policies, as it is previewed and as it is asked for. */
 export type PolicyChange =
@@ -32,6 +52,10 @@ export const MANAGE = 'approval:manage';
 
 /** The policies are read again this often: somebody else's change shows up when it is approved. */
 const REFRESH_MS = 15_000;
+/** What happened in 30 days hardly moves in a minute; a decision made here refreshes it at once. */
+const ACTIVITY_MS = 60_000;
+/** The most rows that say who can approve each. */
+const LISTED = 25;
 
 export const keys = {
   all: ['approval-policies'] as const,
@@ -41,6 +65,8 @@ export const keys = {
   preview: (change: PolicyChange | null) => ['approval-policy-preview', change] as const,
   /** Under the held operations, so a request that is made or decided refreshes it. */
   pending: [...heldOperationsKey, 'policy-changes'] as const,
+  activity: [...heldOperationsKey, 'activity'] as const,
+  trials: (rules: string) => ['approval-policy-trials', rules] as const,
   types: ['gate', 'operations'] as const,
   handOver: ['approval-hand-over'] as const,
 };
@@ -93,6 +119,67 @@ export function usePendingChanges(enabled = true) {
     queryFn: () => request<PagedView<PendingChange>>('/approval-policies/pending').then((page) => page.data),
     enabled,
   });
+}
+
+/** What approvals did in the last 30 days, how many requests wait now and who can approve them. */
+export function useActivity(enabled = true) {
+  return useQuery<Activity, ApiError>({
+    queryKey: keys.activity,
+    queryFn: () => request<Activity>('/approval-policies/activity'),
+    enabled,
+    refetchInterval: ACTIVITY_MS,
+  });
+}
+
+/**
+ * What each rule would have held of the latest changes, once nothing was typed for a moment. Until the next answer the
+ * last one stays, so the page asking has to keep the number and the order of its rules.
+ */
+export function useTrials(rules: readonly Rule[]) {
+  const asked = JSON.stringify(
+    rules.map(({ types, traits, environmentIds, clusterIds, minCount }) => ({
+      types,
+      traits,
+      environmentIds,
+      clusterIds,
+      minCount: Number.isFinite(minCount) && minCount > 0 ? Math.trunc(minCount) : 0,
+    })),
+  );
+  const [settled] = useDebouncedValue(asked, 300);
+  return useQuery<Trials, ApiError>({
+    queryKey: keys.trials(settled),
+    queryFn: () => request<Trials>('/approval-policies/trial', { method: 'POST', body: `{"policies":${settled}}` }),
+    placeholderData: keepPreviousData,
+    staleTime: ACTIVITY_MS,
+  });
+}
+
+/** What a page needs of reads that belong together: whether all of it is there, and the way to ask again. */
+interface Reading {
+  loading: boolean;
+  /** Why some of it is not there; none once it was read, also when a later refresh fails. */
+  error?: unknown;
+  retry: () => void;
+}
+
+function readingOf(queries: readonly Pick<UseQueryResult, 'data' | 'error' | 'isLoading' | 'refetch'>[]): Reading {
+  const failed = queries.filter(({ data, error }) => data === undefined && error);
+  return {
+    loading: queries.some(({ isLoading }) => isLoading),
+    error: failed[0]?.error ?? undefined,
+    retry: () => failed.forEach((query) => void query.refetch()),
+  };
+}
+
+/** What waits, as far as the reader may see it: what they can decide and what they asked for, the next to expire first. */
+export function useWaiting(): Reading & { rows: HeldOperationSummary[] } {
+  const lists = [useHeldList('DECIDABLE', LISTED, true), useHeldList('MINE', LISTED, true)];
+  const rows = lists.flatMap((list) => list.data?.pages.flatMap((page) => page.items) ?? []);
+  const open = new Map(rows.filter(({ state }) => state === 'HELD').map((row) => [row.id, row]));
+  return {
+    ...readingOf(lists),
+    rows: [...open.values()].sort((a, b) => Date.parse(a.expiresAt) - Date.parse(b.expiresAt)),
+  };
 }
 
 /** Every operation type the gate knows here, a plugin's included. */
@@ -233,19 +320,23 @@ export function useWithdraw() {
   });
 }
 
-export interface Places {
+export interface Places extends Partial<Reading> {
   environments: { id: string; name: string }[];
   clusters: { id: string; name: string; environmentId?: string | null }[];
   /** What a policy's ids stand for. One that is gone, or that the reader may not see, says so. */
   environmentName: (id: string) => string;
   clusterName: (id: string) => string;
   loading: boolean;
+  /** The reader lacks the permission to read environments. */
+  forbidden?: boolean;
 }
 
 /** The environments and clusters a policy can name. */
 export function usePlaces(): Places {
+  const { can, loading } = useCan();
   const environments = useEnvironments();
   const clusters = useClusters();
+  const reading = readingOf([environments, clusters]);
   const named = (list: { id: string; name: string }[] | undefined, id: string, unknown: string) =>
     list?.find((place) => place.id === id)?.name ?? `${unknown} ${id.slice(-6)}`;
   return {
@@ -253,6 +344,8 @@ export function usePlaces(): Places {
     clusters: clusters.data ?? [],
     environmentName: (id) => named(environments.data, id, 'Unknown environment'),
     clusterName: (id) => named(clusters.data, id, 'Unknown cluster'),
-    loading: environments.isLoading || clusters.isLoading,
+    ...reading,
+    loading: loading || reading.loading,
+    forbidden: !loading && !can('environment:read'),
   };
 }

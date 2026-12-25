@@ -75,7 +75,11 @@ class LogCopyRunner {
     private final ObjectMapper json;
 
     /** How a segment ended. */
-    private record End(TransferState state, String error) {}
+    private record End(TransferState state, String error, CauseOf cause) {
+        End(TransferState state, String error) {
+            this(state, error, CauseOf.NEITHER);
+        }
+    }
 
     /** This replica no longer holds the run. */
     private static final class RunLost extends RuntimeException {
@@ -144,8 +148,9 @@ class LogCopyRunner {
         LogPlan plan = json.readValue(run.getSelection(), LogPlan.class);
         beginAudit(run, operator, plan);
         End end;
+        CauseOf.Calls calls = new CauseOf.Calls();
         try {
-            end = copy(run, plan, operator);
+            end = copy(run, plan, operator, calls);
         } catch (RunLost e) {
             log.warn("Log transfer {} is no longer executing on this replica ({})", runId, e.getMessage());
             return;
@@ -157,15 +162,17 @@ class LogCopyRunner {
                             + " cluster answers; the batch is sent again and reported as possibly duplicated.");
         } catch (BrokerConnectionException e) {
             end = new End(
-                    TransferState.FAILED, "A cluster failed mid-run: " + e.getMessage() + " Resume once it answers.");
+                    TransferState.FAILED,
+                    "A cluster failed mid-run: " + e.getMessage() + " Resume once it answers.",
+                    calls.of(e));
         } catch (RuntimeException e) {
             log.error("Log transfer {} stopped unexpectedly", runId, e);
-            end = new End(TransferState.FAILED, "The run stopped unexpectedly: " + e.getMessage());
+            end = new End(TransferState.FAILED, "The run stopped unexpectedly: " + e.getMessage(), calls.of(e));
         }
         finish(runId, plan, end);
     }
 
-    private End copy(TransferRunEntity run, LogPlan plan, Operator operator) {
+    private End copy(TransferRunEntity run, LogPlan plan, Operator operator, CauseOf.Calls calls) {
         UUID runId = run.getId();
         ResourceId source = ResourceId.parse(plan.source());
         LogLink link = relay.logLink(run.getSourceClusterId(), source, run.getTargetClusterId());
@@ -186,15 +193,17 @@ class LogCopyRunner {
                 if (guard != null) {
                     return guard;
                 }
-                List<Message> page = link.read(cursor.partition(), cursor.next(), (int)
-                        Math.min(BATCH_RECORDS, cursor.until() - cursor.next()));
+                Cursor at = cursor;
+                List<Message> page = calls.source(() ->
+                        link.read(at.partition(), at.next(), (int) Math.min(BATCH_RECORDS, at.until() - at.next())));
                 if (page.isEmpty()) {
-                    long goneUpTo = goneUpTo(run, source, cursor);
+                    long goneUpTo = calls.source(() -> goneUpTo(run, source, at));
                     if (goneUpTo <= cursor.next()) {
                         return new End(
                                 TransferState.INTERRUPTED,
                                 "The source returned no records at offset %d of partition %d, which it still holds. Resume to read again."
-                                        .formatted(cursor.next(), cursor.partition()));
+                                        .formatted(cursor.next(), cursor.partition()),
+                                CauseOf.SOURCE);
                     }
                     // Retention removed this part of the span since the preview.
                     long gone = goneUpTo - cursor.next();
@@ -204,7 +213,7 @@ class LogCopyRunner {
                     cursor = refreshed(runId, cursor.partition());
                     continue;
                 }
-                cursor = batch(run, plan, link, origins, cursor, page);
+                cursor = batch(run, plan, link, origins, cursor, page, calls);
                 save(run);
                 publish(run, plan);
             }
@@ -302,7 +311,8 @@ class LogCopyRunner {
             LogLink link,
             DeadLetterOrigins origins,
             Cursor cursor,
-            List<Message> page) {
+            List<Message> page,
+            CauseOf.Calls calls) {
         UUID runId = run.getId();
         ResourceId source = ResourceId.parse(plan.source());
         Slice slice = slice(plan, cursor, page, origins, source);
@@ -315,7 +325,10 @@ class LogCopyRunner {
         if (!send.isEmpty()) {
             cursors.inDoubt(runId, cursor.partition(), until);
             for (int i = 0; i < send.size(); i++) {
-                link.write(targets.get(i), plan.rule() == PartitionRule.KEEP ? cursor.partition() : null, send.get(i));
+                ResourceId to = targets.get(i);
+                Message record = send.get(i);
+                calls.target(
+                        () -> link.write(to, plan.rule() == PartitionRule.KEEP ? cursor.partition() : null, record));
                 copied++;
             }
         }
@@ -367,7 +380,8 @@ class LogCopyRunner {
                 return new End(
                         TransferState.STOPPED,
                         "The permission %s on topic %s was withdrawn from %s, so the run stopped."
-                                .formatted(MessagePermissions.MESSAGE_PRODUCE, topic.name(), who));
+                                .formatted(MessagePermissions.MESSAGE_PRODUCE, topic.name(), who),
+                        CauseOf.TARGET);
             }
         }
         limiter.acquire(run.getSourceClusterId().toString(), 1, TOPIC);
@@ -491,30 +505,46 @@ class LogCopyRunner {
             rows.forEach(c -> through.put(c.partition(), redrivenThrough(c)));
             mappings.redriven(run.getSourceClusterId(), plan.source(), through);
         }
-        run.finish(state, end.error(), null, Instant.now());
+        boolean across = !run.getSourceClusterId().equals(run.getTargetClusterId());
+        run.finish(state, end.error(), null, end.cause().audited(across), Instant.now());
         try {
             save(run);
         } catch (RunLost e) {
             log.warn("Log transfer {} was taken over before it finished", runId);
             return;
         }
-        TransferState finalState = state;
-        String note = "copied %d, missing %d, possibly duplicated %d%s"
-                .formatted(copied, missing, run.getInDoubt(), end.error() == null ? "" : ": " + end.error());
-        for (Long id : new Long[] {run.getAuditEventId(), run.getTargetAuditEventId()}) {
-            if (id != null) {
-                audit.byId(id).ifPresent(event -> {
-                    if (finalState == TransferState.DONE) {
-                        audit.succeed(event, copied);
-                    } else if (copied > 0) {
-                        audit.failPartial(event, copied, note);
-                    } else {
-                        audit.fail(event, note);
-                    }
-                });
-            }
-        }
+        String counts = "copied %d, missing %d, possibly duplicated %d".formatted(copied, missing, run.getInDoubt());
+        String reason = end.error();
+        finishEvent(
+                run.getAuditEventId(),
+                state,
+                copied,
+                reason == null
+                        ? CauseOf.NEITHER.onSource(counts, across)
+                        : counts + ": " + end.cause().onSource(reason, across));
+        finishEvent(
+                run.getTargetAuditEventId(),
+                state,
+                copied,
+                reason == null
+                        ? CauseOf.NEITHER.onTarget(counts, across)
+                        : counts + ": " + end.cause().onTarget(reason, across));
         publish(run, plan);
+    }
+
+    private void finishEvent(Long id, TransferState state, long copied, String note) {
+        if (id == null) {
+            return;
+        }
+        audit.byId(id).ifPresent(event -> {
+            if (state == TransferState.DONE) {
+                audit.succeed(event, copied);
+            } else if (copied > 0) {
+                audit.failPartial(event, copied, note);
+            } else {
+                audit.fail(event, note);
+            }
+        });
     }
 
     private void recordEndsAfter(TransferRunEntity run, LogPlan plan) {

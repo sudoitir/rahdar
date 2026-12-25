@@ -9,12 +9,16 @@ import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
 import io.github.sudoitir.rahdar.kernel.gate.ExecutionMode;
 import io.github.sudoitir.rahdar.kernel.gate.GatePreview;
+import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperationRegistry;
 import io.github.sudoitir.rahdar.kernel.security.Grant;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.kernel.security.RahdarPrincipal;
 import io.github.sudoitir.rahdar.kernel.security.ScopeIds;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -85,6 +89,18 @@ class OperationTypesIntegrationTest extends PostgresIntegrationTest {
             assertThat(type.input()).containsEntry("additionalProperties", false);
             assertThat(operations.forType(type.type()).orElseThrow().mode()).isEqualTo(ExecutionMode.ON_APPROVAL);
         });
+    }
+
+    /** The console says what a policy holds from its own list of actions, so a type it does not know would be missing. */
+    @Test
+    void theConsoleKnowsEveryTypeThatAPolicyCanHold() throws IOException {
+        String known = Files.readString(Path.of("web/src/features/approvals/actions.ts"));
+
+        assertThat(operations.all())
+                .extracting(GatedOperation::type)
+                .filteredOn(type -> !type.startsWith("test.") && !EmergencyBrakes.TYPES.contains(type))
+                .hasSizeGreaterThan(100)
+                .allSatisfy(type -> assertThat(known).contains("'" + type + "': '"));
     }
 
     @Test

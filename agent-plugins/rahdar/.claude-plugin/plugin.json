@@ -1,0 +1,20 @@
+{
+  "name": "rahdar",
+  "version": "0.2.0",
+  "description": "Install Rahdar and register your Kafka, RabbitMQ, ActiveMQ and Artemis clusters in it.",
+  "author": {
+    "name": "Rahdar",
+    "url": "https://rahdar.dev"
+  },
+  "homepage": "https://rahdar.dev",
+  "repository": "https://github.com/sudoitir/rahdar",
+  "license": "Apache-2.0",
+  "keywords": [
+    "kafka",
+    "rabbitmq",
+    "activemq",
+    "artemis",
+    "docker",
+    "helm"
+  ]
+}

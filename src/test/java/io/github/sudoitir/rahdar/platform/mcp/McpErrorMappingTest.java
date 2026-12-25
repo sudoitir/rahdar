@@ -153,4 +153,15 @@ class McpErrorMappingTest extends PostgresIntegrationTest {
                 .describedAs("%s", response)
                 .isEqualTo(-32602);
     }
+
+    @Test
+    void aListIsTextOnlyBecauseClientsRefuseAnArrayAsStructuredContent() throws Exception {
+        JsonNode result = McpFixture.rpc(
+                        mvc, key, "tools/call", Map.of("name", "rahdar_help", "arguments", Map.of("topic", "diagnose")))
+                .path("result");
+
+        assertThat(result.path("isError").asBoolean()).isFalse();
+        assertThat(result.has("structuredContent")).isFalse();
+        assertThat(result.path("content").path(0).path("text").asString()).startsWith("[{");
+    }
 }

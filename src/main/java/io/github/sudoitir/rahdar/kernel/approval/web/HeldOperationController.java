@@ -25,20 +25,24 @@ import org.springframework.web.bind.annotation.RestController;
 public class HeldOperationController {
 
     private static final int MAX_LIMIT = 100;
+    private static final int MAX_NAMED = 25;
 
     private final Approvals approvals;
 
+    /** {@code approvers=true} also says who may approve each request that waits, for up to 25 at a time. */
     @GetMapping
     public HeldOperationViews.HeldOperationPageView list(
             @RequestParam(defaultValue = "MINE") Approvals.Scope scope,
             @RequestParam(required = false) Set<HeldState> state,
             @RequestParam(required = false) UUID before,
-            @RequestParam(defaultValue = "20") int limit) {
-        if (limit < 1 || limit > MAX_LIMIT) {
-            throw new IllegalArgumentException("limit must be between 1 and " + MAX_LIMIT + ".");
+            @RequestParam(defaultValue = "20") int limit,
+            @RequestParam(defaultValue = "false") boolean approvers) {
+        int most = approvers ? MAX_NAMED : MAX_LIMIT;
+        if (limit < 1 || limit > most) {
+            throw new IllegalArgumentException("limit must be between 1 and " + most + ".");
         }
         return HeldOperationViews.HeldOperationPageView.of(
-                approvals.list(scope, state == null ? Set.of() : state, before, limit));
+                approvals.list(scope, state == null ? Set.of() : state, before, limit, approvers));
     }
 
     @GetMapping("/{id}")

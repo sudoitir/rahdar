@@ -43,6 +43,17 @@ class AlertingJobs {
                 evaluator::closeLeftOpen);
     }
 
+    /** Removes what is kept about clusters that are gone. */
+    @Bean
+    ScheduledJob alertsOfDeletedClustersJob(AlertHistoryStore history) {
+        return ScheduledJob.fixedDelay(
+                "alerts-of-deleted-clusters",
+                "alerting",
+                ScheduledJob.Scope.INSTALLATION,
+                () -> Duration.ofHours(1),
+                history::sweepDeletedClusters);
+    }
+
     /** The dispatcher's workers outlive the job that starts them, so they are stopped on their own. */
     @Bean
     ShutdownStep alertDispatchShutdown(AlertDispatcher dispatcher) {

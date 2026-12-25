@@ -153,7 +153,21 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["name", "posture", "scope", "permission", "description"],
+        "required": ["name", "posture", "description"],
+        "oneOf": [
+          { "required": ["scope", "permission"], "not": { "required": ["clusters"] } },
+          {
+            "required": ["clusters"],
+            "not": {
+              "anyOf": [
+                { "required": ["scope"] },
+                { "required": ["permission"] },
+                { "required": ["resourceArg"] },
+                { "required": ["resourceType"] }
+              ]
+            }
+          }
+        ],
         "properties": {
           "name": { "type": "string", "description": "Prefixed <id_snake>_." },
           "posture": {
@@ -175,6 +189,27 @@
           "resourceType": {
             "enum": ["subscription", "destination"],
             "description": "Required for scope resource, refused otherwise: what resourceArg names. The permission's resourceTypes must include it."
+          },
+          "clusters": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 4,
+            "description": "For a tool that names several clusters, instead of scope and permission: Rahdar checks each entry's permission on every cluster its argument names.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["arg", "permission"],
+              "dependentRequired": { "resourceArg": ["resourceType"], "resourceType": ["resourceArg"] },
+              "properties": {
+                "arg": { "type": "string", "description": "The tool's argument holding a cluster id, or an array of them." },
+                "permission": { "type": "string", "description": "One of this plugin's permissions, of scope cluster or resource." },
+                "resourceArg": {
+                  "type": "string",
+                  "description": "For a resource permission: the tool's string argument holding the subscription or destination name."
+                },
+                "resourceType": { "enum": ["subscription", "destination"], "description": "What resourceArg names." }
+              }
+            }
           },
           "description": { "type": "string" },
           "params": {

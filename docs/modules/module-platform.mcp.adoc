@@ -13,6 +13,7 @@ _Configuration properties_
 
 _Others_
 
+* `i.g.s.r.p.m.ClusterRegistrationMcpTools`
 * `i.g.s.r.p.m.McpCatalogResources`
 * `i.g.s.r.p.m.McpHelpTool`
 * `i.g.s.r.p.m.McpResources`
@@ -21,8 +22,9 @@ _Others_
 * `i.g.s.r.p.m.SettingsMcpTools`
 * `i.g.s.r.p.m.TopologyMcpTools`
 |Bean references
-|* `i.g.s.r.p.c.ClusterService` (in Clusters)
-* `i.g.s.r.k.s.PermissionResolver` (in Security)
+|* `i.g.s.r.k.s.PermissionResolver` (in Security)
+* `i.g.s.r.k.c.RahdarProperties` (in Core)
+* `i.g.s.r.p.c.ClusterService` (in Clusters)
 * `i.g.s.r.k.a.AuditService` (in Audit log)
 * `i.g.s.r.k.s.ActorResolver` (in Security)
 * `i.g.s.r.k.p.PluginRuntimeStatus` (in Plugin contract)

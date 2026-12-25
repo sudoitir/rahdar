@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
+  "name": "rahdar",
+  "description": "Plugins for Rahdar, the open-source console for Kafka, RabbitMQ, ActiveMQ and Artemis.",
+  "owner": {
+    "name": "Rahdar",
+    "url": "https://rahdar.dev"
+  },
+  "plugins": [
+    {
+      "name": "rahdar",
+      "source": "./agent-plugins/rahdar",
+      "description": "Install Rahdar and register your Kafka, RabbitMQ, ActiveMQ and Artemis clusters in it.",
+      "category": "deployment",
+      "homepage": "https://rahdar.dev"
+    }
+  ]
+}

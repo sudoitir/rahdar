@@ -24,6 +24,8 @@ x-rahdar: &rahdar
     # true starts Rahdar although no stored secret opens, for when the key is lost for good (site/src/guide/backup.md).
     RAHDAR_SECRETS_START_WITHOUT_STORED: ${SECRETS_START_WITHOUT_STORED:-false}
     RAHDAR_CAPTURE_BROKER_ROLE: ${CAPTURE_BROKER_ROLE:-}
+    # The address people open, for passkeys and the links in alerts. Empty until there is one.
+    RAHDAR_PUBLIC_URL: ${RAHDAR_PUBLIC_URL:-}
     # A reason here runs every change without approval, for when nobody can approve any more. Empty is off.
     RAHDAR_GATE_BREAK_GLASS: ${RAHDAR_GATE_BREAK_GLASS:-}
     # A plugin that needs a restart restarts its replica; `restart: unless-stopped` starts it again.

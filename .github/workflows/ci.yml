@@ -75,6 +75,9 @@ jobs:
               - '.mvn/**'
               # ObservabilityAssetsIntegrationTest reads the dashboards and rules.
               - 'deploy/observability/**'
+              # The plugin API and what compares it (ADR-0315).
+              - 'docs/plugin-api.txt'
+              - 'scripts/plugin-api-compat.sh'
             web:
               - *ci
               - 'web/**'
@@ -112,6 +115,7 @@ jobs:
               - *ci
               - 'site/**'
               - 'docs/**'
+              - 'agent-plugins/**'
               # A problem type added in code adds a page at its type URI (ADR-0260).
               - 'src/main/java/**/*Problems.java'
               # A new MCP tool has a row in the guide (check-locales).
@@ -225,7 +229,7 @@ jobs:
           if [ -n "$RABBITMQ_IMAGE" ]; then images="$images -Drabbitmq.image=$RABBITMQ_IMAGE"; fi
           # shellcheck disable=SC2086 # the image flags are meant to split
           scripts/ci/retry-resolution.sh ./mvnw -B verify -Dtest="$(paste -sd, "$RUNNER_TEMP/shard.txt")" -Dsurefire.failIfNoSpecifiedTests=false $images
-      - name: Fail on unformatted sources or a stale snapshot (OpenAPI, manifest, docs/problems.json)
+      - name: Fail on unformatted sources or a stale snapshot (OpenAPI, manifest, docs/problems.json, docs/plugin-api.txt)
         run: git diff --exit-code
       # The packing goes wrong in silence when a class grows: say so while it is one line to fix.
       - name: Classes that outgrew their weight
@@ -354,7 +358,7 @@ jobs:
   # `just api-diff` runs the same script.
   api-compat:
     needs: changes
-    if: github.event_name == 'pull_request' && needs.changes.outputs.web == 'true'
+    if: github.event_name == 'pull_request' && (needs.changes.outputs.web == 'true' || needs.changes.outputs.backend == 'true')
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
@@ -364,6 +368,8 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - run: scripts/api-compat.sh origin/main
+      # The same for what a plugin compiles against, against the newest release (ADR-0315).
+      - run: scripts/plugin-api-compat.sh
 
   # The Java client is generated from web/openapi.json, so a generator failure shows up here, not at
   # release (ADR-0151).

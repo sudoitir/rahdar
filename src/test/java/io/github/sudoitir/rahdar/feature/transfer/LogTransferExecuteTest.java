@@ -278,6 +278,14 @@ class LogTransferExecuteTest {
     }
 
     @Test
+    void aFailedRunKeepsItsCauseWhenItIsResumed() {
+        inState(run, TransferState.FAILED);
+        run.finish(TransferState.FAILED, "A cluster failed mid-run: boom", null, Instant.now());
+
+        assertThat(f.service.resume(f.source, run).lastError()).contains("boom");
+    }
+
+    @Test
     void aFinishedRunCannotBeResumed() {
         inState(run, TransferState.DONE);
 

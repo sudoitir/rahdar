@@ -121,7 +121,15 @@ class TransferRunner {
     }
 
     /** How a segment ended. {@code snippet} is the {@code broker.xml} that would have avoided a failure. */
-    private record End(TransferState state, String error, String snippet) {
+    private record End(TransferState state, String error, String snippet, CauseOf cause) {
+        End(TransferState state, String error, String snippet) {
+            this(state, error, snippet, CauseOf.NEITHER);
+        }
+
+        End from(CauseOf whose) {
+            return new End(state, error, snippet, whose);
+        }
+
         static End of(TransferState state) {
             return new End(state, null, null);
         }
@@ -136,6 +144,7 @@ class TransferRunner {
         final TransferRunEntity run;
         final Operator operator;
         final TransferSelection selection;
+        final CauseOf.Calls calls = new CauseOf.Calls();
         ClusterNode source;
         ClusterNode target;
 
@@ -154,8 +163,10 @@ class TransferRunner {
         }
 
         void resolve() {
-            source = nodes.serving(run.getSourceClusterId(), run.getSourceNativeNodeId(), run.getSourceNodeName());
-            target = nodes.serving(run.getTargetClusterId(), run.getTargetNativeNodeId(), run.getTargetNodeName());
+            source = calls.source(() ->
+                    nodes.serving(run.getSourceClusterId(), run.getSourceNativeNodeId(), run.getSourceNodeName()));
+            target = calls.target(() ->
+                    nodes.serving(run.getTargetClusterId(), run.getTargetNativeNodeId(), run.getTargetNodeName()));
         }
     }
 
@@ -186,7 +197,11 @@ class TransferRunner {
                                             ? "Every message not yet delivered is held in the staging queue. Resume once"
                                                     + " the node answers, or return them to the source."
                                             : "Resume once the node answers."),
-                    null);
+                    null,
+                    // A return settles with the target on its own, so what reaches here is the source's.
+                    run.getState() == TransferState.RETURNING && e instanceof BrokerConnectionException
+                            ? CauseOf.SOURCE
+                            : s.calls.of(e));
         } catch (RunLost e) {
             log.warn(
                     "Transfer {} is no longer executing on this replica ({}); stopped without writing",
@@ -195,7 +210,7 @@ class TransferRunner {
             return;
         } catch (RuntimeException e) {
             log.error("Transfer {} stopped unexpectedly", runId, e);
-            end = new End(TransferState.FAILED, "The run stopped unexpectedly: " + e.getMessage(), null);
+            end = new End(TransferState.FAILED, "The run stopped unexpectedly: " + e.getMessage(), null, s.calls.of(e));
         }
         finish(s, end);
     }
@@ -216,7 +231,8 @@ class TransferRunner {
                     "The source broker did not create the staging queue %s, so nothing was moved: %s Rahdar's broker"
                                     .formatted(stagingQueue, e.getMessage())
                             + " user needs rights on rahdar.transfer.#.",
-                    BrokerXmlSnippets.STAGING_SECURITY_SETTING);
+                    BrokerXmlSnippets.STAGING_SECURITY_SETTING,
+                    CauseOf.SOURCE);
         }
         RelayLink.Route route = new RelayLink.Route(
                 stagingQueue, true, null, Optional.empty(), s.run.getTargetQueue(), provenance(s, true));
@@ -235,9 +251,10 @@ class TransferRunner {
                 // yet delivered: the bound holds even when either is off for a moment. The bound is on
                 // held(): it never exceeds twice the batch. The broker's count can read higher for an
                 // instant, because it double-counts messages moving to the relay's consumer (issue #75).
-                long depth = Math.max(stagedCount(source, stagingQueue), held(s.run));
+                long depth = Math.max(stagedCount(s, source, stagingQueue), held(s.run));
                 if (!progress.exhausted && depth < 2L * batch) {
-                    progress.exhausted = refill(s, source, (int) (2L * batch - depth), stagingQueue);
+                    progress.exhausted =
+                            s.calls.source(() -> refill(s, source, (int) (2L * batch - depth), stagingQueue));
                 }
                 long started = System.nanoTime();
                 RelayLink.Batch b = link.to(s, route).relay(batch, inDoubt);
@@ -251,8 +268,8 @@ class TransferRunner {
         }
     }
 
-    private long stagedCount(ClusterNode node, String stagingQueue) {
-        return nodes.staging(node).stagedCount(node.getClusterId(), node.getId(), stagingQueue);
+    private long stagedCount(Segment s, ClusterNode node, String stagingQueue) {
+        return s.calls.source(() -> nodes.staging(node).stagedCount(node.getClusterId(), node.getId(), stagingQueue));
     }
 
     /** What a staged move has seen so far: whether the source is drained, and how many empty batches ran. */
@@ -276,7 +293,7 @@ class TransferRunner {
                 return waitForCapacity(s, "The target refused a batch because its address is full.");
             }
             case EMPTY -> {
-                long left = stagedCount(source, stagingQueue);
+                long left = stagedCount(s, source, stagingQueue);
                 if (progress.exhausted && left == 0) {
                     return finishStaged(s, source, stagingQueue);
                 }
@@ -377,7 +394,8 @@ class TransferRunner {
         if (s.selection.kind() != SelectionKind.IDS) {
             recordRemainder(s, source);
         }
-        if (!nodes.staging(source).destroyIfEmpty(source.getClusterId(), source.getId(), stagingQueue)) {
+        if (!s.calls.source(
+                () -> nodes.staging(source).destroyIfEmpty(source.getClusterId(), source.getId(), stagingQueue))) {
             return End.stopped("Staging queue %s received messages again after it emptied; resume to relay them."
                     .formatted(stagingQueue));
         }
@@ -529,8 +547,8 @@ class TransferRunner {
             // ponytail: countMessages looks at no more than management-browse-page-size messages, so on
             // a deep queue this under-counts; only reached when the preview could not size the selection.
             TransferStaging staging = nodes.staging(s.source);
-            OptionalLong matching = staging.remainingSelected(
-                    s.source.getClusterId(), s.source.getId(), s.sourceQueue(), s.selection.filter(), s.run.getT0());
+            OptionalLong matching = s.calls.source(() -> staging.remainingSelected(
+                    s.source.getClusterId(), s.source.getId(), s.sourceQueue(), s.selection.filter(), s.run.getT0()));
             if (matching.isPresent()) {
                 s.run.notTransferred(Math.max(0, matching.getAsLong() - copied));
             } else {
@@ -588,7 +606,7 @@ class TransferRunner {
             return new End(
                     TransferState.FAILED,
                     "%d messages are still in staging queue %s (in delivery or scheduled), so it was kept. Return"
-                                    .formatted(stagedCount(node, stagingQueue), stagingQueue)
+                                    .formatted(stagedCount(s, node, stagingQueue), stagingQueue)
                             + " again later.",
                     null);
         }
@@ -684,12 +702,13 @@ class TransferRunner {
                     .formatted(MessagePermissions.MESSAGE_SEND));
         }
         s.resolve();
-        BatchVerdict verdict = check(s);
+        BatchVerdict verdict = s.calls.target(() -> check(s));
         if (verdict.refusal() != null) {
             return new End(
                     TransferState.FAILED,
                     verdict.refusal().words(),
-                    verdict.refusal().snippet());
+                    verdict.refusal().snippet(),
+                    CauseOf.TARGET);
         }
         if (verdict.waitReason() != null) {
             return waitForCapacity(s, verdict.waitReason());
@@ -736,7 +755,7 @@ class TransferRunner {
             BatchVerdict verdict;
             try {
                 s.resolve();
-                verdict = check(s);
+                verdict = s.calls.target(() -> check(s));
             } catch (BrokerConnectionException _) {
                 verdict = new BatchVerdict(null, reason);
             }
@@ -744,7 +763,8 @@ class TransferRunner {
                 return new End(
                         TransferState.FAILED,
                         verdict.refusal().words(),
-                        verdict.refusal().snippet());
+                        verdict.refusal().snippet(),
+                        CauseOf.TARGET);
             }
             if (verdict.waitReason() == null) {
                 s.run.running(Instant.now());
@@ -754,8 +774,9 @@ class TransferRunner {
             }
             reason = verdict.waitReason();
             if (Instant.now().isAfter(deadline)) {
-                return End.stopped(
-                        "The target stayed full for %s: %s Resume the run once it has room.".formatted(wait, reason));
+                return End.stopped("The target stayed full for %s: %s Resume the run once it has room."
+                                .formatted(wait, reason))
+                        .from(CauseOf.TARGET);
             }
             delay = delay.multipliedBy(2).compareTo(MAX_BACKOFF) > 0 ? MAX_BACKOFF : delay.multipliedBy(2);
         }
@@ -830,8 +851,8 @@ class TransferRunner {
      */
     private void recordRemainder(Segment s, ClusterNode source) {
         TransferStaging staging = nodes.staging(source);
-        OptionalLong left = staging.remainingSelected(
-                source.getClusterId(), source.getId(), s.sourceQueue(), s.selection.filter(), s.run.getT0());
+        OptionalLong left = s.calls.source(() -> staging.remainingSelected(
+                source.getClusterId(), source.getId(), s.sourceQueue(), s.selection.filter(), s.run.getT0()));
         if (left.isPresent()) {
             s.run.notTransferred(left.getAsLong());
             s.run.notTransferredUnknown(null);
@@ -947,7 +968,8 @@ class TransferRunner {
         TransferRunEntity run = s.run;
         boolean lost = false;
         try {
-            run.finish(end.state(), end.error(), end.snippet(), Instant.now());
+            boolean across = !run.getSourceClusterId().equals(run.getTargetClusterId());
+            run.finish(end.state(), end.error(), end.snippet(), end.cause().audited(across), Instant.now());
             save(s);
             publish(s);
             sse.publishAbout(run.getSourceClusterId(), "subscriptions", sourceQueues(run), targetAddresses(run, true));
@@ -994,10 +1016,14 @@ class TransferRunner {
         }
         detail.put("expired", run.getExpired());
         detail.put("returned", run.getReturned());
-        for (Long id : new Long[] {run.getAuditEventId(), run.getTargetAuditEventId()}) {
-            if (id != null) {
-                audit.byId(id).ifPresent(event -> audit.finish(event, !ok, affected, summary, detail));
-            }
+        boolean across = !run.getSourceClusterId().equals(run.getTargetClusterId());
+        finishEvent(run.getAuditEventId(), !ok, affected, end.cause().onSource(summary, across), detail);
+        finishEvent(run.getTargetAuditEventId(), !ok, affected, end.cause().onTarget(summary, across), detail);
+    }
+
+    private void finishEvent(Long id, boolean failed, long affected, String summary, Map<String, Object> detail) {
+        if (id != null) {
+            audit.byId(id).ifPresent(event -> audit.finish(event, failed, affected, summary, detail));
         }
     }
 }

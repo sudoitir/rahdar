@@ -1,0 +1,58 @@
+[
+  {
+    "id": "openbroker.backlog",
+    "label": "Messages waiting",
+    "description": "messages waiting",
+    "unit": "count",
+    "history": true,
+    "fewerIsWorse": false
+  },
+  {
+    "id": "openbroker.consumer.count",
+    "label": "Consumers",
+    "description": "consumers attached",
+    "unit": "count",
+    "history": true,
+    "fewerIsWorse": true
+  },
+  {
+    "id": "openbroker.in_flight",
+    "label": "Messages in flight",
+    "description": "delivered, not yet acknowledged",
+    "unit": "count",
+    "history": true,
+    "fewerIsWorse": false
+  },
+  {
+    "id": "openbroker.scheduled",
+    "label": "Messages scheduled",
+    "description": "held for later delivery",
+    "unit": "count",
+    "history": false,
+    "fewerIsWorse": false
+  },
+  {
+    "id": "openbroker.enqueued",
+    "label": "Messages in",
+    "description": "messages in per second",
+    "unit": "per_second",
+    "history": true,
+    "fewerIsWorse": false
+  },
+  {
+    "id": "openbroker.acknowledged",
+    "label": "Messages out",
+    "description": "messages acknowledged per second",
+    "unit": "per_second",
+    "history": true,
+    "fewerIsWorse": false
+  },
+  {
+    "id": "openbroker.expired",
+    "label": "Messages expired",
+    "description": "messages expired per second",
+    "unit": "per_second",
+    "history": true,
+    "fewerIsWorse": false
+  }
+]

@@ -27,6 +27,19 @@ it takes about a minute.
   network may reach the sign-in page too. Press Ctrl+C to stop it, and remove it with
   `docker compose -p rahdar-try down -v`.
 
+## Let your coding agent install it
+
+Paste this into Claude Code, Codex, Cursor or another agent that can run commands:
+
+```text
+Read and follow https://rahdar.dev/deploy/SKILL.md
+```
+
+It asks what you need (a trial, Docker or Kubernetes, a new database or yours), shows what it will do, and installs it. Your
+passwords and keys go into files on your machine, not into the chat. [Read what it is told](https://rahdar.dev/deploy/SKILL.md).
+
+In Claude Code it is a plugin too: `/plugin marketplace add sudoitir/rahdar`, then `/plugin install rahdar@rahdar`.
+
 ## Install it
 
 Rahdar needs a PostgreSQL database, and network reach to your brokers. Your Kafka, RabbitMQ, ActiveMQ Classic and
