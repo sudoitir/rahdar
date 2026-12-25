@@ -64,6 +64,10 @@ public class OutboundClients implements PluginScopedBeans, PluginBridge {
                 : Optional.empty();
     }
 
+    public boolean hasCertificate(String name) {
+        return bundles.getBundleNames().contains(name);
+    }
+
     List<String> certificates() {
         return bundles.getBundleNames().stream().sorted().toList();
     }

@@ -409,7 +409,8 @@ public final class PluginAdminViews {
             @Schema(requiredMode = REQUIRED) List<PluginTableEstimateView> tables,
             @Schema(requiredMode = REQUIRED) long grants,
             @Schema(requiredMode = REQUIRED) long settings,
-            @Schema(requiredMode = REQUIRED) long artifacts) {}
+            @Schema(requiredMode = REQUIRED) long artifacts,
+            @Schema(requiredMode = REQUIRED) long clusters) {}
 
     public record PluginTableEstimateView(
             @Schema(requiredMode = REQUIRED) String name,

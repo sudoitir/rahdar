@@ -24,6 +24,15 @@ final class Failures {
         };
     }
 
+    /** One of a few names, for a program. */
+    static String reason(Throwable e) {
+        OutboundException known = outbound(e);
+        if (known != null) {
+            return known.reason().name();
+        }
+        return e instanceof TimeoutException ? Reason.TIMEOUT.name() : "FAILED";
+    }
+
     /** Whether the service refused the sign-in, so that asking on could lock the account. */
     static boolean rejected(Throwable e) {
         OutboundException known = outbound(e);

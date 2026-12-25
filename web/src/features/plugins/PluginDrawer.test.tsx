@@ -323,6 +323,7 @@ describe('PluginDrawer: data', () => {
         grants: 0,
         settings: 0,
         artifacts: 0,
+        clusters: 0,
       }),
     );
     const { user } = setup(plugin());
@@ -338,7 +339,9 @@ describe('PluginDrawer: data', () => {
   });
 
   it('says a plugin without tables has none', async () => {
-    server.use(purgePlan({ schema: 'plugin_acme_notes', tables: [], grants: 0, settings: 0, artifacts: 0 }));
+    server.use(
+      purgePlan({ schema: 'plugin_acme_notes', tables: [], grants: 0, settings: 0, artifacts: 0, clusters: 0 }),
+    );
     const { user } = setup(plugin());
     await tab(user, 'Data');
 
@@ -790,6 +793,7 @@ describe('PluginDrawer: confirmations', () => {
           grants: 1,
           settings: 0,
           artifacts: 0,
+          clusters: 2,
         }),
       );
       const { user } = setup(uninstalled());
@@ -801,10 +805,13 @@ describe('PluginDrawer: confirmations', () => {
       expect(within(dialog).getByText('1 role grant of its permissions')).toBeInTheDocument();
       expect(within(dialog).getByText('no saved settings')).toBeInTheDocument();
       expect(within(dialog).getByText('no stored jars')).toBeInTheDocument();
+      expect(within(dialog).getByText('2 registered clusters, with history and access')).toBeInTheDocument();
     });
 
     it('says a purge with no tables and no grants deletes none', async () => {
-      server.use(purgePlan({ schema: 'plugin_acme_notes', tables: [], grants: 0, settings: 3, artifacts: 1 }));
+      server.use(
+        purgePlan({ schema: 'plugin_acme_notes', tables: [], grants: 0, settings: 3, artifacts: 1, clusters: 0 }),
+      );
       const { user } = setup(uninstalled());
       await tab(user, 'Actions');
       await user.click(screen.getByRole('button', { name: 'Purge its data…' }));
@@ -831,7 +838,7 @@ describe('PluginDrawer: confirmations', () => {
       server.use(
         http.post('*/api/v1/admin/plugins/acme-notes/purge', ({ request }) => {
           if (new URL(request.url).searchParams.get('dryRun') === 'false') purged = true;
-          return HttpResponse.json({ schema: 's', tables: [], grants: 0, settings: 0, artifacts: 0 });
+          return HttpResponse.json({ schema: 's', tables: [], grants: 0, settings: 0, artifacts: 0, clusters: 0 });
         }),
       );
       const { user, onClose } = setup(uninstalled());

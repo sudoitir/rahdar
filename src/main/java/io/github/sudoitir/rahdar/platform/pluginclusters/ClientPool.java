@@ -237,6 +237,19 @@ class ClientPool {
         }
     }
 
+    /** Runs {@code body} with a client of its own for values that are not saved, and closes it again. */
+    <R> R once(Served served, StoredCluster draft, Duration limit, Body<R> body) throws Exception {
+        if (ended) {
+            throw new PluginClusterUnavailableException("The plugin of this cluster does not run.", null);
+        }
+        Open open = open(served, prepared(served, draft));
+        try {
+            return new Limited<>(draft.id(), () -> body.apply(open.client, open.access), () -> {}).await(limit);
+        } finally {
+            open.end();
+        }
+    }
+
     private Open enter(Served served, StoredCluster stored) {
         if (running.stream()
                         .filter(c -> c.abandoned && c.cluster.equals(stored.id()))
@@ -322,6 +335,23 @@ class ClientPool {
         }
     }
 
+    /** What is stored as the running version of the plugin reads it, without its defaults. */
+    ClusterConfig upgraded(Served served, StoredCluster stored) {
+        int from = stored.configVersion();
+        if (from >= served.kind().configVersion()) {
+            return stored.config();
+        }
+        try {
+            return new Limited<>(stored.id(), () -> served.code().upgrade(from, stored.config()), () -> {})
+                    .await(UPGRADE);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new PluginClusterUnavailableException("The call was interrupted.", e);
+        } catch (Exception e) {
+            throw new PluginClusterUnavailableException(Failures.shown(e), e);
+        }
+    }
+
     /** With the values as the running version reads them. */
     private StoredCluster prepared(Served served, StoredCluster cluster) throws Exception {
         PluginDescriptor.ClusterKind kind = served.kind();
@@ -330,11 +360,7 @@ class ClientPool {
             throw new PluginClusterUnavailableException(
                     "The cluster was registered with a newer version of the plugin.", null);
         }
-        ClusterConfig config = cluster.config();
-        if (stored < kind.configVersion()) {
-            config = new Limited<>(cluster.id(), () -> served.code().upgrade(stored, cluster.config()), () -> {})
-                    .await(UPGRADE);
-        }
+        ClusterConfig config = upgraded(served, cluster);
         Map<String, Object> values = new HashMap<>();
         kind.fields().stream()
                 .filter(f -> f.defaultValue() != null)

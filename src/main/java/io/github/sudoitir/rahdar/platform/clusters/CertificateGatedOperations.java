@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.platform.clusters;
 
+import io.github.sudoitir.rahdar.kernel.gate.DeclaredOperation;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
@@ -25,7 +26,7 @@ class CertificateGatedOperations {
 
     @Bean
     GatedOperation<CertificateCreateParams> certificateCreateOperation(CertificateService certificates) {
-        return new ClusterGatedOperations.Operations.Base<>(
+        return new DeclaredOperation<>(
                 "certificate.create", CertificateCreateParams.class, Set.of(Trait.ACCESS_CONTROL)) {
             @Override
             public OperationScope scope(CertificateCreateParams p) {
@@ -61,7 +62,7 @@ class CertificateGatedOperations {
 
     @Bean
     GatedOperation<CertificateReplaceParams> certificateReplaceOperation(CertificateService certificates) {
-        return new ClusterGatedOperations.Operations.Base<>(
+        return new DeclaredOperation<>(
                 "certificate.replace", CertificateReplaceParams.class, Set.of(Trait.ACCESS_CONTROL)) {
             @Override
             public OperationScope scope(CertificateReplaceParams p) {
@@ -106,7 +107,7 @@ class CertificateGatedOperations {
 
     @Bean
     GatedOperation<CertificateDeleteParams> certificateDeleteOperation(CertificateService certificates) {
-        return new ClusterGatedOperations.Operations.Base<>(
+        return new DeclaredOperation<>(
                 "certificate.delete", CertificateDeleteParams.class, Set.of(Trait.ACCESS_CONTROL, Trait.DESTRUCTIVE)) {
             @Override
             public OperationScope scope(CertificateDeleteParams p) {

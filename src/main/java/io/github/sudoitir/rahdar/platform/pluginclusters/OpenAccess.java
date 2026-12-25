@@ -78,7 +78,15 @@ final class OpenAccess implements ClusterAccess, AutoCloseable {
             if (address == null) {
                 throw new IllegalArgumentException("The field " + field + " has no address.");
             }
-            return outbound.http(HttpSpec.to(address).withAuth(signIn()).withCertificate(cluster.certificate()));
+            HttpSpec spec = HttpSpec.to(address).withAuth(signIn()).withCertificate(cluster.certificate());
+            try {
+                return outbound.http(spec);
+            } catch (IllegalArgumentException e) {
+                throw new OutboundException(
+                        Reason.REFUSED_ADDRESS,
+                        "The field " + field + " needs an http or https address without a query or an account.",
+                        e);
+            }
         });
     }
 

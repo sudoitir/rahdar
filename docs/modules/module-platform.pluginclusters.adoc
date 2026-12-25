@@ -2,14 +2,27 @@
 |===
 |Base package
 |`io.github.sudoitir.rahdar.platform.pluginclusters`
+|Spring components
+|_Services_
+
+* `i.g.s.r.p.p.PluginClusterService`
 |Bean references
-|* `i.g.s.r.k.r.ReplicaRegistry` (in Replicas)
+|* `i.g.s.r.p.b.EndpointPolicy` (in Broker connectivity)
+* `i.g.s.r.k.r.ReplicaRegistry` (in Replicas)
 * `i.g.s.r.k.r.RahdarBus` (in Replicas)
 * `i.g.s.r.k.r.HaProperties` (in Replicas)
 * `i.g.s.r.p.o.OutboundClients` (in Outbound calls)
+* `i.g.s.r.k.s.ClusterAccessGuard` (in Security)
+* `i.g.s.r.k.s.PermissionResolver` (in Security)
+* `i.g.s.r.p.c.ClusterEnvironmentIndex` (in Clusters)
+* `i.g.s.r.k.g.OperationGate` (in Approval gate contract)
+* `i.g.s.r.k.a.AuditService` (in Audit log)
+* `i.g.s.r.k.s.ActorResolver` (in Security)
+* `i.g.s.r.k.s.ScopedGrants` (in Security)
 * `i.g.s.r.k.s.SecretVault` (in Security)
 |Events listened to
 |* `i.g.s.r.k.r.DrainStarted` 
 
 * `i.g.s.r.k.r.ReplicaSignal` 
+* `i.g.s.r.k.p.PluginPurged` 
 |===

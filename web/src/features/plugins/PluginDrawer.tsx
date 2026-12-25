@@ -469,6 +469,9 @@ function Confirmations({
               <List.Item>{count(purgePlan.data.grants, 'role grant') ?? 'no role grants'} of its permissions</List.Item>
               <List.Item>{count(purgePlan.data.settings, 'saved setting') ?? 'no saved settings'}</List.Item>
               <List.Item>{count(purgePlan.data.artifacts, 'stored jar') ?? 'no stored jars'}</List.Item>
+              {purgePlan.data.clusters > 0 ? (
+                <List.Item>{count(purgePlan.data.clusters, 'registered cluster')}, with history and access</List.Item>
+              ) : null}
             </List>
           </Stack>
         ) : (

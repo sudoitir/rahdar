@@ -203,6 +203,7 @@ class GateCoverageTest extends PostgresIntegrationTest {
                     "kernel.approval.web.ApprovalPolicyController.withdraw",
                     "forgets policies that do not decide yet, and takes back permissions that mean nothing until they do"),
             Map.entry("kernel.approval.web.HeldOperationController.cancel", CONTROLS),
+            Map.entry("platform.pluginclusters.web.PluginClusterController.look", READS),
             Map.entry("kernel.approval.web.HeldOperationController.decide", CONTROLS),
             Map.entry("feature.alerting.web.NotificationChannelsController.retry", CONTROLS));
 
@@ -232,6 +233,12 @@ class GateCoverageTest extends PostgresIntegrationTest {
                     HANDED_OVER),
             Map.entry("platform.clusters.web.ClusterController.register by ClusterService.checkConnection", DRY_RUN),
             Map.entry("platform.clusters.web.ClusterController.update by ClusterService.reachUpdate", DRY_RUN),
+            Map.entry(
+                    "platform.pluginclusters.web.PluginClusterController.register by PluginClusterService.audited",
+                    DRY_RUN),
+            Map.entry(
+                    "platform.pluginclusters.web.PluginClusterController.update by PluginClusterService.audited",
+                    DRY_RUN),
             Map.entry("system.kafka.web.KafkaSchemaController.delete by KafkaSchemaReviews.runDelete", HANDED_OVER),
             Map.entry("system.kafka.web.KafkaSchemaController.register by KafkaSchemaReviews.runRegister", HANDED_OVER),
             Map.entry(
