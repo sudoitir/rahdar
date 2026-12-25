@@ -12,6 +12,7 @@ import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
 import io.github.sudoitir.rahdar.kernel.gate.Trait;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterEnvironmentIndex;
 import io.github.sudoitir.rahdar.system.kafka.KafkaAclChanges.AclChangeParams;
+import io.github.sudoitir.rahdar.system.kafka.KafkaBrokerConfigChanges.BrokerConfigParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaConnectorChanges.ConnectorChangeParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaConnectorChanges.ConnectorControlParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaOffsetResets.OffsetResetParams;
@@ -95,7 +96,28 @@ class KafkaGatedOperationsTest {
                         tuple("Remove", "[deny User:old write on group billing]"));
         assertThat(acls.display(addOnly)).extracting(DisplayRow::to).contains("none");
         assertThat(acls.scope(change).clusterId()).isEqualTo(CLUSTER);
+        assertThat(acls.traits(change)).containsExactlyInAnyOrder(Trait.DESTRUCTIVE, Trait.ACCESS_CONTROL);
+        assertThat(acls.traits(addOnly)).containsExactlyInAnyOrder(Trait.DESTRUCTIVE, Trait.ACCESS_CONTROL);
         verify(aclChanges).replay(change);
+    }
+
+    @Test
+    void aBrokerSettingIsHeldByAPolicyForSettingsAndByOneForDestructiveChanges() {
+        GatedOperation<BrokerConfigParams> change =
+                beans.brokerConfigChange(mock(KafkaBrokerConfigChanges.class), clusters);
+
+        assertThat(change.traits(new BrokerConfigParams(CLUSTER, "1", Map.of("log.retention.ms", "1"), null, "etag")))
+                .containsExactlyInAnyOrder(Trait.DESTRUCTIVE, Trait.SETTINGS);
+    }
+
+    @Test
+    void anApproverReadsThatAnAclCoversAPrefixOrOneHostOnly() {
+        Acl wide = new Acl("User:app", "10.0.0.7", "read", "allow", "topic", "prefixed", "orders-");
+
+        assertThat(beans.aclChange(mock(KafkaAclChanges.class), clusters)
+                        .display(new AclChangeParams(CLUSTER, List.of(wide), List.of(), "etag")))
+                .extracting(DisplayRow::to)
+                .contains("[allow User:app read on topic names starting with orders- from host 10.0.0.7]");
     }
 
     @Test

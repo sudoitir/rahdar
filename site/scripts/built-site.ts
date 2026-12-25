@@ -313,6 +313,8 @@ export function checkBuiltSite(dist: Dist, options: Options): string[] {
     if (/\]\(\/(?!\/)/.test(text)) bad(copy, 'markdown copy', 'a root-relative link is no use outside the site');
   }
   for (const file of dist.files) {
+    // The skill that installs Rahdar is for agents, and has no page of its own.
+    if (file === 'deploy/SKILL.md') continue;
     if (file.endsWith('.md') && !all.has(file.replace(/\.md$/, '.html'))) bad(file, 'markdown copy', 'has no page');
   }
   for (const prefix of ['', 'fa/', 'zh/']) {
@@ -336,6 +338,7 @@ export function checkBuiltSite(dist: Dist, options: Options): string[] {
   else if (!robotsOf(dist.read('404.html')).includes('noindex')) bad('404.html', 'robots', 'the not-found page must be noindex');
   checkJson(dist, 'releases.json', options.requireReleases, bad, (v) => v.schema === 1 && Array.isArray(v.releases), 'schema 1 with a releases array');
   checkJson(dist, 'build.json', true, bad, (v) => typeof v.sha === 'string' && v.sha.length >= 7, 'a sha');
+  if (!dist.files.has('deploy/SKILL.md')) bad('deploy/SKILL.md', 'missing', 'the home page and the README tell agents to read it');
   for (const feed of ['blog/feed.xml', 'fa/blog/feed.xml', 'zh/blog/feed.xml']) {
     if (!dist.files.has(feed)) bad(feed, 'missing', 'every language has a feed');
     else {

@@ -36,6 +36,7 @@ import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterE
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterRepository;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import io.github.sudoitir.rahdar.system.artemis.ArtemisModule;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -351,13 +352,44 @@ class OperationRecordIntegrationTest extends PostgresIntegrationTest {
             jdbc.execute("SET LOCAL enable_seqscan = off");
             jdbc.execute("SET LOCAL enable_bitmapscan = off");
             return jdbc.queryForList(
-                    "EXPLAIN (COSTS OFF) " + OperationStore.ASKED, String.class, -30, 5000, -30, 5000, 5000);
+                    "EXPLAIN (COSTS OFF) " + OperationStore.ASKED, String.class, -30, 5000, -30, -30, 5000, 5000);
         });
 
         assertThat(plan)
                 .filteredOn(line -> line.contains("Index Cond: (id >= "))
                 .hasSize(2);
         assertThat(plan).noneMatch(line -> line.contains("Filter") && line.contains("uuidv7"));
+    }
+
+    /** With a year of changes, and as the planner chooses for itself. */
+    @Test
+    void onFilledTablesNeitherTheLatestChangesNorWhatWaitsReadsAWholeTable() {
+        List<String> plans = tx.execute(status -> {
+            jdbc.update("INSERT INTO app_user (id, username, provider_id) VALUES (?, 'asks-a-lot', 'local')", alice);
+            jdbc.update("""
+                    INSERT INTO operation_run (id, started_at, ended_at, type, type_version, origin, summary, display, state,
+                        replica_id, traits)
+                    SELECT uuidv7(make_interval(mins => -n * 10)), now() - make_interval(mins => n * 10), now(), 'test.purge', 1,
+                           'CONSOLE', 'Purge', '[]', 'SUCCEEDED', gen_random_uuid(), '{DESTRUCTIVE}'
+                    FROM generate_series(1, 50000) n""");
+            jdbc.update("""
+                    INSERT INTO held_operation (id, requested_at, expires_at, finished_at, request_audit_id, type, type_version,
+                        state, mode, auth_kind, provider_id, requester_username, summary, traits, params, display, effect,
+                        policy, params_hash, requester_id)
+                    SELECT uuidv7(make_interval(mins => -n * 25)), now() - make_interval(mins => n * 25), now(), now(), n,
+                           'test.purge', 1, 'EXPIRED', 'ON_APPROVAL', 'SESSION', 'policies', 'alice', 'Purge',
+                           '{DESTRUCTIVE}', '{}', '[]', '{}', '{"id": "one"}', sha256(n::text::bytea), ?
+                    FROM generate_series(1, 20000) n""", alice);
+            jdbc.execute("ANALYZE operation_run, held_operation");
+            List<String> found = new ArrayList<>(jdbc.queryForList(
+                    "EXPLAIN (COSTS OFF) " + OperationStore.ASKED, String.class, -30, 5000, -30, -30, 5000, 5000));
+            found.addAll(jdbc.queryForList("EXPLAIN (COSTS OFF) " + OperationStore.OPEN, String.class));
+            status.setRollbackOnly();
+            return found;
+        });
+
+        assertThat(plans).noneMatch(line -> line.contains("Seq Scan"));
+        assertThat(plans).anyMatch(line -> line.matches(".*ix_held_operation_(held_expiry|open_provider).*"));
     }
 
     @Test

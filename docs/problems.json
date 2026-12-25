@@ -721,6 +721,12 @@
     "statuses" : [ 409 ],
     "title" : "The job is already running"
   }, {
+    "description" : "Kafka changes access control lists one at a time, and one of them failed. The ones before it are applied and stay applied; the rest were not attempted. The detail names each one that is missing. Preview the change again to see what is left, then run it again.",
+    "module" : "system.kafka",
+    "slug" : "kafka-acl-partial",
+    "statuses" : [ 502 ],
+    "title" : "Only part of the ACL change was applied"
+  }, {
     "description" : "The account signed in, but no Kafka ACL lets it read access control lists: that needs the Describe operation on the Cluster resource. Grant it that ACL, or use an account that has it.",
     "module" : "system.kafka",
     "slug" : "kafka-acl-refused",

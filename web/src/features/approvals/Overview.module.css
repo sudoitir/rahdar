@@ -1,0 +1,55 @@
+/* Whether approvals are on and what waits: one line to read first. */
+.status {
+  margin: 0;
+  font-size: var(--mantine-font-size-xl);
+  font-weight: var(--as-font-weight-medium);
+  line-height: var(--mantine-line-height-xs);
+}
+
+.then {
+  color: var(--as-text-dimmed);
+}
+
+.lately {
+  margin: 0;
+}
+
+.people {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--mantine-font-size-sm);
+}
+
+.person {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--mantine-spacing-md);
+}
+
+.person > :first-child {
+  font-weight: var(--as-font-weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.quiet {
+  color: var(--as-text-dimmed);
+}
+
+.person .quiet {
+  text-align: end;
+}
+
+.unlisted {
+  margin: var(--mantine-spacing-sm) 0 0;
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-sm);
+}
+
+.few {
+  margin: 0;
+  color: var(--as-warning);
+}

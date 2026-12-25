@@ -37,25 +37,31 @@ public class KafkaAclChanges {
 
     static final String ADD = "add";
     static final String REMOVE = "remove";
+    /** The most sentences about what a change does that a request carries. */
+    static final int MAX_SENTENCES = 100;
+
     static final String APPLIED = "applied";
     static final String PARTIAL = "partial";
     static final String FAILED = "failed";
     static final String NOT_ATTEMPTED = "not-attempted";
 
     /** An ACL change that stopped part way; what was applied stays applied. */
-    public static class AclPartialException extends IllegalStateException {
+    public static class AclPartialException extends KafkaProblemException {
 
         AclPartialException(AclResult result) {
-            super("Only part of the ACL change was applied: " + result.added() + " added and " + result.removed()
-                    + " removed before one failed. "
-                    + result.bindings().stream()
-                            .filter(b -> !APPLIED.equals(b.outcome()))
-                            .map(b -> b.action() + " " + b.acl().principal() + " "
-                                    + b.acl().operation() + " on "
-                                    + b.acl().resourceType() + " " + b.acl().name() + ": " + b.outcome()
-                                    + (b.cause() == null ? "" : " (" + b.cause() + ")"))
-                            .reduce((a, b) -> a + "; " + b)
-                            .orElse(""));
+            super(
+                    KafkaProblems.KAFKA_ACL_PARTIAL,
+                    "Only part of the ACL change was applied: " + result.added() + " added and " + result.removed()
+                            + " removed before one failed. "
+                            + result.bindings().stream()
+                                    .filter(b -> !APPLIED.equals(b.outcome()))
+                                    .map(b -> b.action() + " " + b.acl().principal() + " "
+                                            + b.acl().operation() + " on "
+                                            + b.acl().resourceType() + " "
+                                            + b.acl().name() + ": " + b.outcome()
+                                            + (b.cause() == null ? "" : " (" + b.cause() + ")"))
+                                    .reduce((a, b) -> a + "; " + b)
+                                    .orElse(""));
         }
     }
 
@@ -66,22 +72,40 @@ public class KafkaAclChanges {
     private final ActorResolver actors;
 
     public AclResult apply(UUID clusterId, AclChangeRequest request) {
+        AclChangeParams resolved = resolve(clusterId, request);
+        KafkaEtags.require(request.etag(), resolved.etag());
+        return gated(resolved);
+    }
+
+    /** The change as the gate judges it, with the state of the ACLs it was read against. */
+    AclChangeParams resolve(UUID clusterId, AclChangeRequest request) {
         AclPreview preview = acls.preview(clusterId, request);
-        KafkaEtags.require(request.etag(), preview.etag());
-        return gated(new AclChangeParams(
-                clusterId,
-                KafkaAcls.normalised(request.add()),
-                KafkaAcls.normalised(request.remove()),
-                request.etag()));
+        List<Acl> add = KafkaAcls.normalised(request.add());
+        List<Acl> remove = KafkaAcls.normalised(request.remove());
+        if (add.isEmpty() && remove.isEmpty()) {
+            throw new IllegalArgumentException("Name at least one ACL to add or remove.");
+        }
+        return new AclChangeParams(clusterId, add, remove, preview.etag());
     }
 
     public Effect estimate(AclChangeParams p) {
         AclPreview preview = acls.preview(p.clusterId(), request(p));
-        return new Effect(
-                (long) preview.added() + preview.removed(), "ACLs", preview.etag(), String.join(" ", preview.losses()));
+        List<String> detail = new ArrayList<>();
+        preview.losses().forEach(loss -> detail.add(loss + "."));
+        detail.addAll(preview.notes());
+        return new Effect((long) preview.added() + preview.removed(), "ACLs", preview.etag(), told(detail));
     }
 
-    /** A release after approval: a change that applied only in part is a failed operation, whose message says which. */
+    /** A wide rule can touch hundreds of principals, and the request stores this text. What is left out is said. */
+    private static String told(List<String> sentences) {
+        if (sentences.size() <= MAX_SENTENCES) {
+            return String.join(" ", sentences);
+        }
+        return String.join(" ", sentences.subList(0, MAX_SENTENCES)) + " And " + (sentences.size() - MAX_SENTENCES)
+                + " more effects that are not listed here.";
+    }
+
+    /** Run by its type, or released after approval: applying only in part is a failure whose message says which. */
     public void replay(AclChangeParams p) {
         AclResult result = run(p);
         if (PARTIAL.equals(result.outcome())) {

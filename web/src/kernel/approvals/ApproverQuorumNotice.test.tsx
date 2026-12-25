@@ -32,6 +32,16 @@ describe('ApproverQuorumNotice', () => {
     expect(screen.getByText(/only one person may approve them/)).toBeInTheDocument();
   });
 
+  it('does not call approvals on, or advise break-glass, while break-glass is on', async () => {
+    status({ breakGlass: true });
+    renderWithProviders(<ApproverQuorumNotice />);
+
+    expect(await screen.findByText(/before break-glass is turned off/)).toHaveTextContent(
+      /^Only one person may approve\./,
+    );
+    expect(screen.queryByText(/Approvals are on|to recover/)).not.toBeInTheDocument();
+  });
+
   it.each([
     ['there are enough approvers', { approvers: 2, quorate: true }],
     ['the provider holds nothing yet', { enforcing: false }],

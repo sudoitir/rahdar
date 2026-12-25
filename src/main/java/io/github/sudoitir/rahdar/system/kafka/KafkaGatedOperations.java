@@ -115,7 +115,8 @@ class KafkaGatedOperations {
                 changes::estimate,
                 changes::replay,
                 clusters,
-                Set.of("/set"));
+                Set.of("/set"),
+                _ -> Set.of(Trait.DESTRUCTIVE, Trait.SETTINGS));
     }
 
     private static List<DisplayRow> settingRows(String cluster, DisplayRow target, List<DisplayRow> settings) {
@@ -267,7 +268,8 @@ class KafkaGatedOperations {
                 changes::estimate,
                 changes::replay,
                 clusters,
-                Set.of());
+                Set.of(),
+                _ -> Set.of(Trait.DESTRUCTIVE, Trait.ACCESS_CONTROL));
     }
 
     @Bean
@@ -375,6 +377,8 @@ class KafkaGatedOperations {
     }
 
     private static String text(Acl a) {
-        return a.permission() + " " + a.principal() + " " + a.operation() + " on " + a.resourceType() + " " + a.name();
+        return a.permission() + " " + a.principal() + " " + a.operation() + " on " + a.resourceType() + " "
+                + ("prefixed".equals(a.pattern()) ? "names starting with " : "") + a.name()
+                + ("*".equals(a.host()) ? "" : " from host " + a.host());
     }
 }

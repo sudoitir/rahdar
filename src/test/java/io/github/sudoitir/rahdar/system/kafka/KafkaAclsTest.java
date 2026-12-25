@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.system.kafka;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -227,5 +228,84 @@ class KafkaAclsTest {
 
         assertThat(held.truncated()).isTrue();
         assertThat(held.acls()).hasSize(KafkaAcls.MAX_READ);
+    }
+
+    @Test
+    void aPreviewExplainsEveryRemovedRuleAndReadsManyPrincipalsOnce() {
+        Resources resources = mock(Resources.class);
+        ClusterConnection connection = mock(ClusterConnection.class);
+        BrokerGateway gateway = mock(BrokerGateway.class);
+        when(gateway.cluster(CLUSTER)).thenReturn(connection);
+        when(connection.resources()).thenReturn(resources);
+        when(resources.read(any(ResourceQuery.class)))
+                .thenReturn(Partial.complete(
+                        new ResourcePage(
+                                List.of(
+                                        rule("User:app", "read", "allow", "literal", "orders"),
+                                        rule("User:app", "write", "allow", "literal", "orders"),
+                                        rule("User:app", "read", "deny", "literal", "orders"),
+                                        rule("User:app", "write", "deny", "literal", "orders")),
+                                Optional.empty()),
+                        List.of()));
+        KafkaAcls acls = new KafkaAcls(gateway, mock(ClusterAccessGuard.class));
+
+        var both = acls.preview(
+                CLUSTER,
+                new AclChangeRequest(
+                        null,
+                        List.of(
+                                new Acl("User:app", "*", "read", "deny", "topic", "literal", "orders"),
+                                new Acl("User:app", "*", "write", "deny", "topic", "literal", "orders")),
+                        null));
+        assertThat(both.notes())
+                .contains(
+                        "Removing this deny rule gives User:app READ on topic orders.",
+                        "Removing this deny rule gives User:app WRITE on topic orders.");
+
+        clearInvocations(resources);
+        List<Acl> many = IntStream.range(0, 500)
+                .mapToObj(i -> new Acl("User:u" + i, "*", "read", "allow", "topic", "literal", "orders"))
+                .toList();
+        acls.preview(CLUSTER, new AclChangeRequest(many, null, null));
+        verify(resources, times(1)).read(any(ResourceQuery.class));
+
+        List<Acl> tooMany = IntStream.rangeClosed(0, KafkaAcls.MAX_CHANGES)
+                .mapToObj(i -> new Acl("User:u" + i, "*", "read", "allow", "topic", "literal", "orders"))
+                .toList();
+        AclChangeRequest over = new AclChangeRequest(tooMany, null, null);
+        assertThatThrownBy(() -> acls.preview(CLUSTER, over)).hasMessageContaining("at most 1000 ACLs");
+    }
+
+    @Test
+    void aPreviewSaysWhichRulesAreThereAlreadyAndWhichAreNot() {
+        Resources resources = mock(Resources.class);
+        ClusterConnection connection = mock(ClusterConnection.class);
+        BrokerGateway gateway = mock(BrokerGateway.class);
+        when(gateway.cluster(CLUSTER)).thenReturn(connection);
+        when(connection.resources()).thenReturn(resources);
+        when(resources.read(any(ResourceQuery.class)))
+                .thenReturn(Partial.complete(
+                        new ResourcePage(
+                                List.of(rule("User:app", "read", "allow", "literal", "orders")), Optional.empty()),
+                        List.of()));
+        KafkaAcls acls = new KafkaAcls(gateway, mock(ClusterAccessGuard.class));
+        Acl there = new Acl("User:app", "*", "read", "allow", "topic", "literal", "orders");
+        Acl missing = new Acl("User:app", "*", "write", "allow", "topic", "literal", "orders");
+        Acl gone = new Acl("User:app", "*", "alter", "allow", "topic", "literal", "orders");
+
+        var mixed = acls.preview(CLUSTER, new AclChangeRequest(List.of(there, missing), List.of(gone), null));
+        assertThat(mixed.added()).isEqualTo(1);
+        assertThat(mixed.removed()).isZero();
+        assertThat(mixed.notes())
+                .contains("ACLs to add that exist already: 1 of 2.", "ACLs to remove that do not exist: 1 of 1.");
+
+        var nothing = acls.preview(CLUSTER, new AclChangeRequest(List.of(there), List.of(gone), null));
+        assertThat(nothing.notes())
+                .containsOnlyOnce("Nothing changes: the ACLs to add exist and the ACLs to remove do not.");
+
+        AclChangeRequest both = new AclChangeRequest(List.of(there), List.of(there), null);
+        assertThatThrownBy(() -> acls.preview(CLUSTER, both))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("both added and removed");
     }
 }

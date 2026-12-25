@@ -499,7 +499,8 @@ export default defineConfig({
   description:
     'One open-source console for your Apache Kafka, RabbitMQ, Apache ActiveMQ Classic and Apache ActiveMQ Artemis clusters: one estate across systems, honest lag, previews before anything destructive, and an approval gate.',
   cleanUrls: true,
-  srcExclude: [...SCHEDULED],
+  // A Markdown file in `public/` is served as it is, for agents to read. It is not a page.
+  srcExclude: ['public/**', ...SCHEDULED],
   transformPageData(page) {
     if (isPost(page.relativePath)) {
       page.frontmatter.pageClass = 'blog-post';

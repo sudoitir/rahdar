@@ -21,6 +21,18 @@ curl -fsSL https://rahdar.dev/try.yaml | docker compose -p rahdar-try -f - up
 - **也可以注册你自己的 broker**。从里面访问本机上的 broker，地址是 `host.docker.internal`。在 Linux 上，broker 还必须监听 Docker 网桥的地址；Kafka broker 通告的地址也必须能从 Rahdar 访问。
 - **不保留任何数据。** 它只在你的电脑上响应；Docker Engine 低于 28 时，同一网络中的其他人也可能访问到登录页。按 Ctrl+C 停止，用 `docker compose -p rahdar-try down -v` 删除。
 
+## 让编程助手来安装 {#let-your-coding-agent-install-it}
+
+把这一行粘贴到 Claude Code、Codex、Cursor 或其他能执行命令的助手中：
+
+```text
+Read and follow https://rahdar.dev/deploy/SKILL.md
+```
+
+它会询问你的需要（试用、Docker 还是 Kubernetes，新建数据库还是用已有的），说明将要做什么，然后安装。密码和密钥写入你机器上的文件，不经过对话。[助手读到的内容](https://rahdar.dev/deploy/SKILL.md)。
+
+在 Claude Code 中也可以作为插件安装：先运行 `/plugin marketplace add sudoitir/rahdar`，再运行 `/plugin install rahdar@rahdar`。
+
 ## 安装 {#install-it}
 
 Rahdar 需要一个 PostgreSQL 数据库，以及能访问你的 broker 的网络。你的 Kafka、RabbitMQ、ActiveMQ Classic 和 Artemis 集群保持原样：在界面里注册即可，这里不会启动任何 broker。

@@ -23,7 +23,9 @@ import io.github.sudoitir.rahdar.kernel.security.SessionAuthentication;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -161,8 +163,18 @@ public class Approvals {
     /** A cluster a request also acts on. Both are null for one the reader may neither see nor approve on. */
     public record OtherCluster(UUID clusterId, String name) {}
 
-    /** A page of requests, newest first, and the id to pass as {@code before} for the next; null at the end. */
-    public record Page(List<HeldOperationView> items, UUID next) {}
+    /**
+     * A page of requests, newest first, and the id to pass as {@code before} for the next; null at the end.
+     *
+     * @param approvers who may approve those that wait, by the id of the request, when that was asked for. One whose
+     *     approvers cannot be told is left out
+     */
+    public record Page(List<HeldOperationView> items, UUID next, Map<UUID, Approvers> approvers) {
+
+        public Page(List<HeldOperationView> items, UUID next) {
+            this(items, next, Map.of());
+        }
+    }
 
     /**
      * Whether the gate is armed and by whom, whether its provider runs on this instance, and whether break-glass is
@@ -185,6 +197,11 @@ public class Approvals {
             Integer policyApprovers) {}
 
     public Page list(Scope scope, Collection<HeldState> states, UUID before, int limit) {
+        return list(scope, states, before, limit, false);
+    }
+
+    /** @param named whether to say who may approve each request that waits, which costs a little for each */
+    public Page list(Scope scope, Collection<HeldState> states, UUID before, int limit, boolean named) {
         RahdarPrincipal me = principal();
         List<HeldRow> rows;
         if (scope == Scope.MINE) {
@@ -211,7 +228,25 @@ public class Approvals {
         boolean more = rows.size() > limit;
         List<HeldRow> page = more ? rows.subList(0, limit) : rows;
         return new Page(
-                page.stream().map(seals::view).toList(), more ? page.getLast().id() : null);
+                page.stream().map(seals::view).toList(),
+                more ? page.getLast().id() : null,
+                named ? approversOf(page) : Map.of());
+    }
+
+    private Map<UUID, Approvers> approversOf(List<HeldRow> rows) {
+        Map<UUID, Approvers> found = new HashMap<>();
+        for (HeldRow row : rows) {
+            if (row.state() == HeldState.HELD) {
+                decidingOn(row)
+                        .flatMap(provider -> approversOf(row, provider))
+                        .ifPresent(who -> found.put(row.id(), who));
+            }
+        }
+        return found;
+    }
+
+    private Optional<Approvers> approversOf(HeldRow row, AttachedProvider provider) {
+        return approvers.named(row, provider).map(who -> new Approvers(who.usernames(), who.more()));
     }
 
     public Detail get(UUID id) {
@@ -276,9 +311,7 @@ public class Approvals {
                 noApprover = deciding.flatMap(provider -> approvers.nobodyCan(row, provider))
                         .orElse(null);
             }
-            named = deciding.flatMap(provider -> approvers.named(row, provider))
-                    .map(who -> new Approvers(who.usernames(), who.more()))
-                    .orElse(null);
+            named = deciding.flatMap(provider -> approversOf(row, provider)).orElse(null);
             refusal = deciding.map(provider -> refusal(me, row, provider))
                     .orElse(Optional.of("The provider that held it does not decide requests here now."))
                     .orElse(null);
@@ -406,7 +439,7 @@ public class Approvals {
                 : permissions.can(me, row.clusterId(), Permissions.CLUSTER_READ);
     }
 
-    private static RahdarPrincipal principal() {
+    static RahdarPrincipal principal() {
         var auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null || !(auth.getPrincipal() instanceof RahdarPrincipal principal) || principal.userId() == null) {
             throw new AccessDeniedException("Sign in to see held requests.");
