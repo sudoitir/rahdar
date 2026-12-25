@@ -41,12 +41,36 @@ A figure with a dotted line under it opens its reason.
 
 ## Over time
 
-**Messages a second** and **Messages waiting** cover the range you choose, from 15 minutes to 7 days. "3 of 4 clusters" opens the names of the clusters left out, each with its reason. The line of waiting messages ends on the current total only when both count the same clusters. A hatched stretch has no samples.
+**Messages a second** and **Messages waiting** cover the range you choose, from 15 minutes to 13 months. "3 of 4 clusters" opens the names of the clusters left out, each with its reason. The line of waiting messages ends on the current total only when both count the same clusters. A hatched stretch has no samples.
 
 ## Also waiting, and what happened
 
 - **Also waiting** lists the largest backlogs that no lane above shows, and how each stands: growing, clearing, paused or steady, **Dead letters** or **Expired**.
 - **What happened** lists alerts, silent nodes and people's changes, newest first. A change opens in its cluster's audit.
+
+## Boards
+
+**Boards**, under Overview in the sidebar, puts metrics side by side: charts, single figures, top lists and firing alerts, over all clusters or the ones you choose. One for every cluster and one for each broker system are there from the start. Copy one to change it, or make your own.
+
+![A board named Payments on call: messages waiting with a warning, in and out a second and the consumers of one queue as figures, two charts by subscription with marks where alerts started and people changed something, the largest queues and the alerts that fire.](/img/readme/board-light.webp)
+
+- A panel can compare with the time before, and turn to a warning or to critical at a limit you set.
+- A triangle marks where an alert started, and on a chart of one cluster a diamond marks where somebody changed something. Click a mark to open it.
+- Drag over a chart to choose that time for the whole board.
+- **Add to a board** on a chart of the Dashboard or of Metrics puts it on one of yours.
+- Keep a board to yourself, or share it with a team or with everyone. Whoever opens it sees only what they may read.
+
+## Outlook
+
+**Outlook** lists what is lost or runs out unless somebody acts, the worst first:
+
+![Outlook: what is lost or runs out unless somebody acts. A Kafka group whose records were deleted unread, one whose records may expire within 9 hours, two nodes whose storage fills up and when, and Rahdar's own database.](/img/readme/outlook-light.webp)
+
+- Kafka records that retention deleted before a group read them, and those that may be next.
+- Nodes whose storage fills up within 90 days, going by how it has shrunk so far.
+- Rahdar's own database, for those who may read Administration, Data.
+
+What could not be told is counted above the list, so an empty list is not taken for a clean one.
 
 ## Find across clusters
 

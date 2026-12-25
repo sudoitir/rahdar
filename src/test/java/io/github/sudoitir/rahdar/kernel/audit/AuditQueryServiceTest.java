@@ -98,6 +98,18 @@ class AuditQueryServiceTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void searchesAreNoChangesAndTakeNoPlaceOfOne() {
+        for (String search : List.of("sql.query", "sql.query.cluster", "sql.sample", "sql.tail")) {
+            save(a, search, "CLUSTER", "a", false);
+        }
+        save(a, "sql.index.create", "CLUSTER", "a", false);
+
+        assertThat(queries.recent(List.of(a), 3).events())
+                .extracting(e -> e.event().action())
+                .containsExactlyInAnyOrder("sql.index.create", "PURGE_QUEUE", "PURGE_QUEUE");
+    }
+
+    @Test
     void theLimitCapsTheEvents() {
         assertThat(queries.recent(List.of(a, b), 2).events()).hasSize(2);
     }

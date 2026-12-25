@@ -119,6 +119,9 @@ public class AuditQueryService {
                 routed.fromReplica());
     }
 
+    /** Searches: on record in the trail, but they change nothing. The console keeps the same list for its charts. */
+    private static final List<String> READS = List.of("sql.query", "sql.query.cluster", "sql.sample", "sql.tail");
+
     /** An event of one of the clusters asked about, as the caller may read it. */
     public record RecentEvent(UUID clusterId, AuditEventView event) {}
 
@@ -132,7 +135,7 @@ public class AuditQueryService {
     public record Recent(List<RecentEvent> events, boolean restricted) {}
 
     /**
-     * The newest non-preview events across the given clusters, in one query, each cluster's part chosen by the rule
+     * The newest changes, so neither previews nor searches, across the given clusters, in one query, each cluster's part chosen by the rule
      * {@link #page} applies: all of a trail for a caller who reads the cluster, and for any other the events about the
      * queues and addresses they may read. A cluster the caller cannot see is left out without a word.
      */
@@ -158,8 +161,9 @@ public class AuditQueryService {
         if (!readsSome) {
             return new Recent(List.of(), !scopes.isEmpty());
         }
-        StringBuilder sql = new StringBuilder("dry_run = false AND (");
+        StringBuilder sql = new StringBuilder("dry_run = false AND action NOT IN (:reads) AND (");
         Map<String, Object> params = new LinkedHashMap<>();
+        params.put("reads", READS);
         List<String> clauses = new ArrayList<>();
         if (!full.isEmpty()) {
             clauses.add("cluster_id IN (:full)");

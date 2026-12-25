@@ -143,7 +143,8 @@ dev-down:
 # unpublished. It seeds long and large content (scripts/qa-seed.sh), raises the session timeouts, signs in once
 # per account and saves the Playwright sessions to web/.sweep/auth. `demo=1` adds the demo's second and third
 # broker pair and its traffic. The admin's credentials stay in web/.sweep/auth/credentials.env for reruns.
-# The clusters' names come from scripts/lib/estate.sh.
+# The clusters' names come from scripts/lib/estate.sh. QA_PICTURES=1 leaves out the sweep's long names, signs in only
+# the admin and then keeps the demo's traffic running (TRAFFIC_MINUTES, 40), for web/scripts/readme-shots.ts.
 # Start a second, isolated stack for a UI sweep, beside whatever else runs.
 [group('develop')]
 qa-up name port demo="": mounts
@@ -196,6 +197,11 @@ qa-up name port demo="": mounts
     # Sessions created after this last for the sweep: 24 hours idle, 72 hours absolute (ADR-0145).
     api POST /settings/changes -f -o /dev/null -d '{"changes":[{"key":"security.session.idle-timeout","value":"PT24H"},{"key":"security.session.absolute-lifetime","value":"PT72H"}]}'
     export ADMIN_PASSWORD ADMIN_TOTP_SECRET QA_USER_PASSWORD
+    if [ -n "${QA_PICTURES:-}" ]; then
+        node --experimental-strip-types web/scripts/sweep/auth.ts admin
+        TRAFFIC_MINUTES=${TRAFFIC_MINUTES:-40} ./scripts/demo-seed.sh
+        exit
+    fi
     if [ -n "{{demo}}" ]; then TRAFFIC_MINUTES=${TRAFFIC_MINUTES:-3} ./scripts/demo-seed.sh; fi
     ./scripts/qa-seed.sh
     if [ -n "${QA_KAFKA21:-}" ]; then ./scripts/qa-seed-kafka21.sh; fi

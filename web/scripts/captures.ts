@@ -17,7 +17,7 @@ import { IMPORT_DELETES, NOW_ISO, type ScreenName } from '../src/test/captures/s
  * `<screen>-<scheme>-full.webp` with all of it. It fails on a request the dataset does not answer, on an uncaught error
  * and on a console error.
  *
- * The pictures are lossless. The README and the site show `dashboard`, its `-clusters` and `-trends`, and `overview`, made smaller with
+ * The pictures are lossless. The README and the site show `dashboard`, its `-clusters` and `-trends`, `overview`, `board` and `outlook`, made smaller with
  * `cwebp -q 82 <outDir>/<name>.webp -o docs/img/readme/<name>.webp`.
  *
  * Besides the screens it photographs their states (`STATES`): a healthy estate, narrow windows, 200% zoom, a
@@ -43,6 +43,8 @@ interface State {
 
 const EVERY = [
   'dashboard',
+  'board',
+  'outlook',
   'overview',
   'subscriptions',
   'messages',

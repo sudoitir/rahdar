@@ -26,7 +26,10 @@ import {
   topology,
   alertDetail,
   auditOf,
+  board,
   NOTICES,
+  outlook,
+  queried,
 } from './data.ts';
 import { DEAD_LETTERS, HAPPENINGS, TRAIL } from './activity.ts';
 import { queued, queuedMessage, QUEUE_RESOURCE } from './queue.ts';
@@ -200,12 +203,40 @@ export function answer(url: URL): unknown {
     // Only what the captures type: an action and a name, which names no resource.
     case '/estate/find':
       return { items: [], truncated: 0 } satisfies S['FindResult'];
+    case '/estate/outlook':
+      return outlook;
+    case '/boards':
+      return pageOf([board], url);
+    case `/boards/${board.id}`:
+      return board;
+    case '/metrics/query':
+      return queried(url.searchParams);
     case '/estate/overview':
       return estateOverview;
     case '/estate/series':
       return url.searchParams.get('range') === estateSeries.range ? estateSeries : undefined;
     case '/alerts/firing/counts':
       return pageOf(firingCounts, url);
+    case '/alerts/started': {
+      const { searchParams: asked } = url;
+      const [from, to] = [asked.get('from') ?? '', asked.get('to') ?? ''];
+      const [clusters, subscription] = [asked.getAll('cluster'), asked.get('subscription')];
+      return {
+        more: false,
+        alerts: firing
+          .map(({ seq, severity, clusterId, ruleName, startedAt, subjectKey }) => ({
+            seq,
+            severity,
+            clusterId,
+            ruleName,
+            startedAt,
+            subscription: /subscription:(.+)$/.exec(subjectKey)?.[1] ?? null,
+          }))
+          .filter((a) => a.startedAt >= from && a.startedAt <= to)
+          .filter((a) => clusters.length === 0 || clusters.includes(a.clusterId ?? ''))
+          .filter((a) => !subscription || a.subscription === subscription),
+      } satisfies S['AlertStartsView'];
+    }
     case '/alerts/firing':
       return { ...pageOf(firing, url), next: null, mayLag: false } satisfies S['HistoryPageAlertFiringView'];
     default:

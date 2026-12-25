@@ -12,7 +12,7 @@ import {
   RABBITMQ_SYSTEM,
   subscriptionId,
 } from '../wire.ts';
-import { BROWSED, CLUSTER_IDS, NOW_ISO } from './screens.ts';
+import { BOARD, BROWSED, CLUSTER_IDS, NOW_ISO } from './screens.ts';
 
 /**
  * One estate, seen at one instant, behind every captured screen.
@@ -726,6 +726,132 @@ function rateOf(c: Cluster): S['Rate'] {
     points: reportsRates(c) ? pointsOf([c], 'openbroker.enqueued', times) : [],
   };
 }
+
+// ── A board, and the outlook ───────────────────────────────────────────────
+
+const panel = (id: string, kind: S['Panel']['kind'], more: Partial<S['Panel']> = {}): S['Panel'] => ({
+  id,
+  kind,
+  width: 2,
+  metric: 'openbroker.backlog',
+  clusters: [payments.id],
+  splitBy: 'TOTAL',
+  ...more,
+});
+
+export const board: S['BoardView'] = {
+  id: BOARD,
+  name: 'Payments on call',
+  range: '1h',
+  panels: [
+    panel('waiting', 'FIGURE', { width: 1, compare: true, warnAt: 50_000 }),
+    panel('in', 'FIGURE', { width: 1, compare: true, metric: 'openbroker.enqueued' }),
+    panel('out', 'FIGURE', { width: 1, compare: true, metric: 'openbroker.acknowledged' }),
+    panel('ledger', 'FIGURE', {
+      width: 1,
+      title: 'Consumers of ledger.postings',
+      metric: 'openbroker.consumer.count',
+      name: '"ledger.postings"',
+      criticalAt: 1,
+    }),
+    panel('waiting-by', 'CHART', { splitBy: 'SUBSCRIPTION', top: 5 }),
+    panel('in-by', 'CHART', { metric: 'openbroker.enqueued', splitBy: 'SUBSCRIPTION', top: 5 }),
+    panel('largest', 'TOP', { splitBy: 'SUBSCRIPTION', top: 8 }),
+    panel('alerts', 'ALERTS', { metric: null }),
+  ],
+  audience: 'EVERYONE',
+  team: null,
+  owner: 'nadia.rahimi',
+  mine: true,
+  updatedAt: ago(3 * 24 * 60),
+};
+
+/** What one subscription reads at an instant. */
+function rowAt(r: Row, metric: string, at: number): number {
+  if (metric === 'openbroker.enqueued') return r.add * noise(at, r.name.length);
+  if (metric === 'openbroker.acknowledged') return ackAt(r, at) * noise(at, r.name.length);
+  if (metric === 'openbroker.consumer.count') return r.consumers;
+  return depthAt(r, at + MINUTE) * (r.since === undefined ? noise(at, r.name.length) : 1);
+}
+
+/** The answer to a board's panel: a metric by the minute, in all, for each cluster or for the largest subscriptions. */
+export function queried(asked: URLSearchParams): S['SeriesQueryResponse'] {
+  const metric = asked.get('metric') ?? '';
+  const splitBy = (asked.get('splitBy') ?? 'TOTAL') as S['SeriesQueryResponse']['splitBy'];
+  const [from, to] = [asked.get('from') ?? '', asked.get('to') ?? ''].map((time) => Date.parse(time));
+  const rate = metric === 'openbroker.enqueued' || metric === 'openbroker.acknowledged';
+  const ids = asked.getAll('cluster');
+  const wanted = CLUSTERS.filter((c) => ids.length === 0 || ids.includes(c.id));
+  const read = wanted.filter((c) => !rate || reportsRates(c));
+  const only = asked.get('name')?.replaceAll('"', '');
+  const clusterRef = (c: Cluster) => ({ id: c.id, name: c.name, system: c.system.name });
+  const count = Math.round((to - from) / MINUTE);
+  const points = (rows: Row[], end: number, shift = 0) =>
+    minutes(count, end).map((at) => ({
+      ts: iso(at + shift),
+      value: round(sum(rows.map((r) => rowAt(r, metric, at))), rate ? 1 : 0),
+    }));
+  const rowsOf = (c: Cluster) => c.rows.filter((r) => !only || r.name === only);
+  const line = (rows: Row[], of: Partial<S['QueriedSeries']>): S['QueriedSeries'] => ({
+    partial: false,
+    points: points(rows, to),
+    before: asked.get('compare') === 'true' ? points(rows, from, to - from) : null,
+    ...of,
+  });
+  const lines = {
+    TOTAL: () => [line(read.flatMap(rowsOf), {})],
+    CLUSTER: () => read.map((c) => line(rowsOf(c), { cluster: clusterRef(c) })),
+    SUBSCRIPTION: () =>
+      read.flatMap((c) =>
+        rowsOf(c).map((r) =>
+          line([r], {
+            cluster: clusterRef(c),
+            subscription: { name: r.name, within: r.destination ?? null, id: identity(c, r).id },
+          }),
+        ),
+      ),
+  }[splitBy]();
+  const total = (s: S['QueriedSeries']) => sum(s.points.map((p) => p.value));
+  const top = Number(asked.get('top') ?? 5);
+  return {
+    metric,
+    kind: rate ? 'RATE' : 'GAUGE',
+    unit: rate ? 'messages/s' : 'messages',
+    splitBy,
+    from: iso(from),
+    to: iso(to),
+    step: 'PT1M',
+    truncated: false,
+    series: lines.sort((a, b) => total(b) - total(a)).slice(0, top),
+    more: Math.max(0, lines.length - top),
+    notReported: wanted.filter((c) => !read.includes(c)).map(clusterRef),
+    unknownClusters: 0,
+  };
+}
+
+const groupOf = (name: string) => {
+  const r = events.rows.find((e) => e.name === name)!;
+  return { cluster: refOf(events), subject: r.name, subjectId: identity(events, r).id, destination: r.destination };
+};
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+export const outlook: S['OutlookView'] = {
+  at: iso(NOW),
+  items: [
+    { kind: 'LOST', ...groupOf('recommendations'), messages: 2_310, since: ago(26) },
+    { kind: 'EXPIRING', ...groupOf('analytics'), messages: 4_800, by: iso(NOW + 9 * HOUR) },
+    { kind: 'STORAGE', cluster: refOf(payments), subject: 'artemis-b1', by: iso(NOW + 6 * DAY), usedPercent: 71 },
+    { kind: 'STORAGE', cluster: refOf(CLUSTERS[2]), subject: 'rabbitmq-2', by: iso(NOW + 19 * DAY) },
+  ],
+  // The node that does not answer.
+  storageNotKnown: 1,
+  storageNotReported: 0,
+  notChecked: 0,
+  clustersNotChecked: 0,
+  readersNotSeen: false,
+  database: { by: iso(NOW + 64 * DAY), usedPercent: 58 },
+};
 
 // ── Alerts and changes ─────────────────────────────────────────────────────
 

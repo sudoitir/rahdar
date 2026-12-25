@@ -18,6 +18,8 @@ const inTurn = turns(2);
 const TONES: Readonly<Record<string, ChartMoment['tone']>> = { CRITICAL: 'danger', WARNING: 'warning' };
 /** Tried and refused: nothing changed. */
 const NOT_DONE = new Set(['REFUSED']);
+/** Searches: on record, but they change nothing. The server leaves out the same ones where it lists changes. */
+const READS = new Set(['sql.query', 'sql.query.cluster', 'sql.sample', 'sql.tail']);
 
 export interface MomentsOf {
   /** Whose alerts; none named is every cluster the viewer sees. */
@@ -58,7 +60,8 @@ export function changeMoments(
   const runs: { first: Schemas['AuditEventView']; at: number; end: number; times: number; same: string }[] = [];
   for (const c of [...trail].reverse()) {
     // An answer to an alert changes no cluster, and one step of a change is told by the change.
-    if (c.dryRun || c.parentId != null || c.targetType === 'ALERT' || NOT_DONE.has(c.outcome)) continue;
+    if (c.dryRun || c.parentId != null || c.targetType === 'ALERT') continue;
+    if (NOT_DONE.has(c.outcome) || READS.has(c.action)) continue;
     const at = Date.parse(c.ts);
     const same = [c.action, c.targetName, c.username, c.outcome].join('|');
     const last = runs.at(-1);
