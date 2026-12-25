@@ -119,7 +119,7 @@ const SETTING = request(
   },
   {
     type: 'destination.update-config',
-    summary: 'Change the settings of topic orders.events on us-east-kafka',
+    summary: 'Change settings of topic orders.events on us-east-kafka',
     clusterId: CLUSTER_IDS['us-east-kafka'],
     authKind: 'TOKEN',
   },
