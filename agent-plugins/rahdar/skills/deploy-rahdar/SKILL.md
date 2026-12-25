@@ -263,8 +263,8 @@ Follow these for every install that is not a trial. Do the ones you can, and tel
 Ask which of these they want, and help with it. Recommend the first cluster, unless this was a trial; then recommend installing it for
 their own brokers, starting at Question 2.
 
-- **Register the first cluster**, in the UI under **Add cluster**. Rahdar tests the connection to every broker before it saves. They
-  need an Artemis management URL, Kafka bootstrap servers, or a RabbitMQ management URL. From a container, a broker on the same
+- **Register the first cluster**, in the UI under **Clusters → Register cluster**. Rahdar tests the connection to every broker
+  before it saves. In Claude Code, the skill `register-cluster` of this plugin prepares it. They need an Artemis management URL, Kafka bootstrap servers, or a RabbitMQ management URL. From a container, a broker on the same
   machine is `host.docker.internal`. The person types broker passwords into Rahdar, not into this chat. Guides:
   [Kafka](https://rahdar.dev/guide/kafka), [RabbitMQ](https://rahdar.dev/guide/rabbitmq),
   [ActiveMQ Classic](https://rahdar.dev/guide/activemq), [Artemis](https://rahdar.dev/guide/artemis).

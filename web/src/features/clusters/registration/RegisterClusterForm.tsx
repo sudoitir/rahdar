@@ -13,6 +13,7 @@ import classes from '../Clusters.module.css';
 import { checkPassed, twoServing, unreachedNodes } from '../connectionCheck.ts';
 import { ConnectionCheckPanel } from '../ConnectionCheckPanel.tsx';
 import { RegistrationFailure } from '../RegistrationFailure.tsx';
+import { isPrepared, type RegisterSearch } from './draft.ts';
 import { FeaturePreview } from './FeaturePreview.tsx';
 import { REGISTRATIONS } from './systems.tsx';
 import type { UseRegistration } from './types.ts';
@@ -26,7 +27,10 @@ function endpointRefusal(error: unknown): { field: string; message: string } | n
   return typeof field === 'string' ? { field, message: error.message } : null;
 }
 
-function RegistrationFlow({ useRegistration }: Readonly<{ useRegistration: UseRegistration }>) {
+function RegistrationFlow({
+  useRegistration,
+  prepared,
+}: Readonly<{ useRegistration: UseRegistration; prepared: RegisterSearch }>) {
   const [checkedInputs, setCheckedInputs] = useState<string | null>(null);
   // The refusal that is shown on its own field, so it is not said a second time below the form.
   const [onField, setOnField] = useState<unknown>(null);
@@ -34,7 +38,7 @@ function RegistrationFlow({ useRegistration }: Readonly<{ useRegistration: UseRe
   const register = useRegisterCluster();
   const navigate = useNavigate();
   const { can, loading } = useCan();
-  const driver = useRegistration(check.data ?? null);
+  const driver = useRegistration(check.data ?? null, prepared);
 
   const denied = !loading && !can('cluster:write');
   const result = check.data ?? null;
@@ -90,6 +94,11 @@ function RegistrationFlow({ useRegistration }: Readonly<{ useRegistration: UseRe
   return (
     <div className={classes.register}>
       <form className={classes.form} noValidate onSubmit={checkConnection}>
+        {isPrepared(prepared) ? (
+          <Notice title="Filled in by a link" tone="warning">
+            Check every address before you enter a password. It is sent there.
+          </Notice>
+        ) : null}
         <ClusterIdentityFields input={driver.identityInput} nameHint={driver.nameHint} />
         {driver.endpoints}
 
@@ -144,7 +153,10 @@ function RegistrationFlow({ useRegistration }: Readonly<{ useRegistration: UseRe
  * Register. Register waits for a passing check of exactly these inputs, and shows its reason while it waits; for
  * someone without `cluster:write` it stays visible and disabled, with the reason beside it.
  */
-export function RegisterClusterForm({ system }: Readonly<{ system: LoadedSystem }>) {
+export function RegisterClusterForm({
+  system,
+  prepared = {},
+}: Readonly<{ system: LoadedSystem; prepared?: RegisterSearch }>) {
   const useRegistration = REGISTRATIONS[system.id];
   if (!useRegistration) {
     return (
@@ -153,5 +165,5 @@ export function RegisterClusterForm({ system }: Readonly<{ system: LoadedSystem 
       </Notice>
     );
   }
-  return <RegistrationFlow key={system.id} useRegistration={useRegistration} />;
+  return <RegistrationFlow key={system.id} useRegistration={useRegistration} prepared={prepared} />;
 }
