@@ -61,6 +61,7 @@ class PluginHostIncompatibleIntegrationTest extends PostgresIntegrationTest {
         if (seededSha != null) {
             artifacts.deleteById(seededSha);
         }
+        cleanUpSeeded();
     }
 
     @Test
@@ -172,8 +173,7 @@ class PluginHostIncompatibleIntegrationTest extends PostgresIntegrationTest {
         return id;
     }
 
-    @AfterEach
-    void cleanUpSeeded() {
+    private void cleanUpSeeded() {
         seeded.forEach(id -> {
             String sha = installs.findById(id).orElseThrow().getSha256();
             installs.deleteById(id);
