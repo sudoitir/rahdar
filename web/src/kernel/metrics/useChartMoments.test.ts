@@ -31,6 +31,7 @@ describe('the changes on a chart', () => {
       change(3, 3, { outcome: 'REFUSED' }),
       change(2, 2, { parentId: 1 }),
       change(1, 1, { targetType: 'ALERT' }),
+      change(0, 0, { action: 'sql.query.cluster' }),
     ];
     expect(changeMoments(none, true, vi.fn())).toEqual([]);
   });
