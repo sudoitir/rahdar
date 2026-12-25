@@ -95,8 +95,9 @@ const REQUEST = detail(
     mfaVerified: true,
     traits: ['DESTRUCTIVE'],
     display: [
-      { label: 'Queue', from: null, to: 'ledger.postings' },
-      { label: 'To', from: null, to: 'orders on us-east-kafka' },
+      { label: 'Mode', from: null, to: 'move' },
+      { label: 'From', from: null, to: 'ledger.postings on eu-west-artemis' },
+      { label: 'To', from: null, to: 'ledger.postings.replay on eu-west-artemis' },
     ],
     effect: { count: 61_218, unit: 'messages', detail: null },
     environmentId: policy().environmentIds[0],
@@ -110,7 +111,7 @@ const REQUEST = detail(
         { id: POLICIES[2].id, version: 2, name: POLICIES[2].name },
       ],
     },
-    alsoActsOn: [{ clusterId: CLUSTER_IDS['us-east-kafka'], name: 'us-east-kafka' }],
+    alsoActsOn: [],
     approverHint: 'Anyone who may approve on each of its clusters',
     clusterName: 'eu-west-artemis',
     environmentName: 'production',
@@ -129,7 +130,8 @@ const REQUEST = detail(
   {
     id: WAITING_REQUEST,
     type: 'transfer.execute',
-    summary: 'Move 61,218 messages of ledger.postings to orders on us-east-kafka',
+    summary:
+      'Move messages from queue ledger.postings on eu-west-artemis to queue ledger.postings.replay on eu-west-artemis',
     requesterUsername: 'jonas.weber',
     clusterId: CLUSTER_IDS['eu-west-artemis'],
     requestedAt: '2026-12-18T13:58:00Z',
@@ -142,6 +144,7 @@ function request(state: string): S['HeldOperationDetailView'] {
     return {
       ...REQUEST,
       mine: true,
+      approvers: { usernames: [], more: false },
       canDecide: false,
       canCancel: true,
       decideRefusal: 'You made this request, so someone else must decide it.',
