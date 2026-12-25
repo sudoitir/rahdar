@@ -21,6 +21,7 @@ import io.github.sudoitir.rahdar.system.kafka.KafkaTransactionAborts.AbortParams
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.Acl;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.context.annotation.Bean;
@@ -190,13 +191,16 @@ class KafkaGatedOperations {
         rows.add(DisplayRow.of(CLUSTER, clusters.labelOf(p.clusterId())));
         rows.add(DisplayRow.of("Connector", p.name()));
         rows.add(DisplayRow.of("Action", p.action()));
-        p.set()
-                .forEach((key, value) -> ChangedRows.add(
-                        rows, key, p.before().get(key), value, text -> KafkaConnectorChanges.settingText(key, text)));
+        p.set().forEach((key, value) -> {
+            if (!Objects.equals(value, p.before().get(key))) {
+                rows.add(ChangedRows.said(
+                        new DisplayRow(key, p.before().get(key), value),
+                        text -> KafkaConnectorChanges.settingText(key, text)));
+            }
+        });
         p.secretSet()
                 .keySet()
-                .forEach(key ->
-                        rows.add(ChangedRows.differing(key, p.before().get(key), KafkaConnectorChanges.NOT_SHOWN)));
+                .forEach(key -> rows.add(ChangedRows.differing(key, p.before().get(key), ChangedRows.SECRET)));
         p.remove()
                 .forEach(key ->
                         rows.add(new DisplayRow(key, removed(key, p.before().get(key)), null)));
@@ -204,7 +208,7 @@ class KafkaGatedOperations {
     }
 
     private static String removed(String key, String before) {
-        return KafkaConnectorChanges.NOT_SHOWN.equals(before) ? before : KafkaConnectorChanges.settingText(key, before);
+        return ChangedRows.SECRET.equals(before) ? before : KafkaConnectorChanges.settingText(key, before);
     }
 
     @Bean

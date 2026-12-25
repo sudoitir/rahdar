@@ -1,10 +1,12 @@
 package io.github.sudoitir.rahdar.kernel.gate;
 
+import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
+import java.util.regex.Pattern;
 
 /**
  * The rows of an edit. What stays as it is gets no row, so whoever approves reads only what changes. That is for values
@@ -14,6 +16,11 @@ public final class ChangedRows {
 
     /** Stands for the value after a change whose two values would read the same. */
     public static final String NOT_SHOWN = "a new value, not shown";
+
+    /** Stands for the value of a secret that is set. */
+    public static final String SECRET = "a secret, not shown";
+
+    private static final String HIDDEN_TOO = " (a hidden part changed too)";
 
     private ChangedRows() {}
 
@@ -56,8 +63,35 @@ public final class ChangedRows {
     public static DisplayRow said(DisplayRow row, UnaryOperator<String> said) {
         String from = row.from() == null ? null : said.apply(row.from());
         String to = row.to() == null ? null : said.apply(row.to());
-        return Objects.equals(row.from(), row.to())
-                ? new DisplayRow(row.label(), from, to)
-                : differing(row.label(), from, to);
+        if (Objects.equals(row.from(), row.to())) {
+            return new DisplayRow(row.label(), from, to);
+        }
+        if (from == null || to == null || from.equals(to)) {
+            return differing(row.label(), from, to);
+        }
+        String before = hidden(row.from(), from);
+        String after = hidden(row.to(), to);
+        boolean both = before != null && after != null && !before.equals(after);
+        return new DisplayRow(row.label(), from, both ? to + HIDDEN_TOO : to);
+    }
+
+    /** What the masks of {@code shown} stand for in {@code value}; {@code null} when it has none, or that cannot be told. */
+    private static String hidden(String value, String shown) {
+        String[] visible = shown.split(Pattern.quote(SecretRedactor.MASK), -1);
+        if (visible.length == 1 || !value.startsWith(visible[0])) {
+            return null;
+        }
+        StringBuilder out = new StringBuilder();
+        int at = visible[0].length();
+        for (int i = 1; i < visible.length; i++) {
+            boolean last = i == visible.length - 1;
+            int next = last ? value.length() - visible[i].length() : value.indexOf(visible[i], at);
+            if (next < at || !value.startsWith(visible[i], next)) {
+                return null;
+            }
+            out.append(value, at, next).append('\n');
+            at = next + visible[i].length();
+        }
+        return out.toString();
     }
 }

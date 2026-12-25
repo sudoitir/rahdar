@@ -1,6 +1,5 @@
 package io.github.sudoitir.rahdar.kernel.approval;
 
-import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
 import io.github.sudoitir.rahdar.kernel.gate.AuthKind;
 import io.github.sudoitir.rahdar.kernel.gate.CanonicalJson;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
@@ -30,7 +29,6 @@ import java.util.stream.Collectors;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Component;
-import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -44,7 +42,6 @@ class HeldStore {
     static final String OPEN = "'HELD', 'APPROVED', 'EXECUTING'";
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
-    private static final TypeReference<List<DisplayRow>> DISPLAY = new TypeReference<>() {};
 
     private static final String COLUMNS = """
             id, type, type_version, state, mode, auth_kind, provider_id, requester_id, requester_username, token_id,
@@ -385,13 +382,13 @@ class HeldStore {
                 rs.getString("token_name"),
                 rs.getObject("approver_id", UUID.class),
                 rs.getString("approver_username"),
-                SecretRedactor.redact(rs.getString("summary")),
+                StoredRequest.text(rs.getString("summary")),
                 rs.getString("approver_hint"),
                 rs.getString("decision_reason"),
-                rs.getString("outcome_detail"),
+                StoredRequest.text(rs.getString("outcome_detail")),
                 traits(rs.getArray("traits")),
                 readable(rs.getString("type"), rs.getString("params")),
-                rows(rs.getString("display")),
+                StoredRequest.rows(rs.getString("type"), rs.getString("display")),
                 GateEngine.readable(JSON.readValue(rs.getString("effect"), Effect.class)),
                 JSON.readValue(rs.getString("policy"), PolicyRef.class),
                 rs.getBytes("params_hash"),
@@ -411,13 +408,6 @@ class HeldStore {
                 rs.getInt("version"));
     }
 
-    /** Cleaned when they are read too: an earlier release may have stored a credential in them. */
-    private static List<DisplayRow> rows(String display) {
-        return JSON.readValue(display, DISPLAY).stream()
-                .map(GateEngine::readable)
-                .toList();
-    }
-
     /**
      * The parameters as others may read them. They are stored redacted; the paths are applied again because a replica of
      * an earlier release, which knew fewer of them, may have written the row.
@@ -427,7 +417,8 @@ class HeldStore {
         return operations
                 .forType(type)
                 .map(operation -> GateEngine.redact(canonical, operation.redactedPaths()))
-                .orElse(canonical);
+                // Its operation is no longer installed, so its paths are not known.
+                .orElseGet(() -> GateEngine.redact(canonical, Set.of()));
     }
 
     private static List<UUID> ids(Array array) throws SQLException {

@@ -26,6 +26,8 @@ import io.github.sudoitir.rahdar.kernel.gate.ApprovalUnavailableException;
 import io.github.sudoitir.rahdar.kernel.gate.ApproverQuorumException;
 import io.github.sudoitir.rahdar.kernel.gate.AuthKind;
 import io.github.sudoitir.rahdar.kernel.gate.CanonicalJson;
+import io.github.sudoitir.rahdar.kernel.gate.ChangedRows;
+import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.EventCursor;
 import io.github.sudoitir.rahdar.kernel.gate.GateContext;
 import io.github.sudoitir.rahdar.kernel.gate.GateDecision;
@@ -162,6 +164,9 @@ class ApprovalGateIntegrationTest extends PostgresIntegrationTest {
 
     @Autowired
     Approvals approvals;
+
+    @Autowired
+    Operations operations;
 
     @Autowired
     OperationTypes types;
@@ -665,12 +670,60 @@ class ApprovalGateIntegrationTest extends PostgresIntegrationTest {
                     display = '[{"label": "Registry", "from": null, "to": "http://ops:example@r:8081"}]',
                     params = '{"queue": "http://ops:example@r:8081"}' WHERE id = ?""", id);
 
+        assertThat(readBy(alice, id))
+                .allSatisfy(text -> assertThat(text).contains("a_1:8161").doesNotContain("example"));
         signIn(bob);
         assertThat(approvals.get(id).view().toString()).contains("r:8081").doesNotContain("example");
 
         decide(bob, id, Vote.APPROVE, "ok");
         awaitState(id, HeldState.SUCCEEDED);
         assertThat(service.purged).containsExactly("orders");
+    }
+
+    /** The name of a connector's setting says that it is a secret, whatever its value looks like. */
+    @Test
+    void aConnectorRequestHeldBeforeShowsNoValueOfASettingThatIsNamedAsASecret() {
+        Person alice = requester();
+        approversAre(approver());
+        UUID id = hold(alice, "orders");
+        tamper("""
+                UPDATE held_operation SET type = 'kafka.connector.change', display = '[
+                    {"label": "db.pwd", "from": "before-example", "to": "after-example"},
+                    {"label": "db.token", "from": null, "to": "a secret, not shown"},
+                    {"label": "tasks.max", "from": "1", "to": "4"}]' WHERE id = ?""", id);
+
+        List<DisplayRow> shown = List.of(
+                new DisplayRow("db.pwd", "[redacted]", ChangedRows.NOT_SHOWN),
+                new DisplayRow("db.token", null, "a secret, not shown"),
+                new DisplayRow("tasks.max", "1", "4"));
+        signIn(alice);
+        assertThat(approvals.get(id).view().display()).isEqualTo(shown);
+        assertThat(operations.get(id).display()).isEqualTo(shown);
+    }
+
+    @Test
+    void aRequestWhoseOperationIsNoLongerInstalledIsReadWithoutTheAccountInItToo() {
+        Person alice = requester();
+        approversAre(approver());
+        UUID id = hold(alice, "orders");
+        tamper("""
+                UPDATE held_operation SET type = 'gone.change',
+                    params = '{"url": "http://ops:example@r:8081"}' WHERE id = ?""", id);
+
+        signIn(alice);
+        assertThat(approvals.get(id).view().params()).contains("r:8081").doesNotContain("example");
+    }
+
+    /** The request as each page about operations gives it to the reader. */
+    private List<String> readBy(Person reader, UUID id) {
+        signIn(reader);
+        return List.of(
+                approvals.get(id).view().toString(),
+                operations.get(id).toString(),
+                operations
+                        .list(Operations.Scope.MINE, null, null, null, null, 10)
+                        .items()
+                        .toString());
     }
 
     private String paramsOf(UUID id) {
