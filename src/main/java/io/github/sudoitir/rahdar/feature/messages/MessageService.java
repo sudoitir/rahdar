@@ -2089,7 +2089,7 @@ public class MessageService {
         }
         reasons.stream().limit(REASONS_TOLD).forEach(told::add);
         if (reasons.size() > REASONS_TOLD) {
-            told.add("and " + Counts.of(reasons.size() - REASONS_TOLD, "more reason", "more reasons"));
+            told.add("and " + Counts.of((long) reasons.size() - REASONS_TOLD, "more reason", "more reasons"));
         }
         return told.isEmpty() ? null : String.join("; ", told);
     }
