@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { clustersOf, panelRead, type Panel } from './api.ts';
 import { boardIn, fileName, fileOf } from './boardFile.ts';
-import { exact, exactly, matcherOf, metricOf, short, titleOf, toneOf } from './metrics.ts';
+import { BOARD_METRICS, exact, exactly, matcherOf, metricOf, short, titleOf, toneOf } from './metrics.ts';
 import { freeName, panelOf, readyBoards } from './ready.ts';
 import { validateBoardSearch } from './search.ts';
 
@@ -78,6 +78,11 @@ describe('a panel', () => {
     ]);
     const consumers = { ...panel, metric: 'openbroker.consumer.count', warnAt: 2, criticalAt: 0 };
     expect([3, 2, 0].map((v) => toneOf(consumers, v))).toEqual([undefined, 'warning', 'danger']);
+  });
+
+  it('offers only what has a history, and still names what an older board asks for', () => {
+    expect(BOARD_METRICS.map((m) => m.id)).not.toContain('openbroker.scheduled');
+    expect(metricOf('openbroker.scheduled').label).toBe('Messages scheduled');
   });
 
   it('writes a slow rate as what it is and never as nothing', () => {

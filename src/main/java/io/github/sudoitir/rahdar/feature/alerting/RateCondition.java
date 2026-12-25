@@ -1,8 +1,8 @@
 package io.github.sudoitir.rahdar.feature.alerting;
 
-import io.github.sudoitir.openbroker.model.MetricKeys;
 import io.github.sudoitir.rahdar.platform.scrape.CurrentRates;
 import io.github.sudoitir.rahdar.platform.scrape.CurrentRates.Reading;
+import io.github.sudoitir.rahdar.platform.scrape.MetricCatalogue;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples.SubjectRate;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshot;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
@@ -29,8 +29,6 @@ import tools.jackson.databind.ObjectMapper;
 @RequiredArgsConstructor
 public class RateCondition implements AlertCondition {
 
-    private static final Set<String> RATE_METRICS = Set.of(MetricKeys.ENQUEUED.name(), MetricKeys.ACKNOWLEDGED.name());
-
     static final String NO_RATE = "not sampled often enough to tell a rate";
 
     private final CurrentRates rates;
@@ -39,7 +37,7 @@ public class RateCondition implements AlertCondition {
 
     @Override
     public boolean supports(AlertRuleSpec rule) {
-        return rule.thresholdRule() && RATE_METRICS.contains(rule.metric());
+        return rule.thresholdRule() && MetricCatalogue.isRate(rule.metric());
     }
 
     @Override
