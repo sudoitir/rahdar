@@ -21,6 +21,7 @@ import io.github.sudoitir.openbroker.kafka.connect.ConnectCatalog;
 import io.github.sudoitir.openbroker.kafka.schema.SchemaCatalog;
 import io.github.sudoitir.openbroker.model.NodeDescription;
 import io.github.sudoitir.openbroker.model.NodeFunction;
+import io.github.sudoitir.rahdar.kernel.core.AddressSecrets;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.security.SecretVault;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
@@ -1165,8 +1166,8 @@ class KafkaRegistrar implements ClusterRegistrar {
                     continue;
                 }
                 if (token.contains("://") || token.contains("@")) {
-                    throw new IllegalArgumentException(
-                            "'" + token + "' must be host or host:port, without a scheme or an account.");
+                    throw new IllegalArgumentException("'" + AddressSecrets.withoutSecrets(token)
+                            + "' must be host or host:port, without a scheme or an account.");
                 }
                 servers.add(withPort(token));
             }

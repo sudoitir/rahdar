@@ -1,11 +1,11 @@
 package io.github.sudoitir.rahdar.system.rabbitmq.mcp;
 
+import io.github.sudoitir.rahdar.kernel.core.AddressSecrets;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.FederationLink;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.FederationPage;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.Shovel;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.ShovelPage;
 import java.util.List;
-import java.util.regex.Pattern;
 
 /**
  * What the MCP read tools of a RabbitMQ cluster answer where the REST views are not enough: a page size that is
@@ -16,8 +16,6 @@ final class RabbitMqMcpViews {
 
     /** The most entries a tool answers in one page. */
     static final int PAGE = 100;
-
-    private static final Pattern USER_INFO = Pattern.compile("(?i)(?<![a-z0-9+.-])([a-z][a-z0-9+.-]*://)[^/@\\s]*@");
 
     private RabbitMqMcpViews() {}
 
@@ -31,9 +29,9 @@ final class RabbitMqMcpViews {
         return Math.clamp(asked, 1, PAGE);
     }
 
-    /** The address without the user and password of its authority. */
+    /** The address without what is written into it to sign in with. */
     static String address(String uri) {
-        return uri == null ? null : USER_INFO.matcher(uri).replaceAll("$1");
+        return AddressSecrets.withoutSecrets(uri);
     }
 
     static ShovelPage shovels(ShovelPage page) {

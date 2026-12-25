@@ -177,20 +177,27 @@ class KafkaGatedOperations {
                 changes::estimate,
                 changes::replay,
                 clusters,
-                Set.of("/secretSet"),
+                Set.of("/set", "/secretSet", "/before"),
                 p -> KafkaConnectorChanges.CREATE.equals(p.action()) ? Set.of() : Set.of(Trait.DESTRUCTIVE));
     }
 
-    /** What an approver reads: every setting that is not a secret, and which secrets change, never their values. */
+    /**
+     * What an approver reads: every setting that is not a secret, and which secrets change, never their values. A
+     * connector declares only some of its secrets as such, so an account or a password in any other setting is masked.
+     */
     private static List<DisplayRow> connectorRows(ConnectorChangeParams p, ClusterEnvironmentIndex clusters) {
         List<DisplayRow> rows = new ArrayList<>();
         rows.add(DisplayRow.of(CLUSTER, clusters.labelOf(p.clusterId())));
         rows.add(DisplayRow.of("Connector", p.name()));
         rows.add(DisplayRow.of("Action", p.action()));
-        p.set().forEach((key, value) -> rows.add(new DisplayRow(key, p.before().get(key), value)));
+        p.set()
+                .forEach((key, value) -> ChangedRows.add(
+                        rows, key, p.before().get(key), value, text -> KafkaConnectorChanges.settingText(key, text)));
         p.secretSet().keySet().forEach(key -> rows.add(new DisplayRow(key, null, "a secret, not shown")));
-        p.remove().forEach(key -> rows.add(new DisplayRow(key, p.before().get(key), null)));
-        return ChangedRows.of(rows);
+        p.remove()
+                .forEach(key -> rows.add(new DisplayRow(
+                        key, KafkaConnectorChanges.settingText(key, p.before().get(key)), null)));
+        return rows;
     }
 
     @Bean

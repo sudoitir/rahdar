@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.platform.clusters.web;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
+import io.github.sudoitir.rahdar.kernel.core.AddressSecrets;
 import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
 import io.github.sudoitir.rahdar.platform.clusters.ManagementUrlPattern;
 import io.swagger.v3.oas.annotations.media.DiscriminatorMapping;
@@ -187,7 +188,7 @@ public final class ClusterRequests {
             @JsonIgnore
             @Schema(hidden = true)
             @AssertTrue(message = "Put the account in the Management account fields, not in the URL.") public boolean isSeedsWithoutAccount() {
-                return seedUrls == null || seedUrls.stream().noneMatch(ManagementUrlPattern::hasUserInfo);
+                return seedUrls == null || seedUrls.stream().noneMatch(AddressSecrets::hasAccount);
             }
 
             @JsonIgnore
@@ -243,11 +244,12 @@ public final class ClusterRequests {
             @JsonIgnore
             @Schema(hidden = true)
             @AssertTrue(message = "Put the account in the credentials, not in a URL.") public boolean isWithoutAccountInUrl() {
-                return ManagementUrlPattern.withoutAccount(registryUrl)
-                        && ManagementUrlPattern.withoutAccount(connectUrl)
+                return RabbitMqLimits.noUserInfo(bootstrapServers)
+                        && !AddressSecrets.hasAccount(registryUrl)
+                        && !AddressSecrets.hasAccount(connectUrl)
                         && (credentials == null
                                 || credentials.oauth() == null
-                                || ManagementUrlPattern.withoutAccount(
+                                || !AddressSecrets.hasAccount(
                                         credentials.oauth().tokenUrl()));
             }
 
@@ -472,9 +474,7 @@ public final class ClusterRequests {
         private RabbitMqLimits() {}
 
         static boolean noUserInfo(List<String> addresses) {
-            return addresses == null
-                    || addresses.stream()
-                            .noneMatch(a -> a != null && a.matches("(?s)^[A-Za-z][A-Za-z0-9+.-]*://[^/?#]*@.*"));
+            return addresses == null || addresses.stream().noneMatch(AddressSecrets::hasAccount);
         }
 
         static boolean schemesIn(List<String> addresses, String... schemes) {
@@ -687,7 +687,7 @@ public final class ClusterRequests {
             @JsonIgnore
             @Schema(hidden = true)
             @AssertTrue(message = "Put the account in the Management account fields, not in the URL.") public boolean isSeedsWithoutAccount() {
-                return seedUrls == null || seedUrls.stream().noneMatch(ManagementUrlPattern::hasUserInfo);
+                return seedUrls == null || seedUrls.stream().noneMatch(AddressSecrets::hasAccount);
             }
         }
 
@@ -734,11 +734,12 @@ public final class ClusterRequests {
             @JsonIgnore
             @Schema(hidden = true)
             @AssertTrue(message = "Put the account in the credentials, not in a URL.") public boolean isWithoutAccountInUrl() {
-                return ManagementUrlPattern.withoutAccount(registryUrl)
-                        && ManagementUrlPattern.withoutAccount(connectUrl)
+                return RabbitMqLimits.noUserInfo(bootstrapServers)
+                        && !AddressSecrets.hasAccount(registryUrl)
+                        && !AddressSecrets.hasAccount(connectUrl)
                         && (credentials == null
                                 || credentials.oauth() == null
-                                || ManagementUrlPattern.withoutAccount(
+                                || !AddressSecrets.hasAccount(
                                         credentials.oauth().tokenUrl()));
             }
 
@@ -932,7 +933,7 @@ public final class ClusterRequests {
         @JsonIgnore
         @Schema(hidden = true)
         @AssertTrue(message = "Put the account in the cluster's connection, not in a URL.") public boolean isWithoutAccountInUrl() {
-            return ManagementUrlPattern.withoutAccount(jolokiaUrl) && ManagementUrlPattern.withoutAccount(coreUrl);
+            return !AddressSecrets.hasAccount(jolokiaUrl) && !AddressSecrets.hasAccount(coreUrl);
         }
 
         @JsonIgnore

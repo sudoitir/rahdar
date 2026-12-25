@@ -572,12 +572,25 @@ class ClusterGateTest extends PostgresIntegrationTest {
                         "/connection/connectCredentials",
                         "/connection/seedUrls",
                         "/connection/managementUrlPattern",
+                        "/connection/bootstrapServers",
                         "/connection/registryUrl",
                         "/connection/connectUrl",
                         "/connection/managementUrls",
                         "/connection/amqpEndpoints",
                         "/connection/nodes");
         assertThat(clusterRegisterOperation.summary(request)).isEqualTo("Register cluster prod-eu");
+        assertThat(clusterRegisterOperation.summary(Registrations.artemis(
+                        List.of("http://ops:exa^mple@artemis_1:8161/jolokia"),
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        true)))
+                .as("without a name it is named after its address, which may have an account in it")
+                .isEqualTo("Register cluster http://artemis_1:8161/jolokia");
         assertThat(clusterRegisterOperation.traits(request)).isEqualTo(Set.of(Trait.ACCESS_CONTROL));
         assertThat(clusterRegisterOperation.estimate(request).etag())
                 .as("the addresses it goes to, which the key does not spell out")
@@ -651,6 +664,7 @@ class ClusterGateTest extends PostgresIntegrationTest {
                         "/managementUrlPattern",
                         "/connection/seedUrls",
                         "/connection/managementUrlPattern",
+                        "/connection/bootstrapServers",
                         "/connection/registryUrl",
                         "/connection/connectUrl",
                         "/connection/managementUrls",

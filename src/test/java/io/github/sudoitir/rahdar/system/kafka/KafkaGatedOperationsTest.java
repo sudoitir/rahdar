@@ -6,6 +6,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.github.sudoitir.rahdar.kernel.gate.ChangedRows;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
 import io.github.sudoitir.rahdar.kernel.gate.Trait;
@@ -160,10 +161,49 @@ class KafkaGatedOperationsTest {
                         tuple("flush.size", "100", null),
                         tuple("password", null, "a secret, not shown"));
         assertThat(connector.display(update).toString()).doesNotContain("hunter2");
-        assertThat(connector.redactedPaths()).containsExactly("/secretSet");
+        assertThat(connector.redactedPaths()).containsExactlyInAnyOrder("/set", "/secretSet", "/before");
         assertThat(connector.traits(update)).containsExactly(Trait.DESTRUCTIVE);
         assertThat(connector.traits(create)).isEmpty();
         verify(connectorChanges).replay(update);
+    }
+
+    @Test
+    void aConnectorSettingIsShownWithoutTheAccountOrPasswordInIt() {
+        KafkaConnectorChanges connectorChanges = mock(KafkaConnectorChanges.class);
+        ConnectorChangeParams update = new ConnectorChangeParams(
+                CLUSTER,
+                "update",
+                "db",
+                Map.of(
+                        "connection.url", "jdbc:postgresql://db/a?user=ops&password=after-example",
+                        "connection.uri", "mongodb://ops:after-example@m:27017",
+                        "database.password", "after-example",
+                        "topics", "orders"),
+                Map.of(),
+                List.of("old.uri"),
+                Map.of(
+                        "connection.url", "jdbc:postgresql://db/a?user=ops&password=before-example",
+                        "connection.uri", "mongodb://ops:before-example@m:27017",
+                        "database.password", "before-example",
+                        "old.uri", "amqp://ops:before-example@r:5672",
+                        "topics", "orders"),
+                "e");
+
+        List<DisplayRow> rows =
+                beans.connectorChange(connectorChanges, clusters).display(update);
+
+        assertThat(rows.toString()).doesNotContain("before-example").doesNotContain("after-example");
+        assertThat(rows)
+                .extracting(DisplayRow::label, DisplayRow::from, DisplayRow::to)
+                .contains(
+                        tuple(
+                                "connection.url",
+                                "jdbc:postgresql://db/a?user=ops&password=[redacted]",
+                                ChangedRows.NOT_SHOWN),
+                        tuple("connection.uri", "mongodb://[redacted]@m:27017", ChangedRows.NOT_SHOWN),
+                        tuple("database.password", "[redacted]", ChangedRows.NOT_SHOWN),
+                        tuple("old.uri", "amqp://[redacted]@r:5672", null));
+        assertThat(rows).extracting(DisplayRow::label).doesNotContain("topics");
     }
 
     @Test

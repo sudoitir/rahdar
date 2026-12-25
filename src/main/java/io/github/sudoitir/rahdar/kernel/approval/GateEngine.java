@@ -5,12 +5,14 @@ import io.github.sudoitir.rahdar.kernel.audit.AuditScope;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.core.FailureText;
 import io.github.sudoitir.rahdar.kernel.core.Ids;
+import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry.AttachedProvider;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalUnavailableException;
 import io.github.sudoitir.rahdar.kernel.gate.AuthKind;
 import io.github.sudoitir.rahdar.kernel.gate.BuiltInApprovalProvider;
 import io.github.sudoitir.rahdar.kernel.gate.CanonicalJson;
+import io.github.sudoitir.rahdar.kernel.gate.ChangedRows;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.ExecutionMode;
@@ -442,10 +444,10 @@ class GateEngine implements OperationGate, PluginScopedBeans {
                 Set.copyOf(type.traits(params)),
                 scope,
                 places,
-                type.summary(params),
-                List.copyOf(type.display(params)),
-                effect,
-                seals.shown(requester.userId(), effect),
+                SecretRedactor.redact(type.summary(params)),
+                type.display(params).stream().map(GateEngine::readable).toList(),
+                readable(effect),
+                seals.shown(requester.userId(), readable(effect)),
                 requester);
     }
 
@@ -711,13 +713,23 @@ class GateEngine implements OperationGate, PluginScopedBeans {
         return auth != null && auth.getPrincipal() instanceof RahdarPrincipal principal ? principal.tokenName() : null;
     }
 
-    /** The canonical parameters with each of {@code paths} (JSON Pointers) replaced by {@value #REDACTED}. */
+    /** The row without the credentials its operation left in it. A secret that changes still reads as a change. */
+    static DisplayRow readable(DisplayRow row) {
+        return ChangedRows.said(row, SecretRedactor::redact);
+    }
+
+    /** The effect with its sentence free of credentials; the count and the key it is checked by stay. */
+    static Effect readable(Effect effect) {
+        return new Effect(effect.count(), effect.unit(), effect.etag(), SecretRedactor.redact(effect.detail()));
+    }
+
+    /**
+     * The canonical parameters as others may read them: each of {@code paths} (JSON Pointers) replaced by
+     * {@value #REDACTED}, and what looks like a credential masked in every other text. What runs is the sealed copy.
+     */
     static String redact(String canonical, Set<String> paths) {
-        if (paths == null || paths.isEmpty()) {
-            return canonical;
-        }
-        JsonNode tree = JSON.readTree(canonical);
-        for (String path : paths) {
+        JsonNode tree = withoutCredentials(JSON.readTree(canonical));
+        for (String path : paths == null ? Set.<String>of() : paths) {
             if (path == null || !path.startsWith("/")) {
                 continue;
             }
@@ -736,6 +748,19 @@ class GateEngine implements OperationGate, PluginScopedBeans {
             }
         }
         return CanonicalJson.writeAnySize(tree);
+    }
+
+    private static JsonNode withoutCredentials(JsonNode node) {
+        if (node instanceof ObjectNode object) {
+            object.propertyNames().forEach(name -> object.set(name, withoutCredentials(object.get(name))));
+        } else if (node instanceof ArrayNode array) {
+            for (int i = 0; i < array.size(); i++) {
+                array.set(i, withoutCredentials(array.get(i)));
+            }
+        } else if (node.isString()) {
+            return JSON.getNodeFactory().textNode(SecretRedactor.redact(node.stringValue()));
+        }
+        return node;
     }
 
     private static JsonNode child(JsonNode node, String token) {

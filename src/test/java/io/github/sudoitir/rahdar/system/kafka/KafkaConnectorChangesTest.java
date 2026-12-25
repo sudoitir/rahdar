@@ -44,6 +44,7 @@ import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.audit.internal.AuditRowWriter;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
+import io.github.sudoitir.rahdar.kernel.gate.ChangedRows;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
@@ -57,6 +58,7 @@ import io.github.sudoitir.rahdar.system.kafka.KafkaConnectorChanges.ConnectorCon
 import io.github.sudoitir.rahdar.system.kafka.internal.persistence.KafkaConnectionEntity;
 import io.github.sudoitir.rahdar.system.kafka.internal.persistence.KafkaConnectionRepository;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.ConnectorActionRequest;
+import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.ConnectorChangeRow;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.ConnectorConfigRequest;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.ConnectorCreateRequest;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.ConnectorDetail;
@@ -714,5 +716,23 @@ class KafkaConnectorChangesTest {
                 dispatch,
                 null,
                 "said");
+    }
+
+    @Test
+    void theAuditTrailKeepsNoPasswordThatAConnectorDoesNotDeclareAsOne() {
+        Map<String, Object> detail = KafkaConnectorChanges.auditDetail(
+                "update",
+                "db",
+                List.of(
+                        new ConnectorChangeRow(
+                                "database.password", "before-example", "after-example", false, "changed"),
+                        new ConnectorChangeRow(
+                                "connection.url", null, "jdbc:mysql://ops:after-example@db/a", false, "added"),
+                        new ConnectorChangeRow("tasks.max", "1", "4", false, "changed")));
+
+        assertThat(detail.toString())
+                .contains("database.password", "@db/a", "before=1", "after=4", ChangedRows.NOT_SHOWN)
+                .doesNotContain("before-example")
+                .doesNotContain("after-example");
     }
 }

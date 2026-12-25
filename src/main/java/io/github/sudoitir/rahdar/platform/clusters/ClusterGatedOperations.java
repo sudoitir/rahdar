@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.platform.clusters;
 
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
+import io.github.sudoitir.rahdar.kernel.core.AddressSecrets;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.gate.ChangedRows;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
@@ -230,7 +231,8 @@ class ClusterGatedOperations {
                 return "Register cluster "
                         + (p.name() != null
                                 ? p.name()
-                                : ClusterDisplays.targets(p).getFirst());
+                                : AddressSecrets.withoutSecrets(
+                                        ClusterDisplays.targets(p).getFirst()));
             }
 
             @Override
@@ -250,6 +252,7 @@ class ClusterGatedOperations {
                         "/connection/connectCredentials",
                         "/connection/seedUrls",
                         "/connection/managementUrlPattern",
+                        "/connection/bootstrapServers",
                         "/connection/registryUrl",
                         "/connection/connectUrl",
                         "/connection/managementUrls",
@@ -321,6 +324,7 @@ class ClusterGatedOperations {
                         "/managementUrlPattern",
                         "/connection/seedUrls",
                         "/connection/managementUrlPattern",
+                        "/connection/bootstrapServers",
                         "/connection/registryUrl",
                         "/connection/connectUrl",
                         "/connection/managementUrls",

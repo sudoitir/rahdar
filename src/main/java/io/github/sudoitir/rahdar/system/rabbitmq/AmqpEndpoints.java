@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.system.rabbitmq;
 
 import io.github.sudoitir.openbroker.Endpoint;
 import io.github.sudoitir.openbroker.Plane;
+import io.github.sudoitir.rahdar.kernel.core.AddressSecrets;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.LinkedHashSet;
@@ -93,6 +94,7 @@ final class AmqpEndpoints {
     }
 
     private static IllegalArgumentException invalid(String token) {
-        return new IllegalArgumentException("'" + token + "' must be amqp(s)://host:port with a port from 1 to 65535.");
+        return new IllegalArgumentException("'" + AddressSecrets.withoutAccount(token)
+                + "' must be amqp(s)://host:port with a port from 1 to 65535.");
     }
 }
