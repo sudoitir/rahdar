@@ -11372,6 +11372,11 @@ export interface components {
              * @description How many changes cannot be told, because their kind, size or clusters were not recorded: those of an earlier release, and the size of those made while nothing decided about changes. They are not in held.
              */
             untold: number;
+            /**
+             * Format: int32
+             * @description How many more would have waited because they change approvals themselves: those wait as soon as there is a policy, whatever it covers. They are not in held or days.
+             */
+            alwaysHeld: number;
             days: components["schemas"]["ActivityDayView"][];
             /** @description Up to five of those it would have held, the latest first, that the caller may read. */
             examples: components["schemas"]["TriedExampleView"][];

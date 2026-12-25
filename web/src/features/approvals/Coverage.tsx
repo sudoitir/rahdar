@@ -3,7 +3,8 @@ import { Link } from '@tanstack/react-router';
 
 import type { Places, Policy } from './api.ts';
 import { policyPath } from './columns.tsx';
-import { coverage, namesOther, sameCell, type Cell, type Row } from './coverage.ts';
+import type { Row } from './actions.ts';
+import { coverage, namesHidden, namesOther, sameCell, type Cell } from './coverage.ts';
 import classes from './Coverage.module.css';
 import { KINDS } from './policy.ts';
 
@@ -73,7 +74,12 @@ export function Coverage({ policies, places }: Readonly<{ policies: readonly Pol
           ))}
         </tbody>
       </table>
-      <p className={classes.note}>Changes to approvals always wait.</p>
+      <p className={classes.note}>
+        Changes to approvals always wait. Revoking an API key, ending sessions and checking a cluster again never do.
+      </p>
+      {namesHidden(policies, places) ? (
+        <p className={classes.note}>A policy names a cluster or environment that is gone or that you cannot see.</p>
+      ) : null}
     </div>
   );
 }

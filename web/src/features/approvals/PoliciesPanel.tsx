@@ -18,6 +18,7 @@ import {
   usePlaces,
   usePolicies,
   useWaiting,
+  type Policy,
 } from './api.ts';
 import { policyColumns } from './columns.tsx';
 import { ExportPolicies } from './ExportPolicies.tsx';
@@ -29,6 +30,21 @@ import { Approvers, Lately, Standing, Waiting, type Waits } from './Overview.tsx
 import { WithSide } from '../../ui/WithSide.tsx';
 import { SetupState } from './SetupState.tsx';
 
+/** The map once all that it is worked out from was read; what is missing is said instead of left out of it. */
+function CoverageOf({ policies }: Readonly<{ policies?: readonly Policy[] }>) {
+  const places = usePlaces();
+  if (places.error) return <ErrorState error={places.error} onRetry={places.retry} />;
+  if (!policies || places.loading) return <LoadingState label="Loading what waits" blockSize="20rem" />;
+  if (places.forbidden) {
+    return (
+      <Notice tone="neutral" title="You cannot see the environments">
+        Showing what waits in each needs the environment:read permission.
+      </Notice>
+    );
+  }
+  return <Coverage policies={policies} places={places} />;
+}
+
 /** Administration, Approvals: which changes need a second person, and who that can be. */
 export function PoliciesPanel() {
   const { can, loading } = useCan();
@@ -38,19 +54,21 @@ export function PoliciesPanel() {
   const policies = usePolicies(mayRead);
   const pending = usePendingChanges(mayRead);
   const seen = useWaiting();
-  const activity = useActivity(mayRead && !plugin).data;
-  const places = usePlaces();
+  const counts = useActivity(mayRead && !plugin);
+  const activity = counts.data;
   const changes = pending.data ?? [];
   // Whoever manages policies sees what is asked of them, also without the permission to decide.
   const requests: Waits[] = [
-    ...seen,
+    ...seen.rows,
     ...changes
-      .filter((change) => !seen.some(({ id }) => id === change.requestId))
+      .filter((change) => !seen.rows.some(({ id }) => id === change.requestId))
       .map(({ requestId, requestedBy, ...change }) => ({ ...change, id: requestId, requesterUsername: requestedBy })),
   ].sort((a, b) => Date.parse(a.expiresAt) - Date.parse(b.expiresAt));
   const waiting = new Map(changes.flatMap((change) => (change.policyId ? [[change.policyId, change] as const] : [])));
   const none = policies.data?.length === 0;
   const waitingHere = useHandOver(mayRead ? plugin : undefined);
+
+  const beside = allowed && !none && !plugin;
 
   const verdict = permissionGate(allowed, MANAGE, { loading, scope: 'installation' });
   const create = (
@@ -106,7 +124,14 @@ export function PoliciesPanel() {
         </Notice>
       ) : null}
       {plugin ? <PluginDecides plugin={plugin} /> : null}
-      {status && !plugin ? <Standing status={status} waiting={requests} activity={activity} /> : null}
+      {status && !plugin ? (
+        <Standing
+          status={status}
+          waiting={requests}
+          known={!seen.loading && !seen.error && !pending.isError}
+          activity={activity}
+        />
+      ) : null}
       {allowed ? null : <NotAllowed />}
       {pending.isError ? (
         <Notice
@@ -121,35 +146,43 @@ export function PoliciesPanel() {
           A policy below may have a change that waits for approval.
         </Notice>
       ) : null}
+      {seen.error && status?.enforcing && !plugin ? <ErrorState error={seen.error} onRetry={seen.retry} /> : null}
       {status?.enforcing && !plugin ? <Waiting requests={requests} activity={activity} /> : null}
       {waitingHere ? <WaitingHandOver waiting={waitingHere} here={policies.data ?? []} /> : null}
       {none && !plugin ? <SetupState approvers={status?.policyApprovers} /> : null}
-      {allowed && !none && !waitingHere ? (
+      {beside ? (
         <div className={classes.contained}>
           <WithSide
             sideLabel="Who can approve, and the last 30 days"
             side={
               <div className={classes.sides}>
-                {activity ? <Approvers activity={activity} /> : null}
-                {activity ? <Lately activity={activity} /> : null}
+                {activity ? (
+                  <>
+                    <Approvers activity={activity} />
+                    <Lately activity={activity} />
+                  </>
+                ) : counts.error ? (
+                  <ErrorState error={counts.error} onRetry={() => void counts.refetch()} />
+                ) : (
+                  <LoadingState label="Loading who can approve" blockSize="12rem" />
+                )}
               </div>
             }
           >
-            <Section title="What waits for a second person" headingLevel={3}>
-              {policies.data && !places.loading ? (
-                <Coverage policies={policies.data} places={places} />
-              ) : (
-                <LoadingState label="Loading what waits" blockSize="20rem" />
-              )}
-            </Section>
+            {/* Only where the policies decide, and only from all of them: the table says when they cannot be read. */}
+            {status?.enforcing && (policies.data || policies.isPending) ? (
+              <Section title="What waits for a second person" headingLevel={3}>
+                <CoverageOf policies={policies.data} />
+              </Section>
+            ) : null}
             <Section title="Policies" headingLevel={3}>
               {table}
             </Section>
           </WithSide>
         </div>
       ) : null}
-      {/* Beside those that wait, these need a name of their own. */}
-      {allowed && !none && waitingHere ? (
+      {/* While a plugin decides they hold nothing, and beside those that wait they need a name of their own. */}
+      {allowed && !none && plugin ? (
         <Section title="Policies here" headingLevel={3}>
           {table}
         </Section>

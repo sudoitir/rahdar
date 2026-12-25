@@ -298,6 +298,13 @@ public final class ApprovalPolicyViews {
                             + " about changes. They are not in held.")
             int untold,
 
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description =
+                            "How many more would have waited because they change approvals themselves: those wait as"
+                                    + " soon as there is a policy, whatever it covers. They are not in held or days.")
+            int alwaysHeld,
+
             @Schema(requiredMode = REQUIRED) List<ActivityDayView> days,
 
             @Schema(
@@ -330,6 +337,7 @@ public final class ApprovalPolicyViews {
                             .map(tried -> new TriedPolicyView(
                                     tried.held(),
                                     tried.untold(),
+                                    tried.alwaysHeld(),
                                     ActivityDayView.of(tried.days()),
                                     tried.examples().stream()
                                             .map(e -> new TriedExampleView(e.id(), e.summary(), e.at(), e.username()))

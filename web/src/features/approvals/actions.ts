@@ -1,5 +1,8 @@
 import type { Trait } from './api.ts';
 
+/** What a row of the page is about: a kind of change, or what is of none. */
+export type Row = Trait | 'OTHER';
+
 /**
  * What an operator calls each operation the gate knows. The server lists the types and not words for them, so the words
  * are here; a type without an entry, such as a plugin's, reads as its own name in words.
@@ -9,6 +12,7 @@ const AREAS = {
   subscriptions: 'Queues and subscriptions',
   destinations: 'Topics and addresses',
   kafka: 'Kafka',
+  rabbitmq: 'RabbitMQ',
   broker: 'Broker settings',
   clusters: 'Clusters and environments',
   access: 'Users and access',
@@ -48,6 +52,7 @@ const WORDS: Readonly<Record<Area, Readonly<Record<string, string>>>> = {
     'subscription.resume': 'Resume a queue or subscription',
     'subscription.reset-counters': 'Reset counters',
     'subscription.seek': 'Reset the offsets of a group',
+    'subscription.quiet-mark': 'Mark a queue or subscription as quiet',
     'connection.close': 'Close connections',
     'dead-letter-mapping.change': 'Change where dead letters go',
     'dead-letter-exclusion.change': 'List or hide a dead-letter topic',
@@ -79,6 +84,19 @@ const WORDS: Readonly<Record<Area, Readonly<Record<string, string>>>> = {
     'transaction.abort': 'Abort a transaction',
     'transaction.abort-hanging': 'Abort a hanging transaction',
     'access-rule.change': 'Change ACLs',
+  },
+  rabbitmq: {
+    'rabbitmq.queue.create': 'Create a RabbitMQ queue',
+    'rabbitmq.exchange.create': 'Create an exchange',
+    'route.create': 'Create a binding',
+    'route.delete': 'Delete a binding or shovel',
+    'policy.set': 'Set a RabbitMQ policy',
+    'policy.clear': 'Clear a RabbitMQ policy',
+    'access-rule.set': 'Set the permissions of a RabbitMQ user',
+    'access-rule.clear': 'Clear the permissions of a RabbitMQ user',
+    'namespace.create': 'Create a virtual host',
+    'namespace.update': 'Change a virtual host',
+    'namespace.delete': 'Delete a virtual host',
   },
   broker: {
     'broker.update-config': 'Change the settings of a broker',
@@ -139,6 +157,8 @@ const WORDS: Readonly<Record<Area, Readonly<Record<string, string>>>> = {
     'notification-channel.create': 'Create a notification channel',
     'notification-channel.update': 'Change a notification channel',
     'notification-channel.delete': 'Delete a notification channel',
+    'approval-notice-route.set': 'Change what a channel is told about approvals',
+    'approval-notice-route.delete': 'Stop telling a channel about approvals',
   },
   data: {
     'settings.apply': 'Change settings',
@@ -167,8 +187,17 @@ const WORDS: Readonly<Record<Area, Readonly<Record<string, string>>>> = {
     'approval-policy.create': 'Create an approval policy',
     'approval-policy.update': 'Change an approval policy',
     'approval-policy.delete': 'Delete an approval policy',
+    'approval-policy.import': 'Import approval policies',
   },
-  audit: { 'legal-hold.release': 'Release a legal hold' },
+  audit: {
+    'legal-hold.release': 'Release a legal hold',
+    'audit-destination.create': 'Send the audit trail to a destination',
+    'audit-destination.update': 'Change an audit destination',
+    'audit-destination.delete': 'Delete an audit destination',
+    'audit-destination.skip': 'Leave a record out for an audit destination',
+    'audit-destination.resend': 'Send audit records again',
+    'audit-chain.stop': 'Stop the audit chain',
+  },
 };
 
 /** They only take access away or lift a block, and always run at once: the server refuses a policy that names one. */
@@ -189,57 +218,96 @@ const sentence = (text: string) => {
 const STEMS: Readonly<Record<string, string>> = {
   artemis: 'Artemis',
   kafka: 'Kafka',
+  rabbitmq: 'RabbitMQ',
+  namespace: 'virtual host',
+  policy: 'RabbitMQ policy',
+  route: 'binding',
+  'access-rule': 'ACL and RabbitMQ permission',
   'request-reply-expectation': 'request tracing',
   'message-index': 'message search',
 };
 
-/** The kinds the server says each action is, where it does not depend on the request; an area's own, or an action's. */
-const KINDS_OF: Readonly<Record<Area, readonly Trait[]>> = {
+/**
+ * The kinds the server says an action can be, by its area or its own; `OTHER` where it can be of none. A request may be of
+ * fewer: a bulk run is destructive only when what it runs is.
+ */
+const KINDS_OF: Readonly<Record<Area, readonly Row[]>> = {
   messages: ['DESTRUCTIVE'],
   subscriptions: ['SETTINGS'],
   destinations: ['DESTRUCTIVE'],
   kafka: ['DESTRUCTIVE'],
+  rabbitmq: ['OTHER'],
   broker: ['SETTINGS'],
   clusters: ['ACCESS_CONTROL'],
   access: ['ACCESS_CONTROL'],
   alerts: ['SETTINGS'],
   data: ['SETTINGS'],
-  plugins: ['ACCESS_CONTROL', 'DESTRUCTIVE'],
+  plugins: ['ACCESS_CONTROL'],
   approvals: ['GATE_INTEGRITY', 'ACCESS_CONTROL'],
-  audit: ['DESTRUCTIVE', 'GATE_INTEGRITY'],
+  audit: ['SETTINGS', 'ACCESS_CONTROL', 'GATE_INTEGRITY'],
 };
-const KINDS_OF_ACTION: Readonly<Record<string, readonly Trait[]>> = {
-  'message.send': [],
-  'message.produce': [],
+const KINDS_OF_ACTION: Readonly<Record<string, readonly Row[]>> = {
+  'message.send': ['OTHER'],
+  'message.produce': ['OTHER'],
   'bulk.execute': ['BULK', 'DESTRUCTIVE'],
   'message-index.create': ['SETTINGS'],
-  'message-index.update': ['SETTINGS'],
-  'message-index.delete': ['SETTINGS'],
-  'subscription.create': [],
-  'subscription.update': [],
-  'subscription.resume': [],
-  'subscription.reset-counters': [],
+  'message-index.update': ['SETTINGS', 'DESTRUCTIVE'],
+  'message-index.delete': ['SETTINGS', 'DESTRUCTIVE'],
+  'subscription.create': ['OTHER'],
+  'subscription.update': ['DESTRUCTIVE', 'OTHER'],
+  'subscription.resume': ['OTHER'],
+  'subscription.reset-counters': ['OTHER'],
   'subscription.delete': ['DESTRUCTIVE'],
   'subscription.pause': ['DESTRUCTIVE'],
   'subscription.seek': ['DESTRUCTIVE'],
-  'connection.close': ['DESTRUCTIVE'],
+  'connection.close': ['DESTRUCTIVE', 'BULK'],
+  'dead-letter-mapping.change': ['SETTINGS', 'DESTRUCTIVE'],
+  'dead-letter-rule.change': ['SETTINGS', 'DESTRUCTIVE'],
   'request-reply-expectation.delete': ['SETTINGS', 'DESTRUCTIVE'],
-  'destination.create-address': [],
-  'artemis.divert.create': [],
-  'broker.update-config': ['DESTRUCTIVE'],
+  'destination.create-address': ['OTHER'],
+  'artemis.divert.create': ['DESTRUCTIVE', 'OTHER'],
+  'kafka.client-quota.change': ['DESTRUCTIVE', 'OTHER'],
+  'kafka.connector.change': ['DESTRUCTIVE', 'OTHER'],
+  'kafka.connector.control': ['DESTRUCTIVE', 'OTHER'],
+  'access-rule.change': ['ACCESS_CONTROL', 'DESTRUCTIVE'],
+  'access-rule.set': ['ACCESS_CONTROL'],
+  'access-rule.clear': ['ACCESS_CONTROL', 'DESTRUCTIVE'],
+  'route.delete': ['DESTRUCTIVE'],
+  'policy.clear': ['DESTRUCTIVE'],
+  'namespace.delete': ['DESTRUCTIVE'],
+  'broker.update-config': ['SETTINGS', 'DESTRUCTIVE'],
+  'artemis.configuration.apply': ['SETTINGS', 'DESTRUCTIVE', 'ACCESS_CONTROL'],
+  'artemis.configuration.declare': ['SETTINGS', 'ACCESS_CONTROL'],
   'artemis.bridge-credential.forget': ['SETTINGS', 'DESTRUCTIVE'],
   'cluster.delete': ['ACCESS_CONTROL', 'DESTRUCTIVE'],
   'environment.delete': ['ACCESS_CONTROL', 'DESTRUCTIVE'],
   'certificate.delete': ['ACCESS_CONTROL', 'DESTRUCTIVE'],
+  'alert-rule.update': ['SETTINGS', 'DESTRUCTIVE'],
+  'alert-rule.delete': ['SETTINGS', 'DESTRUCTIVE'],
+  'maintenance.start': ['SETTINGS', 'DESTRUCTIVE'],
+  'notification-channel.update': ['SETTINGS', 'DESTRUCTIVE'],
+  'notification-channel.delete': ['SETTINGS', 'DESTRUCTIVE'],
+  'approval-notice-route.set': ['SETTINGS', 'DESTRUCTIVE'],
+  'approval-notice-route.delete': ['SETTINGS', 'DESTRUCTIVE'],
+  'masking-rule.create': ['SETTINGS', 'ACCESS_CONTROL'],
+  'masking-rule.update': ['SETTINGS', 'ACCESS_CONTROL'],
+  'masking-rule.delete': ['SETTINGS', 'ACCESS_CONTROL', 'DESTRUCTIVE'],
+  'masking-finding.decide': ['SETTINGS', 'ACCESS_CONTROL'],
+  'plugin.purge': ['ACCESS_CONTROL', 'DESTRUCTIVE'],
+  'legal-hold.release': ['DESTRUCTIVE', 'GATE_INTEGRITY'],
+  'audit-destination.skip': ['GATE_INTEGRITY'],
+  'audit-destination.resend': ['ACCESS_CONTROL', 'GATE_INTEGRITY'],
+  'audit-chain.stop': ['GATE_INTEGRITY'],
 };
 
-/** Whether an action is made on a cluster, for the whole installation, or on either. */
-export type Reach = 'cluster' | 'installation' | 'either';
+/** Where an action is made: on a cluster, in an environment but on no cluster yet, for the installation, or either. */
+export type Reach = 'cluster' | 'environment' | 'installation' | 'either';
 const REACH_OF: Readonly<Record<Area, Reach>> = {
   messages: 'cluster',
   subscriptions: 'cluster',
   destinations: 'cluster',
   kafka: 'cluster',
+  rabbitmq: 'cluster',
   broker: 'cluster',
   clusters: 'installation',
   access: 'installation',
@@ -250,7 +318,7 @@ const REACH_OF: Readonly<Record<Area, Reach>> = {
   audit: 'installation',
 };
 const REACH_OF_ACTION: Readonly<Record<string, Reach>> = {
-  'cluster.register': 'cluster',
+  'cluster.register': 'environment',
   'cluster.update': 'cluster',
   'cluster.node-override': 'cluster',
   'cluster.assign-environment': 'cluster',
@@ -258,11 +326,14 @@ const REACH_OF_ACTION: Readonly<Record<string, Reach>> = {
   'notification-channel.create': 'installation',
   'notification-channel.update': 'installation',
   'notification-channel.delete': 'installation',
+  'approval-notice-route.set': 'installation',
+  'approval-notice-route.delete': 'installation',
 };
 
 export interface Action {
   type: string;
-  kinds: readonly Trait[];
+  /** What it can be; a request may be of fewer. */
+  kinds: readonly Row[];
   reach: Reach;
 }
 
@@ -274,10 +345,15 @@ const ACTIONS: readonly Action[] = Object.entries(WORDS).flatMap(([area, words])
   })),
 );
 
-/** What a policy's action, or all that start alike, stands for. Of one that is not known here no kind is known either. */
-export function actionsNamed(pattern: string): Action[] {
+/**
+ * What a policy's action, or all that start alike, stands for, without those that are never held. One that is not known
+ * here, such as a plugin's, is of the kinds the policy asks for beside it: no others are held.
+ */
+export function actionsNamed(pattern: string, traits: readonly Trait[]): Action[] {
   const known = ACTIONS.filter(({ type }) => covers(pattern, type));
-  return known.length > 0 ? known : [{ type: pattern, kinds: [], reach: 'either' }];
+  if (known.length > 0) return known;
+  if ([...NEVER_HELD].some((type) => covers(pattern, type))) return [];
+  return [{ type: pattern, kinds: traits.length > 0 ? traits : ['OTHER'], reach: 'either' }];
 }
 
 /** The part of a type before its first dot, or a plugin's id with the colon that ends it. */

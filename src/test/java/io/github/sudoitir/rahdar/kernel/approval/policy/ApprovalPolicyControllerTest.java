@@ -83,7 +83,7 @@ class ApprovalPolicyControllerTest {
                         true,
                         7,
                         List.of(new PolicyActivity.Tried(
-                                2, 3, List.of(new PolicyActivity.Day(Instant.EPOCH, 7, 2)), List.of()))));
+                                2, 3, 4, List.of(new PolicyActivity.Day(Instant.EPOCH, 7, 2)), List.of()))));
 
         mvc.perform(post("/approval-policies/trial")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -93,6 +93,7 @@ class ApprovalPolicyControllerTest {
                 .andExpect(jsonPath("$.changes").value(7))
                 .andExpect(jsonPath("$.policies[0].held").value(2))
                 .andExpect(jsonPath("$.policies[0].untold").value(3))
+                .andExpect(jsonPath("$.policies[0].alwaysHeld").value(4))
                 .andExpect(jsonPath("$.policies[0].days[0].changes").value(7));
     }
 

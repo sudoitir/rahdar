@@ -220,6 +220,7 @@ export function trialsOf(rules: readonly Rule[], inForce: readonly S['ApprovalPo
       return {
         held: held.length,
         untold: rows.filter(({ id }) => told.get(id) === undefined).length,
+        alwaysHeld: rows.filter(({ id, traits }) => told.get(id) === false && traits.includes('GATE_INTEGRITY')).length,
         days: daysOf(rows, ({ id }) => told.get(id) === true),
         examples: held.slice(0, 5).map(({ id, summary, username, at }) => ({
           id,

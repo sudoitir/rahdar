@@ -86,7 +86,14 @@ export function activity(over: Partial<Activity> = {}): Activity {
 
 /** What one policy would have held of 40 changes. */
 export function tried(over: Partial<Trials['policies'][number]> = {}): Trials['policies'][number] {
-  return { held: 12, untold: 0, days: [{ from: SINCE(), changes: 40, held: 12 }], examples: [], ...over };
+  return {
+    held: 12,
+    untold: 0,
+    alwaysHeld: 0,
+    days: [{ from: SINCE(), changes: 40, held: 12 }],
+    examples: [],
+    ...over,
+  };
 }
 
 export function trials(policies: Trials['policies'], over: Partial<Trials> = {}): Trials {

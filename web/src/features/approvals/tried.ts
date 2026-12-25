@@ -49,20 +49,28 @@ const missing = ({ sized }: Tried) => (sized ? 'size was' : 'details were');
 
 /** The whole answer in a sentence, and what is not in it. */
 export function saidOf(tried: Tried, now: number): { said: string; more?: string } {
-  const { held, untold, changes } = tried;
+  const { held, untold, alwaysHeld, changes } = tried;
   const when = inPeriod(tried, now);
   if (changes === 0) return { said: `Nobody changed anything ${when}.` };
   const their = untold === 1 ? 'its' : 'their';
+  const also =
+    alwaysHeld === 0
+      ? ''
+      : alwaysHeld === 1
+        ? '1 more changes approvals. That waits as soon as there is a policy.'
+        : `${formatNumber(alwaysHeld)} more change approvals. Those wait as soon as there is a policy.`;
+  const more = (own: string) => [own, also].filter(Boolean).join(' ') || undefined;
   if (isUnknown(tried)) {
     return {
       said: `Unknown for ${ofChanges(untold, tried)} ${when}.`,
-      more: `${upper(their)} ${missing(tried)} not recorded.`,
+      more: more(`${upper(their)} ${missing(tried)} not recorded.`),
     };
   }
   return {
     said: `Would have held ${untold > 0 ? 'at least ' : ''}${ofChanges(held, tried)} ${when}.`,
-    more:
-      untold > 0 ? `${formatNumber(untold)} more cannot be told: ${their} ${missing(tried)} not recorded.` : undefined,
+    more: more(
+      untold > 0 ? `${formatNumber(untold)} more cannot be told: ${their} ${missing(tried)} not recorded.` : '',
+    ),
   };
 }
 

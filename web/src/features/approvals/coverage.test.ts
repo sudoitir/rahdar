@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Places, Policy } from './api.ts';
-import { coverage, namesOther, type Row } from './coverage.ts';
+import type { Row } from './actions.ts';
+import type { Places, Policy, Trait } from './api.ts';
+import { coverage, namesHidden, namesOther } from './coverage.ts';
 import { OTHER_ID, PAYMENTS, PLACES, policy, PRODUCTION } from './fixtures.ts';
 
 const STAGING = 'e-staging';
@@ -53,11 +54,54 @@ describe('what waits for a second person', () => {
     ]);
   });
 
-  it('is held in full once policies on single clusters add up to every one there', () => {
-    const on = (id: string, cluster: string) =>
-      policy({ id, name: cluster, environmentIds: [], clusterIds: [cluster === 'orders' ? ORDERS : PAYMENTS] });
-    expect(row('DESTRUCTIVE', on('a', 'orders'))[0]).toBe('production: part, orders (on orders)');
-    expect(row('DESTRUCTIVE', on('a', 'orders'), on('b', 'payments'))[0]).toMatch(/^production: all/);
+  it('is never held in full by policies that name clusters, also when they name every one there', () => {
+    const on = (name: string, ...clusterIds: string[]) => policy({ id: name, name, environmentIds: [], clusterIds });
+    expect(row('DESTRUCTIVE', on('One', ORDERS))[0]).toBe('production: part, One (on orders)');
+    // A new cluster there, or one the reader may not see, is not among them.
+    expect(row('DESTRUCTIVE', on('One', ORDERS), on('Two', PAYMENTS))[0]).toBe(
+      'production: part, One (on orders), Two (on payments)',
+    );
+    expect(row('ACCESS_CONTROL', policy({ ...on('Both', ORDERS, PAYMENTS), traits: ['ACCESS_CONTROL'] }))[0]).toBe(
+      'production: part, Both (on orders, payments)',
+    );
+  });
+
+  it('does not count registering a cluster for a policy that names clusters', () => {
+    const named = policy({ environmentIds: [], clusterIds: [ORDERS], types: ['cluster.*'], traits: [], name: 'Named' });
+    expect(row('ACCESS_CONTROL', named)[0]).toBe('production: part, Named (4 actions, on orders)');
+    expect(row('ACCESS_CONTROL', { ...named, clusterIds: [] })[0]).toBe('production, staging: part, Named (5 actions)');
+  });
+
+  it('says when a policy names a place that the reader does not see', () => {
+    expect(namesHidden([policy(), large], places)).toBe(false);
+    expect(namesHidden([policy({ clusterIds: ['c-hidden'] })], places)).toBe(true);
+    expect(namesHidden([policy({ environmentIds: ['e-hidden'] })], places)).toBe(true);
+  });
+
+  it('puts an action that is named with a kind in the row of that kind', () => {
+    const both = (types: string[], ...traits: Trait[]) => policy({ ...anywhere, name: 'Both', types, traits });
+    const update = both(['subscription.update'], 'DESTRUCTIVE');
+    expect(row('DESTRUCTIVE', update)[0]).toBe('production, staging: part, Both (1 action)');
+    expect(namesOther([update])).toBe(false);
+    expect(namesOther([{ ...update, traits: [] }])).toBe(true);
+    expect(row('BULK', both(['acme-notes:remove'], 'BULK'))[0]).toBe('production, staging: part, Both (1 action)');
+    expect(namesOther([both(['acme-notes:remove'], 'BULK')])).toBe(false);
+  });
+
+  it('takes installing a plugin for an access change, and a broker setting for both of its kinds', () => {
+    const named = policy({ ...anywhere, name: 'Named', types: ['plugin.enable', 'broker.update-config'], traits: [] });
+    expect(row('DESTRUCTIVE', named)).toEqual([
+      'production, staging: part, Named (1 action)',
+      'Whole installation: none',
+    ]);
+    expect(row('SETTINGS', named)[0]).toBe('production, staging: part, Named (1 action)');
+    expect(row('ACCESS_CONTROL', named)[1]).toBe('Whole installation: part, Named (1 action)');
+  });
+
+  it('shows nothing as held for actions that never are', () => {
+    const named = policy({ ...anywhere, types: ['user.session.*'], traits: [] });
+    expect(namesOther([named])).toBe(false);
+    expect(row('ACCESS_CONTROL', named)[1]).toBe('Whole installation: none');
   });
 
   it('places an action by its kind and by what it acts on', () => {

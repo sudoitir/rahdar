@@ -6,7 +6,11 @@ import io.github.sudoitir.rahdar.kernel.security.RahdarPrincipal;
 import io.github.sudoitir.rahdar.kernel.security.ScopeHierarchy;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -56,7 +60,10 @@ class AskedLately {
                 .toList();
     }
 
-    boolean readable(RahdarPrincipal me, Asked change) {
-        return OperationReaders.owns(me, change.userId(), change.tokenId()) || readers.mayRead(me, change.clusterId());
+    /** Whether they may read a change; each cluster is looked up once, however many changes are asked about. */
+    Predicate<Asked> readableBy(RahdarPrincipal me) {
+        Map<UUID, Boolean> clusters = new HashMap<>();
+        return change -> OperationReaders.owns(me, change.userId(), change.tokenId())
+                || clusters.computeIfAbsent(change.clusterId(), cluster -> readers.mayRead(me, cluster));
     }
 }

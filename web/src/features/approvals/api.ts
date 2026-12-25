@@ -1,4 +1,11 @@
-import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type UseQueryResult,
+} from '@tanstack/react-query';
 import { useDebouncedValue } from '@mantine/hooks';
 
 import type { CursorPage, PagedView } from '../../kernel/api/paging.ts';
@@ -147,13 +154,32 @@ export function useTrials(rules: readonly Rule[]) {
   });
 }
 
+/** What a page needs of reads that belong together: whether all of it is there, and the way to ask again. */
+interface Reading {
+  loading: boolean;
+  /** Why some of it is not there; none once it was read, also when a later refresh fails. */
+  error?: unknown;
+  retry: () => void;
+}
+
+function readingOf(queries: readonly Pick<UseQueryResult, 'data' | 'error' | 'isLoading' | 'refetch'>[]): Reading {
+  const failed = queries.filter(({ data, error }) => data === undefined && error);
+  return {
+    loading: queries.some(({ isLoading }) => isLoading),
+    error: failed[0]?.error ?? undefined,
+    retry: () => failed.forEach((query) => void query.refetch()),
+  };
+}
+
 /** What waits, as far as the reader may see it: what they can decide and what they asked for, the next to expire first. */
-export function useWaiting(): HeldOperationSummary[] {
-  const rows = [useHeldList('DECIDABLE', LISTED, true), useHeldList('MINE', LISTED, true)].flatMap(
-    (list) => list.data?.pages.flatMap((page) => page.items) ?? [],
-  );
+export function useWaiting(): Reading & { rows: HeldOperationSummary[] } {
+  const lists = [useHeldList('DECIDABLE', LISTED, true), useHeldList('MINE', LISTED, true)];
+  const rows = lists.flatMap((list) => list.data?.pages.flatMap((page) => page.items) ?? []);
   const open = new Map(rows.filter(({ state }) => state === 'HELD').map((row) => [row.id, row]));
-  return [...open.values()].sort((a, b) => Date.parse(a.expiresAt) - Date.parse(b.expiresAt));
+  return {
+    ...readingOf(lists),
+    rows: [...open.values()].sort((a, b) => Date.parse(a.expiresAt) - Date.parse(b.expiresAt)),
+  };
 }
 
 /** Every operation type the gate knows here, a plugin's included. */
@@ -294,19 +320,23 @@ export function useWithdraw() {
   });
 }
 
-export interface Places {
+export interface Places extends Partial<Reading> {
   environments: { id: string; name: string }[];
   clusters: { id: string; name: string; environmentId?: string | null }[];
   /** What a policy's ids stand for. One that is gone, or that the reader may not see, says so. */
   environmentName: (id: string) => string;
   clusterName: (id: string) => string;
   loading: boolean;
+  /** The reader lacks the permission to read environments. */
+  forbidden?: boolean;
 }
 
 /** The environments and clusters a policy can name. */
 export function usePlaces(): Places {
+  const { can, loading } = useCan();
   const environments = useEnvironments();
   const clusters = useClusters();
+  const reading = readingOf([environments, clusters]);
   const named = (list: { id: string; name: string }[] | undefined, id: string, unknown: string) =>
     list?.find((place) => place.id === id)?.name ?? `${unknown} ${id.slice(-6)}`;
   return {
@@ -314,6 +344,8 @@ export function usePlaces(): Places {
     clusters: clusters.data ?? [],
     environmentName: (id) => named(environments.data, id, 'Unknown environment'),
     clusterName: (id) => named(clusters.data, id, 'Unknown cluster'),
-    loading: environments.isLoading || clusters.isLoading,
+    ...reading,
+    loading: loading || reading.loading,
+    forbidden: !loading && !can('environment:read'),
   };
 }

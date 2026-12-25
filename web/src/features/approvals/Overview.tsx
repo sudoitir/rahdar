@@ -22,11 +22,14 @@ const HOUR = 3_600_000;
 export function Standing({
   status,
   waiting,
+  known,
   activity,
 }: Readonly<{
   status: GateStatus;
   /** What the reader may see of it. */
   waiting: readonly Waits[];
+  /** Whether that was read: without it, nothing listed does not mean that nothing waits. */
+  known: boolean;
   /** Counts all that waits; only for somebody who manages the policies. */
   activity?: Activity;
 }>) {
@@ -45,7 +48,11 @@ export function Standing({
         : `${formatNumber(count)} changes wait for a second person.`;
   const then =
     count === 0
-      ? 'Nothing waits.'
+      ? activity
+        ? 'Nothing waits.'
+        : known
+          ? 'Nothing waits for you.'
+          : ''
       : age
         ? count === 1
           ? `Asked ${age} ago.`

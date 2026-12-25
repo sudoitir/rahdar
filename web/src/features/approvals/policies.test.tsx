@@ -240,6 +240,9 @@ describe('the Approvals section', () => {
     expect(screen.getByText('alice, bob')).toBeInTheDocument();
     const choices = screen.getByRole('radiogroup', { name: 'What to hold first' });
     expect(within(choices).getByRole('radio', { name: 'Everything destructive in production' })).toBeChecked();
+    expect(within(choices).getByRole('radio', { name: 'Access changes' })).toHaveAccessibleDescription(
+      'Users, roles, teams, API keys, plugins and clusters. 3 in the last 30 days',
+    );
     expect(choices).toHaveTextContent('12 in the last 30 days');
     expect(choices).toHaveTextContent('Unknown until sizes are recorded');
     const side = screen.getByRole('complementary');
@@ -293,6 +296,25 @@ describe('the Approvals section', () => {
     expect(screen.queryByText(/Its own policies decide here/)).not.toBeInTheDocument();
   });
 
+  it('shows no policy here as holding anything while a plugin decides', async () => {
+    serve({ gate: { ...GATE, providerId: 'acme-gate' }, policies: [policy()] });
+    renderAppAt(LIST);
+
+    const table = await screen.findByRole('table', { name: 'Approval policies' });
+    expect(await within(table).findByRole('link', { name: 'Destructive changes in production' })).toBeInTheDocument();
+    expect(screen.queryByRole('table', { name: 'What waits for a second person' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Held')).not.toBeInTheDocument();
+  });
+
+  it('shows none as holding anything while approvals are not enforced', async () => {
+    serve({ gate: { ...GATE, breakGlass: true, enforcing: false }, policies: [policy()] });
+    renderAppAt(LIST);
+
+    const table = await screen.findByRole('table', { name: 'Approval policies' });
+    expect(await within(table).findByRole('link', { name: 'Destructive changes in production' })).toBeInTheDocument();
+    expect(screen.queryByText('Held')).not.toBeInTheDocument();
+  });
+
   it('says that the policies of the plugin can move here, with the way to it', async () => {
     serve({ gate: { ...GATE, providerId: 'acme-gate' } });
     server.use(handsOver('2026-12-01T00:00:00Z'));
@@ -336,6 +358,77 @@ describe('the Approvals section', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('The database is away.');
     expect(screen.queryByText('Approvals are off.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Loading what waits')).not.toBeInTheDocument();
+  });
+
+  it.each(['environments', 'clusters'])('works nothing out from %s that cannot be read', async (places) => {
+    serve({ policies: [policy()] });
+    let away = true;
+    server.use(
+      http.get(`*/api/v1/${places}`, () =>
+        away ? problem('internal', 500, 'The database is away.') : HttpResponse.json(paged([])),
+      ),
+    );
+    renderAppAt(LIST);
+
+    const failed = await screen.findByRole('alert');
+    expect(failed).toHaveTextContent('The database is away.');
+    expect(screen.queryByText('Held')).not.toBeInTheDocument();
+    away = false;
+    await userEvent.click(within(failed).getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByRole('table', { name: 'What waits for a second person' })).toBeInTheDocument();
+  });
+
+  it('says which permission is missing to show where changes wait', async () => {
+    serve({ policies: [policy()], permissions: ['approval:manage'] });
+    renderAppAt(LIST);
+
+    expect(await screen.findByText('You cannot see the environments')).toBeInTheDocument();
+    expect(screen.queryByText('Held')).not.toBeInTheDocument();
+  });
+
+  it('says that nothing waits for the reader, where more may wait than they see', async () => {
+    serve({ permissions: ['user:admin'], policies: [policy()] });
+    renderAppAt(LIST);
+
+    expect(await screen.findByText('Nothing waits for you.')).toBeInTheDocument();
+    expect(screen.queryByText('Nothing waits.')).not.toBeInTheDocument();
+  });
+
+  it('shows failed counts as an error with a way to try again, and does not say that nothing waits', async () => {
+    serve({ policies: [policy()] });
+    let away = true;
+    const refused = () => problem('internal', 500, 'The database is away.');
+    server.use(
+      http.get('*/api/v1/approval-policies/activity', () => (away ? refused() : HttpResponse.json(activity()))),
+      http.get('*/api/v1/held-operations', () =>
+        away ? refused() : HttpResponse.json({ items: [{ ...summary(), requesterId: 'u-dave' }], next: null }),
+      ),
+    );
+    renderAppAt(LIST);
+
+    const side = await screen.findByRole('complementary');
+    const counts = await within(side).findByRole('alert');
+    await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2));
+    expect(screen.getByText('Approvals are on.')).not.toHaveTextContent('Nothing');
+    expect(screen.queryByText(/^Nothing waits/)).not.toBeInTheDocument();
+
+    away = false;
+    const list = screen.getAllByRole('alert').find((alert) => alert !== counts)!;
+    await userEvent.click(within(counts).getByRole('button', { name: 'Retry' }));
+    await userEvent.click(within(list).getByRole('button', { name: 'Retry' }));
+    expect(await within(side).findByRole('heading', { name: 'Who can approve' })).toBeInTheDocument();
+    expect(await screen.findByRole('table', { name: 'Waiting now' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('shows a failed trial in the setup as an error', async () => {
+    serve({ gate: OFF });
+    server.use(http.post('*/api/v1/approval-policies/trial', () => problem('internal', 500, 'The database is away.')));
+    renderAppAt(LIST);
+
+    expect(await screen.findByText('Approvals are off.')).toBeInTheDocument();
+    expect(within(screen.getByRole('complementary')).getByRole('alert')).toHaveTextContent('The database is away.');
   });
 
   it('shows the policies although the waiting changes cannot be read, and says so', async () => {
@@ -431,7 +524,9 @@ describe('a new policy', () => {
     await user.click(screen.getByRole('combobox', { name: 'Environments' }));
     await user.click(await screen.findByRole('option', { name: 'production' }));
     await waitFor(() => expect(kinds).toHaveTextContent('None there'));
-    expect(kinds).toHaveTextContent('Only cluster connections: users, roles and plugins belong to no environment.');
+    expect(kinds).toHaveTextContent(
+      'Only cluster connections and ACLs: users, roles and plugins belong to no environment.',
+    );
     expect(asked.at(-1)).toHaveLength(6);
     expect(asked.at(-1)?.every((rule) => rule.environmentIds[0] === PRODUCTION)).toBe(true);
   });

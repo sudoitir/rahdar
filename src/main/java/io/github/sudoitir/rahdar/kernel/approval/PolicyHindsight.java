@@ -82,7 +82,7 @@ class PolicyHindsight {
                 trial.after() == null ? null : after,
                 untold,
                 differ.stream()
-                        .filter(change -> lately.readable(me, change))
+                        .filter(lately.readableBy(me))
                         .limit(EXAMPLES)
                         .map(change -> new Example(change.id(), change.summary(), change.at()))
                         .toList());

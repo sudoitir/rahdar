@@ -19,8 +19,8 @@ export const KINDS: readonly {
   {
     value: 'ACCESS_CONTROL',
     label: 'Access changes',
-    about: 'Users, roles, teams, API keys, plugins and cluster connections.',
-    placed: 'Only cluster connections: users, roles and plugins belong to no environment.',
+    about: 'Users, roles, teams, API keys, plugins, cluster connections and ACLs.',
+    placed: 'Only cluster connections and ACLs: users, roles and plugins belong to no environment.',
   },
   {
     value: 'SETTINGS',
@@ -195,7 +195,9 @@ export function gaps(draft: Draft, places: Places): string[] {
   if (placed) {
     found.push(NOT_PLACED);
   }
-  if (draft.environmentIds.length > 0 && draft.clusterIds.length > 0 && !places.loading) {
+  // A cluster the reader does not see could be in one of them.
+  const seen = draft.clusterIds.every((id) => places.clusters.some((cluster) => cluster.id === id));
+  if (draft.environmentIds.length > 0 && draft.clusterIds.length > 0 && !places.loading && seen) {
     const reached = places.clusters.some(
       (cluster) =>
         draft.clusterIds.includes(cluster.id) &&

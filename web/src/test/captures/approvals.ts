@@ -43,6 +43,11 @@ const POLICIES: S['ApprovalPolicyView'][] = [
     changedBy: 'jonas.weber',
   }),
 ];
+/** One policy for each cluster of an environment: together they still leave out what is registered there next. */
+const ON_CLUSTERS = (['eu-west-artemis', 'us-east-kafka', 'ap-south-rabbitmq', 'eu-north-activemq'] as const).map(
+  (cluster, i) =>
+    policy({ id: `c${i}`, name: `Destructive on ${cluster}`, environmentIds: [], clusterIds: [CLUSTER_IDS[cluster]] }),
+);
 const VERSIONS = [
   POLICIES[1],
   policy({ version: 2, ttlSeconds: 14_400, changedAt: '2026-12-08T08:12:00Z', changedBy: 'jonas.weber' }),
@@ -357,6 +362,7 @@ export function approvalsAnswer(state: string, method: string, url: URL, sent?: 
         url.searchParams.get('clusterId'),
       );
     case '/approval-policies/activity': {
+      if (state === 'uncounted') return refuse('internal', 500, 'The changes could not be counted.');
       const waiting = none || state === 'idle' ? 0 : WAITS.length;
       return {
         ...activityOf(none ? [] : POLICIES),
@@ -366,7 +372,10 @@ export function approvalsAnswer(state: string, method: string, url: URL, sent?: 
         moreApprovers: false,
       } satisfies S['ApprovalActivityView'];
     }
+    case '/environments':
+      return state === 'placeless' ? refuse('internal', 500, 'The environments could not be read.') : undefined;
     case '/held-operations': {
+      if (state === 'uncounted') return refuse('internal', 500, 'The requests could not be read.');
       const scope = url.searchParams.get('scope');
       const own = none || state === 'idle' ? [] : WAITS.filter(([whose]) => whose === scope);
       return { items: own.map(([, row]) => ({ ...REQUEST.operation, ...row })), next: null };
@@ -375,6 +384,7 @@ export function approvalsAnswer(state: string, method: string, url: URL, sent?: 
       if (state === 'loading') return NEVER;
       if (state === 'error') return refuse('internal', 500, 'The policies could not be read from the database.');
       if (state === 'last') return cursorPage([POLICIES[1]]);
+      if (state === 'clusters') return cursorPage([POLICIES[0], ...ON_CLUSTERS]);
       return cursorPage(none ? [] : POLICIES);
     case '/approval-policies/pending':
       if (state === 'partial') return refuse('internal', 500, 'The requests could not be read.');

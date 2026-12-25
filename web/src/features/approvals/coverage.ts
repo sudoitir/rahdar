@@ -1,5 +1,5 @@
-import { actionsNamed } from './actions.ts';
-import type { Places, Policy, Trait } from './api.ts';
+import { actionsNamed, type Row } from './actions.ts';
+import type { Places, Policy } from './api.ts';
 import { sizeText } from './policy.ts';
 
 export type Held = 'all' | 'part' | 'none';
@@ -23,9 +23,6 @@ export interface Place {
   cells: Record<string, Cell>;
 }
 
-/** What a row is about: a kind of change, or the actions policies name that are of none. */
-export type Row = Trait | 'OTHER';
-
 interface Spot {
   id: string;
   name: string;
@@ -35,63 +32,66 @@ interface Spot {
   installation?: boolean;
 }
 
-interface Part extends Holder {
-  /** Everything there that the row is about, on the clusters it holds it on. */
-  whole: boolean;
-  clusterIds: readonly string[];
-}
-
 /** How many of the actions the policy names belong in the row and are made there; null when it names none at all. */
-function actionsHeld({ types, traits }: Policy, row: Row, spot: Spot): number | null {
+function actionsHeld({ types, traits, clusterIds }: Policy, row: Row, spot: Spot): number | null {
   if (types.length === 0 || types.includes('*')) return null;
   const actions = types
-    .flatMap(actionsNamed)
+    .flatMap((type) => actionsNamed(type, traits))
     .filter(
       ({ kinds, reach }) =>
-        (row === 'OTHER' ? kinds.length === 0 : kinds.includes(row)) &&
-        (traits.length === 0 || kinds.some((kind) => traits.includes(kind))) &&
-        (reach === 'either' || (reach === 'installation') === (spot.installation ?? false)),
+        kinds.includes(row) &&
+        (traits.length === 0 || (row !== 'OTHER' && kinds.some((kind) => kind !== 'OTHER' && traits.includes(kind)))) &&
+        (reach === 'either' || (reach === 'installation') === (spot.installation ?? false)) &&
+        // What is on no cluster yet is held by no policy that names some.
+        (reach !== 'environment' || clusterIds.length === 0),
     );
   return new Set(actions.map(({ type }) => type)).size;
 }
 
-function holder(policy: Policy, row: Row, spot: Spot, places: Places): Part | null {
+/**
+ * A policy that names clusters is always limited to them, also when they are all there are: a cluster registered there,
+ * and one the reader does not see, are not among them.
+ */
+function holder(policy: Policy, row: Row, spot: Spot, places: Places): Holder | null {
   const { traits, environmentIds, clusterIds, minCount } = policy;
   const actions = actionsHeld(policy, row, spot);
   if (actions === 0) return null;
   if (actions === null && traits.length > 0 && (row === 'OTHER' || !traits.includes(row))) return null;
   if (environmentIds.length > 0 && !environmentIds.includes(spot.environmentId ?? '')) return null;
-  const here = clusterIds.length === 0 ? spot.clusterIds : clusterIds.filter((id) => spot.clusterIds.includes(id));
+  const here = clusterIds.filter((id) => spot.clusterIds.includes(id));
   if (clusterIds.length > 0 && here.length === 0) return null;
   const limits = [
     actions === null ? '' : actions === 1 ? '1 action' : `${actions} actions`,
     minCount > 0 ? sizeText(policy) : '',
-    here.length < spot.clusterIds.length ? `on ${here.map(places.clusterName).join(', ')}` : '',
+    here.length > 0 ? `on ${here.map(places.clusterName).join(', ')}` : '',
   ].filter(Boolean);
   return {
     policy,
     limit: limits.length > 0 ? limits.join(', ').replace(', From', ', from') : undefined,
-    whole: actions === null && minCount === 0,
-    clusterIds: here,
   };
 }
 
 function cell(policies: readonly Policy[], row: Row, spot: Spot, places: Places): Cell {
-  const parts = policies.flatMap((policy) => holder(policy, row, spot, places) ?? []);
+  const by = policies.flatMap((policy) => holder(policy, row, spot, places) ?? []);
   // What holds all of it is named first: a narrower policy may still ask for more.
-  parts.sort((a, b) => Number(a.limit !== undefined) - Number(b.limit !== undefined));
-  const by = parts.map(({ policy, limit }) => ({ policy, limit }));
+  by.sort((a, b) => Number(a.limit !== undefined) - Number(b.limit !== undefined));
   if (by.length === 0) return { held: 'none', by };
-  const wholly = new Set(parts.flatMap((part) => (part.whole ? part.clusterIds : [])));
-  const all = parts[0].limit === undefined || spot.clusterIds.every((id) => wholly.has(id));
-  return { held: all && (parts[0].limit === undefined || wholly.size > 0) ? 'all' : 'part', by };
+  return { held: by[0].limit === undefined ? 'all' : 'part', by };
 }
 
 /** Whether a policy names an action of no kind, which then needs a row of its own. */
 export const namesOther = (policies: readonly Policy[]) =>
-  policies.some(({ types }) =>
-    types.some((type) => type !== '*' && actionsNamed(type).some((a) => a.kinds.length === 0)),
+  policies.some(
+    ({ types, traits }) =>
+      traits.length === 0 &&
+      types.some((type) => type !== '*' && actionsNamed(type, traits).some(({ kinds }) => kinds.includes('OTHER'))),
   );
+
+/** Whether a policy names a cluster or environment that is gone or that the reader does not see, so no cell has it. */
+export function namesHidden(policies: readonly Policy[], { environments, clusters }: Places): boolean {
+  const seen = new Set([...environments, ...clusters].map(({ id }) => id));
+  return policies.some((policy) => [...policy.environmentIds, ...policy.clusterIds].some((id) => !seen.has(id)));
+}
 
 /** What waits for a second person, by kind of change, in each place: those the policies treat alike are one column. */
 export function coverage(policies: readonly Policy[], places: Places, kinds: readonly Row[]): Place[] {

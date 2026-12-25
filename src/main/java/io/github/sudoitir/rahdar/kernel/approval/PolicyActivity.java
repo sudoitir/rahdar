@@ -7,10 +7,10 @@ import io.github.sudoitir.rahdar.kernel.approval.policy.PolicyDraft;
 import io.github.sudoitir.rahdar.kernel.approval.policy.PolicyTrial;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
 import io.github.sudoitir.rahdar.kernel.gate.HeldState;
+import io.github.sudoitir.rahdar.kernel.gate.Trait;
 import io.github.sudoitir.rahdar.kernel.security.ApproverHeadcount;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
-import io.github.sudoitir.rahdar.kernel.security.RahdarPrincipal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -82,8 +82,11 @@ public class PolicyActivity {
 
     public record Example(UUID id, String summary, Instant at, String username) {}
 
-    /** @param untold how many changes cannot be told, as their kind, size or clusters were not recorded */
-    public record Tried(int held, int untold, List<Day> days, List<Example> examples) {}
+    /**
+     * @param untold how many changes cannot be told, as their kind, size or clusters were not recorded
+     * @param alwaysHeld how many the policy does not cover and any policy makes wait, as they change approvals themselves
+     */
+    public record Tried(int held, int untold, int alwaysHeld, List<Day> days, List<Example> examples) {}
 
     public record Trials(Instant since, boolean limited, int changes, List<Tried> policies) {}
 
@@ -125,19 +128,20 @@ public class PolicyActivity {
         if (policies.isEmpty() || policies.size() > MOST_TRIED) {
             throw new IllegalArgumentException("Send 1 to " + MOST_TRIED + " policies.");
         }
-        RahdarPrincipal me = Approvals.principal();
+        Predicate<Asked> readable = lately.readableBy(Approvals.principal());
         Lately asked = lately.read();
         return new Trials(
                 asked.since(),
                 asked.limited(),
                 asked.changes().size(),
-                policies.stream().map(policy -> tried(me, asked, policy)).toList());
+                policies.stream().map(policy -> tried(readable, asked, policy)).toList());
     }
 
-    private Tried tried(RahdarPrincipal me, Lately asked, PolicyDraft policy) {
+    private Tried tried(Predicate<Asked> readable, Lately asked, PolicyDraft policy) {
         PolicyTrial trial = new PolicyTrial(null, policy);
         List<Asked> held = new ArrayList<>();
         int untold = 0;
+        int alwaysHeld = 0;
         for (Asked change : asked.changes()) {
             Optional<PolicyTrial.Verdict> verdict = trial.judge(
                     change.type(),
@@ -149,15 +153,18 @@ public class PolicyActivity {
                 untold++;
             } else if (verdict.get().after()) {
                 held.add(change);
+            } else if (change.traits() != null && change.traits().contains(Trait.GATE_INTEGRITY)) {
+                alwaysHeld++;
             }
         }
         return new Tried(
                 held.size(),
                 untold,
+                alwaysHeld,
                 days(asked, Set.copyOf(held)::contains),
                 held.stream()
                         .limit(100)
-                        .filter(change -> lately.readable(me, change))
+                        .filter(readable)
                         .limit(EXAMPLES)
                         .map(change -> new Example(change.id(), change.summary(), change.at(), change.username()))
                         .toList());

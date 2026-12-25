@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { Button, Group, Radio } from '@mantine/core';
 import { Link } from '@tanstack/react-router';
 
 import { useServerNow } from '../../kernel/time/time.ts';
 import { formatNumber } from '../../ui/number.ts';
+import { ErrorState } from '../../ui/ErrorState.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { Section } from '../../ui/Section.tsx';
 import { WithSide } from '../../ui/WithSide.tsx';
@@ -31,16 +32,16 @@ function Step({
 }
 
 /** How many it would have held; without sizes that is not known, and it will be once approvals are on. */
-function Count({ tried, now }: Readonly<{ tried: Tried; now: number }>) {
+function Count({ id, tried, now }: Readonly<{ id: string; tried: Tried; now: number }>) {
   if (isUnknown(tried)) {
     return (
-      <span className={classes.count}>
+      <span id={id} className={classes.count}>
         <span>{tried.sized ? 'Unknown until sizes are recorded' : 'Unknown'}</span>
       </span>
     );
   }
   return (
-    <span className={classes.count}>
+    <span id={id} className={classes.count}>
       {heldText(tried)} <span>{inPeriod(tried, now)}</span>
     </span>
   );
@@ -58,6 +59,7 @@ export function SetupState({ approvers }: Readonly<{ approvers?: number | null }
   const starts = templates(places, types.data);
   const trials = useTrials(starts.map((start) => start.draft));
   const now = useServerNow(30_000);
+  const ids = useId();
   const [chosen, setChosen] = useState(starts[0].id);
   // Access changes name no place and no type, so nothing but the installation itself can stand in the way.
   // It needs a name like any other, or the server refuses that before it looks at the installation.
@@ -72,13 +74,23 @@ export function SetupState({ approvers }: Readonly<{ approvers?: number | null }
   const people = activity.data?.approvers ?? [];
   const tried = trials.data ? starts.map(({ draft: rule }, i) => triedOf(trials.data, i, rule)) : [];
   const own = tried[starts.indexOf(start)];
+  // Without the counts the way to the first policy is still open.
+  const failed = [activity, trials].filter(({ data }) => data === undefined);
+  const side = (
+    <>
+      {own ? <TriedOn tried={own} /> : null}
+      {failed.length > 0 ? (
+        <ErrorState error={failed[0].error} onRetry={() => failed.forEach((query) => void query.refetch())} />
+      ) : null}
+    </>
+  );
   return (
     <>
       <p className={classes.lead}>
         Approvals are off. <span>Every change runs at once.</span>
       </p>
       <div className={classes.contained}>
-        <WithSide sideLabel="Tried on the latest changes" side={own ? <TriedOn tried={own} /> : null}>
+        <WithSide sideLabel="Tried on the latest changes" side={side}>
           <ol className={classes.steps}>
             <Step title="Two people who can approve" done={ready} now={!ready}>
               {ready ? (
@@ -100,13 +112,23 @@ export function SetupState({ approvers }: Readonly<{ approvers?: number | null }
               >
                 <div className={classes.choices}>
                   {starts.map(({ id, title: name, about }, i) => (
-                    <Radio.Card key={id} value={id} className={classes.choice} aria-label={name}>
+                    <Radio.Card
+                      key={id}
+                      value={id}
+                      className={classes.choice}
+                      aria-labelledby={`${ids}${id}-name`}
+                      aria-describedby={`${ids}${id}-about${tried[i] ? ` ${ids}${id}-count` : ''}`}
+                    >
                       <Radio.Indicator />
                       <span className={classes.what}>
-                        <span className={classes.name}>{name}</span>
-                        <span className={classes.about}>{about}</span>
+                        <span id={`${ids}${id}-name`} className={classes.name}>
+                          {name}
+                        </span>
+                        <span id={`${ids}${id}-about`} className={classes.about}>
+                          {about}
+                        </span>
                       </span>
-                      {tried[i] ? <Count tried={tried[i]} now={now} /> : null}
+                      {tried[i] ? <Count id={`${ids}${id}-count`} tried={tried[i]} now={now} /> : null}
                     </Radio.Card>
                   ))}
                 </div>

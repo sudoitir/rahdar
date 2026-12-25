@@ -6,6 +6,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.rahdar.kernel.approval.OperationStore.Asked;
@@ -33,6 +35,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -78,10 +81,15 @@ class PolicyActivityTest {
     }
 
     private static Asked purge(UUID cluster, UUID environment, Effect effect, Duration ago, Waited held) {
+        return change("subscription.purge", Set.of(Trait.DESTRUCTIVE), cluster, environment, effect, ago, held);
+    }
+
+    private static Asked change(
+            String type, Set<Trait> traits, UUID cluster, UUID environment, Effect effect, Duration ago, Waited held) {
         return new Asked(
                 UUID.randomUUID(),
-                "subscription.purge",
-                Set.of(Trait.DESTRUCTIVE),
+                type,
+                traits,
                 effect,
                 cluster,
                 environment,
@@ -195,6 +203,42 @@ class PolicyActivityTest {
                 .singleElement()
                 .extracting(Example::username)
                 .isEqualTo("ines");
+    }
+
+    /** They wait as soon as there is a policy, so a trial that leaves them out would promise less than it does. */
+    @Test
+    void aChangeOfApprovalsIsCountedApartUnlessThePolicyCoversIt() {
+        Asked grant = change(
+                "user.grant",
+                Set.of(Trait.ACCESS_CONTROL, Trait.GATE_INTEGRITY),
+                null,
+                null,
+                new Effect(1, "roles", "", null),
+                Duration.ofHours(1),
+                null);
+        asked(grant, purge(LIVE, PRODUCTION, messages(1)));
+
+        List<Tried> tried = activity.tried(List.of(
+                        policy(List.of(), List.of(Trait.DESTRUCTIVE), List.of(), 0),
+                        policy(List.of(), List.of(Trait.ACCESS_CONTROL), List.of(), 0)))
+                .policies();
+
+        assertThat(tried).extracting(Tried::held).containsExactly(1, 1);
+        assertThat(tried).extracting(Tried::alwaysHeld).containsExactly(1, 0);
+    }
+
+    @Test
+    void whoMayReadAClusterIsAskedOncePerRequest() {
+        Asked[] changes = Stream.generate(() -> purge(LIVE, PRODUCTION, messages(1)))
+                .limit(100)
+                .toArray(Asked[]::new);
+        asked(changes);
+        PolicyDraft all = policy(List.of(), List.of(Trait.DESTRUCTIVE), List.of(), 0);
+
+        activity.tried(Collections.nCopies(PolicyActivity.MOST_TRIED, all));
+
+        verify(permissions, times(1)).can(any(), eq(LIVE), eq(Permissions.CLUSTER_READ));
+        verify(scopes, times(1)).clusterName(LIVE);
     }
 
     @Test

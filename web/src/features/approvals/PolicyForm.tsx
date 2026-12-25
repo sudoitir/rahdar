@@ -266,6 +266,7 @@ export function PolicyForm({
     problemSlug(change.error) !== 'stale-preview'
       ? change.error
       : null;
+  const unread = places.error ? 'These could not be read. Reload the page to choose others.' : undefined;
   const units = start.ttlSeconds % 60 === 0 ? UNITS : [...UNITS, SECONDS];
 
   return (
@@ -391,6 +392,7 @@ export function PolicyForm({
                   clearable
                   data={placeOptions(places.environments, values.environmentIds, places.environmentName)}
                   {...form.getInputProps('environmentIds')}
+                  error={form.errors.environmentIds ?? unread}
                 />
                 <MultiSelect
                   label="Clusters"
@@ -399,6 +401,7 @@ export function PolicyForm({
                   clearable
                   data={placeOptions(places.clusters, values.clusterIds, places.clusterName)}
                   {...form.getInputProps('clusterIds')}
+                  error={form.errors.clusterIds ?? unread}
                 />
               </FieldRow>
             </div>

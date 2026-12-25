@@ -9,6 +9,7 @@ const tried = (over: Partial<Tried> = {}): Tried => ({
   changes: 40,
   held: 12,
   untold: 0,
+  alwaysHeld: 0,
   days: [],
   examples: [],
   sized: true,
@@ -27,6 +28,12 @@ describe('what a policy would have held', () => {
       said: 'Unknown for 1 of 40 changes in the last 30 days.',
       more: 'Its details were not recorded.',
     });
+    expect(saidOf(tried({ alwaysHeld: 2 }), NOW).more).toBe(
+      '2 more change approvals. Those wait as soon as there is a policy.',
+    );
+    expect(saidOf(tried({ held: 0, untold: 3, alwaysHeld: 1 }), NOW).more).toBe(
+      'Their size was not recorded. 1 more changes approvals. That waits as soon as there is a policy.',
+    );
     expect(saidOf(tried({ changes: 0, held: 0 }), NOW).said).toBe('Nobody changed anything in the last 30 days.');
   });
 

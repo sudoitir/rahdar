@@ -64244,6 +64244,11 @@
             "format" : "int32",
             "description" : "How many changes cannot be told, because their kind, size or clusters were not recorded: those of an earlier release, and the size of those made while nothing decided about changes. They are not in held."
           },
+          "alwaysHeld" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "How many more would have waited because they change approvals themselves: those wait as soon as there is a policy, whatever it covers. They are not in held or days."
+          },
           "days" : {
             "type" : "array",
             "items" : {
@@ -64258,7 +64263,7 @@
             }
           }
         },
-        "required" : [ "days", "examples", "held", "untold" ]
+        "required" : [ "alwaysHeld", "days", "examples", "held", "untold" ]
       },
       "ApprovalPolicyFile" : {
         "type" : "object",
