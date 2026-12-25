@@ -58,7 +58,7 @@ class EnteredValuesTest {
 
     private static ClusterConfig read(
             String auth, Map<String, Object> values, Map<String, String> secrets, ClusterConfig before) {
-        return EnteredValues.read(JsonMapper.shared(), KIND, auth, values, secrets, before)
+        return EnteredValues.read(JsonMapper.shared(), KIND, auth, values, secrets, before, false)
                 .config();
     }
 
@@ -185,8 +185,18 @@ class EnteredValuesTest {
 
     private static Read of(
             List<Field> fields, Map<String, Object> values, Map<String, String> secrets, ClusterConfig b) {
-        ClusterKind kind = new ClusterKind("acme:x", "X", "Xs", null, null, 1, 30, List.of("basic"), false, fields);
-        return EnteredValues.read(JsonMapper.shared(), kind, "basic", values, secrets, b);
+        return of("basic", fields, values, secrets, b, false);
+    }
+
+    private static Read of(
+            String auth,
+            List<Field> fields,
+            Map<String, Object> values,
+            Map<String, String> secrets,
+            ClusterConfig b,
+            boolean lost) {
+        ClusterKind kind = new ClusterKind("acme:x", "X", "Xs", null, null, 1, 30, List.of(auth), false, fields);
+        return EnteredValues.read(JsonMapper.shared(), kind, auth, values, secrets, b, lost);
     }
 
     private static final Map<String, String> RIGHT = Map.of("auth.password", "right");
@@ -225,6 +235,53 @@ class EnteredValuesTest {
                     .as(wrong)
                     .isInstanceOf(InvalidClusterException.class);
         }
+    }
+
+    @Test
+    void theAddressOfTheSignInIsNotTheServerOfTheKind() {
+        String auth = "oauth2-client-credentials";
+        List<Field> fields =
+                List.of(field("server", "text", true, null, null), field("address", "url", false, null, null));
+        Map<String, Object> entered =
+                Map.of("server", "db:5432", "auth.tokenUrl", "https://login.example.com", "auth.clientId", "rahdar");
+        Read before = of(auth, fields, entered, Map.of("auth.clientSecret", "right"), null, false);
+        assertThat(EnteredValues.namesItsServer(before.addresses())).isFalse();
+
+        for (String field : List.of("server", "auth.tokenUrl")) {
+            Map<String, Object> moved = new HashMap<>(entered);
+            moved.put(field, "https://evil.example.com");
+            assertThatThrownBy(() -> of(auth, fields, moved, Map.of(), before.config(), false))
+                    .as(field)
+                    .isInstanceOf(InvalidClusterException.class);
+        }
+    }
+
+    @Test
+    void aSecretThatCannotBeOpenedIsNotDroppedUnseen() {
+        List<Field> fields = List.of(
+                field("address", "url", true, null, null),
+                new Field("salt", "Salt", "text", false, null, null, null, true, null));
+        Map<String, Object> entered = with("address", ADDRESS);
+        ClusterConfig before = ClusterConfig.of(entered, Map.of());
+        InvalidClusterException e = catchThrowableOfType(
+                InvalidClusterException.class, () -> of("basic", fields, entered, RIGHT, before, true));
+        assertThat(e.mistakes()).extracting(Mistake::field).containsExactly("salt");
+
+        Map<String, String> without = new HashMap<>(RIGHT);
+        without.put("salt", "");
+        assertThat(of("basic", fields, entered, without, before, true).config().secrets())
+                .isEqualTo(RIGHT);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "a:9092, A.:09092",
+        "a, a.",
+        "[::1]:9092, [::1]:09092",
+        "https://a.example.com, https://A.example.com.:443"
+    })
+    void oneServerIsCountedOnceHoweverItIsWritten(String one, String other) {
+        assertThat(EnteredValues.origin(other)).isEqualTo(EnteredValues.origin(one));
     }
 
     @Test
