@@ -8,6 +8,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
 /**
@@ -29,7 +30,11 @@ abstract class ForwardedAddressTestBase extends PostgresIntegrationTest {
      * {@code X-Forwarded-For}; the statuses in order.
      */
     List<Integer> failedLoginsWithForgedAddresses() {
-        RestClient client = RestClient.create("http://localhost:" + port);
+        // Not the client Spring finds on the class path: that one waits and asks again when it is told 429.
+        RestClient client = RestClient.builder()
+                .baseUrl("http://localhost:" + port)
+                .requestFactory(new JdkClientHttpRequestFactory())
+                .build();
         String csrf = client.get()
                 .uri("/api/v1/auth/providers")
                 .retrieve()
