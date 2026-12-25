@@ -10,6 +10,7 @@ import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -45,7 +46,16 @@ public final class LeaseRing {
      * @param leases its lease table: {@code expires_at}, {@code replica_id} and {@code cluster_id}, the primary key
      * @param signal the kind of the {@link ReplicaSignal} that asks every replica for a tick
      */
-    public record Table(String rows, String leases, String signal) {}
+    public record Table(String rows, String leases, String signal) {
+
+        private static final Pattern NAME = Pattern.compile("[a-z][a-z_]*");
+
+        public Table {
+            if (!NAME.matcher(rows).matches() || !NAME.matcher(leases).matches()) {
+                throw new IllegalArgumentException("Not a table name: " + rows + ", " + leases);
+            }
+        }
+    }
 
     private static final Duration DEBOUNCE = Duration.ofMillis(100);
     private static final Duration NOT_READY_POLL = Duration.ofMillis(250);
