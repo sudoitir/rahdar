@@ -27,7 +27,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -64,12 +63,6 @@ class PluginClusterGateTest extends PluginClusterTestBase {
     @BeforeEach
     void start() throws Exception {
         activate("1.0.0", true, "");
-    }
-
-    @AfterEach
-    void forget() {
-        jdbc.update("DELETE FROM plugin_cluster WHERE plugin_id = ?", id);
-        jdbc.update("DELETE FROM plugin_cluster_check_window");
     }
 
     @SuppressWarnings("unchecked")
@@ -182,6 +175,10 @@ class PluginClusterGateTest extends PluginClusterTestBase {
             MoveParams move = (MoveParams) held();
             assertThat(store.in(environment)).isEmpty();
             allows();
+            MoveParams fromElsewhere = new MoveParams(clusterId, UUID.randomUUID(), environment, move.revision());
+            assertThatThrownBy(() -> pluginClusterMoveOperation.replay(fromElsewhere))
+                    .as("its environment was deleted meanwhile")
+                    .isInstanceOf(StalePreviewException.class);
             pluginClusterMoveOperation.replay(move);
             assertThat(store.in(environment)).hasSize(1);
 

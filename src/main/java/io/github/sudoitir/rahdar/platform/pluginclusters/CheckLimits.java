@@ -20,6 +20,7 @@ class CheckLimits {
 
     static final Duration WINDOW = Duration.ofMinutes(15);
     static final Duration BETWEEN_LOOKS = Duration.ofSeconds(10);
+    static final Duration AFTER_REFUSED_LOOK = Duration.ofMinutes(5);
     static final int CHECKS = 60;
     static final int REFUSED_BY_USER = 5;
     static final int REFUSED_BY_ANYONE = 20;
@@ -57,12 +58,17 @@ class CheckLimits {
         }
     }
 
+    /** @throws TooManyChecksException when the user checked too often lately */
+    void count(UUID user) {
+        take("checks|" + user, CHECKS);
+    }
+
     /**
-     * @param servers whom the sign-in is shown to
+     * @param servers whom the sign-in is shown to; empty when the kind does not say, and then only the user's own refusals
+     *     count, as nobody else's need be of the same service
      * @throws TooManyChecksException when there were too many lately
      */
     Attempt begin(UUID user, String kind, List<String> servers) {
-        take("checks|" + user, CHECKS);
         List<String> taken = new ArrayList<>();
         for (String server : servers.isEmpty() ? List.of("") : servers) {
             String target = kind + "|" + server;
@@ -71,6 +77,9 @@ class CheckLimits {
                 throw new TooManyChecksException(WINDOW);
             }
             taken.add("refused|" + user + "|" + target);
+            if (server.isEmpty()) {
+                continue;
+            }
             if (!tryTake("refused|" + target, REFUSED_BY_ANYONE)) {
                 giveBack(taken);
                 throw new TooManyChecksException(WINDOW);
@@ -80,9 +89,21 @@ class CheckLimits {
         return new Attempt(taken);
     }
 
-    /** Whether this cluster was not looked at on request a moment ago. */
-    boolean mayLook(UUID cluster) {
-        return tryTake("look|" + cluster, 1, BETWEEN_LOOKS);
+    /** Whether this registration was not looked at on request a moment ago, nor refused the sign-in lately. */
+    boolean mayLook(UUID cluster, long revision) {
+        return tryTake(look(cluster, revision), 1, BETWEEN_LOOKS);
+    }
+
+    /** Asking again soon could lock the account; a corrected registration has another revision. */
+    void lookRefused(UUID cluster, long revision) {
+        ownTransaction.executeWithoutResult(_ -> jdbc.update(
+                "UPDATE plugin_cluster_check_window SET ends_at = now() + make_interval(secs => ?) WHERE key = ?",
+                (double) AFTER_REFUSED_LOOK.toSeconds(),
+                look(cluster, revision)));
+    }
+
+    private static String look(UUID cluster, long revision) {
+        return "look|" + cluster + "|" + revision;
     }
 
     private void take(String key, int most) {

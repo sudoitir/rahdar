@@ -68,7 +68,7 @@ public final class PluginClusters {
      * @throws OperationHeldException when somebody else has to approve it first; let it pass, and the caller is told
      */
     public PluginClusterInfo register(PluginClusterRegistration registration) {
-        if (!kinds.containsKey(registration.kind())) {
+        if (!kinds.containsKey(String.valueOf(registration.kind()))) {
             throw new IllegalArgumentException("The plugin has no cluster kind " + registration.kind() + ".");
         }
         return own(service.get().register(registration).summary().id());

@@ -1,12 +1,14 @@
 package io.github.sudoitir.rahdar.platform.pluginclusters;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 import io.github.sudoitir.rahdar.kernel.plugin.internal.descriptor.PluginDescriptor.ClusterKind;
 import io.github.sudoitir.rahdar.kernel.plugin.internal.descriptor.PluginDescriptor.Field;
 import io.github.sudoitir.rahdar.kernel.plugin.internal.descriptor.PluginDescriptor.Option;
 import io.github.sudoitir.rahdar.kernel.plugin.internal.descriptor.PluginDescriptor.ShowWhen;
+import io.github.sudoitir.rahdar.platform.pluginclusters.EnteredValues.Read;
 import io.github.sudoitir.rahdar.platform.pluginclusters.InvalidClusterException.Mistake;
 import java.util.HashMap;
 import java.util.List;
@@ -179,5 +181,62 @@ class EnteredValuesTest {
     void anotherSignInForgetsTheSecretsOfTheLast() {
         assertThat(read("none", Map.of("address", ADDRESS), Map.of(), STORED).secrets())
                 .isEqualTo(Map.of("salt", "s"));
+    }
+
+    private static Read of(
+            List<Field> fields, Map<String, Object> values, Map<String, String> secrets, ClusterConfig b) {
+        ClusterKind kind = new ClusterKind("acme:x", "X", "Xs", null, null, 1, 30, List.of("basic"), false, fields);
+        return EnteredValues.read(JsonMapper.shared(), kind, "basic", values, secrets, b);
+    }
+
+    private static final Map<String, String> RIGHT = Map.of("auth.password", "right");
+
+    private static Map<String, Object> with(String field, Object value) {
+        return Map.of("auth.username", "rahdar", field, value);
+    }
+
+    @Test
+    void aNewHostAsksForTheSecretAgainAndOneLessDoesNot() {
+        List<Field> fields = List.of(field("nodes", "hosts", true, null, null));
+        Read two = of(fields, with("nodes", "a:9092, B:9092"), RIGHT, null);
+        assertThat(two.addresses()).containsEntry("nodes", List.of("a:9092", "B:9092"));
+
+        assertThat(of(fields, with("nodes", "b:9092"), Map.of(), two.config())
+                        .config()
+                        .secret("auth.password"))
+                .isEqualTo("right");
+        for (String other : List.of("a:9092,evil:9092", "a:9093", "a")) {
+            Map<String, Object> moved = with("nodes", other);
+            assertThatThrownBy(() -> of(fields, moved, Map.of(), two.config()))
+                    .as(other)
+                    .isInstanceOf(InvalidClusterException.class);
+        }
+    }
+
+    @Test
+    void aHostIsNotAnythingElse() {
+        List<Field> fields = List.of(field("nodes", "hosts", true, null, null));
+        assertThat(of(fields, with("nodes", "[::1]:9092,db_1.internal"), RIGHT, null)
+                        .addresses())
+                .hasSize(1);
+        for (String wrong : List.of("a:99999", "http://a", "a,,b", "a/b", "me@a:1", "a b")) {
+            Map<String, Object> entered = with("nodes", wrong);
+            assertThatThrownBy(() -> of(fields, entered, RIGHT, null))
+                    .as(wrong)
+                    .isInstanceOf(InvalidClusterException.class);
+        }
+    }
+
+    @Test
+    void aServerInATextFieldAsksForTheSecretAgainToo() {
+        List<Field> fields = List.of(field("server", "text", true, null, null));
+        ClusterConfig before =
+                of(fields, with("server", "db:5432"), RIGHT, null).config();
+        assertThat(of(fields, with("server", "db:5432"), Map.of(), before)
+                        .config()
+                        .secret("auth.password"))
+                .isEqualTo("right");
+        Map<String, Object> moved = with("server", "evil:5432");
+        assertThatThrownBy(() -> of(fields, moved, Map.of(), before)).isInstanceOf(InvalidClusterException.class);
     }
 }

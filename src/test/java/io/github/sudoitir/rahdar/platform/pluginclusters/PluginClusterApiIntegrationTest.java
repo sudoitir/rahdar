@@ -84,8 +84,6 @@ class PluginClusterApiIntegrationTest extends PluginClusterTestBase {
     @AfterEach
     void forget() {
         SecurityContextHolder.clearContext();
-        jdbc.update("DELETE FROM plugin_cluster WHERE plugin_id = ?", id);
-        jdbc.update("DELETE FROM plugin_cluster_check_window");
         jdbc.update("DELETE FROM environment WHERE id = ?", environment);
     }
 
@@ -150,9 +148,9 @@ class PluginClusterApiIntegrationTest extends PluginClusterTestBase {
     void theKindsSayWhatToEnter() throws Exception {
         send(admin, get(API + "/kinds"), null)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[?(@.kind == '" + id + ":service')].registration")
+                .andExpect(jsonPath("$.data[?(@.kind == '" + id + ":service')].registration")
                         .value("fields"))
-                .andExpect(jsonPath("$[?(@.kind == '" + id + ":service')].auth[0].fields[*].name")
+                .andExpect(jsonPath("$.data[?(@.kind == '" + id + ":service')].auth[0].fields[*].name")
                         .value(hasItem("auth.password")));
     }
 
@@ -364,6 +362,51 @@ class PluginClusterApiIntegrationTest extends PluginClusterTestBase {
         transactions.executeWithoutResult(_ -> events.publishEvent(new PluginPurged(id)));
         assertThat(clusters.isRegistered(made)).isFalse();
         assertThat(clusters.isRegistered(clusterId)).isFalse();
+    }
+
+    @Test
+    void aPurgeThatIsRolledBackIsNotAuditedAsARemoval() throws Exception {
+        UUID made = registered("billing");
+        transactions.executeWithoutResult(status -> {
+            events.publishEvent(new PluginPurged(id));
+            status.setRollbackOnly();
+        });
+        assertThat(clusters.isRegistered(made)).isTrue();
+        assertThat(jdbc.queryForList(
+                        "SELECT outcome FROM audit_event WHERE action = 'DELETE_CLUSTER' AND cluster_id = ?",
+                        String.class,
+                        made))
+                .containsExactly("FAILURE");
+    }
+
+    @Test
+    void oneWhoseSecretsCannotBeOpenedIsRepairedByEnteringThemAgain() throws Exception {
+        UUID made = registered("billing");
+        jdbc.update("UPDATE plugin_cluster SET sealed = 'lost'::bytea WHERE id = ?", made);
+        send(admin, get(API + "/" + made), null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.secretsSet").isEmpty());
+
+        send(admin, patch(API + "/" + made), Map.of("revision", 0, "authType", "basic"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[*].field").value(hasItem("auth.password")));
+        send(admin, patch(API + "/" + made), Map.of("revision", 0, "secrets", Map.of("auth.password", "right")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.secretsSet[0]").value("auth.password"));
+    }
+
+    @Test
+    void askingAgainAfterARefusedSignInWaits() throws Exception {
+        UUID made = registered("billing");
+        accepted = "newer";
+        send(admin, post(API + "/" + made + "/check"), null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.summary.health").value("UNREACHABLE"));
+        assertThat(jdbc.queryForObject(
+                        "SELECT ends_at > now() + interval '1 minute' FROM plugin_cluster_check_window WHERE key = ?",
+                        Boolean.class,
+                        "look|" + made + "|0"))
+                .isTrue();
     }
 
     @Test

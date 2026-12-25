@@ -31,9 +31,9 @@ import io.github.sudoitir.rahdar.platform.pluginclusters.InvalidClusterException
 import io.github.sudoitir.rahdar.platform.pluginclusters.PluginClusterChecker.Outcome;
 import io.github.sudoitir.rahdar.platform.pluginclusters.PluginClusterStore.Row;
 import io.github.sudoitir.rahdar.platform.pluginclusters.PluginClusterStore.State;
-import io.github.sudoitir.rahdar.platform.pluginclusters.PluginClusterViews.KindView;
 import io.github.sudoitir.rahdar.platform.pluginclusters.PluginClusterViews.PluginClusterCheck;
 import io.github.sudoitir.rahdar.platform.pluginclusters.PluginClusterViews.PluginClusterDetail;
+import io.github.sudoitir.rahdar.platform.pluginclusters.PluginClusterViews.PluginClusterKindView;
 import io.github.sudoitir.rahdar.platform.pluginclusters.PluginClusterViews.PluginClusterRemoval;
 import io.github.sudoitir.rahdar.platform.pluginclusters.PluginClusterViews.PluginClusterSummary;
 import io.github.sudoitir.rahdar.platform.pluginclusters.PluginClusterViews.PluginState;
@@ -43,14 +43,19 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
@@ -126,17 +131,18 @@ public class PluginClusterService {
         }
     }
 
-    record MoveParams(UUID clusterId, UUID environmentId, long revision) {}
+    /** @param from the environment it was in: one that is deleted lets go of its clusters without a new revision */
+    record MoveParams(UUID clusterId, UUID from, UUID environmentId, long revision) {}
 
     record DeleteParams(UUID clusterId, String seen) {}
 
     // ---- reading -------------------------------------------------------------------------------------
 
     /** The kinds that can be registered now. */
-    public List<KindView> kinds() {
+    public List<PluginClusterKindView> kinds() {
         return kinds.all().stream()
                 .map(s -> PluginClusterViews.kind(s.handle().id(), s.kind()))
-                .sorted(Comparator.comparing(KindView::label))
+                .sorted(Comparator.comparing(PluginClusterKindView::label))
                 .toList();
     }
 
@@ -288,9 +294,9 @@ public class PluginClusterService {
     /** Looks at a registered cluster now; what was seen within the last seconds is given as it is. */
     public PluginClusterDetail look(UUID id) {
         access.requireClusterOrForbid(id, ClusterPermissions.CLUSTER_WRITE);
-        require(id);
-        if (limits.mayLook(id)) {
-            poller.lookNow(id);
+        long revision = require(id).revision();
+        if (limits.mayLook(id, revision) && poller.lookNow(id)) {
+            limits.lookRefused(id, revision);
         }
         return detail(require(id));
     }
@@ -444,7 +450,7 @@ public class PluginClusterService {
     public void move(UUID id, UUID environmentId) {
         Row row = require(id);
         requireEnvironment(environmentId);
-        gatedMove(new MoveParams(id, environmentId, row.revision()));
+        gatedMove(new MoveParams(id, row.environmentId(), environmentId, row.revision()));
     }
 
     @PreAuthorize(MAY_WRITE)
@@ -456,6 +462,9 @@ public class PluginClusterService {
     private void gatedMove(MoveParams params) {
         gate.run(Operation.of(params), () -> {
             Row row = require(params.clusterId());
+            if (!Objects.equals(row.environmentId(), params.from())) {
+                throw SeenState.stale();
+            }
             requireEnvironment(params.environmentId());
             AuditEvent event = audit.begin(
                     actors.resolve(),
@@ -526,19 +535,30 @@ public class PluginClusterService {
         grants.revoke(SCOPE, id);
         bus.publish(new ReplicaSignal("cluster-deleted", id.toString()));
         environments.invalidate();
-        audit.succeed(event, 1);
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                audit.succeed(event, 1); // a purge may still be rolled back by what follows
+            }
+        });
     }
 
-    /** With the plugin's data, in the transaction that purges it. */
+    /**
+     * With the plugin's data, in the transaction that purges it. Before any other listener, as the access lock has to be
+     * taken before an access row is written.
+     */
     @EventListener
+    @Order(Ordered.HIGHEST_PRECEDENCE)
     void onPurged(PluginPurged purged) {
+        grants.lock();
         store.ofPlugin(purged.pluginId()).forEach(c -> deleteNow(c.id()));
     }
 
     // ---- what is entered -----------------------------------------------------------------------------
 
     /** A cluster as it will be saved, and what it is reached by. {@code served} is null when only its name changes. */
-    private record Draft(Served served, StoredCluster cluster, Map<String, String> addresses, boolean secretsChanged) {}
+    private record Draft(
+            Served served, StoredCluster cluster, Map<String, List<String>> addresses, boolean secretsChanged) {}
 
     private Draft draft(RegisterParams params) {
         requireShort(params.description());
@@ -546,6 +566,7 @@ public class PluginClusterService {
         Served served = serving(params.kind());
         Read read = EnteredValues.read(
                 mapper, served.kind(), params.authType(), values(params.config()), params.secrets(), null);
+        requireTokenCertificate(read);
         return new Draft(
                 served,
                 new StoredCluster(
@@ -565,7 +586,23 @@ public class PluginClusterService {
     private Draft draft(UpdateParams params, Row row) {
         requireShort(params.description());
         Served served = serving(row.kind());
-        StoredCluster stored = store.find(row.id()).orElseThrow(() -> new NotFoundException(CLUSTER, row.id()));
+        StoredCluster stored;
+        boolean readable = true;
+        try {
+            stored = store.find(row.id()).orElseThrow(() -> new NotFoundException(CLUSTER, row.id()));
+        } catch (PluginClusterUnavailableException _) {
+            readable = false; // the key is lost: the secrets are asked for as if there were none
+            stored = new StoredCluster(
+                    row.id(),
+                    row.name(),
+                    row.pluginId(),
+                    row.kind(),
+                    row.configVersion(),
+                    row.revision(),
+                    row.authType(),
+                    row.certificate(),
+                    ClusterConfig.of(row.config(), Map.of()));
+        }
         if (stored.configVersion() > served.kind().configVersion()) {
             throw new ConflictException(
                     PluginClustersProblems.CONFIG_NEWER,
@@ -587,6 +624,7 @@ public class PluginClusterService {
                 values,
                 params.secrets() == null ? Map.of() : params.secrets(),
                 before);
+        requireTokenCertificate(read);
         String certificate = params.certificate() == null ? stored.certificate() : params.certificate();
         StoredCluster after = new StoredCluster(
                 row.id(),
@@ -602,7 +640,7 @@ public class PluginClusterService {
                 served,
                 after,
                 read.addresses(),
-                !read.config().secrets().equals(stored.config().secrets()));
+                !readable || !read.config().secrets().equals(stored.config().secrets()));
     }
 
     private Served serving(String kind) {
@@ -676,6 +714,33 @@ public class PluginClusterService {
             throw mistake("certificate", "There is no such certificate.");
         }
         return given;
+    }
+
+    private void requireTokenCertificate(Read read) {
+        String name = read.config().text(SignIn.TOKEN_CERTIFICATE);
+        if (name != null && !outbound.hasCertificate(name)) {
+            throw mistake(SignIn.TOKEN_CERTIFICATE, "There is no such certificate.");
+        }
+    }
+
+    /**
+     * What a registration will save, with the defaults and without what is not asked for: what an approver has to see. As
+     * it was entered while the plugin does not run.
+     */
+    Map<String, Object> saved(RegisterParams params) {
+        try {
+            return draft(params).cluster().config().values();
+        } catch (RuntimeException _) {
+            return values(params.config());
+        }
+    }
+
+    Map<String, Object> saved(UpdateParams params, Row row) {
+        try {
+            return draft(params, row).cluster().config().values();
+        } catch (RuntimeException _) {
+            return values(params.config());
+        }
     }
 
     private static InvalidClusterException mistake(String field, String message) {

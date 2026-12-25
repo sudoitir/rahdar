@@ -72,7 +72,7 @@ class PluginClusterPoller implements SmartLifecycle {
         private StillRunningException hanging;
 
         private int failures;
-        private ClusterStatus written;
+        private volatile ClusterStatus written;
         private long writtenAt;
     }
 
@@ -145,16 +145,21 @@ class PluginClusterPoller implements SmartLifecycle {
         }
     }
 
-    /** Looks at the cluster now because somebody asked, on whichever replica that is. */
-    void lookNow(UUID id) {
+    /**
+     * Looks at the cluster now because somebody asked, on whichever replica that is.
+     *
+     * @return whether the service refused the sign-in
+     */
+    boolean lookNow(UUID id) {
         Registration registration = store.registrations().get(id);
         Served served =
                 registration == null ? null : kinds.current(registration.kind()).orElse(null);
         StoredCluster cluster = served == null ? null : store.find(id).orElse(null);
         if (cluster == null || cluster.configVersion() > served.kind().configVersion()) {
-            return;
+            return false;
         }
         long started = System.nanoTime();
+        boolean rejected = false;
         ClusterStatus status;
         try {
             status = served.pool()
@@ -163,9 +168,15 @@ class PluginClusterPoller implements SmartLifecycle {
             e.endClient();
             status = ClusterStatus.unreachable(Look.clip(Failures.shown(e)));
         } catch (Exception e) {
+            rejected = Failures.rejected(e);
             status = ClusterStatus.unreachable(Look.clip(Failures.shown(e)));
         }
         store.saveState(id, cluster.revision(), status, (System.nanoTime() - started) / 1e6, clock.instant());
+        Watch watch = watches.get(id);
+        if (watch != null) {
+            watch.written = null; // the next look writes what it finds, also when it is what it found before this one
+        }
+        return rejected;
     }
 
     /** Looks at the cluster now, and says when to look again. */

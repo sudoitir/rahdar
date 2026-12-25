@@ -59,7 +59,7 @@ class PluginClusterGatedOperations {
                 rows.add(DisplayRow.of("Kind", p.kind()));
                 rows.add(DisplayRow.of("Environment", service.labelOf(p.environmentId())));
                 rows.add(DisplayRow.of("Sign-in", p.authType()));
-                service.values(p.config()).forEach((name, value) -> rows.add(DisplayRow.of(name, shown(value))));
+                service.saved(p).forEach((name, value) -> rows.add(DisplayRow.of(name, shown(value))));
                 if (p.certificate() != null) {
                     rows.add(DisplayRow.of("Certificate", p.certificate()));
                 }
@@ -156,7 +156,7 @@ class PluginClusterGatedOperations {
                 return new Effect(
                         1,
                         UNIT,
-                        now.id() + "|" + now.revision(),
+                        now.id() + "|" + now.revision() + "|" + now.environmentId(),
                         "Grants on an environment reach the clusters in it, so who may use this cluster changes.");
             }
 
@@ -210,7 +210,7 @@ class PluginClusterGatedOperations {
         addText(rows, "Sign-in", now.authType(), p.authType());
         addText(rows, "Certificate", now.certificate(), p.certificate());
         if (p.config() != null) {
-            Map<String, Object> after = service.values(p.config());
+            Map<String, Object> after = service.saved(p, now);
             Set<String> names = new TreeSet<>(now.config().keySet());
             names.addAll(after.keySet());
             names.forEach(name -> ChangedRows.add(

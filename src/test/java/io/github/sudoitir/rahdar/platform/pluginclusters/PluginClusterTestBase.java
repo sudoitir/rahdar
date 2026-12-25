@@ -97,7 +97,10 @@ abstract class PluginClusterTestBase extends PostgresIntegrationTest {
     void tearDown() {
         runtimes.reversed().forEach(PluginRuntime::close);
         registry.remove(id);
-        jdbc.update("DELETE FROM plugin_cluster WHERE id = ?", clusterId);
+        // One by one, as a poller that takes several over may otherwise lock them in another order.
+        jdbc.queryForList("SELECT id FROM plugin_cluster WHERE plugin_id = ?", UUID.class, id)
+                .forEach(made -> jdbc.update("DELETE FROM plugin_cluster WHERE id = ?", made));
+        jdbc.update("DELETE FROM plugin_cluster_check_window");
         service.stop(0);
         System.getProperties().stringPropertyNames().stream()
                 .filter(name -> name.startsWith(id))

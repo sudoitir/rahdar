@@ -154,7 +154,7 @@
               "properties": {
                 "name": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]{0,40}$" },
                 "label": { "type": "string", "minLength": 1 },
-                "type": { "enum": ["text", "textarea", "url", "number", "boolean", "select", "duration", "json"], "description": "json is for the registrations form and plugin only." },
+                "type": { "enum": ["text", "textarea", "url", "hosts", "number", "boolean", "select", "duration", "json"], "description": "url is one address, and hosts is host:port or several of them with commas. Use them for whatever the plugin connects to: Rahdar checks the address, and asks for the secrets again when it changes. json is for the registrations form and plugin only." },
                 "required": { "type": "boolean", "default": false },
                 "options": {
                   "type": "array",
