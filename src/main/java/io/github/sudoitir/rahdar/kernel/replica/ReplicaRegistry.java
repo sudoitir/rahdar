@@ -205,6 +205,17 @@ public class ReplicaRegistry implements SmartLifecycle {
                 """, (rs, i) -> replica(rs), seconds(ha.ttl()), capability);
     }
 
+    /**
+     * Whether a replica of another release runs, as during a rolling upgrade or a move back. It counts like
+     * {@link #without}. What only this release thinks of a shared row is not written to it meanwhile.
+     */
+    public boolean besideAnotherRelease() {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM rahdar_replica
+                WHERE stopped_at IS NULL AND heartbeat_at > now() - make_interval(secs => ?) AND version <> ?)
+                """, Boolean.class, seconds(ha.ttl()), version));
+    }
+
     /** Replicas that ended without recording a stop, whose last heartbeat fell within {@code window}. */
     public long crashesSince(Duration window) {
         Long crashes = jdbc.queryForObject("""
