@@ -17,11 +17,32 @@ A change is held wherever it comes from: the console, the REST API or an [assist
 1. **Have two people who can approve.** Both need `approval:decide` for the whole installation. The **Administrator**
    role has it. For anybody else, add it to a role under **Administration → Roles** and grant that role.
 2. Open **Administration → Approvals**. While something is missing, the page says what.
-3. **Start from a ready-made policy**, such as *Everything destructive in production*, or choose **Write your own**.
-4. Read **What this policy does** beside the form, then choose **Create policy**. The first one takes effect at once.
+3. Choose **What to hold first**, such as *Everything destructive in production*. Beside it stands how many of the changes of
+   the last 30 days it would have held, with examples. Then choose **Review the policy**, or **Write your own**.
+4. Choose **Create policy**. The first one takes effect at once.
+
+![Approvals while they are off: two people who can approve, three policies to start from with how many of the last 30 days' changes each would have held, and beside them those changes by day with examples](/img/readme/approvals-setup-light.webp)
 
 Creating and changing policies needs `approval:manage`, which **Administrator** has too. From the second change on, a policy
 is itself held for a second person, and so is deleting one.
+
+## See what is covered {#what-is-covered}
+
+![The Approvals page: three changes that wait and who can decide each, which kinds of change are held in production, in staging and for the whole installation, who can approve, and how many changes waited in the last 30 days](/img/readme/approvals-light.webp)
+
+**Administration → Approvals** starts with what waits now and who can decide it. **Nobody** or a single name there means that
+the request may expire unless you act.
+
+**What waits for a second person** shows each kind of change in each environment. **Held** means that every change of that
+kind waits there, except the few that are [never held](#never-held). **Runs at once** does not wait, and **Partly held** says what
+limits it, such as a size or a cluster. A policy that names clusters is always **Partly held**, also when it names every one:
+registering a cluster in that environment does not wait for it. *Whole installation* is for changes that belong to no
+environment, such as those of roles. While a plugin decides or break-glass is on, the table is not shown.
+
+The counts go back 30 days, or to the day named when the records start later or there were more than 5,000 changes. They
+include changes on clusters you may not see; the examples do not. The size of a change is recorded only while approvals are on. A
+policy with a minimum therefore says **Unknown** at first, and not 0. Changes to approvals that a policy does not cover are
+counted apart, because any policy makes them wait. The roles of the approvers are shown only with `user:admin`.
 
 ## What happens to a held change {#what-happens}
 
@@ -41,12 +62,14 @@ is itself held for a second person, and so is deleting one.
 
 ## What a policy can say {#what-a-policy-can-say}
 
+![A new policy for destructive changes in production, with how many changes of each kind there were beside the kinds, and in the panel what the policy would have held](/img/readme/approvals-policy-light.webp)
+
 | Field | Meaning |
 | --- | --- |
 | **What to hold** | **Kinds of change**, listed below, or **Single actions**, such as *Purge a queue or subscription* or *Reset the offsets of a group* |
 | **Environments**, **Clusters** | Where. Empty means everywhere. With both set, the cluster has to be in one of the environments |
 | **From this many messages** | Smaller changes run at once. It counts messages and records only: a bulk run counts queues, so it is always held |
-| **May grow by** | How much more than approved the change may affect when it runs. With 10%, a purge approved at 10,000 messages runs up to 11,000 |
+| **May affect more than approved** | By how much, when it runs. With 10%, a purge approved at 10,000 messages runs up to 11,000 |
 | **Waits at most** | When the request expires, from a minute to 30 days |
 | **Approving needs a second factor** | Only somebody who signed in to Rahdar with one can approve |
 | **Name** | Approvers see it on each request |
@@ -54,8 +77,8 @@ is itself held for a second person, and so is deleting one.
 The kinds:
 
 - **Destructive changes**: purging or deleting a queue or topic, moving messages, resetting offsets.
-- **Access changes**: users, roles, teams, API keys, plugins, cluster connections and Kafka ACLs.
-- **Settings changes**: settings, alert rules, notification channels and broker configuration.
+- **Access changes**: users, roles, teams, API keys, plugins, cluster connections, Kafka ACLs and RabbitMQ permissions.
+- **Settings changes**: settings, alert rules, notification channels and broker configuration, Kafka broker settings included.
 - **Bulk changes**: bulk runs, and closing many connections at once.
 - **Changes to approvals**: always held once there is a policy, for a day at most, and they may not grow. Choose it only to ask
   for more: a shorter wait or a second factor. A policy cannot loosen this.
@@ -70,7 +93,7 @@ Three examples:
 
 Rules worth knowing:
 
-- **Several policies can cover one change.** Then the shortest wait and the smallest growth apply, and a second factor if any
+- **Several policies can cover one change.** Then the shortest wait and the smallest margin apply, and a second factor if any
   of them asks for one.
 - **An unknown size is held**, and so is anything not counted in messages. A bulk run over 50 queues is held whatever the
   minimum says.

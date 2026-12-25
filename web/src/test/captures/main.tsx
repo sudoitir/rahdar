@@ -65,9 +65,9 @@ const shown = params.get('screen') ?? '';
 const state = params.get('case') ?? '';
 
 /** The answer of a screen's own state first, then the estate's, which only reads. */
-function answerTo(method: string, url: URL): unknown {
+function answerTo(method: string, url: URL, sent: unknown): unknown {
   let own: unknown;
-  if (shown.startsWith('approvals')) own = approvalsAnswer(state, method, url);
+  if (shown.startsWith('approvals')) own = approvalsAnswer(state, method, url, sent);
   if (shown.startsWith('connectors')) own = connectorsAnswer(method, url);
   if (shown.startsWith('holds')) own = holdsAnswer(state, method, url);
   if (shown.startsWith('destinations')) own = destinationsAnswer(state, method, url);
@@ -83,7 +83,7 @@ function answerTo(method: string, url: URL): unknown {
 window.fetch = async (input, init) => {
   const url = new URL(input instanceof Request ? input.url : String(input), location.origin);
   const method = (init?.method ?? 'GET').toUpperCase();
-  const body = answerTo(method, url);
+  const body = answerTo(method, url, init?.body);
   // Not counted as being answered: the picture settles on what the screen shows meanwhile.
   if (body === NEVER) return new Promise<Response>(() => {});
   inFlight += 1;

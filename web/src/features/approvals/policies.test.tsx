@@ -10,8 +10,21 @@ import { holding } from '../../test/access.ts';
 import { holdButton, holdByKeyboard } from '../../test/hold.ts';
 import { renderAppAt } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
-import type { PendingChange, Policy } from './api.ts';
-import { OTHER_ID, pendingChange, plan, policy, POLICY_ID, PRODUCTION, REQUEST_ID, TYPES } from './fixtures.ts';
+import { summary } from '../../kernel/approvals/fixtures.ts';
+import type { Activity, PendingChange, Policy, Rule, Trials } from './api.ts';
+import {
+  activity,
+  OTHER_ID,
+  pendingChange,
+  plan,
+  policy,
+  POLICY_ID,
+  PRODUCTION,
+  REQUEST_ID,
+  tried,
+  trials,
+  TYPES,
+} from './fixtures.ts';
 
 const LIST = '/admin?tab=approvals';
 const ALL = ['approval:manage', 'user:admin', 'cluster:read', 'environment:read'];
@@ -36,6 +49,9 @@ const OFF: GateStatus = {
   policyApprovers: 3,
 };
 
+/** As the server says it: the policies are still what decides, and break-glass passes them by. */
+const BYPASSED: GateStatus = { ...GATE, breakGlass: true };
+
 function problem(slug: string, status: number, detail: string, more: object = {}) {
   return HttpResponse.json(
     { type: `https://rahdar.dev/problems/${slug}`, title: slug, status, detail, ...more },
@@ -58,6 +74,14 @@ const previews = (answer: () => ReturnType<typeof problem>) =>
     return answer();
   });
 
+/** Tries policies as the server does: one to ten of them, answered in the order they were sent. */
+const trying = (answer: (rule: Rule) => Trials['policies'][number], over: Partial<Trials> = {}) =>
+  http.post('*/api/v1/approval-policies/trial', async ({ request }) => {
+    const { policies } = (await request.json()) as { policies: Rule[] };
+    if (policies.length < 1 || policies.length > 10) return problem('bad-request', 400, 'Send 1 to 10 policies.');
+    return HttpResponse.json(trials(policies.map(answer), over));
+  });
+
 /** What the plugin that decides would leave behind: its policies, or nothing. */
 const handsOver = (handedOverAt: string | null) =>
   http.get('*/api/v1/admin/plugins/:id/removal', () =>
@@ -76,7 +100,14 @@ function serve({
   pending = [],
   gate = GATE,
   permissions = ALL,
-}: { policies?: Policy[]; pending?: PendingChange[]; gate?: GateStatus; permissions?: string[] } = {}) {
+  lately = {},
+}: {
+  policies?: Policy[];
+  pending?: PendingChange[];
+  gate?: GateStatus;
+  permissions?: string[];
+  lately?: Partial<Activity>;
+} = {}) {
   server.use(
     holding(...permissions),
     http.get('*/api/v1/auth/me', () =>
@@ -103,6 +134,13 @@ function serve({
       const versions = policies.filter((version) => version.id === params.id);
       return versions.length > 0 ? HttpResponse.json(cursorPaged(versions)) : problem('not-found', 404, 'Gone.');
     }),
+    http.get('*/api/v1/approval-policies/activity', () =>
+      permissions.includes('approval:manage')
+        ? HttpResponse.json(activity({ waiting: pending.length, ...lately }))
+        : problem('forbidden', 403, 'No.'),
+    ),
+    http.get('*/api/v1/held-operations', () => HttpResponse.json({ items: [], next: null })),
+    trying(() => tried()),
     previews(() => HttpResponse.json(plan())),
   );
 }
@@ -120,27 +158,104 @@ describe('the Approvals section', () => {
 
     const table = await screen.findByRole('table', { name: 'Approval policies' });
     const row = await within(table).findByRole('row', { name: /Destructive changes in production/ });
-    expect(row).toHaveTextContent('Destructive changes');
-    await waitFor(() => expect(within(row).getByText('production')).toBeInTheDocument());
-    expect(row).toHaveTextContent('From 1,000 messages');
     expect(within(row).getByRole('link')).toHaveAttribute('href', `/admin/approvals/${POLICY_ID}`);
-    expect(screen.getByText(/Some changes need a second person/)).toHaveTextContent(
-      '3 people can approve on every cluster.',
+    await waitFor(() => expect(row).toHaveTextContent('12'));
+    expect(screen.getByText('Approvals are on.')).toHaveTextContent('Nothing waits.');
+
+    const map = await screen.findByRole('table', { name: 'What waits for a second person' });
+    expect(within(map).getByRole('row', { name: /^Destructive changes/ })).toHaveTextContent(
+      'Partly heldDestructive changes in productionFrom 1,000 messagesRuns at once',
     );
+    expect(within(map).getByRole('row', { name: /^Access changes/ })).toHaveTextContent('Runs at once');
+
+    const side = screen.getByRole('complementary', { name: 'Who can approve, and the last 30 days' });
+    expect(
+      within(side)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['aliceAdmin', 'bobMessaging lead, Team operator']);
+    expect(side).toHaveTextContent('12 of 40 changes waited.');
     expect(screen.getByRole('link', { name: 'New policy' })).toHaveAttribute('href', '/admin/approvals/new');
   });
 
-  it('starts with ready-made policies while there is none', async () => {
-    serve({ gate: OFF });
+  it('names people without their roles for whoever may not administer users', async () => {
+    serve({
+      policies: [policy()],
+      permissions: ['approval:manage'],
+      lately: { approvers: [{ username: 'alice', roles: null }], moreApprovers: false },
+    });
     renderAppAt(LIST);
 
-    expect(await screen.findByText(/No change needs a second person/)).toBeInTheDocument();
-    expect(screen.getByText('3 people could approve.')).toBeInTheDocument();
-    const starts = screen.getByRole('list', { name: 'Policies to start from' });
-    expect(within(starts).getAllByRole('link')).toHaveLength(3);
-    expect(within(starts).getByRole('link', { name: /Everything destructive in production/ })).toHaveAttribute(
+    const side = await screen.findByRole('complementary');
+    const [only] = await within(side).findAllByRole('listitem');
+    expect(only).toHaveTextContent(/^alice$/);
+    expect(within(side).getByText('Two are needed: nobody approves their own request.')).toBeInTheDocument();
+    expect(within(side).queryByRole('link', { name: 'Users' })).not.toBeInTheDocument();
+  });
+
+  it('says when not all changes of the 30 days are counted', async () => {
+    const since = new Date(Date.now() - 3 * 86_400_000).toISOString();
+    serve({ policies: [policy()], lately: { since, limited: true, changes: 5000, held: 700 } });
+    renderAppAt(LIST);
+
+    const side = await screen.findByRole('complementary');
+    expect(await within(side).findByText('700 of the latest 5,000 changes waited.')).toBeInTheDocument();
+    expect(within(side).getByRole('heading', { name: /^Since \d+ \w+$/ })).toBeInTheDocument();
+    expect(screen.queryByText(/30 days/)).not.toBeInTheDocument();
+  });
+
+  it('counts what waits and says who can decide it, also what the reader may not see', async () => {
+    serve({ policies: [policy()], lately: { waiting: 3, oldestWaitingAt: '2026-12-18T11:20:00Z' } });
+    const asked: string[] = [];
+    server.use(
+      http.get('*/api/v1/held-operations', ({ request }) => {
+        const { searchParams } = new URL(request.url);
+        asked.push(`${searchParams.get('approvers')} ${searchParams.get('limit')}`);
+        const own = searchParams.get('scope') === 'MINE';
+        const approvers = { usernames: own ? [] : ['carol'], more: false };
+        return HttpResponse.json({
+          items: [{ ...summary(), id: own ? 'r-own' : 'r-other', requesterId: own ? 'u-alice' : 'u-dave', approvers }],
+          next: null,
+        });
+      }),
+    );
+    renderAppAt(LIST);
+
+    expect(await screen.findByText('3 changes wait for a second person.')).toBeInTheDocument();
+    const table = await screen.findByRole('table', { name: 'Waiting now' });
+    expect(await within(table).findByRole('row', { name: /You.*Nobody/ })).toBeInTheDocument();
+    expect(within(table).getByRole('row', { name: /Only carol/ })).toBeInTheDocument();
+    expect(screen.getByText('1 more waits, not listed here.')).toBeInTheDocument();
+    expect(asked).toEqual(expect.arrayContaining(['true 25']));
+  });
+
+  it('starts with ready-made policies while there is none, each tried on what was changed lately', async () => {
+    serve({ gate: OFF });
+    server.use(
+      trying((rule) => {
+        if (rule.minCount > 0) return tried({ held: 0, untold: 9 });
+        return tried({ held: rule.traits.includes('ACCESS_CONTROL') ? 3 : 12 });
+      }),
+    );
+    renderAppAt(LIST);
+
+    expect(await screen.findByText('Approvals are off.')).toHaveTextContent('Every change runs at once.');
+    expect(screen.getByText('alice, bob')).toBeInTheDocument();
+    const choices = screen.getByRole('radiogroup', { name: 'What to hold first' });
+    expect(within(choices).getByRole('radio', { name: 'Everything destructive in production' })).toBeChecked();
+    expect(within(choices).getByRole('radio', { name: 'Access changes' })).toHaveAccessibleDescription(
+      'Users, roles, teams, API keys, plugins and clusters. 3 in the last 30 days',
+    );
+    expect(choices).toHaveTextContent('12 in the last 30 days');
+    expect(choices).toHaveTextContent('Unknown until sizes are recorded');
+    const side = screen.getByRole('complementary');
+    expect(side).toHaveTextContent('Would have held 12 of 40 changes in the last 30 days.');
+
+    await userEvent.click(within(choices).getByRole('radio', { name: 'Large purges and moves' }));
+    expect(side).toHaveTextContent('Unknown for 9 of 40 changes in the last 30 days.Their size was not recorded.');
+    expect(screen.getByRole('link', { name: 'Review the policy' })).toHaveAttribute(
       'href',
-      '/admin/approvals/new?from=destructive',
+      '/admin/approvals/new?from=large',
     );
     expect(screen.queryByRole('table', { name: 'Approval policies' })).not.toBeInTheDocument();
   });
@@ -171,7 +286,7 @@ describe('the Approvals section', () => {
     expect(await screen.findByText(/2026\.11\.2 on node-b/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Check again' }));
     await waitFor(() => expect(screen.queryByText(/2026\.11\.2 on node-b/)).not.toBeInTheDocument());
-    expect(screen.getByText(/No change needs a second person/)).toBeInTheDocument();
+    expect(screen.getByText('Approvals are off.')).toBeInTheDocument();
   });
 
   it('says that a plugin decides and offers no policy to create', async () => {
@@ -180,8 +295,52 @@ describe('the Approvals section', () => {
 
     expect(await screen.findByText('The plugin acme-gate decides')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'New policy' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('list', { name: 'Policies to start from' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
     expect(screen.queryByText(/Its own policies decide here/)).not.toBeInTheDocument();
+  });
+
+  it('shows no policy here as holding anything while a plugin decides', async () => {
+    serve({ gate: { ...GATE, providerId: 'acme-gate' }, policies: [policy()] });
+    renderAppAt(LIST);
+
+    const table = await screen.findByRole('table', { name: 'Approval policies' });
+    expect(await within(table).findByRole('link', { name: 'Destructive changes in production' })).toBeInTheDocument();
+    expect(screen.queryByRole('table', { name: 'What waits for a second person' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Held')).not.toBeInTheDocument();
+  });
+
+  it('says of nothing that it is held while break-glass is on, with the policies still there', async () => {
+    serve({ gate: BYPASSED, policies: [policy()] });
+    renderAppAt(LIST);
+
+    const table = await screen.findByRole('table', { name: 'Approval policies' });
+    expect(await within(table).findByRole('link', { name: 'Destructive changes in production' })).toBeInTheDocument();
+    const side = await screen.findByRole('complementary', { name: 'Who can approve, and the last 30 days' });
+    expect(await within(side).findAllByRole('listitem')).toHaveLength(2);
+    expect(screen.queryByRole('table', { name: 'What waits for a second person' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Held')).not.toBeInTheDocument();
+    expect(screen.queryByText(/always wait/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Approvals are on.')).not.toBeInTheDocument();
+  });
+
+  it('still counts what was asked before break-glass, which goes on waiting', async () => {
+    serve({ gate: BYPASSED, policies: [policy()], lately: { waiting: 3, oldestWaitingAt: '2026-12-18T11:20:00Z' } });
+    renderAppAt(LIST);
+    expect(await screen.findByText('3 changes wait for a second person.')).toBeInTheDocument();
+  });
+
+  it('does not say that changes are refused while break-glass lets them through', async () => {
+    serve({ gate: { ...BYPASSED, providerId: null, attached: false }, policies: [policy()] });
+    renderAppAt(LIST);
+    expect(await screen.findByRole('table', { name: 'Approval policies' })).toBeInTheDocument();
+    expect(screen.queryByText('The policies cannot be read now')).not.toBeInTheDocument();
+  });
+
+  it('does not promise in the setup that a first policy holds anything while break-glass is on', async () => {
+    serve({ gate: { ...OFF, breakGlass: true } });
+    renderAppAt(LIST);
+    expect(await screen.findByText('It holds nothing while break-glass is on.')).toBeInTheDocument();
+    expect(screen.queryByText(/^From then on/)).not.toBeInTheDocument();
   });
 
   it('says that the policies of the plugin can move here, with the way to it', async () => {
@@ -226,7 +385,78 @@ describe('the Approvals section', () => {
     renderAppAt(LIST);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('The database is away.');
-    expect(screen.queryByText(/No change needs a second person/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Approvals are off.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Loading what waits')).not.toBeInTheDocument();
+  });
+
+  it.each(['environments', 'clusters'])('works nothing out from %s that cannot be read', async (places) => {
+    serve({ policies: [policy()] });
+    let away = true;
+    server.use(
+      http.get(`*/api/v1/${places}`, () =>
+        away ? problem('internal', 500, 'The database is away.') : HttpResponse.json(paged([])),
+      ),
+    );
+    renderAppAt(LIST);
+
+    const failed = await screen.findByRole('alert');
+    expect(failed).toHaveTextContent('The database is away.');
+    expect(screen.queryByText('Held')).not.toBeInTheDocument();
+    away = false;
+    await userEvent.click(within(failed).getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByRole('table', { name: 'What waits for a second person' })).toBeInTheDocument();
+  });
+
+  it('says which permission is missing to show where changes wait', async () => {
+    serve({ policies: [policy()], permissions: ['approval:manage'] });
+    renderAppAt(LIST);
+
+    expect(await screen.findByText('You cannot see the environments')).toBeInTheDocument();
+    expect(screen.queryByText('Held')).not.toBeInTheDocument();
+  });
+
+  it('says that nothing waits for the reader, where more may wait than they see', async () => {
+    serve({ permissions: ['user:admin'], policies: [policy()] });
+    renderAppAt(LIST);
+
+    expect(await screen.findByText('Nothing waits for you.')).toBeInTheDocument();
+    expect(screen.queryByText('Nothing waits.')).not.toBeInTheDocument();
+  });
+
+  it('shows failed counts as an error with a way to try again, and does not say that nothing waits', async () => {
+    serve({ policies: [policy()] });
+    let away = true;
+    const refused = () => problem('internal', 500, 'The database is away.');
+    server.use(
+      http.get('*/api/v1/approval-policies/activity', () => (away ? refused() : HttpResponse.json(activity()))),
+      http.get('*/api/v1/held-operations', () =>
+        away ? refused() : HttpResponse.json({ items: [{ ...summary(), requesterId: 'u-dave' }], next: null }),
+      ),
+    );
+    renderAppAt(LIST);
+
+    const side = await screen.findByRole('complementary');
+    const counts = await within(side).findByRole('alert');
+    await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2));
+    expect(screen.getByText('Approvals are on.')).not.toHaveTextContent('Nothing');
+    expect(screen.queryByText(/^Nothing waits/)).not.toBeInTheDocument();
+
+    away = false;
+    const list = screen.getAllByRole('alert').find((alert) => alert !== counts)!;
+    await userEvent.click(within(counts).getByRole('button', { name: 'Retry' }));
+    await userEvent.click(within(list).getByRole('button', { name: 'Retry' }));
+    expect(await within(side).findByRole('heading', { name: 'Who can approve' })).toBeInTheDocument();
+    expect(await screen.findByRole('table', { name: 'Waiting now' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('shows a failed trial in the setup as an error', async () => {
+    serve({ gate: OFF });
+    server.use(http.post('*/api/v1/approval-policies/trial', () => problem('internal', 500, 'The database is away.')));
+    renderAppAt(LIST);
+
+    expect(await screen.findByText('Approvals are off.')).toBeInTheDocument();
+    expect(within(screen.getByRole('complementary')).getByRole('alert')).toHaveTextContent('The database is away.');
   });
 
   it('shows the policies although the waiting changes cannot be read, and says so', async () => {
@@ -235,7 +465,8 @@ describe('the Approvals section', () => {
     renderAppAt(LIST);
 
     expect(await screen.findByText('Waiting changes could not be read')).toBeInTheDocument();
-    expect(await screen.findByRole('link', { name: 'Destructive changes in production' })).toBeInTheDocument();
+    const table = await screen.findByRole('table', { name: 'Approval policies' });
+    expect(await within(table).findByRole('link', { name: 'Destructive changes in production' })).toBeInTheDocument();
   });
 
   it('lists what waits: a new policy by itself, a change on its policy', async () => {
@@ -248,8 +479,8 @@ describe('the Approvals section', () => {
     serve({ policies: [policy()], pending: [created, pendingChange({ type: 'approval-policy.delete' })] });
     renderAppAt(LIST);
 
-    const list = await screen.findByRole('list', { name: 'New policies waiting for a second person' });
-    expect(within(list).getByRole('link', { name: /Create approval policy "Access changes"/ })).toHaveAttribute(
+    const list = await screen.findByRole('table', { name: 'Waiting now' });
+    expect(await within(list).findByRole('link', { name: /Create approval policy "Access changes"/ })).toHaveAttribute(
       'href',
       '/operations/r-new',
     );
@@ -286,12 +517,63 @@ describe('a new policy', () => {
     renderAppAt('/admin/approvals/new?from=destructive');
 
     expect(await screen.findByRole('checkbox', { name: 'Destructive changes' })).toBeChecked();
-    expect(screen.getByText('Always held once a policy exists. Choose it to ask for more.')).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'From this many messages' })).toHaveAccessibleDescription(/bulk runs/);
+    expect(screen.getByText('Always held, and nearly all of them belong to no environment.')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'From this many messages' })).toHaveAccessibleDescription(
+      /whatever its size/,
+    );
     expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Destructive changes in production');
     const verdict = screen.getByRole('status', { name: 'When you save' });
     await waitFor(() => expect(verdict).toHaveTextContent('It takes effect at once.'));
     expect(verdict).toHaveTextContent('This is the first policy.');
+  });
+
+  it.each([
+    ['the first', { ...OFF, breakGlass: true }],
+    ['another', BYPASSED],
+  ])('says that %s holds nothing while break-glass is on', async (_, gate) => {
+    serve({ gate });
+    const detail = 'Destructive changes will wait for a second person. From now on, changes to policies do too.';
+    server.use(
+      previews(() => HttpResponse.json(plan({ outcome: 'RUN', effect: { count: 1, unit: 'policies', detail } }))),
+    );
+    renderAppAt('/admin/approvals/new?from=destructive');
+
+    const verdict = await screen.findByRole('status', { name: 'When you save' });
+    await waitFor(() =>
+      expect(verdict).toHaveTextContent(/^It is saved at once\. It holds nothing while break-glass is on\.$/),
+    );
+  });
+
+  it('counts each kind where it is chosen, and does not say 0 where a kind belongs to no environment', async () => {
+    const asked: Rule[][] = [];
+    server.use(
+      http.post('*/api/v1/approval-policies/trial', async ({ request }) => {
+        const { policies } = (await request.json()) as { policies: Rule[] };
+        asked.push(policies);
+        const inPlace = (rule: Rule) => rule.environmentIds.length > 0 && !rule.traits.includes('DESTRUCTIVE');
+        return HttpResponse.json(
+          trials(policies.map((rule) => tried({ held: inPlace(rule) ? 0 : 7, untold: 2 * +!inPlace(rule) }))),
+        );
+      }),
+    );
+    renderAppAt('/admin/approvals/new?from=access');
+    const user = userEvent.setup();
+
+    const kinds = await screen.findByRole('group', { name: 'Kinds of change' });
+    await waitFor(() => expect(kinds).toHaveTextContent('At least 7'));
+    expect(screen.getByRole('complementary')).toHaveTextContent(
+      'Would have held at least 7 of 40 changes in the last 30 days.2 more cannot be told: their details were not recorded.',
+    );
+    expect(kinds).not.toHaveTextContent('None there');
+
+    await user.click(screen.getByRole('combobox', { name: 'Environments' }));
+    await user.click(await screen.findByRole('option', { name: 'production' }));
+    await waitFor(() => expect(kinds).toHaveTextContent('None there'));
+    expect(kinds).toHaveTextContent(
+      'Only cluster connections and ACLs: users, roles and plugins belong to no environment.',
+    );
+    expect(asked.at(-1)).toHaveLength(6);
+    expect(asked.at(-1)?.every((rule) => rule.environmentIds[0] === PRODUCTION)).toBe(true);
   });
 
   it('names itself after what it covers, and is sent in the words of the API', async () => {

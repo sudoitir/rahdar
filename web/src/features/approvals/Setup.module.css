@@ -1,0 +1,131 @@
+.lead {
+  margin: 0;
+  font-size: var(--mantine-font-size-xl);
+  font-weight: var(--as-font-weight-medium);
+  line-height: var(--mantine-line-height-xs);
+}
+
+.lead span {
+  color: var(--as-text-dimmed);
+}
+
+.contained {
+  container: page / inline-size;
+  margin-block-start: calc(var(--as-space-group) - var(--as-space-title));
+}
+
+/* The way to the first policy, from top to bottom, with a line through its steps. */
+.steps {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  counter-reset: step;
+  list-style: none;
+}
+
+.step {
+  position: relative;
+  padding-block-end: var(--as-space-group);
+  padding-inline-start: 2.75rem;
+  counter-increment: step;
+}
+
+.step::before {
+  content: counter(step);
+  position: absolute;
+  inset-block-start: calc(-1 * var(--mantine-spacing-xs));
+  inset-inline-start: 0;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  border: var(--as-border-w) solid var(--as-border-strong);
+  border-radius: 50%;
+  background: var(--as-surface);
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-sm);
+  font-weight: var(--as-font-weight-strong);
+}
+
+.step:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  inset-block: 1.75rem var(--mantine-spacing-sm);
+  inset-inline-start: 0.875rem;
+  inline-size: var(--as-border-w);
+  background: var(--as-border-strong);
+}
+
+.step[data-at='done']::before {
+  content: '\2713';
+  border-color: var(--as-text);
+  background: var(--as-text);
+  color: var(--as-surface);
+}
+
+.step[data-at='now']::before {
+  border-color: var(--as-accent);
+  color: var(--as-accent);
+}
+
+.text {
+  margin: 0;
+}
+
+.choices {
+  display: flex;
+  flex-direction: column;
+  border: var(--as-border-w) solid var(--as-border-strong);
+  border-radius: var(--as-radius-surface);
+  background: var(--as-surface-raised);
+}
+
+.choice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--mantine-spacing-md);
+  align-items: center;
+  padding: var(--mantine-spacing-md) var(--mantine-spacing-lg);
+  border: 0;
+  background: transparent;
+  color: var(--as-text);
+}
+
+.choice:not(:first-child) {
+  border-block-start: var(--as-border-w) solid var(--as-border);
+}
+
+.choice[data-checked] {
+  background: var(--as-selected);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .choice:hover:not([data-checked]) {
+    background: var(--as-row-hover);
+  }
+}
+
+.what {
+  display: flex;
+  flex-direction: column;
+}
+
+.name {
+  font-weight: var(--as-font-weight-strong);
+}
+
+.about,
+.count span {
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-sm);
+  font-weight: var(--as-font-weight-regular);
+}
+
+.count {
+  font-size: var(--mantine-font-size-lg);
+  font-weight: var(--as-font-weight-strong);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
