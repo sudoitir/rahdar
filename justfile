@@ -336,6 +336,11 @@ fmt:
 api-diff:
     scripts/api-compat.sh
 
+# The plugin API, docs/plugin-api.txt, against the newest release.
+[group('quality')]
+plugin-api-diff:
+    scripts/plugin-api-compat.sh
+
 # ── changelog ────────────────────────────────────────────────────────────────
 
 # Preview the next release's notes, rendered from the commits since the last tag.
