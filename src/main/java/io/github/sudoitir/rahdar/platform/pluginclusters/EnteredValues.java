@@ -50,13 +50,18 @@ final class EnteredValues {
     private final Map<String, String> secrets = new HashMap<>();
     private final Map<String, List<String>> addresses = new LinkedHashMap<>();
 
-    private EnteredValues(ObjectMapper mapper) {
+    /** Whether there are stored secrets that cannot be opened, so that which ones is not known. */
+    private final boolean lost;
+
+    private EnteredValues(ObjectMapper mapper, boolean lost) {
         this.mapper = mapper;
+        this.lost = lost;
     }
 
     /**
      * @param secrets those to set, and with null those to remove
      * @param before what is stored, or null for a new cluster
+     * @param lost whether the stored secrets cannot be opened: then each has to be named, so that none is dropped unseen
      * @throws InvalidClusterException naming every mistake
      */
     static Read read(
@@ -65,12 +70,13 @@ final class EnteredValues {
             String authType,
             Map<String, Object> values,
             Map<String, String> secrets,
-            ClusterConfig before) {
+            ClusterConfig before,
+            boolean lost) {
         if (!kind.auth().contains(authType)) {
             throw new InvalidClusterException(
                     List.of(new Mistake("authType", "Choose one of " + String.join(", ", kind.auth()) + ".")));
         }
-        EnteredValues entered = new EnteredValues(mapper);
+        EnteredValues entered = new EnteredValues(mapper, lost);
         entered.readAll(
                 Stream.concat(SignIn.fields(authType).stream(), kind.fields().stream())
                         .toList(),
@@ -246,6 +252,14 @@ final class EnteredValues {
         String name = field.name();
         String stored = before == null ? null : before.secret(name);
         String value = given.get(name);
+        if (lost && !given.containsKey(name)) {
+            mistake(
+                    name,
+                    field.required()
+                            ? "The stored one cannot be opened. Enter it again."
+                            : "The stored one cannot be opened. Enter it again, or send it empty to go without.");
+            return;
+        }
         if (!given.containsKey(name) && stored != null) {
             if (elsewhere) {
                 mistake(name, "Enter it again, because an address changed.");
@@ -270,11 +284,11 @@ final class EnteredValues {
     }
 
     /**
-     * Whether a server is new. A kind without an address field may keep its server in any of its fields, so there every
-     * change counts.
+     * Whether a server is new. A kind that has no address of its own may keep its server in any of its fields, so there
+     * every change counts.
      */
     private boolean pointsElsewhere(ClusterConfig before) {
-        if (addresses.isEmpty()) {
+        if (!namesItsServer(addresses)) {
             return !values.equals(before.values());
         }
         return addresses.entrySet().stream().anyMatch(now -> {
@@ -286,10 +300,19 @@ final class EnteredValues {
         });
     }
 
+    /** Whether the kind says which server it uses. The address of a sign-in is another one. */
+    static boolean namesItsServer(Map<String, List<String>> addresses) {
+        return !addresses.keySet().stream().allMatch(SignIn::isPart);
+    }
+
     /** The scheme, host and port: whom a secret is sent to, and whether it is encrypted on the way. */
     static String origin(String address) {
         if (!address.contains("://")) {
-            return address.toLowerCase(Locale.ROOT);
+            Matcher host = HOST.matcher(address);
+            if (!host.matches() || host.group(1) == null) {
+                return plain(address);
+            }
+            return plain(address.substring(0, host.start(1) - 1)) + ":" + Integer.parseInt(host.group(1));
         }
         URI uri = parsed(address);
         if (uri == null || uri.getScheme() == null || uri.getHost() == null) {
@@ -304,7 +327,13 @@ final class EnteredValues {
                 default -> -1;
             };
         }
-        return scheme + "://" + uri.getHost().toLowerCase(Locale.ROOT) + ":" + port;
+        return scheme + "://" + plain(uri.getHost()) + ":" + port;
+    }
+
+    /** One spelling of a host name: {@code Host.} and {@code host} are the same. */
+    private static String plain(String host) {
+        String lower = host.toLowerCase(Locale.ROOT);
+        return lower.endsWith(".") ? lower.substring(0, lower.length() - 1) : lower;
     }
 
     private static URI parsed(String address) {

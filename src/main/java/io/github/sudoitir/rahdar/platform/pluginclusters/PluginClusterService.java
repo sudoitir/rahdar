@@ -566,7 +566,7 @@ public class PluginClusterService {
         requireEnvironment(params.environmentId());
         Served served = serving(params.kind());
         Read read = EnteredValues.read(
-                mapper, served.kind(), params.authType(), values(params.config()), params.secrets(), null);
+                mapper, served.kind(), params.authType(), values(params.config()), params.secrets(), null, false);
         requireTokenCertificate(read);
         return new Draft(
                 served,
@@ -592,7 +592,7 @@ public class PluginClusterService {
         try {
             stored = store.find(row.id()).orElseThrow(() -> new NotFoundException(CLUSTER, row.id()));
         } catch (PluginClusterUnavailableException _) {
-            readable = false; // the key is lost: the secrets are asked for as if there were none
+            readable = false; // the key is lost: every secret is asked for again
             stored = new StoredCluster(
                     row.id(),
                     row.name(),
@@ -624,7 +624,8 @@ public class PluginClusterService {
                 authType,
                 values,
                 params.secrets() == null ? Map.of() : params.secrets(),
-                before);
+                before,
+                !readable);
         requireTokenCertificate(read);
         String certificate = params.certificate() == null ? stored.certificate() : params.certificate();
         StoredCluster after = new StoredCluster(

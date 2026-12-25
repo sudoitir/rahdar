@@ -64,13 +64,18 @@ class CheckLimits {
     }
 
     /**
-     * @param servers whom the sign-in is shown to; empty when the kind does not say, and then only the user's own refusals
-     *     count, as nobody else's need be of the same service
+     * @param servers whom the sign-in is shown to, as far as it is known
+     * @param all whether these are all. If not, the user's refusals by this kind count together too, but nobody else's, as
+     *     those need not be of the same service
      * @throws TooManyChecksException when there were too many lately
      */
-    Attempt begin(UUID user, String kind, List<String> servers) {
+    Attempt begin(UUID user, String kind, List<String> servers, boolean all) {
         List<String> taken = new ArrayList<>();
-        for (String server : servers.isEmpty() ? List.of("") : servers) {
+        List<String> counted = new ArrayList<>(servers);
+        if (!all) {
+            counted.add("");
+        }
+        for (String server : counted) {
             String target = kind + "|" + server;
             if (!tryTake("refused|" + user + "|" + target, REFUSED_BY_USER)) {
                 giveBack(taken);

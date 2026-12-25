@@ -26,14 +26,13 @@ class PluginClusterChecker {
     Outcome check(Served served, StoredCluster draft, Map<String, List<String>> addresses, UUID user) {
         limits.count(user); // first, as what the policy answers tells which names resolve
         addresses.forEach((field, servers) -> servers.forEach(server -> policy.require(field, server)));
-        CheckLimits.Attempt attempt = limits.begin(
-                user,
-                draft.kind(),
-                addresses.values().stream()
-                        .flatMap(List::stream)
-                        .map(EnteredValues::origin)
-                        .distinct()
-                        .toList());
+        List<String> servers = addresses.values().stream()
+                .flatMap(List::stream)
+                .map(EnteredValues::origin)
+                .distinct()
+                .toList();
+        CheckLimits.Attempt attempt =
+                limits.begin(user, draft.kind(), servers, EnteredValues.namesItsServer(addresses));
         Outcome outcome = look(served, draft);
         if (!Reason.CREDENTIALS_REJECTED.name().equals(outcome.reason())) {
             attempt.notRefused();

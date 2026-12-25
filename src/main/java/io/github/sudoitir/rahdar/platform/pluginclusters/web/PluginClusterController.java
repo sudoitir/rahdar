@@ -101,7 +101,7 @@ public class PluginClusterController {
         service.move(id, move.environmentId());
     }
 
-    /** Looks at the service now. Requests within ten seconds of each other ask it once. */
+    /** Looks at the service now. Requests within ten seconds of each other ask it once, and within five minutes after a refused sign-in. */
     @PostMapping("/{id}/check")
     public PluginClusterDetail look(@PathVariable UUID id) {
         return service.look(id);
