@@ -31,7 +31,7 @@ public class NotificationHttpConfig {
                 .withReadTimeout(properties.connectTimeout())
                 .withRedirects(HttpRedirects.DONT_FOLLOW);
         return RestClient.builder()
-                .requestFactory(ClientHttpRequestFactoryBuilder.detect().build(settings))
+                .requestFactory(ClientHttpRequestFactoryBuilder.jdk().build(settings))
                 .uriBuilderFactory(new AsSaved())
                 .defaultStatusHandler(HttpStatusCode::is3xxRedirection, (_, response) -> {
                     throw new HttpClientErrorException(response.getStatusCode(), "The receiver redirects");

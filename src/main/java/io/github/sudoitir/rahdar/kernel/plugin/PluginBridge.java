@@ -15,4 +15,10 @@ public interface PluginBridge {
     void attach(PluginHandle handle);
 
     void detach(PluginHandle handle);
+
+    /**
+     * Called before {@link #detach} when calls into the plugin still run although the host has waited for them: ends what
+     * they may be waiting for, so that they return and the plugin can be unloaded without a restart.
+     */
+    default void letGo(PluginHandle handle) {}
 }

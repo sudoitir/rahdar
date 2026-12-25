@@ -27,6 +27,8 @@ import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.aop.support.AopUtils;
+import org.springframework.beans.factory.DisposableBean;
+import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.boot.jdbc.autoconfigure.DataSourceProperties;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.AnnotatedBeanDefinitionReader;
@@ -118,7 +120,7 @@ public class PluginRuntimeFactory {
                 // Objects bound to this plugin alone (ADR-0111), injectable like any other bean.
                 for (PluginScopedBeans scoped :
                         mainContext.getBeansOfType(PluginScopedBeans.class).values()) {
-                    scoped.beansFor(pluginId).forEach(ctx.getBeanFactory()::registerSingleton);
+                    registerScoped(scoped.beansFor(pluginId), ctx.getDefaultListableBeanFactory());
                 }
                 new AnnotatedBeanDefinitionReader(ctx)
                         .register(PluginInfrastructure.class, PluginMessageConverterConfig.class, pluginConfigClass);
@@ -153,6 +155,16 @@ public class PluginRuntimeFactory {
         } finally {
             Thread.currentThread().setContextClassLoader(previousTccl);
         }
+    }
+
+    /** One that holds something is ended with the context, after the plugin's own beans, which may still use it. */
+    private static void registerScoped(Map<String, Object> beans, DefaultListableBeanFactory factory) {
+        beans.forEach((name, bean) -> {
+            factory.registerSingleton(name, bean);
+            if (bean instanceof DisposableBean disposable) {
+                factory.registerDisposableBean(name, disposable);
+            }
+        });
     }
 
     /**
