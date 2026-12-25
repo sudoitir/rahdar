@@ -124,6 +124,32 @@ class BrokerMessagesTest extends ArtemisIntegrationTest {
         assertThat(bytes.stringProperties().get("big")).hasSize(4096);
     }
 
+    /** An Artemis up to 2.44 counts what matches among the first 200 messages only, so none of these five. */
+    @Test
+    void aCountWithAFilterCoversAQueueLongerThanTheBrokerLooksAt() throws Exception {
+        var factory = new ActiveMQConnectionFactory(
+                coreUrl() + "?useTopologyForLoadBalancing=false", BROKER_USER, BROKER_PASSWORD);
+        try (Connection conn = factory.createConnection(BROKER_USER, BROKER_PASSWORD)) {
+            Session session = conn.createSession(false, Session.AUTO_ACKNOWLEDGE);
+            var producer = session.createProducer(session.createQueue(queue));
+            for (int i = 0; i < 455; i++) {
+                TextMessage message = session.createTextMessage("m");
+                message.setStringProperty("region", i < 450 ? "us" : "eu");
+                producer.send(message);
+            }
+        } finally {
+            factory.close();
+        }
+
+        Awaitility.await()
+                .atMost(Duration.ofSeconds(20))
+                .until(() -> messages.count(clusterId, nodeId, queue, null) == 459);
+        assertThat(messages.count(clusterId, nodeId, queue, "region = 'eu'")).isEqualTo(5);
+        assertThat(messages.count(clusterId, nodeId, queue, "region = 'us'")).isEqualTo(450);
+        assertThat(messages.countIfExact(clusterId, nodeId, queue, "region = 'none'"))
+                .hasValue(0);
+    }
+
     @Test
     void textSentAsBytesIsReadAsTextAndKeepsItsType() throws IOException {
         List<BrowsedMessage> decoded =

@@ -29,7 +29,6 @@ import io.github.sudoitir.openbroker.messaging.Selection;
 import io.github.sudoitir.openbroker.messaging.SendReceipt;
 import io.github.sudoitir.openbroker.messaging.SendTarget;
 import io.github.sudoitir.openbroker.messaging.SubscriptionCapabilities;
-import io.github.sudoitir.openbroker.messaging.Total;
 import io.github.sudoitir.openbroker.messaging.Transport;
 import io.github.sudoitir.openbroker.model.KindId;
 import io.github.sudoitir.openbroker.model.PartitionId;
@@ -439,12 +438,41 @@ public class BrokerMessages {
     /** How many messages the queue holds on the node, or how many match a filter. */
     public long count(UUID clusterId, UUID nodeId, String queue, String filter) {
         return translated(() -> {
-            ClusterConnection c = gateway.cluster(clusterId);
-            Total total = c.messages()
-                    .count(queueId(c, queue), Scope.node(BrokerGateway.idOf(nodeId)), filter(c, filter))
-                    .orThrow();
-            return exact(total.count());
+            return exact(counted(clusterId, nodeId, queue, filter));
         });
+    }
+
+    /** The most matches {@link #counted} reads itself, 50 pages, so that one count does not load a broker for long. */
+    static final int COUNTED_HERE = 50 * PAGE_CAP;
+
+    /**
+     * The system's own count. An Artemis up to 2.44 looks at the first messages of a queue only, and so counts too few on
+     * a longer one: it is asked for one more match than it counted, and when there is one, the matches are read.
+     */
+    private Count counted(UUID clusterId, UUID nodeId, String queue, String filter) {
+        ClusterConnection c = gateway.cluster(clusterId);
+        ResourceId id = queueId(c, queue);
+        Scope node = Scope.node(BrokerGateway.idOf(nodeId));
+        Optional<MessageFilter> matching = filter(c, filter);
+        Count count = c.messages().count(id, node, matching).orThrow().count();
+        if (matching.isEmpty()
+                || !"artemis".equals(id.kind().system())
+                || !(count instanceof Count.Exact(var few))
+                || !(c.messages().count(id, node, Optional.empty()).orThrow().count() instanceof Count.Exact(var all))
+                || all <= PAGE_CAP) {
+            return count;
+        }
+        var next = new Position.AtOffsets(Map.of(Shard.node(BrokerGateway.idOf(nodeId)), few));
+        if (c.messages()
+                .browse(id, node, new BrowseRequest(next, 1, matching, 0))
+                .messages()
+                .isEmpty()) {
+            return count;
+        }
+        int read = ids(clusterId, nodeId, queue, matching, COUNTED_HERE).size();
+        return read < COUNTED_HERE
+                ? Count.exact(Math.max(read, few))
+                : Count.unavailable("At least " + read + " messages match, and this broker release cannot count more.");
     }
 
     /**
@@ -454,11 +482,9 @@ public class BrokerMessages {
      */
     public OptionalLong countIfExact(UUID clusterId, UUID nodeId, String queue, String filter) {
         return translated(() -> {
-            ClusterConnection c = gateway.cluster(clusterId);
-            Total total = c.messages()
-                    .count(queueId(c, queue), Scope.node(BrokerGateway.idOf(nodeId)), filter(c, filter))
-                    .orThrow();
-            return total.count() instanceof Count.Exact(var e) ? OptionalLong.of(e) : OptionalLong.empty();
+            return counted(clusterId, nodeId, queue, filter) instanceof Count.Exact(var e)
+                    ? OptionalLong.of(e)
+                    : OptionalLong.empty();
         });
     }
 
