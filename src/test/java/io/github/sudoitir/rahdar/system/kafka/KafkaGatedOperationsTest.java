@@ -12,6 +12,7 @@ import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
 import io.github.sudoitir.rahdar.kernel.gate.Trait;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterEnvironmentIndex;
 import io.github.sudoitir.rahdar.system.kafka.KafkaAclChanges.AclChangeParams;
+import io.github.sudoitir.rahdar.system.kafka.KafkaBrokerConfigChanges.BrokerConfigParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaConnectorChanges.ConnectorChangeParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaConnectorChanges.ConnectorControlParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaOffsetResets.OffsetResetParams;
@@ -95,7 +96,17 @@ class KafkaGatedOperationsTest {
                         tuple("Remove", "[deny User:old write on group billing]"));
         assertThat(acls.display(addOnly)).extracting(DisplayRow::to).contains("none");
         assertThat(acls.scope(change).clusterId()).isEqualTo(CLUSTER);
+        assertThat(acls.traits(change)).containsExactlyInAnyOrder(Trait.DESTRUCTIVE, Trait.ACCESS_CONTROL);
         verify(aclChanges).replay(change);
+    }
+
+    @Test
+    void aBrokerSettingIsHeldByAPolicyForSettingsAndByOneForDestructiveChanges() {
+        GatedOperation<BrokerConfigParams> change =
+                beans.brokerConfigChange(mock(KafkaBrokerConfigChanges.class), clusters);
+
+        assertThat(change.traits(new BrokerConfigParams(CLUSTER, "1", Map.of("log.retention.ms", "1"), null, "etag")))
+                .containsExactlyInAnyOrder(Trait.DESTRUCTIVE, Trait.SETTINGS);
     }
 
     @Test
