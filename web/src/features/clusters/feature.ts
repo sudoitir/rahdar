@@ -8,6 +8,7 @@ import { lazyFeatureView } from '../../kernel/routing/lazy.tsx';
 import { keys } from './api.ts';
 import { ClusterHeader } from './ClusterHeader.tsx';
 import { ClusterPalette } from './ClusterPalette.tsx';
+import { registerSearch } from './registration/draft.ts';
 import { RemoveClusterSection } from './RemoveClusterSection.tsx';
 import { ClusterSwitcher } from './ClusterSwitcher.tsx';
 import { ConnectionSection } from './ClusterSettings.tsx';
@@ -60,12 +61,11 @@ const clustersRoute = createRoute({
   component: lazyFeatureView('clusters', () => import('./EstateView.tsx'), 'ClustersPage'),
 });
 
-/** Registering a cluster: a page of its own outside any cluster, with the chosen system in its address. */
+/** Registering a cluster: a page of its own outside any cluster, with the system and what a link fills in in its address. */
 const registerRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'clusters/new',
-  validateSearch: (raw: Record<string, unknown>): { system?: string } =>
-    typeof raw.system === 'string' && raw.system ? { system: raw.system } : {},
+  validateSearch: registerSearch,
   component: lazyFeatureView('clusters', () => import('./RegisterClusterPage.tsx'), 'RegisterClusterPage'),
 });
 

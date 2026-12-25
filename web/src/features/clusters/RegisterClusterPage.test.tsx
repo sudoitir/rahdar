@@ -96,6 +96,30 @@ describe('RegisterClusterPage', () => {
     expect(router.state.location.search).toEqual({ system: 'kafka' });
   });
 
+  it('fills the form from a link, says so, and leaves the password empty', async () => {
+    const connection = {
+      managementUrls: ['https://rabbit-1:15671'],
+      credentials: { username: 'console', password: 'from-a-link' },
+    };
+    renderAppAt(
+      `/clusters/new?system=rabbitmq&name=orders&connection=${encodeURIComponent(JSON.stringify(connection))}`,
+    );
+
+    expect(await screen.findByRole('textbox', { name: /Management URLs/ })).toHaveValue('https://rabbit-1:15671');
+    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('orders');
+    expect(screen.getByDisplayValue('console')).toBeInTheDocument();
+    expect(screen.queryByDisplayValue('from-a-link')).not.toBeInTheDocument();
+    expect(screen.getByText('Filled in by a link')).toBeInTheDocument();
+    expect(within(screen.getByRole('list', { name: 'Hosts in the link' })).getByText('rabbit-1')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Register cluster' })).toBeDisabled();
+  });
+
+  it('says nothing about a link when the address names only the system', async () => {
+    renderAppAt('/clusters/new?system=rabbitmq');
+    await screen.findByRole('textbox', { name: /Management URLs/ });
+    expect(screen.queryByText('Filled in by a link')).not.toBeInTheDocument();
+  });
+
   it('asks to choose a system when the address names none and several are loaded', async () => {
     renderAppAt('/clusters/new');
 

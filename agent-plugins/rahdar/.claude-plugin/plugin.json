@@ -1,7 +1,7 @@
 {
   "name": "rahdar",
-  "version": "0.1.0",
-  "description": "Install Rahdar and get it running: a trial with sample brokers, Docker, or Kubernetes.",
+  "version": "0.2.0",
+  "description": "Install Rahdar and register your Kafka, RabbitMQ, ActiveMQ and Artemis clusters in it.",
   "author": {
     "name": "Rahdar",
     "url": "https://rahdar.dev"

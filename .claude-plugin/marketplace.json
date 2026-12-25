@@ -10,7 +10,7 @@
     {
       "name": "rahdar",
       "source": "./agent-plugins/rahdar",
-      "description": "Install Rahdar and get it running: a trial with sample brokers, Docker, or Kubernetes.",
+      "description": "Install Rahdar and register your Kafka, RabbitMQ, ActiveMQ and Artemis clusters in it.",
       "category": "deployment",
       "homepage": "https://rahdar.dev"
     }
