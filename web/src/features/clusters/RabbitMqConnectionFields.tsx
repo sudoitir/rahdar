@@ -50,7 +50,7 @@ export function RabbitMqConnectionFields({
   form,
   editing = false,
 }: Readonly<{ form: UseFormReturnType<RabbitMqFields>; editing?: boolean }>) {
-  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useState(!editing && form.values.eventVhost !== '');
   useRevalidatePairs(form, RABBITMQ_PAIRS);
   const f = form.values;
   const keep = editing ? 'Leave empty to keep the stored one.' : undefined;
