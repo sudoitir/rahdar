@@ -13,9 +13,11 @@ import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -39,12 +41,14 @@ class OperationStore {
     private static final TypeReference<Map<String, String>> APPROVAL = new TypeReference<>() {};
 
     /** An event is written by the instance's clock and the run by the database's, so they may differ a little. */
-    private static final String EVENTS = """
+    private static final String JOINED = """
             FROM operation_run r
             JOIN audit_event e ON e.operation_id = r.id
              AND e.ts >= r.started_at - interval '5 minutes'
              AND e.ts <= coalesce(r.ended_at, now()) + interval '5 minutes'
-            WHERE r.id = ?""";
+            WHERE r.id = """;
+
+    private static final String EVENTS = JOINED + "?";
 
     /** A request that ran shows how its run stands; one that did not, how the request does. */
     private static final String HELD = """
@@ -53,13 +57,14 @@ class OperationStore {
                    CASE WHEN r.id IS NULL THEN h.finished_at ELSE r.ended_at END AS ended_at,
                    coalesce(r.state, CASE h.state WHEN 'EXECUTING' THEN 'RUNNING' ELSE h.state END) AS state,
                    r.affected_count, coalesce(r.error, CASE WHEN h.state IN ('FAILED', 'REFUSED', 'OUTCOME_UNKNOWN',
-                   'CANCELLED', 'EXPIRED') THEN h.outcome_detail END) AS error, h.display, r.approval, r.way_back, true AS held
+                   'CANCELLED', 'EXPIRED') THEN h.outcome_detail END) AS error, h.display, r.approval, r.way_back,
+                   coalesce(r.also_cluster_ids, h.also_cluster_ids) AS also_cluster_ids, true AS held
             FROM held_operation h LEFT JOIN operation_run r ON r.id = h.id""";
 
     private static final String RUN = """
             SELECT r.id, r.type, r.type_version, r.summary, r.origin AS auth_kind, r.username, r.token_name, r.user_id,
                    r.token_id, r.cluster_id, r.started_at AS asked_at, r.ended_at, r.state, r.affected_count, r.error, r.display,
-                   r.approval, r.way_back, false AS held
+                   r.approval, r.way_back, r.also_cluster_ids, false AS held
             FROM operation_run r""";
 
     private static final String NOT_HELD = "NOT EXISTS (SELECT 1 FROM held_operation h WHERE h.id = r.id)";
@@ -122,7 +127,19 @@ class OperationStore {
     /** A run that has not ended, and for how long it has been running. */
     record Running(UUID id, UUID replicaId, Duration age) {}
 
-    /** An operation as its page and the list read it. */
+    /**
+     * Where an operation wrote audit events.
+     *
+     * @param clusterId null for those of no cluster
+     * @param sameError whether one of them ended with the very error the operation did
+     */
+    record Place(UUID clusterId, int steps, boolean sameError) {}
+
+    /**
+     * An operation as its page and the list read it.
+     *
+     * @param alsoClusterIds the other clusters it says it acts on; {@code null} when they were not recorded
+     */
     record Row(
             UUID id,
             String type,
@@ -142,6 +159,7 @@ class OperationStore {
             List<DisplayRow> display,
             Map<String, String> approval,
             WayBackRow wayBack,
+            List<UUID> alsoClusterIds,
             boolean held) {}
 
     /** The operation that puts back what this one changed; no type when nothing can be. */
@@ -244,10 +262,30 @@ class OperationStore {
                 id);
     }
 
-    List<Step> steps(UUID id, int limit) {
+    /** Where each of these operations wrote audit events; one that wrote none is left out. */
+    Map<UUID, List<Place>> places(Collection<UUID> ids) {
+        Map<UUID, List<Place>> found = new HashMap<>();
+        jdbc.query(
+                "SELECT r.id, e.cluster_id, count(*) AS steps, coalesce(bool_or(e.error = r.error), false) AS same_error "
+                        + JOINED + "ANY (?::uuid[]) GROUP BY r.id, e.cluster_id",
+                rs -> {
+                    found.computeIfAbsent(rs.getObject("id", UUID.class), id -> new ArrayList<>())
+                            .add(new Place(
+                                    rs.getObject("cluster_id", UUID.class),
+                                    rs.getInt("steps"),
+                                    rs.getBoolean("same_error")));
+                },
+                array(ids));
+        return found;
+    }
+
+    /** The first steps, without those of {@code hidden} clusters; null in it hides those of no cluster. */
+    List<Step> steps(UUID id, Collection<UUID> hidden, int limit) {
         return jdbc.query(
                 "SELECT e.id, e.ts, e.action, e.target_type, e.target_name, e.cluster_id, e.outcome, e.affected_count,"
-                        + " e.error " + EVENTS + " ORDER BY e.id LIMIT ?",
+                        + " e.error " + EVENTS
+                        + " AND CASE WHEN e.cluster_id IS NULL THEN NOT ? ELSE e.cluster_id <> ALL (?::uuid[]) END"
+                        + " ORDER BY e.id LIMIT ?",
                 (rs, i) -> new Step(
                         rs.getLong("id"),
                         instant(rs, "ts"),
@@ -259,6 +297,8 @@ class OperationStore {
                         rs.getObject("affected_count", Long.class),
                         rs.getString("error")),
                 id,
+                hidden.stream().anyMatch(Objects::isNull),
+                array(hidden.stream().filter(Objects::nonNull).toList()),
                 limit);
     }
 
@@ -411,6 +451,7 @@ class OperationStore {
     private Row row(ResultSet rs, int i) throws SQLException {
         String approval = rs.getString("approval");
         String wayBack = rs.getString("way_back");
+        Array also = rs.getArray("also_cluster_ids");
         return new Row(
                 rs.getObject("id", UUID.class),
                 rs.getString("type"),
@@ -430,6 +471,7 @@ class OperationStore {
                 StoredRequest.rows(rs.getString("type"), rs.getString("display")),
                 approval == null ? null : JSON.readValue(approval, APPROVAL),
                 wayBack == null ? null : JSON.readValue(wayBack, WayBackRow.class),
+                also == null ? null : List.of((UUID[]) also.getArray()),
                 rs.getBoolean("held"));
     }
 

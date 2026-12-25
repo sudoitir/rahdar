@@ -350,5 +350,6 @@ export function operationIn(name: string): OperationDetail | undefined {
           },
         ]
       : [],
+    stepsElsewhere: 0,
   };
 }
