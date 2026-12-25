@@ -2,16 +2,25 @@ import { useDebouncedValue } from '@mantine/hooks';
 import { Text } from '@mantine/core';
 
 import { problemSlug } from '../../kernel/approvals/api.ts';
-import { waitLabel } from '../../kernel/approvals/words.ts';
 import type { OperationPlan } from '../../kernel/operations/api.ts';
 import { DescriptionList } from '../../ui/DescriptionList.tsx';
 import { Notice } from '../../ui/Notice.tsx';
 import { Section } from '../../ui/Section.tsx';
 import { coveredActions } from './actions.ts';
-import { useGatedTypes, usePolicyPreview, type Draft, type Places, type Policy, type PolicyChange } from './api.ts';
+import {
+  useDecider,
+  useGatedTypes,
+  usePolicyPreview,
+  type Draft,
+  type Places,
+  type Policy,
+  type PolicyChange,
+} from './api.ts';
 import { Blocker } from './parts.tsx';
 import classes from './Policies.module.css';
-import { differences, draftOf, gaps, sizeText, whatText, whereText } from './policy.ts';
+import { differences, draftOf, gaps, NOT_PLACED } from './policy.ts';
+import type { Tried } from './tried.ts';
+import { TriedOn } from './Tried.tsx';
 
 const SHOWN = 8;
 
@@ -40,8 +49,9 @@ function outcomeText(plan: OperationPlan): string {
 /** What the server says would happen if the policy were saved as it stands. */
 function Verdict({ change, wrong }: Readonly<{ change: PolicyChange | null; wrong?: string }>) {
   const preview = usePolicyPreview(change);
+  const { gate, status } = useDecider();
   if (wrong) return <Text size="sm">{wrong}</Text>;
-  if (preview.isPending) return <Text size="sm">Checking what saving does…</Text>;
+  if (preview.isPending || gate.isPending) return <Text size="sm">Checking what saving does…</Text>;
   if (preview.isError) {
     if (problemSlug(preview.error) === 'stale-preview') {
       return <Text size="sm">Somebody changed this policy meanwhile.</Text>;
@@ -63,6 +73,17 @@ function Verdict({ change, wrong }: Readonly<{ change: PolicyChange | null; wron
       </Notice>
     );
   }
+  // The effect says what the policy holds, which is nothing until then.
+  if (status?.breakGlass) {
+    return (
+      <>
+        <Text size="sm" fw="strong">
+          It is saved at once.
+        </Text>{' '}
+        <Text size="sm">It holds nothing while break-glass is on.</Text>
+      </>
+    );
+  }
   return (
     <>
       <Text size="sm" fw="strong">
@@ -82,6 +103,7 @@ function useSettled(change: PolicyChange | null): PolicyChange | null {
 
 /** What the policy adds up to while it is written: what it covers, what it changes, and what saving it does. */
 export function PolicySummary({
+  tried,
   draft,
   base,
   places,
@@ -89,6 +111,8 @@ export function PolicySummary({
   wrong,
   unchanged,
 }: Readonly<{
+  /** What it would have held lately, once that is known. */
+  tried?: Tried;
   draft: Draft;
   base?: Policy;
   places: Places;
@@ -100,32 +124,20 @@ export function PolicySummary({
   unchanged: boolean;
 }>) {
   const settled = useSettled(unchanged ? null : change);
-  const missing = gaps(draft, places);
+  // With kinds of change chosen, each says itself what is left of it there.
+  const missing = gaps(draft, places).filter((gap) => draft.types.length > 0 || gap !== NOT_PLACED);
   const changed = base ? differences(draftOf(base), draft, places) : [];
   return (
     <>
-      <Section title="What this policy does">
-        <DescriptionList
-          stacked
-          items={[
-            { term: 'Holds', value: whatText(draft, SHOWN) || 'Nothing yet' },
-            { term: 'Where', value: whereText(draft, places) },
-            { term: 'Size', value: sizeText(draft) },
-            {
-              term: 'Waits at most',
-              value: Number.isFinite(draft.ttlSeconds) ? waitLabel(draft.ttlSeconds) : 'Not set',
-            },
-          ]}
-        />
-        <Actions draft={draft} />
-        {missing.length > 0 ? (
-          <ul className={classes.gaps} aria-label="What it does not cover">
-            {missing.map((gap) => (
-              <li key={gap}>{gap}</li>
-            ))}
-          </ul>
-        ) : null}
-      </Section>
+      {tried ? <TriedOn tried={tried} /> : null}
+      <Actions draft={draft} />
+      {missing.length > 0 ? (
+        <ul className={classes.gaps} aria-label="What it does not cover">
+          {missing.map((gap) => (
+            <li key={gap}>{gap}</li>
+          ))}
+        </ul>
+      ) : null}
       {changed.length > 0 ? (
         <Section title="What you change">
           <DescriptionList

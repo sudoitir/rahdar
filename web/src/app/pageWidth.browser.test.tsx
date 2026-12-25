@@ -54,7 +54,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: Date.parse(NOW_ISO) });
   vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : String(input), location.origin);
-    const body = answerTo((init?.method ?? 'GET').toUpperCase(), url);
+    const body = answerTo((init?.method ?? 'GET').toUpperCase(), url, init?.body);
     return Promise.resolve(body === undefined ? new Response(null, { status: 501 }) : Response.json(body));
   });
   vi.stubGlobal(
@@ -71,13 +71,14 @@ afterEach(async () => {
 });
 
 /** Each family of pages has a dataset of its own; the rest comes from the estate. */
-function answerTo(method: string, url: URL): unknown {
+function answerTo(method: string, url: URL, sent: unknown): unknown {
   if (method === 'GET' && url.pathname === `/api/v1/teams/${TEAM}`) return TEAM_VIEW;
   if (url.pathname.startsWith('/api/v1/audit-chain')) {
     const chain = integrityAnswer(integrity, method, url);
     if (chain !== undefined) return chain;
   }
-  const own = approvalsAnswer('', method, url) ?? holdsAnswer('', method, url) ?? destinationsAnswer('', method, url);
+  const own =
+    approvalsAnswer('', method, url, sent) ?? holdsAnswer('', method, url) ?? destinationsAnswer('', method, url);
   return own ?? (method === 'GET' ? answer(url) : undefined);
 }
 

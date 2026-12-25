@@ -59,6 +59,9 @@ it may call → copy the value. It is shown once. For something that belongs to 
 }
 ```
 
+Clients that speak MCP 2026-07-28 and clients that speak an earlier version use the same address and are offered
+the same tools. A web page on another site cannot call it: a request whose `Origin` is not Rahdar's own address gets `403`.
+
 Smoke-test it without a client:
 
 ```bash

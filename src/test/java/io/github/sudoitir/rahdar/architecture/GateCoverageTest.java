@@ -158,6 +158,7 @@ class GateCoverageTest extends PostgresIntegrationTest {
             Map.entry("feature.diagnostics.web.DiagnosticsController.prepare", READS),
             Map.entry("feature.messages.web.LogTailController.tail", READS),
             Map.entry("feature.setupreview.web.SetupReviewController.runSetupReview", READS),
+            Map.entry("kernel.approval.web.ApprovalPolicyController.trial", READS),
             Map.entry("feature.sql.web.SqlController.fields", READS),
             Map.entry("feature.sql.web.SqlController.plan", READS),
             Map.entry("feature.sql.web.SqlController.query", READS),
