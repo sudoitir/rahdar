@@ -7,6 +7,7 @@ import io.github.sudoitir.rahdar.system.rabbitmq.PolicyMatches.Candidate;
 import io.github.sudoitir.rahdar.system.rabbitmq.PolicyMatches.Match;
 import io.github.sudoitir.rahdar.system.rabbitmq.PolicyMatches.Policy;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 /** Which queues and exchanges a policy reaches, as Rahdar matches it. */
@@ -127,5 +128,22 @@ class PolicyMatchesTest {
         assertThat(matches)
                 .hasSize(2)
                 .allSatisfy(m -> assertThat(m.shadowedBy()).isNull());
+    }
+
+    @Test
+    void theWinnerIsCertainOnlyWithoutAnotherThatMayApply() {
+        Candidate events = new Candidate(PolicyMatches.EXCHANGE, "events");
+        Policy first = new Policy("a", "^events$", "all", 5);
+        Policy lower = new Policy("low", "^events$", "all", 1);
+        Policy equal = new Policy("b", "event", "exchanges", 5);
+        Policy unreadable = new Policy("c", "(?P<n>e)", "all", 7);
+        Policy ofQueues = new Policy("q", "(?P<n>e)", "queues", 7);
+
+        assertThat(PolicyMatches.standing(events, List.of(lower, first, ofQueues)))
+                .isEqualTo(new PolicyMatches.Standing(Optional.of(first), List.of()));
+        assertThat(PolicyMatches.standing(events, List.of(equal, first, unreadable)))
+                .isEqualTo(new PolicyMatches.Standing(Optional.of(first), List.of(equal, unreadable)));
+        assertThat(PolicyMatches.standing(events, List.of(unreadable)))
+                .isEqualTo(new PolicyMatches.Standing(Optional.empty(), List.of(unreadable)));
     }
 }

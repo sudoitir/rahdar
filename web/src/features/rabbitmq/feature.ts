@@ -7,7 +7,7 @@ import { lazyFeatureView } from '../../kernel/routing/lazy.tsx';
 import { clusterRoute } from '../../kernel/routing/roots.ts';
 import { CreateExchangeForm } from './CreateExchangeForm.tsx';
 import { CreateQueueForm } from './CreateQueueForm.tsx';
-import { ExchangeBindings, PublishToExchange } from './PublishToExchange.tsx';
+import { ExchangeBindings, PublishToExchange, TestRoutingFrom } from './PublishToExchange.tsx';
 import { QueuePanel } from './QueuePanel.tsx';
 import { validateFilterSearch } from './search.ts';
 
@@ -127,6 +127,13 @@ export const rabbitmqFeature = defineFeature({
         section: 'open',
         feature: FEATURE.systemRabbitmq,
         Component: ExchangeBindings,
+      },
+      {
+        id: 'rabbitmq.routing.test',
+        order: 30,
+        section: 'open',
+        feature: FEATURE.systemRabbitmq,
+        Component: TestRoutingFrom,
       },
     ],
     'subscriptions.create': [

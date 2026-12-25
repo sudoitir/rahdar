@@ -219,6 +219,72 @@ public final class RabbitMqViews {
             @Schema(description = "The preview's etag; required on a real call.")
             String etag) {}
 
+    /** A message that is not sent: where would it go? */
+    public record RoutingRequest(
+            @Schema(requiredMode = REQUIRED) String vhost,
+
+            @Schema(description = "The exchange it is published to; none or amq.default is the default exchange.")
+            String exchange,
+
+            @Schema(description = "The routing key; none is the empty key.")
+            String routingKey,
+
+            @Schema(description = "The message's headers, as text; a headers exchange routes by them.")
+            Map<String, String> headers) {}
+
+    public record RoutingPreview(
+            @Schema(requiredMode = REQUIRED, description = "The queues that would get the message, once each.")
+            List<RoutedQueue> queues,
+
+            @Schema(
+                    nullable = true,
+                    description = "Why RabbitMQ refuses a message published to this exchange; null when it takes it.")
+            String refused,
+
+            @Schema(requiredMode = REQUIRED, description = "Why the list may be wrong; empty when it is certain.")
+            List<RoutingDoubt> unknown) {}
+
+    public record RoutingDoubt(
+            @Schema(requiredMode = REQUIRED) Doubt code,
+
+            @Schema(requiredMode = REQUIRED, description = "The exchange whose choice is in doubt.")
+            String exchange,
+
+            @Schema(requiredMode = REQUIRED) String detail) {
+
+        /** What is not known. */
+        public enum Doubt {
+            /** The exchange is of a plugin's type, which chooses by itself. */
+            EXCHANGE_TYPE,
+            /** A policy may name an alternate exchange, and the policies could not or may not be read. */
+            POLICIES_UNREAD,
+            /** Another policy may be the one that applies. */
+            POLICY_UNCERTAIN
+        }
+    }
+
+    public record RoutedQueue(
+            @Schema(requiredMode = REQUIRED, description = "The queue's resource id.")
+            String id,
+
+            @Schema(requiredMode = REQUIRED) String name,
+
+            @Schema(requiredMode = REQUIRED, description = "The exchanges the message goes through, first to last.")
+            List<RouteStep> path) {}
+
+    public record RouteStep(
+            @Schema(requiredMode = REQUIRED) String exchange,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "The key of the binding that matched; empty when it has none.")
+            String bindingKey,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "No binding matched, so the exchange hands the message to its alternate exchange.")
+            boolean alternate) {}
+
     public record EtagRequest(
             @Schema(description = "The preview's etag; required on a real call.")
             String etag) {}

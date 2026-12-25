@@ -8,6 +8,7 @@ import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqExchanges;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqFederation;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqPolicies;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqQueues;
+import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqRouting;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqShovels;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqVhosts;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.Binding;
@@ -23,6 +24,8 @@ import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.PolicyRequest
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.QueueRequest;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.RabbitMqChangePreview;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.RabbitMqChangeResult;
+import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.RoutingPreview;
+import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.RoutingRequest;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.ShovelPage;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.TopicPermissionRequest;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.User;
@@ -57,6 +60,7 @@ public class RabbitMqController {
     private final RabbitMqQueues queues;
     private final RabbitMqExchanges exchanges;
     private final RabbitMqBindings bindings;
+    private final RabbitMqRouting routing;
     private final RabbitMqPolicies policies;
     private final RabbitMqAccessRules permissions;
     private final RabbitMqShovels shovels;
@@ -144,6 +148,12 @@ public class RabbitMqController {
             @RequestParam(required = false) String cursor,
             @RequestParam(required = false) Integer size) {
         return bindings.list(clusterId, vhost, source, destination, cursor, size);
+    }
+
+    /** Which queues a message would reach. Nothing is sent. */
+    @PostMapping("/routing:preview")
+    public RoutingPreview previewRouting(@PathVariable UUID clusterId, @RequestBody RoutingRequest request) {
+        return routing.preview(clusterId, request);
     }
 
     @PostMapping("/bindings:preview")
