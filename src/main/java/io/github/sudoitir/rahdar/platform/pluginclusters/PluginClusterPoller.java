@@ -72,7 +72,7 @@ class PluginClusterPoller implements SmartLifecycle {
         private StillRunningException hanging;
 
         private int failures;
-        private volatile ClusterStatus written;
+        private final AtomicReference<ClusterStatus> written = new AtomicReference<>();
         private long writtenAt;
     }
 
@@ -174,7 +174,8 @@ class PluginClusterPoller implements SmartLifecycle {
         store.saveState(id, cluster.revision(), status, (System.nanoTime() - started) / 1e6, clock.instant());
         Watch watch = watches.get(id);
         if (watch != null) {
-            watch.written = null; // the next look writes what it finds, also when it is what it found before this one
+            watch.written.set(
+                    null); // the next look writes what it finds, also when it is what it found before this one
         }
         return rejected;
     }
@@ -259,11 +260,20 @@ class PluginClusterPoller implements SmartLifecycle {
     private void record(UUID id, String kind, long revision, Watch watch, ClusterStatus status, double millis) {
         Instant at = clock.instant();
         boolean stale = System.nanoTime() - watch.writtenAt > WRITE_EVERY.toNanos();
-        if (watch.written == null || stale || !status.equals(watch.written)) {
-            if (!store.saveState(id, revision, status, millis, at)) {
+        if (stale || !status.equals(watch.written.get())) {
+            // Said before it is written, so that a look somebody asks for meanwhile still makes the next one write.
+            watch.written.set(status);
+            boolean saved = false;
+            try {
+                saved = store.saveState(id, revision, status, millis, at);
+            } finally {
+                if (!saved) {
+                    watch.written.set(null);
+                }
+            }
+            if (!saved) {
                 return; // it was changed or removed meanwhile, and is looked at again
             }
-            watch.written = status;
             watch.writtenAt = System.nanoTime();
         }
         events.publishEvent(new PluginClusterObserved(id, kind, status.health(), millis, at));
