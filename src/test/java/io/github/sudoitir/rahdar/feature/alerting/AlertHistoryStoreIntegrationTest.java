@@ -129,15 +129,19 @@ class AlertHistoryStoreIntegrationTest extends PostgresIntegrationTest {
         jdbc.update("DELETE FROM cluster WHERE id = ?", clusterId);
         assertThat(count("alert_firing")).isEqualTo(7);
 
+        unsent();
         store.onClusterDeleted(new ReplicaSignal("cluster-deleted", clusterId.toString()));
 
         assertThat(ofTheCluster()).isZero();
+        assertThat(unsentOfTheCluster()).isZero();
     }
 
     @Test
     void theSweepRemovesOnlyWhatIsAboutAClusterThatIsGone() {
+        unsent();
         store.sweepDeletedClusters();
         assertThat(ofTheCluster()).isEqualTo(8);
+        assertThat(unsentOfTheCluster()).isEqualTo(1);
 
         jdbc.update("DELETE FROM cluster WHERE id = ?", clusterId);
         jdbc.execute("CREATE TABLE plugin_cluster (id uuid)");
@@ -152,6 +156,23 @@ class AlertHistoryStoreIntegrationTest extends PostgresIntegrationTest {
 
         store.sweepDeletedClusters();
         assertThat(ofTheCluster()).isZero();
+        assertThat(unsentOfTheCluster()).isZero();
+    }
+
+    private void unsent() {
+        jdbc.update(
+                "INSERT INTO alert_delivery (state, payload, rule_id, channel_id)"
+                        + " VALUES ('PENDING', jsonb_build_object('clusterId', ?::text), ?, ?)",
+                clusterId.toString(),
+                ruleId,
+                channelId);
+    }
+
+    private long unsentOfTheCluster() {
+        return jdbc.queryForObject(
+                "SELECT count(*) FROM alert_delivery WHERE payload ->> 'clusterId' = ?",
+                Long.class,
+                clusterId.toString());
     }
 
     private long ofTheCluster() {

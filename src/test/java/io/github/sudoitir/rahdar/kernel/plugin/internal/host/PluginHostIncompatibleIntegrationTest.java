@@ -116,6 +116,25 @@ class PluginHostIncompatibleIntegrationTest extends PostgresIntegrationTest {
                 .satisfies(row -> assertThat(row.status()).isEqualTo(PluginInstallStatus.INCOMPATIBLE));
     }
 
+    /** A plugin that waited for this very restart is judged too, and not left saying "restart". */
+    @Test
+    void aRefusedRowThatWaitedForARestartGetsItsVerdictToo() {
+        String id = seed(row -> row.needsRestart("Restart to finish."), true);
+        UUID older = UUID.randomUUID();
+        jdbc.update(
+                "INSERT INTO rahdar_replica (started_at, heartbeat_at, host, version, state, id)"
+                        + " VALUES (now(), now() + interval '1 hour', 'old', '2019.01.0', 'ready', ?)",
+                older);
+        try {
+            boot();
+            assertThat(installs.findById(id).orElseThrow().status()).isEqualTo(PluginInstallStatus.NEEDS_RESTART);
+        } finally {
+            jdbc.update("DELETE FROM rahdar_replica WHERE id = ?", older);
+        }
+        host.reconcileRuntimes();
+        assertThat(installs.findById(id).orElseThrow().status()).isEqualTo(PluginInstallStatus.INCOMPATIBLE);
+    }
+
     /** An older release fails a manifest it cannot read; the release that can read it takes the plugin up again. */
     @Test
     void aRowThatFailedOnlyBecauseItCouldNotBeReadIsJudgedAgain() {

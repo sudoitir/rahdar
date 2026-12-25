@@ -386,6 +386,31 @@ public class PluginHost implements SmartLifecycle {
         }
     }
 
+    /** Forgets what is no longer refused, and gives a row that waits for a restart its verdict; active ones follow. */
+    private void settleRefused(Map<String, PluginInstallEntity> rows) {
+        for (String id : List.copyOf(refusedHere.keySet())) {
+            PluginInstallEntity row = rows.get(id);
+            boolean runs = row != null
+                    && activeRuntime(id)
+                            .filter(r -> r.sha256().equals(row.getSha256()))
+                            .isPresent();
+            Refusal refusal = row == null || runs || !STARTS_AT_BOOT.contains(row.status()) ? null : refusal(row);
+            if (refusal == null) {
+                refusedHere.remove(id);
+            } else if (row.status() == PluginInstallStatus.NEEDS_RESTART) {
+                refuse(row, refusal);
+            }
+        }
+    }
+
+    /** The version before the one refused here must not run on: the other release has migrated its schema. */
+    private void stopRefused(PluginInstallEntity e) {
+        activeRuntime(e.getId()).ifPresent(old -> {
+            closeRuntime(old);
+            registry.remove(e.getId());
+        });
+    }
+
     /**
      * Whether a row another replica made active starts here too. A replica that only follows writes no verdict of its
      * own, except the one it held back while another release ran.
@@ -401,6 +426,7 @@ public class PluginHost implements SmartLifecycle {
         }
         boolean settling = !refusedHere.isEmpty();
         refuse(e, refusal);
+        stopRefused(e);
         if (!settling) {
             settleLater();
         }
@@ -660,10 +686,7 @@ public class PluginHost implements SmartLifecycle {
             }
             Map<String, PluginInstallEntity> rows = new LinkedHashMap<>();
             installs.findAll().forEach(e -> rows.put(e.getId(), e));
-            refusedHere
-                    .keySet()
-                    .removeIf(id -> rows.get(id) == null
-                            || !STARTS_AT_BOOT.contains(rows.get(id).status()));
+            settleRefused(rows);
             for (String id : registry.activeIds()) {
                 PluginInstallEntity row = rows.get(id);
                 if (row == null || NOT_RUNNING.contains(row.status())) {
@@ -808,7 +831,9 @@ public class PluginHost implements SmartLifecycle {
                 e.getSha256(),
                 e.getPreviousSha256(),
                 e.status(),
-                e.getFailure() == null ? refusedHere.get(e.getId()) : e.getFailure(),
+                e.getFailure() == null && activeRuntime(e.getId()).isEmpty()
+                        ? refusedHere.get(e.getId())
+                        : e.getFailure(),
                 e.getProgress(),
                 e.getStepStartedAt(),
                 e.getInstalledAt(),
