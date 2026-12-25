@@ -104,20 +104,12 @@ class AlertHistoryStore implements HousekeepingContributor, ManagedStore {
         }
     }
 
-    /**
-     * The same for a cluster whose deletion no replica of this release heard. A later release keeps other clusters in
-     * {@code plugin_cluster}; once that table is there, as after a move back from such a release, this one cannot tell
-     * which clusters are gone and leaves everything.
-     */
+    /** The same for a cluster whose deletion no replica of this release heard. */
     void sweepDeletedClusters() {
-        if (Boolean.TRUE.equals(
-                jdbc.queryForObject("SELECT to_regclass('plugin_cluster') IS NOT NULL", Boolean.class))) {
-            return;
-        }
         ABOUT_A_CLUSTER.forEach(table -> jdbc.update("DELETE FROM " + table + " t WHERE t.cluster_id IS NOT NULL"
-                + " AND NOT EXISTS (SELECT 1 FROM cluster c WHERE c.id = t.cluster_id)"));
+                + " AND NOT EXISTS (SELECT 1 FROM any_cluster c WHERE c.id = t.cluster_id)"));
         jdbc.update(UNSENT + "d.payload ->> 'clusterId' IS NOT NULL"
-                + " AND NOT EXISTS (SELECT 1 FROM cluster c WHERE c.id::text = d.payload ->> 'clusterId')");
+                + " AND NOT EXISTS (SELECT 1 FROM any_cluster c WHERE c.id::text = d.payload ->> 'clusterId')");
     }
 
     @Override
