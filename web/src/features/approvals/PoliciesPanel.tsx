@@ -118,7 +118,7 @@ export function PoliciesPanel() {
       }
     >
       {gate.isError ? <ErrorState variant="inline" error={gate.error} onRetry={() => void gate.refetch()} /> : null}
-      {status?.armed && !status.providerId ? (
+      {status?.armed && !status.providerId && !status.breakGlass ? (
         <Notice tone="warning" title="The policies cannot be read now">
           Changes that may need approval are refused until they can.
         </Notice>
@@ -149,7 +149,7 @@ export function PoliciesPanel() {
       {seen.error && status?.enforcing && !plugin ? <ErrorState error={seen.error} onRetry={seen.retry} /> : null}
       {status?.enforcing && !plugin ? <Waiting requests={requests} activity={activity} /> : null}
       {waitingHere ? <WaitingHandOver waiting={waitingHere} here={policies.data ?? []} /> : null}
-      {none && !plugin ? <SetupState approvers={status?.policyApprovers} /> : null}
+      {none && !plugin ? <SetupState approvers={status?.policyApprovers} breakGlass={status?.breakGlass} /> : null}
       {beside ? (
         <div className={classes.contained}>
           <WithSide
@@ -169,8 +169,9 @@ export function PoliciesPanel() {
               </div>
             }
           >
-            {/* Only where the policies decide, and only from all of them: the table says when they cannot be read. */}
-            {status?.enforcing && (policies.data || policies.isPending) ? (
+            {/* Only where the policies decide, and only from all of them: the table says when they cannot be read.
+                Break-glass lets every change through, though the policies are still what decides. */}
+            {status?.enforcing && !status.breakGlass && (policies.data || policies.isPending) ? (
               <Section title="What waits for a second person" headingLevel={3}>
                 <CoverageOf policies={policies.data} />
               </Section>

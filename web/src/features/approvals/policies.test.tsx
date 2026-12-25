@@ -49,6 +49,9 @@ const OFF: GateStatus = {
   policyApprovers: 3,
 };
 
+/** As the server says it: the policies are still what decides, and break-glass passes them by. */
+const BYPASSED: GateStatus = { ...GATE, breakGlass: true };
+
 function problem(slug: string, status: number, detail: string, more: object = {}) {
   return HttpResponse.json(
     { type: `https://rahdar.dev/problems/${slug}`, title: slug, status, detail, ...more },
@@ -306,13 +309,38 @@ describe('the Approvals section', () => {
     expect(screen.queryByText('Held')).not.toBeInTheDocument();
   });
 
-  it('shows none as holding anything while approvals are not enforced', async () => {
-    serve({ gate: { ...GATE, breakGlass: true, enforcing: false }, policies: [policy()] });
+  it('says of nothing that it is held while break-glass is on, with the policies still there', async () => {
+    serve({ gate: BYPASSED, policies: [policy()] });
     renderAppAt(LIST);
 
     const table = await screen.findByRole('table', { name: 'Approval policies' });
     expect(await within(table).findByRole('link', { name: 'Destructive changes in production' })).toBeInTheDocument();
+    const side = await screen.findByRole('complementary', { name: 'Who can approve, and the last 30 days' });
+    expect(await within(side).findAllByRole('listitem')).toHaveLength(2);
+    expect(screen.queryByRole('table', { name: 'What waits for a second person' })).not.toBeInTheDocument();
     expect(screen.queryByText('Held')).not.toBeInTheDocument();
+    expect(screen.queryByText(/always wait/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Approvals are on.')).not.toBeInTheDocument();
+  });
+
+  it('still counts what was asked before break-glass, which goes on waiting', async () => {
+    serve({ gate: BYPASSED, policies: [policy()], lately: { waiting: 3, oldestWaitingAt: '2026-12-18T11:20:00Z' } });
+    renderAppAt(LIST);
+    expect(await screen.findByText('3 changes wait for a second person.')).toBeInTheDocument();
+  });
+
+  it('does not say that changes are refused while break-glass lets them through', async () => {
+    serve({ gate: { ...BYPASSED, providerId: null, attached: false }, policies: [policy()] });
+    renderAppAt(LIST);
+    expect(await screen.findByRole('table', { name: 'Approval policies' })).toBeInTheDocument();
+    expect(screen.queryByText('The policies cannot be read now')).not.toBeInTheDocument();
+  });
+
+  it('does not promise in the setup that a first policy holds anything while break-glass is on', async () => {
+    serve({ gate: { ...OFF, breakGlass: true } });
+    renderAppAt(LIST);
+    expect(await screen.findByText('It holds nothing while break-glass is on.')).toBeInTheDocument();
+    expect(screen.queryByText(/^From then on/)).not.toBeInTheDocument();
   });
 
   it('says that the policies of the plugin can move here, with the way to it', async () => {
@@ -497,6 +525,23 @@ describe('a new policy', () => {
     const verdict = screen.getByRole('status', { name: 'When you save' });
     await waitFor(() => expect(verdict).toHaveTextContent('It takes effect at once.'));
     expect(verdict).toHaveTextContent('This is the first policy.');
+  });
+
+  it.each([
+    ['the first', { ...OFF, breakGlass: true }],
+    ['another', BYPASSED],
+  ])('says that %s holds nothing while break-glass is on', async (_, gate) => {
+    serve({ gate });
+    const detail = 'Destructive changes will wait for a second person. From now on, changes to policies do too.';
+    server.use(
+      previews(() => HttpResponse.json(plan({ outcome: 'RUN', effect: { count: 1, unit: 'policies', detail } }))),
+    );
+    renderAppAt('/admin/approvals/new?from=destructive');
+
+    const verdict = await screen.findByRole('status', { name: 'When you save' });
+    await waitFor(() =>
+      expect(verdict).toHaveTextContent(/^It is saved at once\. It holds nothing while break-glass is on\.$/),
+    );
   });
 
   it('counts each kind where it is chosen, and does not say 0 where a kind belongs to no environment', async () => {

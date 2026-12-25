@@ -399,6 +399,8 @@ const STATES: Record<string, State> = {
   release: approvals({ screens: ['approvals', 'approvals-new'], case: 'release' }),
   plugin: approvals({ screens: APPROVALS, case: 'plugin' }),
   ungated: approvals({ screens: ['approvals', 'approvals-policy', 'approvals-request'], case: 'ungated' }),
+  bypassed: approvals({ screens: ['approvals', 'approvals-new'], case: 'bypassed' }),
+  'bypassed-empty': approvals({ screens: ['approvals'], case: 'bypassed-empty' }),
   'by-cluster': approvals({ screens: ['approvals'], case: 'clusters' }),
   uncounted: approvals({ screens: ['approvals'], case: 'uncounted' }),
   placeless: approvals({ screens: ['approvals'], case: 'placeless' }),

@@ -37,7 +37,7 @@ the request may expire unless you act.
 kind waits there, except the few that are [never held](#never-held). **Runs at once** does not wait, and **Partly held** says what
 limits it, such as a size or a cluster. A policy that names clusters is always **Partly held**, also when it names every one:
 registering a cluster in that environment does not wait for it. *Whole installation* is for changes that belong to no
-environment, such as those of roles. While a plugin decides, the table is not shown.
+environment, such as those of roles. While a plugin decides or break-glass is on, the table is not shown.
 
 The counts go back 30 days, or to the day named when the records start later or there were more than 5,000 changes. They
 include changes on clusters you may not see; the examples do not. The size of a change is recorded only while approvals are on. A

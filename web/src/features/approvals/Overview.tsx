@@ -36,6 +36,8 @@ export function Standing({
   const now = useServerNow(30_000);
   if (!status.enforcing) return null;
   const count = activity?.waiting ?? waiting.length;
+  // Break-glass holds nothing new, as the banner says; what was asked before goes on waiting.
+  if (status.breakGlass && count === 0) return null;
   const oldest = activity?.oldestWaitingAt
     ? Date.parse(activity.oldestWaitingAt)
     : Math.min(...waiting.map(({ requestedAt }) => Date.parse(requestedAt)));

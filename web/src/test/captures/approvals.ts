@@ -175,6 +175,10 @@ function gate(state: string): S['GateStatusView'] {
     case 'plugin':
     case 'manager':
       return { ...GATE, providerId: DECIDING_PLUGIN };
+    case 'bypassed':
+      return { ...GATE, breakGlass: true };
+    case 'bypassed-empty':
+      return { ...OFF, breakGlass: true };
     case 'ungated':
       return { ...GATE, ungatedReplicas: 1 };
     default:
@@ -199,7 +203,9 @@ function preview(state: string, type: string): unknown {
         ' upgrade, then create the policy.',
     );
   }
-  if (state === 'empty') {
+  // Break-glass runs it at once, and the effect goes on saying what the policy covers.
+  if (state === 'bypassed') return plan({ type, outcome: 'RUN' });
+  if (state === 'empty' || state === 'bypassed-empty') {
     return plan({
       outcome: 'RUN',
       effect: {
@@ -335,7 +341,7 @@ const WAITS: readonly (readonly ['DECIDABLE' | 'MINE', Partial<S['HeldOperationS
 /** The answer in `state`, or `undefined` for what is not about approvals; `sent` is the body of a request that has one. */
 export function approvalsAnswer(state: string, method: string, url: URL, sent?: unknown): unknown {
   const path = url.pathname.replace('/api/v1', '');
-  const none = ['empty', 'approver', 'release'].includes(state);
+  const none = ['empty', 'approver', 'release', 'bypassed-empty'].includes(state);
   if (method === 'POST') {
     if (path === '/approval-policies/import') return imported(state);
     if (path === '/approval-policies/trial') {
@@ -363,7 +369,7 @@ export function approvalsAnswer(state: string, method: string, url: URL, sent?: 
       );
     case '/approval-policies/activity': {
       if (state === 'uncounted') return refuse('internal', 500, 'The changes could not be counted.');
-      const waiting = none || state === 'idle' ? 0 : WAITS.length;
+      const waiting = none || state === 'idle' || state === 'bypassed' ? 0 : WAITS.length;
       return {
         ...activityOf(none ? [] : POLICIES),
         waiting,
@@ -377,7 +383,7 @@ export function approvalsAnswer(state: string, method: string, url: URL, sent?: 
     case '/held-operations': {
       if (state === 'uncounted') return refuse('internal', 500, 'The requests could not be read.');
       const scope = url.searchParams.get('scope');
-      const own = none || state === 'idle' ? [] : WAITS.filter(([whose]) => whose === scope);
+      const own = none || state === 'idle' || state === 'bypassed' ? [] : WAITS.filter(([whose]) => whose === scope);
       return { items: own.map(([, row]) => ({ ...REQUEST.operation, ...row })), next: null };
     }
     case '/approval-policies':

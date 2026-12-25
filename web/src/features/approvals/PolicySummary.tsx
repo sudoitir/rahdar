@@ -7,7 +7,15 @@ import { DescriptionList } from '../../ui/DescriptionList.tsx';
 import { Notice } from '../../ui/Notice.tsx';
 import { Section } from '../../ui/Section.tsx';
 import { coveredActions } from './actions.ts';
-import { useGatedTypes, usePolicyPreview, type Draft, type Places, type Policy, type PolicyChange } from './api.ts';
+import {
+  useDecider,
+  useGatedTypes,
+  usePolicyPreview,
+  type Draft,
+  type Places,
+  type Policy,
+  type PolicyChange,
+} from './api.ts';
 import { Blocker } from './parts.tsx';
 import classes from './Policies.module.css';
 import { differences, draftOf, gaps, NOT_PLACED } from './policy.ts';
@@ -41,8 +49,9 @@ function outcomeText(plan: OperationPlan): string {
 /** What the server says would happen if the policy were saved as it stands. */
 function Verdict({ change, wrong }: Readonly<{ change: PolicyChange | null; wrong?: string }>) {
   const preview = usePolicyPreview(change);
+  const { gate, status } = useDecider();
   if (wrong) return <Text size="sm">{wrong}</Text>;
-  if (preview.isPending) return <Text size="sm">Checking what saving does…</Text>;
+  if (preview.isPending || gate.isPending) return <Text size="sm">Checking what saving does…</Text>;
   if (preview.isError) {
     if (problemSlug(preview.error) === 'stale-preview') {
       return <Text size="sm">Somebody changed this policy meanwhile.</Text>;
@@ -62,6 +71,17 @@ function Verdict({ change, wrong }: Readonly<{ change: PolicyChange | null; wron
       <Notice tone="warning" title="It cannot be saved now">
         {plan.reason ?? 'The change would be refused.'}
       </Notice>
+    );
+  }
+  // The effect says what the policy holds, which is nothing until then.
+  if (status?.breakGlass) {
+    return (
+      <>
+        <Text size="sm" fw="strong">
+          It is saved at once.
+        </Text>{' '}
+        <Text size="sm">It holds nothing while break-glass is on.</Text>
+      </>
     );
   }
   return (

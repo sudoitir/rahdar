@@ -52,7 +52,10 @@ function Count({ id, tried, now }: Readonly<{ id: string; tried: Tried; now: num
  * would take one, so what is missing is said before anybody writes anything; and beside the choice stands what it would
  * have held lately.
  */
-export function SetupState({ approvers }: Readonly<{ approvers?: number | null }>) {
+export function SetupState({
+  approvers,
+  breakGlass = false,
+}: Readonly<{ approvers?: number | null; breakGlass?: boolean }>) {
   const places = usePlaces();
   const types = useGatedTypes();
   const activity = useActivity();
@@ -135,7 +138,11 @@ export function SetupState({ approvers }: Readonly<{ approvers?: number | null }
               </Radio.Group>
             </Step>
             <Step title="Review and create">
-              <p className={classes.text}>From then on, a change to the policies or to who may approve waits too.</p>
+              <p className={classes.text}>
+                {breakGlass
+                  ? 'It holds nothing while break-glass is on.'
+                  : 'From then on, a change to the policies or to who may approve waits too.'}
+              </p>
               <Group gap="xs">
                 <Button component={Link} to="/admin/approvals/new" search={{ from: chosen } as never}>
                   Review the policy
