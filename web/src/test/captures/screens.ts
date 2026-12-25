@@ -32,8 +32,13 @@ export const IMPORT_DELETES = '0198c1a0-0000-7000-8000-0000000000b9';
 /** The plugin that decides about approvals, where one does. */
 export const DECIDING_PLUGIN = 'acme-gate';
 
+/** The board that is captured. */
+export const BOARD = '0198c1a0-0000-7000-8000-0000000000f8';
+
 export const SCREENS = {
   dashboard: '/',
+  board: `/boards/${BOARD}`,
+  outlook: '/outlook',
   overview: `/clusters/${CLUSTER_IDS['eu-west-artemis']}`,
   subscriptions: `/clusters/${CLUSTER_IDS['eu-west-artemis']}/subscriptions?sort=-depth`,
   messages: `/clusters/${CLUSTER_IDS['us-east-kafka']}/subscriptions/${encodeURIComponent(BROWSED)}/messages?from=latest`,

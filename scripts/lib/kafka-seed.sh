@@ -62,6 +62,28 @@ kafka_produce() { # topic records throughput
     --producer-props "bootstrap.servers=$KAFKA_BOOTSTRAP" >/dev/null 2>&1 || true
 }
 
+# Orders as a shop writes them, keyed by their id: records, then how many a second (0 for all at once).
+kafka_orders() { # records throughput
+  python3 -c '
+import json, random, sys, time
+count, rate = int(sys.argv[1]), float(sys.argv[2])
+first = int(time.time() * 10) % 900000 + 100000
+for i in range(count):
+    order = first + random.randint(0, i // 4 + 1)
+    print("order-%d\t%s" % (order, json.dumps({
+        "orderId": order,
+        "customer": random.choice(["acme", "globex", "initech", "umbrella", "hooli"]),
+        "status": random.choice(["PLACED", "PAID", "PACKED", "SHIPPED"]),
+        "items": [{"sku": random.choice(["SKU-1042", "SKU-2210", "SKU-3307", "SKU-4815"]), "quantity": random.randint(1, 6)}],
+        "total": round(random.uniform(12, 480), 2),
+        "currency": "EUR",
+    })), flush=rate > 0)
+    if rate:
+        time.sleep(1 / rate)
+' "$1" "$2" | kafka kafka-console-producer.sh --bootstrap-server "$KAFKA_BOOTSTRAP" --topic orders \
+    --property parse.key=true >/dev/null 2>&1 || true
+}
+
 # One transaction left open. The perf test opens a transaction and holds it for an hour; killing the client
 # in mid-transaction leaves it ongoing, holding back every reader of payments that reads only committed
 # records, until the broker times it out (the producer asks for the broker's 15 minute maximum, or
@@ -116,7 +138,7 @@ kafka_seed_data() {
   kafka_quota --entity-type ips --entity-name 10.1.2.3 --add-config 'connection_creation_rate=20'
 
   say "producing Kafka records, keyed state and tombstones"
-  kafka_produce orders 3000 600
+  kafka_orders 3000 0
   kafka_produce payments 1500 600
   kafka_produce inventory 800 400
   # Keys written more than once, so compaction has something to remove; a key with no value is a tombstone.

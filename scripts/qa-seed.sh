@@ -78,11 +78,6 @@ post() {
   rm -f "$out"
 }
 
-# find_id PATH FIELD NAME → the id of the row whose FIELD is NAME; empty when there is none.
-find_id() {
-  api GET "$1?size=500" | python3 -c "import json,sys; print(next((r['id'] for r in json.load(sys.stdin)['data'] if r['$2']=='$3'), ''))"
-}
-
 # ensure PATH FIELD NAME BODY → id, creating the row when it is missing.
 ensure() {
   local id
@@ -308,24 +303,11 @@ else
   echo "  COMPOSE is not set: no RabbitMQ cluster is registered or seeded" >&2
 fi
 
-# ActiveMQ Classic, for message search: compose.isolated.yaml's mirrored broker, reached on the compose network.
-# Not every stack has it (the demo-only overlays do not), so it is registered only when the service exists.
+# Not every stack has ActiveMQ Classic (the demo-only overlays do not).
 if [ -n "${COMPOSE:-}" ] && grep -qx activemq <<<"$($COMPOSE config --services 2>/dev/null || true)"; then
-  if [ -z "$(find_id /clusters name "$ACTIVEMQ_NAME")" ]; then
-    say "registering the ActiveMQ Classic cluster"
-    activemq_cluster=$(register_cluster "$ACTIVEMQ_NAME" '{
-      "system": "activemq",
-      "name": "'"$ACTIVEMQ_NAME"'",
-      "description": "Back-office queues, reports and document exports",
-      "connection": {
-        "system": "activemq",
-        "nodes": [{"name": "primary", "openwireUrl": "tcp://activemq:61616", "jolokiaUrl": "http://activemq:8161/api/jolokia"}],
-        "credentials": {"username": "admin", "password": "admin"}
-      }
-    }') && echo "registered: $activemq_cluster" || failed=$((failed + 1))
-  else
-    echo "  the ActiveMQ Classic cluster is registered already"
-  fi
+  # shellcheck source=lib/activemq-seed.sh
+  . "$(dirname "${BASH_SOURCE[0]}")/lib/activemq-seed.sh"
+  activemq_register || failed=$((failed + 1))
   api POST "/users/$reader_id/grants" -d "{\"roleId\":\"$reader\",\"scopeType\":\"CLUSTER\",\"scopeId\":\"$(find_id /clusters name "$ACTIVEMQ_NAME")\"}" -o /dev/null || true
 fi
 

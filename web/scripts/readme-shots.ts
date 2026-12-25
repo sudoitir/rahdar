@@ -3,6 +3,7 @@
  * 1440x900 and scale 2. Every picture has the same 16:10 shape, so a set reads as one series; a shot that needs a
  * part lower on the page scrolls to it instead of growing the picture.
  *
+ *   QA_PICTURES=1 just qa-up pictures 18080 demo=1     (demo data only, and its traffic, which the shots need running)
  *   RAHDAR=http://127.0.0.1:18080 node --experimental-strip-types web/scripts/readme-shots.ts [--set readme] [--only id,id] [--out DIR]
  *
  * Each shot is a route of the sweep (`sweep/routes.ts`) with, where it has one, the scene that acts on the page, so
@@ -43,7 +44,7 @@ interface Shot {
  * in the strip and the histogram rather than an empty editor.
  */
 const searchQuery = (page: Page) =>
-  runQuery(page, process.env.SEARCH_QUERY ?? "SELECT * FROM regex('(?i)^orders.*')\nLIMIT 200");
+  runQuery(page, process.env.SEARCH_QUERY ?? "SELECT * FROM regex('(?i)^orders([.]held)?$')\nLIMIT 200");
 
 /** What each node answered to one pattern whose condition the brokers check themselves. */
 async function patternQuery(page: Page) {
@@ -83,10 +84,12 @@ async function flowDrawn(page: Page) {
   await page.getByRole('combobox', { name: 'Show' }).click();
   await page.getByRole('option').first().click();
   await page.locator('.react-flow__node').first().waitFor({ timeout: 60_000 });
-  // Every route says "measuring…" until its rate is known, and new nodes move the graph: it is fitted once they are.
-  await page
-    .waitForFunction("!document.body.innerText.includes('easuring')", undefined, { timeout: 120_000 })
-    .catch(() => undefined);
+  // The clients come with the first sample after the page is opened, and every route says "measuring…" until its rate is
+  // known. New nodes move the graph: it is fitted once they are there.
+  await page.locator('.react-flow').getByText('Producers').first().waitFor({ timeout: 90_000 });
+  // Asked from outside: `waitForFunction` evaluates in the page, which the page's own policy refuses.
+  const measuring = page.locator('.react-flow').getByText('measuring…', { exact: true });
+  for (let i = 0; i < 120 && (await measuring.count()) > 0; i++) await page.waitForTimeout(1000);
   await page.waitForTimeout(1500);
 }
 

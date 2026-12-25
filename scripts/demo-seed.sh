@@ -109,6 +109,10 @@ rabbitmq_init
 rabbitmq_register
 rabbitmq_seed_data
 
+# shellcheck source=lib/activemq-seed.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib/activemq-seed.sh"
+activemq_register
+
 # Rates chosen so the four addresses are visibly different on one axis rather than
 # one line and three flat ones.
 produce() { # node address count sleep-ms
@@ -314,7 +318,7 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
   produce artemis-primary AUDIT.trail 40 20 &
 
   # Kafka: steady writes, so billing keeps up while analytics and reporting fall further behind.
-  kafka_produce orders 400 100 &
+  kafka_orders 400 100 &
   kafka_produce payments 200 50 &
   wait
 
