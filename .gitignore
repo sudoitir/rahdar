@@ -72,3 +72,7 @@ ds-bundle/
 # Dumps and the lock of scripts/postgres-upgrade.sh: everything Rahdar stores.
 rahdar-*.dump
 .env.upgrading
+
+# Agent evals: the stack's throwaway credentials and raw transcripts
+evals/.state.json
+evals/results/

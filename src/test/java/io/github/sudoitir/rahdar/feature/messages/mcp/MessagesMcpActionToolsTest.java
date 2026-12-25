@@ -289,6 +289,20 @@ class MessagesMcpActionToolsTest {
     }
 
     @Test
+    void aPurgeOnAClusterReadAsOneNamesTheQueueByItsId() {
+        ResourceId queue = ResourceId.parse("rabbitmq.classic-queue/%2F/orders");
+        when(kinds.readAsOne(cluster)).thenReturn(true);
+        when(messages.purge(cluster, queue, true, false))
+                .thenReturn(new Attempt.Ok<>(new Outcome.DryRun(14, 100, false, null)));
+
+        CallToolResult result =
+                tools.messageAction(cluster.toString(), queue.format(), "purge", null, null, null, null, null, null);
+
+        assertThat(structured(result).affected()).isEqualTo(14);
+        verify(messages, never()).purge(any(), any(), any(), anyBoolean(), anyBoolean());
+    }
+
+    @Test
     void aPurgeOfASubscriptionOfALogGoesThroughTheLogPurgeAndNotTheQueuePurge() {
         when(kinds.partitioned(cluster, "kafka.group-topic")).thenReturn(true);
         ResourceId subscription = ResourceId.parse("kafka.group-topic/billing/orders");
