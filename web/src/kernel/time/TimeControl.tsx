@@ -104,7 +104,7 @@ export function TimeControl({
   };
 
   const control = (
-    <div role="group" aria-label="Time">
+    <div role="group" aria-label="Time" className={classes.control}>
       <Button.Group>
         {steps ? (
           <Button
@@ -179,7 +179,7 @@ export function TimeControl({
   );
   if (!label) return control;
   return (
-    <Input.Wrapper label={label} labelElement="div" size="xs">
+    <Input.Wrapper label={label} labelElement="div" size="xs" className={classes.control}>
       {control}
     </Input.Wrapper>
   );
