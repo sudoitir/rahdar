@@ -302,7 +302,8 @@ public class PluginAdminController {
                         .toList(),
                 plan.grantsCount(),
                 plan.settingsCount(),
-                plan.artifactsCount());
+                plan.artifactsCount(),
+                plan.clustersCount());
     }
 
     /** Everything recorded about the plugin, newest first: who uploaded, activated, changed or removed it. */

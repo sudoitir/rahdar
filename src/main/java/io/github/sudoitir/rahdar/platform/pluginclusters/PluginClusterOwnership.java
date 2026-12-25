@@ -94,6 +94,11 @@ class PluginClusterOwnership implements SmartLifecycle {
         ring.tick();
     }
 
+    /** A cluster was registered, and wants an owner soon. */
+    void announce() {
+        ring.announce();
+    }
+
     @EventListener
     void onKindsChanged(ServedKinds.Changed changed) {
         ring.announce();
