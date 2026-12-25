@@ -73,8 +73,9 @@ class SseHubStalledClientTest extends PostgresIntegrationTest {
             hub[0].publishAbout(clusterId, "subscriptions", List.of("orders.b"), List.of());
             bus.publish(new ReplicaSignal("settings", "after"));
 
-            await().atMost(Duration.ofSeconds(5)).until(() -> !signals.isEmpty());
-            assertThat(signals).containsExactly(new ReplicaSignal("settings", "after"));
+            // Other test contexts share the database, so their signals arrive here too.
+            await().atMost(Duration.ofSeconds(5))
+                    .untilAsserted(() -> assertThat(signals).contains(new ReplicaSignal("settings", "after")));
             verify(healthy, timeout(5_000).times(2)).send(any(SseEmitter.SseEventBuilder.class));
         } finally {
             stall.countDown();

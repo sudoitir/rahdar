@@ -1446,6 +1446,7 @@ platform.outbound.OutboundException$Reason	public static final platform.outbound
 platform.outbound.OutboundException$Reason	public static final platform.outbound.OutboundException$Reason platform.outbound.OutboundException$Reason.CREDENTIALS_REJECTED
 platform.outbound.OutboundException$Reason	public static final platform.outbound.OutboundException$Reason platform.outbound.OutboundException$Reason.INTERRUPTED
 platform.outbound.OutboundException$Reason	public static final platform.outbound.OutboundException$Reason platform.outbound.OutboundException$Reason.REFUSED_ADDRESS
+platform.outbound.OutboundException$Reason	public static final platform.outbound.OutboundException$Reason platform.outbound.OutboundException$Reason.STATUS
 platform.outbound.OutboundException$Reason	public static final platform.outbound.OutboundException$Reason platform.outbound.OutboundException$Reason.TIMEOUT
 platform.outbound.OutboundException$Reason	public static final platform.outbound.OutboundException$Reason platform.outbound.OutboundException$Reason.TLS
 platform.outbound.OutboundException$Reason	public static final platform.outbound.OutboundException$Reason platform.outbound.OutboundException$Reason.TOO_LARGE
@@ -1485,6 +1486,7 @@ platform.outbound.OutboundHttp$Response	public java.lang.String platform.outboun
 platform.outbound.OutboundHttp$Response	public java.lang.String platform.outbound.OutboundHttp$Response.toString()
 platform.outbound.OutboundHttp$Response	public java.util.Map<java.lang.String, java.util.List<java.lang.String>> platform.outbound.OutboundHttp$Response.headers()
 platform.outbound.OutboundHttp$Response	public java.util.Optional<java.lang.String> platform.outbound.OutboundHttp$Response.header(java.lang.String)
+platform.outbound.OutboundHttp$Response	public platform.outbound.OutboundHttp$Response platform.outbound.OutboundHttp$Response.requireSuccessful()
 platform.outbound.OutboundHttp$Response	public platform.outbound.OutboundHttp$Response(int,java.util.Map<java.lang.String, java.util.List<java.lang.String>>,byte[])
 platform.outbound.OutboundHttp$Response	public static final record platform.outbound.OutboundHttp$Response
 platform.outbound.PluginOutbound	is a org.springframework.beans.factory.DisposableBean
@@ -1494,6 +1496,96 @@ platform.outbound.PluginOutbound	public java.util.Optional<javax.net.ssl.SSLCont
 platform.outbound.PluginOutbound	public platform.outbound.OutboundHttp platform.outbound.PluginOutbound.http(platform.outbound.HttpSpec)
 platform.outbound.PluginOutbound	public void platform.outbound.PluginOutbound.destroy()
 platform.outbound.PluginOutbound	public void platform.outbound.PluginOutbound.requireAllowed(java.lang.String,java.lang.String)
+platform.pluginclusters.ClusterAccess	must implement public java.lang.String platform.pluginclusters.ClusterAccess.name()
+platform.pluginclusters.ClusterAccess	must implement public java.util.Optional<javax.net.ssl.SSLContext> platform.pluginclusters.ClusterAccess.tls()
+platform.pluginclusters.ClusterAccess	must implement public java.util.UUID platform.pluginclusters.ClusterAccess.clusterId()
+platform.pluginclusters.ClusterAccess	must implement public java.util.concurrent.ThreadFactory platform.pluginclusters.ClusterAccess.threads(java.lang.String)
+platform.pluginclusters.ClusterAccess	must implement public platform.outbound.OutboundAuth platform.pluginclusters.ClusterAccess.signIn()
+platform.pluginclusters.ClusterAccess	must implement public platform.outbound.OutboundHttp platform.pluginclusters.ClusterAccess.http(java.lang.String)
+platform.pluginclusters.ClusterAccess	must implement public platform.pluginclusters.ClusterConfig platform.pluginclusters.ClusterAccess.config()
+platform.pluginclusters.ClusterAccess	must implement public void platform.pluginclusters.ClusterAccess.requireAllowed(java.lang.String,java.lang.String)
+platform.pluginclusters.ClusterAccess	public abstract interface platform.pluginclusters.ClusterAccess
+platform.pluginclusters.ClusterAccess	public java.lang.String platform.pluginclusters.ClusterAccess.name()
+platform.pluginclusters.ClusterAccess	public java.util.Optional<javax.net.ssl.SSLContext> platform.pluginclusters.ClusterAccess.tls()
+platform.pluginclusters.ClusterAccess	public java.util.UUID platform.pluginclusters.ClusterAccess.clusterId()
+platform.pluginclusters.ClusterAccess	public java.util.concurrent.ThreadFactory platform.pluginclusters.ClusterAccess.threads(java.lang.String)
+platform.pluginclusters.ClusterAccess	public platform.outbound.OutboundAuth platform.pluginclusters.ClusterAccess.signIn()
+platform.pluginclusters.ClusterAccess	public platform.outbound.OutboundHttp platform.pluginclusters.ClusterAccess.http(java.lang.String)
+platform.pluginclusters.ClusterAccess	public platform.pluginclusters.ClusterConfig platform.pluginclusters.ClusterAccess.config()
+platform.pluginclusters.ClusterAccess	public void platform.pluginclusters.ClusterAccess.requireAllowed(java.lang.String,java.lang.String)
+platform.pluginclusters.ClusterConfig	public boolean platform.pluginclusters.ClusterConfig.equals(java.lang.Object)
+platform.pluginclusters.ClusterConfig	public boolean platform.pluginclusters.ClusterConfig.flag(java.lang.String)
+platform.pluginclusters.ClusterConfig	public final class platform.pluginclusters.ClusterConfig
+platform.pluginclusters.ClusterConfig	public int platform.pluginclusters.ClusterConfig.hashCode()
+platform.pluginclusters.ClusterConfig	public java.lang.Number platform.pluginclusters.ClusterConfig.number(java.lang.String)
+platform.pluginclusters.ClusterConfig	public java.lang.String platform.pluginclusters.ClusterConfig.secret(java.lang.String)
+platform.pluginclusters.ClusterConfig	public java.lang.String platform.pluginclusters.ClusterConfig.text(java.lang.String)
+platform.pluginclusters.ClusterConfig	public java.lang.String platform.pluginclusters.ClusterConfig.toString()
+platform.pluginclusters.ClusterConfig	public java.time.Duration platform.pluginclusters.ClusterConfig.duration(java.lang.String)
+platform.pluginclusters.ClusterConfig	public java.util.Map<java.lang.String, java.lang.Object> platform.pluginclusters.ClusterConfig.values()
+platform.pluginclusters.ClusterConfig	public java.util.Map<java.lang.String, java.lang.String> platform.pluginclusters.ClusterConfig.secrets()
+platform.pluginclusters.ClusterConfig	public platform.pluginclusters.ClusterConfig platform.pluginclusters.ClusterConfig.with(java.lang.String,java.lang.Object)
+platform.pluginclusters.ClusterConfig	public platform.pluginclusters.ClusterConfig platform.pluginclusters.ClusterConfig.withSecret(java.lang.String,java.lang.String)
+platform.pluginclusters.ClusterConfig	public static platform.pluginclusters.ClusterConfig platform.pluginclusters.ClusterConfig.of(java.util.Map<java.lang.String, java.lang.Object>,java.util.Map<java.lang.String, java.lang.String>)
+platform.pluginclusters.ClusterStatus	public boolean platform.pluginclusters.ClusterStatus.equals(java.lang.Object)
+platform.pluginclusters.ClusterStatus	public final class platform.pluginclusters.ClusterStatus
+platform.pluginclusters.ClusterStatus	public int platform.pluginclusters.ClusterStatus.hashCode()
+platform.pluginclusters.ClusterStatus	public java.lang.String platform.pluginclusters.ClusterStatus.cause()
+platform.pluginclusters.ClusterStatus	public java.lang.String platform.pluginclusters.ClusterStatus.toString()
+platform.pluginclusters.ClusterStatus	public java.lang.String platform.pluginclusters.ClusterStatus.version()
+platform.pluginclusters.ClusterStatus	public java.util.List<platform.pluginclusters.ClusterStatus$Fact> platform.pluginclusters.ClusterStatus.facts()
+platform.pluginclusters.ClusterStatus	public platform.pluginclusters.ClusterStatus platform.pluginclusters.ClusterStatus.with(java.lang.String,java.lang.Object)
+platform.pluginclusters.ClusterStatus	public platform.pluginclusters.ClusterStatus$Health platform.pluginclusters.ClusterStatus.health()
+platform.pluginclusters.ClusterStatus	public static platform.pluginclusters.ClusterStatus platform.pluginclusters.ClusterStatus.critical(java.lang.String,java.lang.String)
+platform.pluginclusters.ClusterStatus	public static platform.pluginclusters.ClusterStatus platform.pluginclusters.ClusterStatus.degraded(java.lang.String,java.lang.String)
+platform.pluginclusters.ClusterStatus	public static platform.pluginclusters.ClusterStatus platform.pluginclusters.ClusterStatus.ok(java.lang.String)
+platform.pluginclusters.ClusterStatus$Fact	is a java.lang.Record
+platform.pluginclusters.ClusterStatus$Fact	public final boolean platform.pluginclusters.ClusterStatus$Fact.equals(java.lang.Object)
+platform.pluginclusters.ClusterStatus$Fact	public final int platform.pluginclusters.ClusterStatus$Fact.hashCode()
+platform.pluginclusters.ClusterStatus$Fact	public final java.lang.String platform.pluginclusters.ClusterStatus$Fact.toString()
+platform.pluginclusters.ClusterStatus$Fact	public java.lang.String platform.pluginclusters.ClusterStatus$Fact.label()
+platform.pluginclusters.ClusterStatus$Fact	public java.lang.String platform.pluginclusters.ClusterStatus$Fact.value()
+platform.pluginclusters.ClusterStatus$Fact	public platform.pluginclusters.ClusterStatus$Fact(java.lang.String,java.lang.String)
+platform.pluginclusters.ClusterStatus$Fact	public static final record platform.pluginclusters.ClusterStatus$Fact
+platform.pluginclusters.ClusterStatus$Health	is a java.lang.Enum<platform.pluginclusters.ClusterStatus$Health>
+platform.pluginclusters.ClusterStatus$Health	public static final enum platform.pluginclusters.ClusterStatus$Health
+platform.pluginclusters.ClusterStatus$Health	public static final platform.pluginclusters.ClusterStatus$Health platform.pluginclusters.ClusterStatus$Health.CRITICAL
+platform.pluginclusters.ClusterStatus$Health	public static final platform.pluginclusters.ClusterStatus$Health platform.pluginclusters.ClusterStatus$Health.DEGRADED
+platform.pluginclusters.ClusterStatus$Health	public static final platform.pluginclusters.ClusterStatus$Health platform.pluginclusters.ClusterStatus$Health.OK
+platform.pluginclusters.ClusterStatus$Health	public static final platform.pluginclusters.ClusterStatus$Health platform.pluginclusters.ClusterStatus$Health.UNREACHABLE
+platform.pluginclusters.ClusterStatus$Health	public static platform.pluginclusters.ClusterStatus$Health platform.pluginclusters.ClusterStatus$Health.valueOf(java.lang.String)
+platform.pluginclusters.ClusterStatus$Health	public static platform.pluginclusters.ClusterStatus$Health[] platform.pluginclusters.ClusterStatus$Health.values()
+platform.pluginclusters.PluginClusterInfo	is a java.lang.Record
+platform.pluginclusters.PluginClusterInfo	public final boolean platform.pluginclusters.PluginClusterInfo.equals(java.lang.Object)
+platform.pluginclusters.PluginClusterInfo	public final int platform.pluginclusters.PluginClusterInfo.hashCode()
+platform.pluginclusters.PluginClusterInfo	public final java.lang.String platform.pluginclusters.PluginClusterInfo.toString()
+platform.pluginclusters.PluginClusterInfo	public final record platform.pluginclusters.PluginClusterInfo
+platform.pluginclusters.PluginClusterInfo	public java.lang.String platform.pluginclusters.PluginClusterInfo.kind()
+platform.pluginclusters.PluginClusterInfo	public java.lang.String platform.pluginclusters.PluginClusterInfo.name()
+platform.pluginclusters.PluginClusterInfo	public java.util.UUID platform.pluginclusters.PluginClusterInfo.environmentId()
+platform.pluginclusters.PluginClusterInfo	public java.util.UUID platform.pluginclusters.PluginClusterInfo.id()
+platform.pluginclusters.PluginClusterInfo	public platform.pluginclusters.PluginClusterInfo(java.util.UUID,java.lang.String,java.lang.String,java.util.UUID)
+platform.pluginclusters.PluginClusterKind	must implement public C platform.pluginclusters.PluginClusterKind.open(platform.pluginclusters.ClusterAccess) throws java.lang.Exception
+platform.pluginclusters.PluginClusterKind	must implement public java.lang.String platform.pluginclusters.PluginClusterKind.kind()
+platform.pluginclusters.PluginClusterKind	must implement public platform.pluginclusters.ClusterStatus platform.pluginclusters.PluginClusterKind.status(C,platform.pluginclusters.ClusterAccess) throws java.lang.Exception
+platform.pluginclusters.PluginClusterKind	must implement public void platform.pluginclusters.PluginClusterKind.close(C) throws java.lang.Exception
+platform.pluginclusters.PluginClusterKind	public C platform.pluginclusters.PluginClusterKind.open(platform.pluginclusters.ClusterAccess) throws java.lang.Exception
+platform.pluginclusters.PluginClusterKind	public abstract interface platform.pluginclusters.PluginClusterKind<C>
+platform.pluginclusters.PluginClusterKind	public java.lang.String platform.pluginclusters.PluginClusterKind.kind()
+platform.pluginclusters.PluginClusterKind	public platform.pluginclusters.ClusterConfig platform.pluginclusters.PluginClusterKind.upgrade(int,platform.pluginclusters.ClusterConfig)
+platform.pluginclusters.PluginClusterKind	public platform.pluginclusters.ClusterStatus platform.pluginclusters.PluginClusterKind.status(C,platform.pluginclusters.ClusterAccess) throws java.lang.Exception
+platform.pluginclusters.PluginClusterKind	public void platform.pluginclusters.PluginClusterKind.close(C) throws java.lang.Exception
+platform.pluginclusters.PluginClusterUnavailableException	is a java.lang.RuntimeException
+platform.pluginclusters.PluginClusterUnavailableException	public class platform.pluginclusters.PluginClusterUnavailableException
+platform.pluginclusters.PluginClusterUnavailableException	public platform.pluginclusters.PluginClusterUnavailableException(java.lang.String,java.lang.Throwable)
+platform.pluginclusters.PluginClusters	public <C,R> R platform.pluginclusters.PluginClusters.call(java.util.UUID,java.lang.Class<C>,platform.pluginclusters.PluginClusters$ClientCall<C, R>) throws java.lang.Exception
+platform.pluginclusters.PluginClusters	public boolean platform.pluginclusters.PluginClusters.owned(java.util.UUID)
+platform.pluginclusters.PluginClusters	public final class platform.pluginclusters.PluginClusters
+platform.pluginclusters.PluginClusters	public java.util.List<platform.pluginclusters.PluginClusterInfo> platform.pluginclusters.PluginClusters.all()
+platform.pluginclusters.PluginClusters	public java.util.Optional<platform.pluginclusters.PluginClusterInfo> platform.pluginclusters.PluginClusters.find(java.util.UUID)
+platform.pluginclusters.PluginClusters$ClientCall	must implement public R platform.pluginclusters.PluginClusters$ClientCall.apply(C) throws java.lang.Exception
+platform.pluginclusters.PluginClusters$ClientCall	public R platform.pluginclusters.PluginClusters$ClientCall.apply(C) throws java.lang.Exception
+platform.pluginclusters.PluginClusters$ClientCall	public abstract static interface platform.pluginclusters.PluginClusters$ClientCall<C,R>
 platform.scrape.MetricTarget	public abstract sealed interface platform.scrape.MetricTarget
 platform.scrape.MetricTarget$Broker	is a java.lang.Record
 platform.scrape.MetricTarget$Broker	is a platform.scrape.MetricTarget

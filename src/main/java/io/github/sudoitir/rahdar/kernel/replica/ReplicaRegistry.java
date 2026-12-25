@@ -12,7 +12,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentSkipListSet;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.info.BuildProperties;
@@ -73,13 +75,25 @@ public class ReplicaRegistry implements SmartLifecycle {
     /** This release reads a plugin manifest with {@code schemaVersion} 2. */
     public static final String PLUGIN_MANIFEST_2 = "plugin-manifest-2";
 
+    /** This release looks after the clusters of the kinds that plugins add. */
+    public static final String PLUGIN_CLUSTERS = "plugin-clusters";
+
     /**
      * What this release does that an installation may not start to rely on while a replica of an older one runs. Each
      * replica records it, and a release that does not know the column records nothing, which says that it does none of
      * it. Names are only added.
      */
     private static final List<String> CAPABILITIES = List.of(
-            APPROVAL_POLICIES, LEGAL_HOLDS, AUDIT_DESTINATIONS, AUDIT_HAND_OVER, SERVICE_ACCOUNTS, PLUGIN_MANIFEST_2);
+            APPROVAL_POLICIES,
+            LEGAL_HOLDS,
+            AUDIT_DESTINATIONS,
+            AUDIT_HAND_OVER,
+            SERVICE_ACCOUNTS,
+            PLUGIN_MANIFEST_2,
+            PLUGIN_CLUSTERS);
+
+    /** Those, and what this replica can do at the moment, such as serve the kinds of a plugin that runs. */
+    private final Set<String> capabilities = new ConcurrentSkipListSet<>(CAPABILITIES);
 
     private final UUID id = UUID.randomUUID();
     private final JdbcTemplate jdbc;
@@ -208,6 +222,44 @@ public class ReplicaRegistry implements SmartLifecycle {
                 """, (rs, i) -> replica(rs), seconds(ha.ttl()), capability);
     }
 
+    /** Tells the other replicas of something this one can do from now on. A failed write is made up by the heartbeat. */
+    public void advertise(String capability) {
+        if (capabilities.add(capability)) {
+            recordCapabilities();
+        }
+    }
+
+    /** The opposite of {@link #advertise}. */
+    public void withdraw(String capability) {
+        if (capabilities.remove(capability)) {
+            recordCapabilities();
+        }
+    }
+
+    private void recordCapabilities() {
+        try {
+            String written;
+            do { // again when it changed meanwhile: the last write has to be the newest
+                written = capabilityArray();
+                jdbc.update("UPDATE rahdar_replica SET capabilities = ?::text[] WHERE id = ?", written, id);
+            } while (!written.equals(capabilityArray()));
+        } catch (DataAccessException e) {
+            log.warn("Could not record what replica {} can do; the next heartbeat will: {}", id, e.getMessage());
+        }
+    }
+
+    private String capabilityArray() {
+        return "{" + capabilities.stream().map(c -> "\"" + c + "\"").collect(Collectors.joining(",")) + "}";
+    }
+
+    /** The live replicas that have {@code capability}. */
+    public Set<UUID> having(String capability) {
+        return new HashSet<>(jdbc.queryForList("""
+                SELECT id FROM rahdar_replica
+                WHERE stopped_at IS NULL AND heartbeat_at > now() - make_interval(secs => ?) AND ? = ANY (capabilities)
+                """, UUID.class, seconds(ha.ttl()), capability));
+    }
+
     /**
      * Whether a replica of another release runs, as during a rolling upgrade or a move back. It counts like
      * {@link #without}. What only this release thinks of a shared row is not written to it meanwhile.
@@ -243,8 +295,9 @@ public class ReplicaRegistry implements SmartLifecycle {
                 INSERT INTO rahdar_replica (started_at, heartbeat_at, host, version, state, capabilities, id)
                 VALUES (now(), now(), ?, ?, 'starting', ?::text[], ?)
                 ON CONFLICT (id) DO UPDATE
-                SET started_at = now(), heartbeat_at = now(), stopped_at = NULL, state = 'starting'
-                """, host, version, "{" + String.join(",", CAPABILITIES) + "}", id);
+                SET started_at = now(), heartbeat_at = now(), stopped_at = NULL, state = 'starting',
+                    capabilities = EXCLUDED.capabilities
+                """, host, version, capabilityArray(), id);
         Thread thread = new Thread(this::beat, "rahdar-replica-heartbeat");
         thread.setDaemon(true);
         heartbeat.set(thread);
@@ -274,11 +327,17 @@ public class ReplicaRegistry implements SmartLifecycle {
         while (!Thread.currentThread().isInterrupted()) {
             try {
                 Thread.sleep(ha.heartbeat());
+                String written = capabilityArray();
                 jdbc.update(
-                        "UPDATE rahdar_replica SET heartbeat_at = now(), state = ? WHERE id = ? AND stopped_at IS NULL",
+                        "UPDATE rahdar_replica SET heartbeat_at = now(), state = ?, capabilities = ?::text[]"
+                                + " WHERE id = ? AND stopped_at IS NULL",
                         state.column(),
+                        written,
                         id);
                 lastBeatNanos = System.nanoTime();
+                if (!written.equals(capabilityArray())) {
+                    recordCapabilities();
+                }
             } catch (InterruptedException _) {
                 Thread.currentThread().interrupt();
                 return;

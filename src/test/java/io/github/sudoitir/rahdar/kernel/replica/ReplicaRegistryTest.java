@@ -61,6 +61,17 @@ class ReplicaRegistryTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void whatAReplicaCanDoIsKnownToTheOthersUntilItIsWithdrawn() {
+        ReplicaRegistry replica = start();
+        replica.advertise("cluster-kind:acme:service");
+        assertThat(running.having("cluster-kind:acme:service")).containsExactly(replica.id());
+        assertThat(running.having(ReplicaRegistry.PLUGIN_CLUSTERS)).contains(replica.id());
+
+        replica.withdraw("cluster-kind:acme:service");
+        assertThat(running.having("cluster-kind:acme:service")).isEmpty();
+    }
+
+    @Test
     void theRunningApplicationIsLive() {
         assertThat(running.live()).anySatisfy(r -> {
             assertThat(r.id()).isEqualTo(running.id());

@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
+import java.util.function.BiConsumer;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationContext;
 import org.springframework.web.context.support.GenericWebApplicationContext;
@@ -204,6 +205,7 @@ public final class PluginRuntime implements AutoCloseable {
         if (closed || stuck) {
             return;
         }
+        tellBridges("told that it closes", PluginBridge::closing);
         closed = true;
         // Blocks up to CLOSE_TIMEOUT for every call that already holds the read lock (i.e.
         // already reserved via beginCall()) to release it via endCall(); a call that checks
@@ -213,7 +215,7 @@ public final class PluginRuntime implements AutoCloseable {
         try {
             acquired = lock.writeLock().tryLock(CLOSE_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
             if (!acquired) {
-                letGo();
+                tellBridges("made to let go", PluginBridge::letGo);
                 acquired = lock.writeLock().tryLock(LET_GO_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
             }
         } catch (InterruptedException _) {
@@ -240,12 +242,12 @@ public final class PluginRuntime implements AutoCloseable {
         }
     }
 
-    private void letGo() {
+    private void tellBridges(String what, BiConsumer<PluginBridge, PluginHandle> call) {
         mainContext.getBeanProvider(PluginBridge.class).orderedStream().forEach(bridge -> {
             try {
-                bridge.letGo(handle);
+                call.accept(bridge, handle);
             } catch (RuntimeException e) {
-                log.warn("Plugin bridge {} threw while plugin '{}' was made to let go.", bridge, id, e);
+                log.warn("Plugin bridge {} threw while plugin '{}' was {}.", bridge, id, what, e);
             }
         });
     }

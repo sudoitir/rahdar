@@ -10,6 +10,7 @@ import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -57,6 +58,12 @@ public final class LeaseRing {
         }
     }
 
+    /** Which of the ready replicas may own a row, asked once a tick. One that may not gives up what it holds. */
+    @FunctionalInterface
+    public interface Candidates {
+        Function<UUID, Set<UUID>> among(Set<UUID> ready);
+    }
+
     private static final Duration DEBOUNCE = Duration.ofMillis(100);
     private static final Duration NOT_READY_POLL = Duration.ofMillis(250);
 
@@ -67,6 +74,7 @@ public final class LeaseRing {
     private final ReplicaRegistry replicas;
     private final RahdarBus bus;
     private final HaProperties ha;
+    private final Candidates candidates;
     private final Consumer<UUID> acquired;
     private final Consumer<UUID> released;
 
@@ -84,6 +92,7 @@ public final class LeaseRing {
             ReplicaRegistry replicas,
             RahdarBus bus,
             HaProperties ha,
+            Candidates candidates,
             Consumer<UUID> acquired,
             Consumer<UUID> released) {
         this.table = table;
@@ -93,6 +102,7 @@ public final class LeaseRing {
         this.replicas = replicas;
         this.bus = bus;
         this.ha = ha;
+        this.candidates = candidates;
         this.acquired = acquired;
         this.released = released;
     }
@@ -141,7 +151,7 @@ public final class LeaseRing {
 
     // ---- the tick ----------------------------------------------------------------------------------
 
-    private record Row(UUID id, boolean expired, boolean orphaned) {}
+    private record Row(UUID id, boolean mine, boolean expired, boolean orphaned) {}
 
     /** One renew, release and acquire pass. Does nothing unless this replica is ready. */
     public synchronized void tick() {
@@ -170,33 +180,43 @@ public final class LeaseRing {
                 .filter(r -> r.state() == ReplicaRegistry.State.READY)
                 .forEach(r -> ready.add(r.id()));
 
-        Set<UUID> mine = new HashSet<>(jdbc.queryForList("""
-                UPDATE %s SET expires_at = now() + make_interval(secs => ?)
-                WHERE replica_id = ? AND expires_at > now() RETURNING cluster_id
-                """.formatted(table.leases()), UUID.class, ttl, me));
         List<Row> rows = jdbc.query(
                 """
-                SELECT c.id, coalesce(l.expires_at <= now(), true) AS expired,
+                SELECT c.id, coalesce(l.replica_id = ? AND l.expires_at > now(), false) AS mine,
+                       coalesce(l.expires_at <= now(), true) AS expired,
                        coalesce(l.expires_at, c.created_at) <= now() - make_interval(secs => ?) AS orphaned
                 FROM %s c LEFT JOIN %s l ON l.cluster_id = c.id
                 """.formatted(table.rows(), table.leases()),
-                (rs, _) -> new Row(rs.getObject("id", UUID.class), rs.getBoolean("expired"), rs.getBoolean("orphaned")),
+                (rs, _) -> new Row(
+                        rs.getObject("id", UUID.class),
+                        rs.getBoolean("mine"),
+                        rs.getBoolean("expired"),
+                        rs.getBoolean("orphaned")),
+                me,
                 ttl);
 
-        Set<UUID> result = new HashSet<>();
+        // Decided before anything is written, so that each lease is written once: a second write in one transaction
+        // makes
+        // PostgreSQL check the foreign key, which locks the row and deadlocks with whoever is deleting it.
+        Function<UUID, Set<UUID>> able = candidates.among(ready);
+        List<UUID> kept = new ArrayList<>();
         List<UUID> handedOver = new ArrayList<>();
+        List<UUID> wanted = new ArrayList<>();
         for (Row row : rows) {
-            boolean desired = me.equals(ownerOf(row.id(), ready));
-            if (mine.contains(row.id())) {
-                if (desired) {
-                    result.add(row.id());
-                } else {
-                    handedOver.add(row.id());
-                }
-            } else if (row.expired() && (desired || row.orphaned()) && acquire(row.id(), me, ttl)) {
-                result.add(row.id());
+            Set<UUID> those = able.apply(row.id());
+            boolean desired = me.equals(ownerOf(row.id(), those));
+            if (row.mine()) {
+                (desired ? kept : handedOver).add(row.id());
+            } else if (row.expired() && (desired || (row.orphaned() && those.contains(me)))) {
+                wanted.add(row.id());
             }
         }
+        Set<UUID> result = new HashSet<>(
+                jdbc.queryForList("""
+                UPDATE %s SET expires_at = now() + make_interval(secs => ?)
+                WHERE replica_id = ? AND expires_at > now() AND cluster_id = ANY (?) RETURNING cluster_id
+                """.formatted(table.leases()), UUID.class, ttl, me, kept.toArray(UUID[]::new)));
+        wanted.stream().filter(id -> acquire(id, me, ttl)).forEach(result::add);
         handedOver.forEach(id -> jdbc.update(
                 "UPDATE " + table.leases() + " SET expires_at = now() WHERE cluster_id = ? AND replica_id = ?",
                 id,

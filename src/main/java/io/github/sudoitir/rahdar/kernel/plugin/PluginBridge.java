@@ -17,6 +17,13 @@ public interface PluginBridge {
     void detach(PluginHandle handle);
 
     /**
+     * Called first when a running plugin is turned off or replaced, before the host waits for the calls that still run: stop
+     * handing it new work. It is not called for a plugin whose activation failed, and {@link #detach} does not follow when
+     * the calls never end.
+     */
+    default void closing(PluginHandle handle) {}
+
+    /**
      * Called before {@link #detach} when calls into the plugin still run although the host has waited for them: ends what
      * they may be waiting for, so that they return and the plugin can be unloaded without a restart.
      */

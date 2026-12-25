@@ -257,8 +257,10 @@ class HaReplicasIntegrationTest {
     @Test
     @Order(3)
     void whenOneReplicaLeavesTheOtherTakesItsClustersAndScrapesThem() {
-        Set<UUID> theirs = owned(a);
-        assertThat(theirs).isNotEmpty();
+        // As above: after a stall of a second a replica holds nothing until its next tick.
+        await("the replica that will leave owns some")
+                .atMost(Duration.ofSeconds(30))
+                .untilAsserted(() -> assertThat(owned(a)).isNotEmpty());
         Instant leftAt = Instant.now();
 
         a.close();

@@ -95,6 +95,7 @@ class PluginUnloadIntegrationTest extends PostgresIntegrationTest {
     @AfterEach
     void cleanUp() {
         registry.remove(ID);
+        jdbc.update("DELETE FROM plugin_cluster WHERE plugin_id = ?", ID);
         jdbc.update("DELETE FROM plugin_install WHERE id = ?", ID);
     }
 
@@ -124,6 +125,31 @@ class PluginUnloadIntegrationTest extends PostgresIntegrationTest {
                             ScheduledJob tick() {
                                 return ScheduledJob.fixedDelay("acme-unload-tick", "acme-unload", ScheduledJob.Scope.INSTANCE, () -> Duration.ofHours(1), () -> {});
                             }
+                        }
+                        """)
+                .removeDescriptorField("contract")
+                .descriptorField("schemaVersion", 2)
+                .descriptorField("api", 1)
+                .descriptorField(
+                        "clusterKinds",
+                        List.of(Map.of("id", ID + ":box", "label", "Box", "labelPlural", "Boxes", "pollSeconds", 10)))
+                .source(PKG + ".Boxes", """
+                        package com.acme.unload;
+                        import io.github.sudoitir.rahdar.platform.pluginclusters.*;
+                        import org.springframework.stereotype.Component;
+                        @Component
+                        public class Boxes implements PluginClusterKind<Boxes.Client> {
+                            public record Client(Thread watcher) {}
+                            public String kind() { return "acme-unload:box"; }
+                            public Client open(ClusterAccess access) {
+                                Thread watcher = access.threads("watch").newThread(() -> {
+                                    try { Thread.sleep(600_000); } catch (InterruptedException e) { /* the end */ }
+                                });
+                                watcher.start();
+                                return new Client(watcher);
+                            }
+                            public void close(Client client) {}
+                            public ClusterStatus status(Client client, ClusterAccess access) { return ClusterStatus.ok("1"); }
                         }
                         """)
                 .source(PKG + ".Item", """
@@ -250,6 +276,16 @@ class PluginUnloadIntegrationTest extends PostgresIntegrationTest {
                         .isPresent());
         var active = (PluginRuntimeRegistry.Active) registry.get(ID).orElseThrow();
         WeakReference<ClassLoader> loader = new WeakReference<>(active.runtime().classLoader());
+
+        // Looked at once, so a client with a thread of its own is open.
+        jdbc.update("INSERT INTO plugin_cluster (config_version, name, plugin_id, kind, kind_label, auth_type, config)"
+                + " VALUES (1, 'box', 'acme-unload', 'acme-unload:box', 'Box', 'none', '{}')");
+        await().atMost(Duration.ofSeconds(30))
+                .until(() -> jdbc.queryForObject(
+                                "SELECT count(*) FROM plugin_cluster_state s JOIN plugin_cluster c ON c.id = s.cluster_id"
+                                        + " WHERE c.plugin_id = 'acme-unload' AND s.health = 'OK'",
+                                Integer.class)
+                        == 1);
 
         String cluster = UUID.randomUUID().toString();
         for (int i = 0; i < 2; i++) {

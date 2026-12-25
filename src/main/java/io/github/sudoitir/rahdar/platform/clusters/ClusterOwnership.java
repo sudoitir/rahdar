@@ -46,6 +46,7 @@ public class ClusterOwnership implements SmartLifecycle {
                 replicas,
                 bus,
                 ha,
+                ready -> _ -> ready,
                 id -> events.publishEvent(new ClusterDutyAcquired(id)),
                 id -> events.publishEvent(new ClusterDutyReleased(id)));
     }
