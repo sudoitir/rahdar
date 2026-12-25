@@ -7,6 +7,7 @@ import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
 import io.github.sudoitir.rahdar.kernel.security.SessionFacts;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -20,6 +21,21 @@ public final class UserViews {
             @NotBlank String username,
             String email,
             @NotBlank String password) {}
+
+    public record CreateServiceAccountRequest(
+            @NotBlank @Size(max = 100) String name) {}
+
+    /** An account for a pipeline or a script. Its roles and state change through the endpoints of users. */
+    public record ServiceAccountView(
+            @Schema(requiredMode = REQUIRED) UUID id,
+            @Schema(requiredMode = REQUIRED) String name,
+            @Schema(requiredMode = REQUIRED) boolean disabled,
+            @Schema(requiredMode = REQUIRED) Instant createdAt,
+
+            @Schema(nullable = true, description = "The username of who created it.")
+            String createdBy,
+
+            @Schema(requiredMode = REQUIRED) List<GrantSummary> grants) {}
 
     public record SetDisabledRequest(boolean disabled) {}
 

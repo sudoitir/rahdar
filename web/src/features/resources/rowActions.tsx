@@ -242,7 +242,7 @@ export function ProducerCopy({ target, host }: Readonly<ActionProps<ProducerTarg
 
 // ── Destinations ────────────────────────────────────────────────────────────────
 export function DestinationOpenConsumers({ clusterId, target }: Readonly<ActionProps<DestinationTarget>>) {
-  // Consumers are listed by subscription; on an destination whose subscriptions share its name — the common case —
+  // Consumers are listed by subscription; on a destination whose subscriptions share its name — the common case —
   // this is its consumers, and otherwise the listing states what it matched.
   return (
     <OpenIn

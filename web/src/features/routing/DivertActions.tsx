@@ -52,9 +52,8 @@ function settleHeld(error: Error, action: ActionVerb, name: string, onHeld: () =
  * disagrees with the running broker.
  */
 export const DRIFT_SENTENCE =
-  'This divert stays on the broker across restarts and will not appear in the broker.xml your ' +
-  'brokers deploy from, so the running broker and its configuration will disagree until you ' +
-  'add it there. Nothing removes it for you — deleting it here is what takes it away.';
+  'This divert stays on the broker across restarts until you delete it here. ' +
+  'The broker and its broker.xml disagree until you add it there.';
 
 /** The broker.xml that closes the gap, copyable in one action. */
 export function BrokerXmlRemedy({ xml }: Readonly<{ xml: string }>) {
@@ -204,7 +203,7 @@ function CreateOutcome({
         >
           {refused === preview.outcome.nodes.length
             ? 'Every node refuses it, for the reason under each node above. Edit it and preview again.'
-            : 'Some nodes refuse it, for the reason under each node above. Creating it anyway applies it only where it is not refused.'}
+            : 'Some nodes refuse it, for the reason under each node above. Creating it anyway applies it only on the others.'}
         </Notice>
       ) : null}
       <Notice tone="warning" title="Before you create this">
@@ -311,10 +310,10 @@ export function CreateDivertAction({ clusterId }: Readonly<{ clusterId: string }
               size="xs"
               {...form.getInputProps('exclusive', { type: 'checkbox' })}
               disabled={frozen}
-              label="Exclusive — take the message instead of copying it"
+              label="Exclusive: take the message instead of copying it"
               description={
                 exclusive
-                  ? 'Traffic on this address stops reaching its current destinations. Artemis evaluates exclusive diverts before non-exclusive ones, so this also runs ahead of any copying divert on the same address.'
+                  ? 'Traffic on this address stops reaching its current destinations. It also runs before any copying divert on the same address.'
                   : 'Traffic is copied. Its current destinations keep receiving it.'
               }
             />
@@ -324,7 +323,7 @@ export function CreateDivertAction({ clusterId }: Readonly<{ clusterId: string }
                 {...form.getInputProps('acknowledge', { type: 'checkbox' })}
                 disabled={frozen}
                 label="Create it even if this address is being captured"
-                description="Capture of the address would then record nothing while this divert exists. Needed only when the preview says the address is captured."
+                description="Capture would record nothing while this divert exists. Needed only when the preview says the address is captured."
               />
             ) : null}
 

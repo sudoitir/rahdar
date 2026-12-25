@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tan
 import { requestAll } from '../../kernel/api/paging.ts';
 import { ApiError, request } from '../../kernel/api/request.ts';
 import type { components } from '../../kernel/api/schema.d.ts';
+import { serviceAccountsKey, type ServiceAccountView } from '../security/index.ts';
 
 type Schemas = components['schemas'];
 
@@ -13,20 +14,26 @@ export type TokenPolicyView = Schemas['TokenPolicyView'];
 export type UsageView = Schemas['UsageView'];
 export type McpToolView = Schemas['McpToolView'];
 
+/** Whose keys a panel is about: the signed-in user's own, or a service account's. */
+export type KeyOwner = Pick<ServiceAccountView, 'id' | 'name'>;
+
+const keysPath = (account?: KeyOwner) => (account ? `/tokens/service-accounts/${account.id}` : '/tokens');
+
 export type UsagePeriod = 1 | 7 | 30;
 
 export const keys = {
   tokens: ['tokens'] as const,
+  accountTokens: (accountId: string) => ['tokens', 'service-accounts', accountId] as const,
   adminTokens: ['tokens', 'admin'] as const,
   policy: ['tokens', 'policy'] as const,
   mcpTools: ['mcp', 'tools'] as const,
   usage: (scope: 'own' | 'admin', tokenId: string, days: UsagePeriod) => ['tokens', 'usage', scope, tokenId, days],
 };
 
-export function useTokens(): UseQueryResult<TokenView[], ApiError> {
+export function useTokens(account?: KeyOwner): UseQueryResult<TokenView[], ApiError> {
   return useQuery({
-    queryKey: keys.tokens,
-    queryFn: () => requestAll<TokenView>('/tokens'),
+    queryKey: account ? keys.accountTokens(account.id) : keys.tokens,
+    queryFn: () => requestAll<TokenView>(keysPath(account)),
   });
 }
 
@@ -66,19 +73,22 @@ export function useTokenUsage(
   scope: 'own' | 'admin',
   tokenId: string,
   days: UsagePeriod,
+  account?: KeyOwner,
 ): UseQueryResult<UsageView, ApiError> {
-  const base = scope === 'admin' ? '/admin/tokens' : '/tokens';
+  const base = scope === 'admin' ? '/admin/tokens' : keysPath(account);
   return useQuery({
     queryKey: keys.usage(scope, tokenId, days),
     queryFn: () => request<UsageView>(`${base}/${tokenId}/usage?days=${days}`),
   });
 }
 
-export function useCreateToken() {
+export function useCreateToken(account?: KeyOwner) {
   const qc = useQueryClient();
   return useMutation<CreatedTokenView, ApiError, CreateTokenRequest>({
+    // The answer holds the secret: it goes with the dialog that shows it.
+    gcTime: 0,
     mutationFn: (body) =>
-      request<CreatedTokenView>('/tokens', {
+      request<CreatedTokenView>(keysPath(account), {
         method: 'POST',
         body: JSON.stringify(body),
       }),
@@ -86,18 +96,20 @@ export function useCreateToken() {
   });
 }
 
-export function useRotateToken() {
+export function useRotateToken(account?: KeyOwner) {
   const qc = useQueryClient();
   return useMutation<CreatedTokenView, ApiError, string>({
-    mutationFn: (tokenId) => request<CreatedTokenView>(`/tokens/${tokenId}/rotate`, { method: 'POST' }),
+    // The answer holds the secret: it goes with the dialog that shows it.
+    gcTime: 0,
+    mutationFn: (tokenId) => request<CreatedTokenView>(`${keysPath(account)}/${tokenId}/rotate`, { method: 'POST' }),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.tokens }),
   });
 }
 
-export function useRevokeToken() {
+export function useRevokeToken(account?: KeyOwner) {
   const qc = useQueryClient();
   return useMutation<void, ApiError, string>({
-    mutationFn: (tokenId) => request<void>(`/tokens/${tokenId}`, { method: 'DELETE' }),
+    mutationFn: (tokenId) => request<void>(`${keysPath(account)}/${tokenId}`, { method: 'DELETE' }),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.tokens }),
   });
 }
@@ -108,5 +120,14 @@ export function useAdminRevokeToken() {
   return useMutation<void, ApiError, string>({
     mutationFn: (tokenId) => request<void>(`/admin/tokens/${tokenId}`, { method: 'DELETE' }),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.tokens }),
+  });
+}
+
+export function useCreateServiceAccount() {
+  const qc = useQueryClient();
+  return useMutation<ServiceAccountView, ApiError, string>({
+    mutationFn: (name) =>
+      request<ServiceAccountView>('/service-accounts', { method: 'POST', body: JSON.stringify({ name }) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: serviceAccountsKey }),
   });
 }

@@ -288,6 +288,10 @@ public final class MessageViews {
             @Schema(nullable = true) String groupId,
             @Schema(nullable = true) String correlationId,
             @Schema(nullable = true) String userId,
+
+            @Schema(nullable = true, description = "Where the sender asked for replies; null when it did not.")
+            String replyTo,
+
             @Schema(nullable = true) String body,
             @Schema(requiredMode = REQUIRED) String bodyEncoding,
 
@@ -311,6 +315,12 @@ public final class MessageViews {
             @Schema(requiredMode = REQUIRED) Map<String, Long> longProperties,
             @Schema(requiredMode = REQUIRED) Map<String, Double> doubleProperties,
             @Schema(requiredMode = REQUIRED) Map<String, Boolean> booleanProperties,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "The names of the string properties whose value is raw bytes, shown as base64.")
+            List<String> binaryProperties,
+
             @Schema(requiredMode = REQUIRED) List<RedactionView> redactions,
             @Schema(requiredMode = REQUIRED) List<WithheldView> withheld,
             @Schema(requiredMode = REQUIRED) boolean tombstone,

@@ -13,6 +13,12 @@ public final class ClustersProblems {
             "The brokers belong to a cluster that is already registered. The problem names that cluster when the caller may read it; use it instead of registering another.",
             CONFLICT);
 
+    public static final ProblemType CLUSTER_DECLARED = ProblemType.define(
+            "cluster-declared",
+            "The cluster is declared in a file",
+            "The server's clusters file declares this cluster, so its connection is not changed and it is not removed here. Change the file, or take the cluster out of it first.",
+            CONFLICT);
+
     public static final ProblemType CLUSTER_IDENTITY_UNKNOWN = ProblemType.define(
             "cluster-identity-unknown",
             "Conflict",
@@ -53,6 +59,18 @@ public final class ClustersProblems {
             "duplicate-environment-name",
             "Conflict",
             "An environment with this name already exists. Choose another name.",
+            CONFLICT);
+
+    public static final ProblemType DUPLICATE_CERTIFICATE_NAME = ProblemType.define(
+            "duplicate-certificate-name",
+            "Conflict",
+            "A certificate or a configured SSL bundle with this name already exists. Choose another name, or replace the certificate.",
+            CONFLICT);
+
+    public static final ProblemType CERTIFICATE_IN_USE = ProblemType.define(
+            "certificate-in-use",
+            "Conflict",
+            "A cluster's connection uses the certificate, so it cannot be deleted. Point the clusters the detail names at another one first.",
             CONFLICT);
 
     public static final ProblemType FEATURE_UNAVAILABLE = ProblemType.define(

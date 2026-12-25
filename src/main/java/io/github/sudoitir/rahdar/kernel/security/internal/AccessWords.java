@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.kernel.security.internal;
 
+import io.github.sudoitir.rahdar.kernel.core.Counts;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.plugin.CatalogueEntry;
@@ -85,6 +86,23 @@ class AccessWords {
             rows.add(DisplayRow.of("Permissions", "unchanged"));
         }
         return rows;
+    }
+
+    /** What a change of a role's permissions means to those who hold it, as a sentence. */
+    String turn(Collection<String> before, Collection<String> after) {
+        long gained = count(beyond(after, before));
+        long lost = count(beyond(before, after));
+        if (gained == 0 && lost == 0) {
+            return "Everyone who holds it may do what they could before.";
+        }
+        String gains = "gains " + Counts.of(gained, "permission", "permissions");
+        String loses = "loses " + (gained == 0 ? Counts.of(lost, "permission", "permissions") : String.valueOf(lost));
+        String both = lost == 0 ? gains : gained == 0 ? loses : gains + " and " + loses;
+        return "Everyone who holds it " + both + ".";
+    }
+
+    private static long count(String joined) {
+        return joined.isEmpty() ? 0 : joined.split(", ").length;
     }
 
     /** The wildcards of {@code permissions} that {@code others} do not name, each with what it covers now. */

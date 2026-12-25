@@ -130,7 +130,7 @@ function Note({ children }: Readonly<{ children: ReactNode }>) {
 /** What backlog means on a system whose brokers are not Artemis. */
 function backlogNote(system: string): string {
   if (system === 'kafka') {
-    return 'On Kafka the backlog is a consumer group’s lag on a topic: the records written that the group has not committed.';
+    return 'On Kafka the backlog is a consumer group’s lag on a topic.';
   }
   return `On ${systemName(system)} the backlog is the messages ready in a queue, waiting for a consumer.`;
 }
@@ -158,8 +158,7 @@ function RuleNotes({
       {metricNote ? <Note>{metricNote}</Note> : null}
       {metricRule && pluginMetric ? (
         <Note>
-          {pluginMetric.description} Published by the {pluginMetric.plugin} plugin and sampled on every subscription
-          scrape; the rule fires per {pluginMetric.subject}.
+          {pluginMetric.description} From the {pluginMetric.plugin} plugin. The rule fires per {pluginMetric.subject}.
         </Note>
       ) : null}
     </>

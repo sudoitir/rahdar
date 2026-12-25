@@ -11,10 +11,12 @@ import io.github.sudoitir.rahdar.feature.flow.KnownLinks.Client;
 import io.github.sudoitir.rahdar.feature.flow.KnownLinks.KnownClient;
 import io.github.sudoitir.rahdar.feature.flow.KnownLinks.KnownRoute;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -82,10 +84,15 @@ final class LinkMap {
     /**
      * What is known of one cluster.
      *
+     * @param lastRead when it was last read, or null when that is not known: a route not seen since may be gone
      * @param wildcards from each address to the wildcards, such as {@code orders.#}, whose consumers get what is sent to it
      */
     record Known(
-            UUID clusterId, Collection<KnownClient> clients, Collection<KnownRoute> routes, List<Link> wildcards) {}
+            UUID clusterId,
+            Collection<KnownClient> clients,
+            Collection<KnownRoute> routes,
+            Instant lastRead,
+            List<Link> wildcards) {}
 
     /** Whether the reader may read a destination or subscription of a cluster. */
     @FunctionalInterface
@@ -93,6 +100,12 @@ final class LinkMap {
         boolean test(Type type, UUID clusterId, String name);
     }
 
+    private static final String FEDERATION_NAME = "federation: ";
+
+    /** A name on a cluster, whether a queue's or an exchange's. */
+    private record At(UUID clusterId, String name) {}
+
+    private final Set<At> federatedExchanges = new HashSet<>();
     private final Set<Node> destinations = new LinkedHashSet<>();
     private final FarEnds ends;
     private final Readable readable;
@@ -124,12 +137,69 @@ final class LinkMap {
                     .filter(r -> r.kind() == RouteKind.BINDING || r.kind() == RouteKind.EXCHANGE_BINDING)
                     .forEach(r -> map.addDestination(k.clusterId(), r.source()));
         }
+        map.findPlumbing(clusters);
         for (Known k : clusters) {
-            k.clients().forEach(c -> map.addClient(k.clusterId(), c.client()));
-            k.routes().forEach(r -> map.addRoute(k.clusterId(), r));
+            k.clients().stream()
+                    .map(KnownClient::client)
+                    .filter(c -> !map.isPlumbing(k.clusterId(), c.subscription()))
+                    .forEach(c -> map.addClient(k.clusterId(), c));
+            k.routes().stream()
+                    .filter(r ->
+                            !map.isPlumbing(k.clusterId(), r.source()) && !map.isPlumbing(k.clusterId(), r.target()))
+                    .forEach(r -> map.addRoute(k.clusterId(), r));
         }
         clusters.forEach(k -> k.wildcards().forEach(l -> map.link(l.from(), l.to(), l.via())));
         return map;
+    }
+
+    /**
+     * Finds the exchange and the queue that RabbitMQ sets up by itself where an exchange is federated. The link is on
+     * the map already, so these would tell of it twice. There is one such queue for each broker that takes the
+     * exchange's messages, so they are left out only where as many clusters are known to take them now. Otherwise one
+     * leads to a broker that is not registered, and they all stay as the only sign of it. A link's own reader of a
+     * queue stays always: the readers of several brokers can have one name, so they cannot be counted.
+     */
+    private void findPlumbing(Collection<Known> clusters) {
+        Map<At, Set<UUID>> takers = new HashMap<>();
+        for (Known k : clusters) {
+            for (KnownRoute r : k.routes()) {
+                boolean gone = k.lastRead() != null && r.lastSeen().isBefore(k.lastRead());
+                if (r.kind() == RouteKind.FEDERATION && !gone) {
+                    end(k.clusterId(), r, r.source()).stream()
+                            .filter(n -> n.type() == Type.DESTINATION)
+                            .forEach(n -> takers.computeIfAbsent(new At(n.clusterId(), n.name()), x -> new HashSet<>())
+                                    .add(k.clusterId()));
+                }
+            }
+        }
+        Map<At, Long> queues = subscriptions.stream()
+                .filter(n -> federated(n.name()).isPresent())
+                .collect(Collectors.groupingBy(
+                        n -> new At(n.clusterId(), federated(n.name()).orElseThrow()), Collectors.counting()));
+        queues.forEach((exchange, own) -> {
+            if (takers.getOrDefault(exchange, Set.of()).size() >= own) {
+                federatedExchanges.add(exchange);
+            }
+        });
+    }
+
+    private boolean isPlumbing(UUID clusterId, String name) {
+        return federated(name)
+                .filter(exchange -> federatedExchanges.contains(new At(clusterId, exchange)))
+                .isPresent();
+    }
+
+    /** The exchange that a queue or exchange named {@code federation: orders -> rabbit@eu} serves, by its path. */
+    static Optional<String> federated(String path) {
+        int slash = path == null ? -1 : path.indexOf('/');
+        if (slash < 0 || !path.startsWith("federation%3A", slash + 1)) {
+            return Optional.empty();
+        }
+        String name = UriUtils.decode(path.substring(slash + 1), StandardCharsets.UTF_8);
+        int arrow = name.lastIndexOf(" -> ");
+        return arrow < FEDERATION_NAME.length() || !name.startsWith(FEDERATION_NAME)
+                ? Optional.empty()
+                : Optional.of(path(vhostOf(path), name.substring(FEDERATION_NAME.length(), arrow)));
     }
 
     private void addQueue(UUID clusterId, String name) {
@@ -172,11 +242,33 @@ final class LinkMap {
                 .forEach(name -> (WildcardMatcher.isWildcard(name) ? patterns : addresses)
                         .computeIfAbsent(name, WildcardMatcher::words));
         List<Link> found = new ArrayList<>();
+        match(clusterId, Type.DESTINATION, addresses, patterns, limit, go, found);
+        // A queue that is read or written with no address before it (ActiveMQ Classic) takes wildcards itself.
+        addresses.clear();
+        patterns.clear();
+        clients.stream()
+                .map(KnownClient::client)
+                .filter(c -> !c.subscription().isEmpty() && (c.destination().isEmpty() || c.kind() == Kind.PRODUCE))
+                .map(Client::subscription)
+                .forEach(name -> (WildcardMatcher.isWildcard(name) ? patterns : addresses)
+                        .computeIfAbsent(name, WildcardMatcher::words));
+        match(clusterId, Type.SUBSCRIPTION, addresses, patterns, limit, go, found);
+        return found;
+    }
+
+    private static void match(
+            UUID clusterId,
+            Type type,
+            NavigableMap<String, String[]> addresses,
+            Map<String, String[]> patterns,
+            int limit,
+            BooleanSupplier go,
+            List<Link> found) {
         for (var pattern : patterns.entrySet()) {
             if (!go.getAsBoolean()) {
-                return found;
+                return;
             }
-            Node wildcard = new Node(Type.DESTINATION, clusterId, pattern.getKey());
+            Node wildcard = new Node(type, clusterId, pattern.getKey());
             String start = WildcardMatcher.fixedStart(pattern.getValue());
             // Only the addresses that begin as the wildcard does can match it.
             for (var address : addresses
@@ -184,13 +276,12 @@ final class LinkMap {
                     .entrySet()) {
                 if (WildcardMatcher.matches(pattern.getValue(), address.getValue())) {
                     if (found.size() == limit) {
-                        return found;
+                        return;
                     }
-                    found.add(new Link(new Node(Type.DESTINATION, clusterId, address.getKey()), wildcard, WILDCARD));
+                    found.add(new Link(new Node(type, clusterId, address.getKey()), wildcard, WILDCARD));
                 }
             }
         }
-        return found;
     }
 
     private void addClient(UUID clusterId, Client c) {
@@ -198,7 +289,8 @@ final class LinkMap {
         Node destination = node(Type.DESTINATION, clusterId, c.destination());
         Node subscription = node(Type.SUBSCRIPTION, clusterId, c.subscription());
         if (c.kind() == Kind.PRODUCE) {
-            link(application, destination, null);
+            // Where a writer sends to a queue itself (ActiveMQ Classic), there is no destination before it.
+            link(application, subscription == null ? destination : subscription, null);
             return;
         }
         link(destination, subscription, null);
@@ -258,7 +350,8 @@ final class LinkMap {
 
     private static Set<Node> reach(Collection<Node> start, Map<Node, Set<Link>> links, boolean forward) {
         Set<Node> seen = new LinkedHashSet<>();
-        Set<Node> origin = Set.copyOf(start);
+        // In the order given, so that every replica numbers and lists an answer the same way.
+        Set<Node> origin = new LinkedHashSet<>(start);
         Deque<Node> next = new ArrayDeque<>(origin);
         while (!next.isEmpty()) {
             for (Link l : links.getOrDefault(next.poll(), Set.of())) {
@@ -294,7 +387,7 @@ final class LinkMap {
         String vhost = far.get().vhost();
         String name = far.get().name();
         if (!vhost.isEmpty() && !name.isEmpty()) {
-            Optional<UUID> other = ends.cluster(far.get());
+            Optional<UUID> other = ends.cluster(far.get(), clusterId, r.kind() == RouteKind.FEDERATION);
             if (other.isPresent()) {
                 List<Node> there = local(other.get(), path(vhost, name)).stream()
                         .filter(n -> readable.test(n.type(), n.clusterId(), n.name()))

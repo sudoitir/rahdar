@@ -71,7 +71,7 @@ export function downtime(plan: PluginPlanView): string {
         : 'No downtime. Nothing else in Rahdar is touched.';
     case 'BRIEF_MAINTENANCE':
       return plan.fromVersion
-        ? `${plan.info.title} alone pauses for a few seconds while its database changes; its API answers "updating" meanwhile. The rest of Rahdar keeps working.`
+        ? `${plan.info.title} pauses for a few seconds while its database changes. Its API answers "updating" meanwhile. Everything else keeps working.`
         : `Its database schema is created, then it starts. Nothing else in Rahdar is touched.`;
     default:
       return plan.restart === 'AUTOMATIC'
@@ -141,9 +141,9 @@ export function licenseNeedsAction(license: PluginLicenseView | null | undefined
 export function licenseAdvice(state: LicenseState, title: string, vendor: string): string {
   switch (state) {
     case 'MISSING':
-      return `${title} needs a license file. Ask ${vendor} for one and upload it here. What ${title} does without one is its own rule, so check its documentation.`;
+      return `${title} needs a license file. Ask ${vendor} for one and upload it here. Check its documentation for what it does without one.`;
     case 'UNCHECKED':
-      return `The file is stored and ${title} has not said what it makes of it yet. If this lasts more than a few minutes, ${title} may not be running.`;
+      return `The file is stored, but ${title} has not checked it yet. After more than a few minutes, the plugin may not be running.`;
     case 'VALID':
       return `${title} accepted this license.`;
     case 'EXPIRING':

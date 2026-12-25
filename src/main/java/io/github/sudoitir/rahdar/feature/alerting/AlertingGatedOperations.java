@@ -13,6 +13,7 @@ import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertRule
 import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.NotificationChannelEntity;
 import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.NotificationChannelRepository;
 import io.github.sudoitir.rahdar.kernel.gate.CanonicalJson;
+import io.github.sudoitir.rahdar.kernel.gate.ChangedRows;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
@@ -202,7 +203,7 @@ class AlertingGatedOperations {
                         + p.before().name(),
                 p -> {
                     List<DisplayRow> rows = new ArrayList<>();
-                    rows.add(new DisplayRow("Channel", p.before().name(), p.name()));
+                    ChangedRows.add(rows, "Channel", p.before().name(), p.name());
                     rows.addAll(configRows(p.before().kind(), p.before().config(), p.config()));
                     if (p.secret() != null
                             && ADDRESS_IS_SECRET.contains(p.before().kind())) {
@@ -210,7 +211,7 @@ class AlertingGatedOperations {
                     } else if (p.secret() != null) {
                         rows.add(DisplayRow.of("Sign-in", "replaced; the new value is not shown"));
                     }
-                    addChange(rows, "Sends", onOff(p.before().enabled()), onOff(p.enabled()));
+                    ChangedRows.add(rows, "Sends", onOff(p.before().enabled()), onOff(p.enabled()));
                     return rows;
                 },
                 p -> new Effect(1, "notification channels", service.stateNow(p), effectOf(p)),
@@ -299,23 +300,24 @@ class AlertingGatedOperations {
         return after ? "Turn on" : "Turn off";
     }
 
-    /** What the rule says before and after; of a change, only what differs, below what names the rule. */
+    /** What the rule says before and after; of a change, only what differs. */
     private List<DisplayRow> ruleRows(
             UUID clusterId, boolean installation, AlertRuleFacts before, AlertRuleFacts after) {
         List<DisplayRow> rows = new ArrayList<>();
         rows.add(DisplayRow.of("Applies to", installation ? "the installation" : clusters.labelOf(clusterId)));
-        rows.add(new DisplayRow("Rule", of(before, AlertRuleFacts::name), of(after, AlertRuleFacts::name)));
-        addChange(
+        ChangedRows.add(rows, "Rule", of(before, AlertRuleFacts::name), of(after, AlertRuleFacts::name));
+        ChangedRows.add(
                 rows,
                 "Fires when",
                 of(before, AlertingGatedOperations::condition),
                 of(after, AlertingGatedOperations::condition));
-        addChange(rows, "Watches", of(before, this::watched), of(after, this::watched));
-        addChange(rows, "Severity", of(before, r -> words(r.severity())), of(after, r -> words(r.severity())));
+        ChangedRows.add(rows, "Watches", of(before, this::watched), of(after, this::watched));
+        ChangedRows.add(rows, "Severity", of(before, r -> words(r.severity())), of(after, r -> words(r.severity())));
         List<UUID> kept = before == null ? List.of() : before.channelIds();
-        addChange(rows, "Notifies", of(before, r -> notified(kept)), of(after, r -> notified(r.channelsOr(kept))));
+        ChangedRows.add(
+                rows, "Notifies", of(before, r -> notified(kept)), of(after, r -> notified(r.channelsOr(kept))));
         String runbook = before == null ? null : runbook(before.runbookUrl(), "none");
-        addChange(
+        ChangedRows.add(
                 rows,
                 "Runbook",
                 runbook,
@@ -324,7 +326,7 @@ class AlertingGatedOperations {
                         r -> r.runbookUrl() == null
                                 ? runbook
                                 : runbook(r.runbookUrl(), before == null ? null : "none")));
-        addChange(rows, "State", of(before, r -> onOff(r.enabled())), of(after, r -> onOff(r.enabled())));
+        ChangedRows.add(rows, "State", of(before, r -> onOff(r.enabled())), of(after, r -> onOff(r.enabled())));
         return rows;
     }
 
@@ -334,12 +336,6 @@ class AlertingGatedOperations {
 
     private static String of(AlertRuleFacts rule, Function<AlertRuleFacts, String> words) {
         return rule == null ? null : words.apply(rule);
-    }
-
-    private static void addChange(List<DisplayRow> rows, String label, String before, String after) {
-        if (!Objects.equals(before, after)) {
-            rows.add(new DisplayRow(label, before, after));
-        }
     }
 
     private static String condition(AlertRuleFacts rule) {
@@ -471,7 +467,8 @@ class AlertingGatedOperations {
             EmailChannelConfig before,
             EmailChannelConfig after,
             Function<EmailChannelConfig, String> value) {
-        addChange(rows, label, before == null ? null : value.apply(before), after == null ? null : value.apply(after));
+        ChangedRows.add(
+                rows, label, before == null ? null : value.apply(before), after == null ? null : value.apply(after));
     }
 
     private EmailChannelConfig email(String config) {

@@ -11,6 +11,7 @@ import io.github.sudoitir.rahdar.feature.messages.MessageService.MessageSendPara
 import io.github.sudoitir.rahdar.feature.messages.MessageService.Reach;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageRequests.MessageActionRequest;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews;
+import io.github.sudoitir.rahdar.kernel.core.Counts;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.ExecutionMode;
@@ -38,6 +39,15 @@ import org.springframework.context.annotation.Configuration;
 class MessageGatedOperations {
 
     private static final String LABEL_CLUSTER = "Cluster";
+
+    /** What goes, and from where, before anything else there is to say. A count of 0 may also be one that is not known. */
+    private static String deleted(long count, String where, String more) {
+        if (count == 0) {
+            return more;
+        }
+        String said = Counts.messages(count) + " in " + where + " will be deleted for good.";
+        return more == null ? said : said + " " + more;
+    }
 
     @Bean
     GatedOperation<QueuePurgeParams> queuePurgeOperation(
@@ -87,7 +97,6 @@ class MessageGatedOperations {
                     rows.add(DisplayRow.of(
                             "Kind", ids.of(p.clusterId()).kindLabel(p.id()).singular()));
                 }
-                rows.add(DisplayRow.of("Removes", "every message"));
                 return rows;
             }
 
@@ -102,7 +111,14 @@ class MessageGatedOperations {
                         ? messages.reachOfPurge(p.clusterId(), p.queue(), p.nodeId())
                         : messages.reachOfPurge(p.clusterId(), ResourceId.parse(p.id()));
                 String over = messages.overCap(reach.count(), p.override());
-                return new Effect(reach.count(), "messages", reach.identity(), over == null ? reach.detail() : over);
+                return new Effect(
+                        reach.count(),
+                        "messages",
+                        reach.identity(),
+                        deleted(
+                                reach.count(),
+                                p.queue() + " on " + clusters.labelOf(p.clusterId()),
+                                over == null ? reach.detail() : over));
             }
 
             @Override
@@ -157,8 +173,7 @@ class MessageGatedOperations {
             public List<DisplayRow> display(LogPurgeParams p) {
                 return List.of(
                         DisplayRow.of(LABEL_CLUSTER, clusters.labelOf(p.clusterId())),
-                        DisplayRow.of("Subscription", p.subscription()),
-                        DisplayRow.of("Skips", "every record it has not read"));
+                        DisplayRow.of("Subscription", p.subscription()));
             }
 
             @Override
@@ -169,7 +184,13 @@ class MessageGatedOperations {
             @Override
             public Effect estimate(LogPurgeParams p) {
                 Reach reach = messages.reachOfLogPurge(p);
-                return new Effect(reach.count(), "records", reach.identity(), null);
+                return new Effect(
+                        reach.count(),
+                        "records",
+                        reach.identity(),
+                        p.subscription() + " will skip "
+                                + (reach.count() == 0 ? "every record" : Counts.of(reach.count(), "record", "records"))
+                                + " it has not read. They stay in the topic.");
             }
 
             @Override
@@ -452,7 +473,14 @@ class MessageGatedOperations {
             MessageActionRequest request = p.request();
             Reach reach = messages.reach(p.clusterId(), p.queue(), p.nodeId(), action, request);
             String etag = request.byFilter() ? reach.identity() + "|" + request.filter() : reach.identity();
-            return new Effect(reach.count(), "messages", etag, messages.overCap(reach.count(), p.override()));
+            String over = messages.overCap(reach.count(), p.override());
+            return new Effect(
+                    reach.count(),
+                    "messages",
+                    etag,
+                    action == MessageAction.DELETE
+                            ? deleted(reach.count(), p.queue() + " on " + clusters.labelOf(p.clusterId()), over)
+                            : over);
         }
 
         @Override

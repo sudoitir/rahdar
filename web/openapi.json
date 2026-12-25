@@ -6507,6 +6507,519 @@
         }
       }
     },
+    "/api/v1/certificates/{certificateId}" : {
+      "put" : {
+        "tags" : [ "Certificates" ],
+        "operationId" : "certificatesReplace",
+        "parameters" : [ {
+          "name" : "certificateId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CertificateContent"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CertificateView"
+                }
+              }
+            }
+          },
+          "202" : {
+            "description" : "Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request.",
+            "headers" : {
+              "X-Rahdar-Held-Operation" : {
+                "description" : "The held operation's id, when the operation was held.",
+                "schema" : {
+                  "type" : "string",
+                  "format" : "uuid"
+                }
+              }
+            },
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HeldOutcome"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "Certificates" ],
+        "operationId" : "certificatesDelete",
+        "parameters" : [ {
+          "name" : "certificateId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "202" : {
+            "description" : "Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request.",
+            "headers" : {
+              "X-Rahdar-Held-Operation" : {
+                "description" : "The held operation's id, when the operation was held.",
+                "schema" : {
+                  "type" : "string",
+                  "format" : "uuid"
+                }
+              }
+            },
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HeldOutcome"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/boards/{id}" : {
+      "get" : {
+        "tags" : [ "Board" ],
+        "operationId" : "boardGet",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BoardView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "Board" ],
+        "operationId" : "boardUpdate",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/BoardRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BoardView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "Board" ],
+        "operationId" : "boardDelete",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/audit-destinations/{id}" : {
       "get" : {
         "tags" : [ "Audit destination" ],
@@ -8703,6 +9216,357 @@
         }
       }
     },
+    "/api/v1/tokens/service-accounts/{accountId}" : {
+      "get" : {
+        "tags" : [ "Service tokens" ],
+        "operationId" : "serviceTokensList",
+        "parameters" : [ {
+          "name" : "accountId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PagedViewTokenView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "Service tokens" ],
+        "operationId" : "serviceTokensCreate",
+        "parameters" : [ {
+          "name" : "accountId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateTokenRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CreatedTokenView"
+                }
+              }
+            }
+          },
+          "202" : {
+            "description" : "Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request.",
+            "headers" : {
+              "X-Rahdar-Held-Operation" : {
+                "description" : "The held operation's id, when the operation was held.",
+                "schema" : {
+                  "type" : "string",
+                  "format" : "uuid"
+                }
+              }
+            },
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HeldOutcome"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tokens/service-accounts/{accountId}/{tokenId}/rotate" : {
+      "post" : {
+        "tags" : [ "Service tokens" ],
+        "operationId" : "serviceTokensRotate",
+        "parameters" : [ {
+          "name" : "accountId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "tokenId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CreatedTokenView"
+                }
+              }
+            }
+          },
+          "202" : {
+            "description" : "Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request.",
+            "headers" : {
+              "X-Rahdar-Held-Operation" : {
+                "description" : "The held operation's id, when the operation was held.",
+                "schema" : {
+                  "type" : "string",
+                  "format" : "uuid"
+                }
+              }
+            },
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HeldOutcome"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/teams" : {
       "get" : {
         "tags" : [ "Teams" ],
@@ -10287,6 +11151,217 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ChangePreview"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/service-accounts" : {
+      "get" : {
+        "tags" : [ "Service accounts" ],
+        "operationId" : "serviceAccountsList",
+        "parameters" : [ {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PagedViewServiceAccountView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "Service accounts" ],
+        "operationId" : "serviceAccountsCreate",
+        "parameters" : [ {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateServiceAccountRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ServiceAccountView"
+                }
+              }
+            }
+          },
+          "202" : {
+            "description" : "Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request.",
+            "headers" : {
+              "X-Rahdar-Held-Operation" : {
+                "description" : "The held operation's id, when the operation was held.",
+                "schema" : {
+                  "type" : "string",
+                  "format" : "uuid"
+                }
+              }
+            },
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HeldOutcome"
                 }
               }
             }
@@ -16979,6 +18054,113 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/RabbitMqChangePreview"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clusters/{clusterId}/rabbitmq/routing:preview" : {
+      "post" : {
+        "tags" : [ "RabbitMQ" ],
+        "operationId" : "rabbitMqPreviewRouting",
+        "parameters" : [ {
+          "name" : "clusterId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RoutingRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RoutingPreview"
                 }
               }
             }
@@ -25741,6 +26923,409 @@
         }
       }
     },
+    "/api/v1/certificates" : {
+      "get" : {
+        "tags" : [ "Certificates" ],
+        "operationId" : "certificatesList",
+        "parameters" : [ {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PagedViewCertificateView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "Certificates" ],
+        "operationId" : "certificatesCreate",
+        "parameters" : [ {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateCertificateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CertificateView"
+                }
+              }
+            }
+          },
+          "202" : {
+            "description" : "Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request.",
+            "headers" : {
+              "X-Rahdar-Held-Operation" : {
+                "description" : "The held operation's id, when the operation was held.",
+                "schema" : {
+                  "type" : "string",
+                  "format" : "uuid"
+                }
+              }
+            },
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HeldOutcome"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/boards" : {
+      "get" : {
+        "tags" : [ "Board" ],
+        "operationId" : "boardList",
+        "parameters" : [ {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PagedViewBoardView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "Board" ],
+        "operationId" : "boardCreate",
+        "parameters" : [ {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/BoardRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BoardView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/second-factor" : {
       "post" : {
         "tags" : [ "Auth session" ],
@@ -26849,6 +28434,102 @@
           }
         },
         "security" : [ ]
+      }
+    },
+    "/api/v1/audit-hand-overs/{pluginId}/start" : {
+      "post" : {
+        "tags" : [ "Audit hand over" ],
+        "operationId" : "auditHandOverStart",
+        "parameters" : [ {
+          "name" : "pluginId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AuditHandOverView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/audit-destinations" : {
@@ -28663,6 +30344,14 @@
             "default" : false
           }
         }, {
+          "name" : "acceptAudit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
           "name" : "Idempotency-Key",
           "in" : "header",
           "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
@@ -29233,6 +30922,14 @@
           }
         }, {
           "name" : "acceptUnheld",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "name" : "acceptAudit",
           "in" : "query",
           "required" : false,
           "schema" : {
@@ -32648,6 +34345,110 @@
         }
       }
     },
+    "/api/v1/tokens/service-accounts/{accountId}/{tokenId}/usage" : {
+      "get" : {
+        "tags" : [ "Service tokens" ],
+        "operationId" : "serviceTokensUsage",
+        "parameters" : [ {
+          "name" : "accountId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "tokenId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "days",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 7
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UsageView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/tokens/policy" : {
       "get" : {
         "tags" : [ "Tokens" ],
@@ -34654,6 +36455,163 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/PagedViewOperationTypeView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/metrics/query" : {
+      "get" : {
+        "tags" : [ "Series query" ],
+        "summary" : "One metric over chosen clusters and subscriptions, split, ranked and compared",
+        "operationId" : "seriesQueryQuery",
+        "parameters" : [ {
+          "name" : "metric",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "cluster",
+          "in" : "query",
+          "description" : "Every cluster the caller sees when left out.",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          }
+        }, {
+          "name" : "name",
+          "in" : "query",
+          "description" : "A part of a subscription's name, a pattern when it holds a *, or one whole name in double quotes.",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "splitBy",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "CLUSTER",
+            "enum" : [ "TOTAL", "CLUSTER", "SUBSCRIPTION" ]
+          }
+        }, {
+          "name" : "top",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 8
+          }
+        }, {
+          "name" : "from",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }, {
+          "name" : "to",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }, {
+          "name" : "step",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "compare",
+          "in" : "query",
+          "description" : "Adds the window before to every series.",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SeriesQueryResponse"
                 }
               }
             }
@@ -36939,6 +38897,92 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/DependencyView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/dependencies/applications" : {
+      "get" : {
+        "tags" : [ "Dependency" ],
+        "operationId" : "dependencyApplications",
+        "parameters" : [ {
+          "name" : "q",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApplicationMatches"
                 }
               }
             }
@@ -45598,6 +47642,101 @@
         }
       }
     },
+    "/api/v1/audit-hand-overs" : {
+      "get" : {
+        "tags" : [ "Audit hand over" ],
+        "operationId" : "auditHandOverList",
+        "parameters" : [ {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PagedViewAuditHandOverView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/audit-chain" : {
       "get" : {
         "tags" : [ "Audit chain" ],
@@ -46359,6 +48498,120 @@
         }
       }
     },
+    "/api/v1/alerts/started" : {
+      "get" : {
+        "tags" : [ "Alert summary" ],
+        "operationId" : "alertSummaryStarted",
+        "parameters" : [ {
+          "name" : "cluster",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "uniqueItems" : true
+          }
+        }, {
+          "name" : "subscription",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "from",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }, {
+          "name" : "to",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AlertStartsView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/alerts/firing" : {
       "get" : {
         "tags" : [ "Alert summary" ],
@@ -46925,6 +49178,14 @@
           }
         }, {
           "name" : "cascade",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "name" : "uninstall",
           "in" : "query",
           "required" : false,
           "schema" : {
@@ -47631,6 +49892,104 @@
         "tags" : [ "Tokens" ],
         "operationId" : "tokensRevoke",
         "parameters" : [ {
+          "name" : "tokenId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tokens/service-accounts/{accountId}/{tokenId}" : {
+      "delete" : {
+        "tags" : [ "Service tokens" ],
+        "operationId" : "serviceTokensRevoke",
+        "parameters" : [ {
+          "name" : "accountId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
           "name" : "tokenId",
           "in" : "path",
           "required" : true,
@@ -49331,6 +51690,95 @@
           "schema" : {
             "type" : "string",
             "format" : "uuid"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/audit-hand-overs/{pluginId}" : {
+      "delete" : {
+        "tags" : [ "Audit hand over" ],
+        "operationId" : "auditHandOverGiveUp",
+        "parameters" : [ {
+          "name" : "pluginId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
           }
         }, {
           "name" : "Idempotency-Key",
@@ -51715,6 +54163,245 @@
         },
         "required" : [ "boundRuleCount", "config", "enabled", "hasSecret", "id", "kind", "name" ]
       },
+      "CertificateContent" : {
+        "type" : "object",
+        "properties" : {
+          "authorities" : {
+            "type" : [ "string", "null" ],
+            "description" : "PEM of the authorities the brokers' certificates are checked against. Without it, those Java trusts.",
+            "maxLength" : 1000000,
+            "minLength" : 0
+          },
+          "clientCertificate" : {
+            "type" : [ "string", "null" ],
+            "description" : "PEM of the certificate shown to the brokers, followed by its intermediates.",
+            "maxLength" : 1000000,
+            "minLength" : 0
+          },
+          "privateKey" : {
+            "type" : [ "string", "null" ],
+            "description" : "PEM of the client certificate's private key. Never returned.",
+            "maxLength" : 1000000,
+            "minLength" : 0
+          },
+          "privateKeyPassword" : {
+            "type" : [ "string", "null" ],
+            "description" : "Opens an encrypted private key; it is not kept."
+          }
+        }
+      },
+      "CertificateFacts" : {
+        "type" : "object",
+        "properties" : {
+          "subject" : {
+            "type" : "string"
+          },
+          "issuer" : {
+            "type" : "string"
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "fingerprint" : {
+            "type" : "string",
+            "description" : "SHA-256 of the certificate, in hex."
+          }
+        },
+        "required" : [ "expiresAt", "fingerprint", "issuer", "subject" ]
+      },
+      "CertificateView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid",
+            "description" : "Absent for a bundle from the configuration, which only it changes."
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "authorities" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CertificateFacts"
+            }
+          },
+          "client" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/CertificateFacts"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "expiresAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "When the first of its certificates ends."
+          },
+          "updatedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "clusters" : {
+            "type" : "array",
+            "description" : "The clusters whose connection uses it.",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [ "authorities", "clusters", "name" ]
+      },
+      "BoardRequest" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "description" : "1 to 80 characters, one of its kind per owner."
+          },
+          "range" : {
+            "type" : "string"
+          },
+          "panels" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Panel"
+            }
+          },
+          "audience" : {
+            "type" : "string",
+            "description" : "PRIVATE when left out.",
+            "enum" : [ "PRIVATE", "TEAM", "EVERYONE" ]
+          },
+          "teamId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "The team to share with; only with TEAM, and only one the caller belongs to."
+          },
+          "updatedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "On a change: the updatedAt of the board that was read. The change is refused when the board has been changed since. Left out, it is written over whatever is there."
+          }
+        },
+        "required" : [ "name", "panels", "range" ]
+      },
+      "Panel" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "description" : "Unique on its board."
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "CHART", "FIGURE", "TOP", "ALERTS", "UNKNOWN" ]
+          },
+          "title" : {
+            "type" : [ "string", "null" ],
+            "description" : "Its title; one is made from what it asks for when left out."
+          },
+          "width" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Quarters of the board's width.",
+            "maximum" : 4,
+            "minimum" : 1
+          },
+          "metric" : {
+            "type" : [ "string", "null" ],
+            "description" : "The metric; null only for alerts."
+          },
+          "clusters" : {
+            "type" : "array",
+            "description" : "The clusters it reads; empty for every cluster the reader sees.",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          "name" : {
+            "type" : [ "string", "null" ],
+            "description" : "A part of a subscription's name, a pattern when it holds a *, or one whole name in double quotes."
+          },
+          "splitBy" : {
+            "type" : [ "string", "null" ],
+            "description" : "What gets a line or a row of its own.",
+            "enum" : [ "TOTAL", "CLUSTER", "SUBSCRIPTION", null ]
+          },
+          "top" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "maximum" : 20,
+            "minimum" : 1
+          },
+          "compare" : {
+            "type" : "boolean",
+            "description" : "Whether the window before is drawn beside it; false when left out."
+          },
+          "warnAt" : {
+            "type" : [ "number", "null" ],
+            "format" : "double",
+            "description" : "The value it warns from."
+          },
+          "criticalAt" : {
+            "type" : [ "number", "null" ],
+            "format" : "double",
+            "description" : "The value that is critical."
+          }
+        },
+        "required" : [ "id", "kind", "width" ]
+      },
+      "BoardView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "range" : {
+            "type" : "string",
+            "description" : "The time it opens with, such as 24h."
+          },
+          "panels" : {
+            "type" : "array",
+            "description" : "In the order they are drawn.",
+            "items" : {
+              "$ref" : "#/components/schemas/Panel"
+            }
+          },
+          "audience" : {
+            "type" : "string",
+            "description" : "Who sees it besides its owner.",
+            "enum" : [ "PRIVATE", "TEAM", "EVERYONE" ]
+          },
+          "team" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/TeamRef"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "TEAM only: the team."
+          },
+          "owner" : {
+            "type" : "string",
+            "description" : "The username of its owner."
+          },
+          "mine" : {
+            "type" : "boolean",
+            "description" : "Whether the caller owns it, and so may change it."
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "audience", "id", "mine", "name", "owner", "panels", "range", "updatedAt" ]
+      },
       "AuditDestinationRequest" : {
         "type" : "object",
         "properties" : {
@@ -52598,8 +55285,15 @@
             "minLength" : 1
           },
           "expiresAt" : {
-            "type" : "string",
-            "format" : "date-time"
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "When the token stops working. Give this or lifetimeDays."
+          },
+          "lifetimeDays" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "How many days the token works once created. Prefer it when approvals are on: the same request, sent again after approval, is still the one that was approved.",
+            "exclusiveMinimum" : 0
           },
           "grants" : {
             "type" : "array",
@@ -52617,7 +55311,7 @@
             }
           }
         },
-        "required" : [ "expiresAt", "grants", "name" ]
+        "required" : [ "grants", "name" ]
       },
       "TokenGrantRequest" : {
         "type" : "object",
@@ -53512,6 +56206,47 @@
         },
         "required" : [ "fieldErrors" ]
       },
+      "CreateServiceAccountRequest" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "name" ]
+      },
+      "ServiceAccountView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "disabled" : {
+            "type" : "boolean"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createdBy" : {
+            "type" : [ "string", "null" ],
+            "description" : "The username of who created it."
+          },
+          "grants" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/GrantSummary"
+            }
+          }
+        },
+        "required" : [ "createdAt", "disabled", "grants", "id", "name" ]
+      },
       "NewRequest" : {
         "type" : "object",
         "description" : "Asks for a new topic or queue on a cluster, or for a team's access to one that is there.",
@@ -54201,6 +56936,23 @@
         },
         "required" : [ "paramsHash", "version", "vote" ]
       },
+      "HeldApproversView" : {
+        "type" : "object",
+        "properties" : {
+          "usernames" : {
+            "type" : "array",
+            "description" : "Up to ten usernames, sorted; none when nobody may.",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "more" : {
+            "type" : "boolean",
+            "description" : "Whether there are more than are named."
+          }
+        },
+        "required" : [ "more", "usernames" ]
+      },
       "HeldByPolicyView" : {
         "type" : "object",
         "properties" : {
@@ -54318,6 +57070,30 @@
           },
           "approverHint" : {
             "type" : [ "string", "null" ]
+          },
+          "clusterName" : {
+            "type" : [ "string", "null" ],
+            "description" : "The name of its cluster."
+          },
+          "environmentName" : {
+            "type" : [ "string", "null" ],
+            "description" : "The name of its environment."
+          },
+          "approvers" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/HeldApproversView"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "Who may approve it now, while it waits. Null when that is not known, as when a plugin decides."
+          },
+          "hindsight" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/PolicyHindsightView"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "For a change of an approval policy that waits: how many of the latest changes the policy covers."
           },
           "approverId" : {
             "type" : [ "string", "null" ],
@@ -54445,6 +57221,24 @@
         },
         "required" : [ "mfaRequired", "policies", "tolerancePct", "ttlSeconds" ]
       },
+      "HindsightExampleView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "The operation."
+          },
+          "summary" : {
+            "type" : "string"
+          },
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "at", "id", "summary" ]
+      },
       "OtherClusterView" : {
         "type" : "object",
         "properties" : {
@@ -54457,6 +57251,44 @@
             "type" : [ "string", "null" ]
           }
         }
+      },
+      "PolicyHindsightView" : {
+        "type" : "object",
+        "properties" : {
+          "since" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "From when on changes are counted: 30 days ago, or later when the records start later or there were more than 5,000 changes."
+          },
+          "changes" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "How many changes people asked for since then."
+          },
+          "heldBefore" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "How many of them the policy covers as it is; null for a new one."
+          },
+          "held" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "How many it would cover; null when it is deleted."
+          },
+          "untold" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "How many more there were that cannot be told, because their kind, size or clusters were not recorded: those of an earlier release, and those made while nothing decided about changes. They are not in changes."
+          },
+          "examples" : {
+            "type" : "array",
+            "description" : "Up to three of the changes it makes a difference to, the latest first, that the current user may read.",
+            "items" : {
+              "$ref" : "#/components/schemas/HindsightExampleView"
+            }
+          }
+        },
+        "required" : [ "changes", "examples", "since", "untold" ]
       },
       "FindingView" : {
         "type" : "object",
@@ -54756,6 +57588,13 @@
           "scope" : {
             "type" : [ "string", "null" ],
             "description" : "Omitted lets the endpoint decide."
+          },
+          "extensions" : {
+            "type" : [ "object", "null" ],
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "description" : "SASL extensions the brokers are sent beside the token, by name, such as the logical cluster of a hosted service. Not secret."
           }
         },
         "required" : [ "clientId", "tokenUrl" ]
@@ -55403,9 +58242,13 @@
               "type" : "null"
             } ],
             "description" : "An ActiveMQ Classic cluster's connection; null for other systems."
+          },
+          "declared" : {
+            "type" : "boolean",
+            "description" : "Whether the server's clusters file declares the cluster, so that it is changed there."
           }
         },
-        "required" : [ "seedUrls" ]
+        "required" : [ "declared", "seedUrls" ]
       },
       "ClusterDetail" : {
         "type" : "object",
@@ -55599,6 +58442,13 @@
           },
           "oauthScope" : {
             "type" : [ "string", "null" ]
+          },
+          "oauthExtensions" : {
+            "type" : [ "object", "null" ],
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "description" : "What the brokers are sent beside an OAuth client's token, by name."
           }
         },
         "required" : [ "bootstrapServers", "connectSecretStored", "registryKind", "registrySecretStored", "secretStored", "securityProtocol" ]
@@ -57464,6 +60314,108 @@
           }
         }
       },
+      "RoutingRequest" : {
+        "type" : "object",
+        "properties" : {
+          "vhost" : {
+            "type" : "string"
+          },
+          "exchange" : {
+            "type" : "string",
+            "description" : "The exchange it is published to; none or amq.default is the default exchange."
+          },
+          "routingKey" : {
+            "type" : "string",
+            "description" : "The routing key; none is the empty key."
+          },
+          "headers" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "description" : "The message's headers, as text; a headers exchange routes by them."
+          }
+        },
+        "required" : [ "vhost" ]
+      },
+      "RouteStep" : {
+        "type" : "object",
+        "properties" : {
+          "exchange" : {
+            "type" : "string"
+          },
+          "bindingKey" : {
+            "type" : "string",
+            "description" : "The key of the binding that matched; empty when it has none."
+          },
+          "alternate" : {
+            "type" : "boolean",
+            "description" : "No binding matched, so the exchange hands the message to its alternate exchange."
+          }
+        },
+        "required" : [ "alternate", "bindingKey", "exchange" ]
+      },
+      "RoutedQueue" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "description" : "The queue's resource id."
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "path" : {
+            "type" : "array",
+            "description" : "The exchanges the message goes through, first to last.",
+            "items" : {
+              "$ref" : "#/components/schemas/RouteStep"
+            }
+          }
+        },
+        "required" : [ "id", "name", "path" ]
+      },
+      "RoutingDoubt" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "enum" : [ "EXCHANGE_TYPE", "POLICIES_UNREAD", "POLICY_UNCERTAIN" ]
+          },
+          "exchange" : {
+            "type" : "string",
+            "description" : "The exchange whose choice is in doubt."
+          },
+          "detail" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "detail", "exchange" ]
+      },
+      "RoutingPreview" : {
+        "type" : "object",
+        "properties" : {
+          "queues" : {
+            "type" : "array",
+            "description" : "The queues that would get the message, once each.",
+            "items" : {
+              "$ref" : "#/components/schemas/RoutedQueue"
+            }
+          },
+          "refused" : {
+            "type" : [ "string", "null" ],
+            "description" : "Why RabbitMQ refuses a message published to this exchange; null when it takes it."
+          },
+          "unknown" : {
+            "type" : "array",
+            "description" : "Why the list may be wrong; empty when it is certain.",
+            "items" : {
+              "$ref" : "#/components/schemas/RoutingDoubt"
+            }
+          }
+        },
+        "required" : [ "queues", "unknown" ]
+      },
       "QueueRequest" : {
         "type" : "object",
         "properties" : {
@@ -58715,7 +61667,7 @@
           },
           "masked" : {
             "type" : "boolean",
-            "description" : "True for a secret: its value is not shown."
+            "description" : "True when a value, or a part of it, is hidden."
           },
           "change" : {
             "type" : "string",
@@ -58816,11 +61768,11 @@
           },
           "value" : {
             "type" : [ "string", "null" ],
-            "description" : "Null for a masked value."
+            "description" : "Null for a secret. A secret inside a value is replaced by [redacted]."
           },
           "masked" : {
             "type" : "boolean",
-            "description" : "True for a secret; its value is never returned."
+            "description" : "True when the value, or a part of it, is hidden."
           },
           "reference" : {
             "type" : "boolean",
@@ -58960,7 +61912,7 @@
             "additionalProperties" : {
               "type" : "string"
             },
-            "description" : "Settings to set, secrets included. A secret not named here is kept."
+            "description" : "Settings to set, secrets included. A hidden value that is left out, or sent as it was read, is kept."
           },
           "remove" : {
             "type" : "array",
@@ -60131,6 +63083,37 @@
         },
         "required" : [ "kind" ]
       },
+      "CreateCertificateRequest" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "description" : "What cluster connections call it, as their tlsBundle.",
+            "maxLength" : 100,
+            "minLength" : 0,
+            "pattern" : "[A-Za-z0-9][A-Za-z0-9._-]*"
+          },
+          "authorities" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 1000000,
+            "minLength" : 0
+          },
+          "clientCertificate" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 1000000,
+            "minLength" : 0
+          },
+          "privateKey" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 1000000,
+            "minLength" : 0
+          },
+          "privateKeyPassword" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "name" ]
+      },
       "SecondFactorRequest" : {
         "type" : "object",
         "properties" : {
@@ -60395,6 +63378,289 @@
           }
         },
         "required" : [ "password", "username" ]
+      },
+      "AuditAccessLoss" : {
+        "type" : "object",
+        "properties" : {
+          "holder" : {
+            "type" : "string"
+          },
+          "token" : {
+            "type" : "boolean"
+          },
+          "permissions" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [ "holder", "permissions", "token" ]
+      },
+      "AuditChainDifference" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "text" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "text" ]
+      },
+      "AuditChainDifferences" : {
+        "type" : "object",
+        "properties" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "How many findings there are. It can be higher than what a later verification finds: a record that got its outcome or was deleted while the chain was copied can be counted more than once."
+          },
+          "entry" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "first" : {
+            "type" : "string"
+          },
+          "kinds" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AuditChainDifference"
+            }
+          }
+        },
+        "required" : [ "count", "entry", "first", "kinds" ]
+      },
+      "AuditChainReplaced" : {
+        "type" : "object",
+        "properties" : {
+          "entry" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "hash" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "entry", "hash" ]
+      },
+      "AuditDestinationAfter" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "address" : {
+            "type" : "string"
+          },
+          "paused" : {
+            "type" : "boolean"
+          },
+          "pausedBecause" : {
+            "type" : [ "string", "null" ]
+          },
+          "waiting" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "lost" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "mayRepeat" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "address", "id", "lost", "mayRepeat", "name", "paused", "waiting" ]
+      },
+      "AuditHandOverView" : {
+        "type" : "object",
+        "properties" : {
+          "pluginId" : {
+            "type" : "string"
+          },
+          "startedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "doneAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "When it was done. The plugin cannot be enabled again."
+          },
+          "outlook" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/AuditOutlook"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "What follows when the plugin is disabled. Absent once it is done, and while the plugin does not run."
+          }
+        },
+        "required" : [ "pluginId" ]
+      },
+      "AuditObstacle" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "message" ]
+      },
+      "AuditOutlook" : {
+        "type" : "object",
+        "properties" : {
+          "pluginId" : {
+            "type" : "string"
+          },
+          "effect" : {
+            "type" : "string",
+            "enum" : [ "PAUSE", "SWITCH", "KEEP_HOLDS" ]
+          },
+          "running" : {
+            "type" : "boolean"
+          },
+          "startedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "chainEntries" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "copied" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "bytes" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "activeHolds" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "destinations" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AuditDestinationAfter"
+            }
+          },
+          "replaces" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/AuditChainReplaced"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "differences" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/AuditChainDifferences"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "gains" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AuditRoleGain"
+            }
+          },
+          "losses" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AuditAccessLoss"
+            }
+          },
+          "policies" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AuditPolicyChange"
+            }
+          },
+          "policiesElsewhere" : {
+            "type" : [ "string", "null" ]
+          },
+          "alertChannels" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "notCarried" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "obstacles" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AuditObstacle"
+            }
+          },
+          "follows" : {
+            "type" : "string"
+          },
+          "needsConfirmation" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "alertChannels", "chainEntries", "copied", "destinations", "effect", "follows", "gains", "losses", "needsConfirmation", "notCarried", "obstacles", "pluginId", "policies", "running" ]
+      },
+      "AuditPolicyChange" : {
+        "type" : "object",
+        "properties" : {
+          "policyId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "policy" : {
+            "type" : "string"
+          },
+          "added" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "onlyWith" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [ "added", "onlyWith", "policy", "policyId" ]
+      },
+      "AuditRoleGain" : {
+        "type" : "object",
+        "properties" : {
+          "roleId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "role" : {
+            "type" : "string"
+          },
+          "permission" : {
+            "type" : "string"
+          },
+          "because" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "because", "permission", "role", "roleId" ]
       },
       "AuditDestinationTestView" : {
         "type" : "object",
@@ -62174,9 +65440,13 @@
           },
           "username" : {
             "type" : "string"
+          },
+          "service" : {
+            "type" : "boolean",
+            "description" : "A service account, which belongs to no person."
           }
         },
-        "required" : [ "id", "username" ]
+        "required" : [ "id", "service", "username" ]
       },
       "PermissionView" : {
         "type" : "object",
@@ -63884,6 +67154,41 @@
         },
         "required" : [ "availableVersions", "countsByVersion", "currentVersion", "missingVersions", "provider" ]
       },
+      "PagedViewServiceAccountView" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ServiceAccountView"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "count" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "The total across all pages; null when it is not known."
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
+          }
+        },
+        "required" : [ "data", "hasNext", "page", "pageSize" ]
+      },
       "PagedViewRoleView" : {
         "type" : "object",
         "properties" : {
@@ -64104,6 +67409,156 @@
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
+      },
+      "MetricPoint" : {
+        "type" : "object",
+        "properties" : {
+          "ts" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "value" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "peak" : {
+            "type" : [ "number", "null" ],
+            "format" : "double"
+          }
+        },
+        "required" : [ "ts", "value" ]
+      },
+      "QueriedSeries" : {
+        "type" : "object",
+        "properties" : {
+          "cluster" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/SeriesCluster"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "Null for all clusters together."
+          },
+          "subscription" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/SeriesSubscription"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "The subscription, when the split is by subscription."
+          },
+          "partial" : {
+            "type" : "boolean",
+            "description" : "True when the caller may read only some of the subscriptions behind it."
+          },
+          "points" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MetricPoint"
+            }
+          },
+          "before" : {
+            "type" : [ "array", "null" ],
+            "description" : "The window before, at this window's times; null when it was not asked for.",
+            "items" : {
+              "$ref" : "#/components/schemas/MetricPoint"
+            }
+          }
+        },
+        "required" : [ "partial", "points" ]
+      },
+      "SeriesCluster" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "system" : {
+            "type" : "string",
+            "description" : "The name of the system the cluster runs."
+          }
+        },
+        "required" : [ "id", "name", "system" ]
+      },
+      "SeriesQueryResponse" : {
+        "type" : "object",
+        "properties" : {
+          "metric" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "GAUGE", "RATE" ]
+          },
+          "unit" : {
+            "type" : "string"
+          },
+          "splitBy" : {
+            "type" : "string",
+            "enum" : [ "TOTAL", "CLUSTER", "SUBSCRIPTION" ]
+          },
+          "from" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "to" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "step" : {
+            "type" : "string"
+          },
+          "truncated" : {
+            "type" : "boolean",
+            "description" : "True when the window or the step is not what was asked for."
+          },
+          "series" : {
+            "type" : "array",
+            "description" : "The largest first, by their mean.",
+            "items" : {
+              "$ref" : "#/components/schemas/QueriedSeries"
+            }
+          },
+          "more" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "How many more matched than the list holds."
+          },
+          "notReported" : {
+            "type" : "array",
+            "description" : "Clusters whose system does not report the metric.",
+            "items" : {
+              "$ref" : "#/components/schemas/SeriesCluster"
+            }
+          },
+          "unknownClusters" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "How many of the clusters asked for do not exist, or not for the caller."
+          }
+        },
+        "required" : [ "from", "kind", "metric", "more", "notReported", "series", "splitBy", "step", "to", "truncated", "unit", "unknownClusters" ]
+      },
+      "SeriesSubscription" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "within" : {
+            "type" : [ "string", "null" ],
+            "description" : "The topic a consumer group reads, or the namespace a queue is in, such as a virtual host; null on a system that has neither."
+          },
+          "id" : {
+            "type" : [ "string", "null" ],
+            "description" : "Its resource id; null when the subscription is gone."
+          }
+        },
+        "required" : [ "name" ]
       },
       "PreferencesView" : {
         "type" : "object",
@@ -66296,6 +69751,48 @@
         },
         "required" : [ "clusters", "cut", "links", "partial", "things" ]
       },
+      "ApplicationMatch" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "namedBy" : {
+            "type" : "string",
+            "description" : "What its name was taken from.",
+            "enum" : [ "CLIENT_ID", "USER", "HOST", "NOTHING" ]
+          },
+          "clusterId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid",
+            "description" : "The cluster to ask with; null when it is one application everywhere."
+          },
+          "clusters" : {
+            "type" : "array",
+            "description" : "The names of the clusters where the caller may see it.",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [ "clusters", "name", "namedBy" ]
+      },
+      "ApplicationMatches" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ApplicationMatch"
+            }
+          },
+          "cut" : {
+            "type" : "boolean",
+            "description" : "Whether more match than are listed."
+          }
+        },
+        "required" : [ "cut", "items" ]
+      },
       "DetachedPartitionView" : {
         "type" : "object",
         "properties" : {
@@ -68360,6 +71857,10 @@
           "userId" : {
             "type" : [ "string", "null" ]
           },
+          "replyTo" : {
+            "type" : [ "string", "null" ],
+            "description" : "Where the sender asked for replies; null when it did not."
+          },
           "body" : {
             "type" : [ "string", "null" ]
           },
@@ -68418,6 +71919,13 @@
               "type" : "boolean"
             }
           },
+          "binaryProperties" : {
+            "type" : "array",
+            "description" : "The names of the string properties whose value is raw bytes, shown as base64.",
+            "items" : {
+              "type" : "string"
+            }
+          },
           "redactions" : {
             "type" : "array",
             "items" : {
@@ -68465,7 +71973,7 @@
             }
           }
         },
-        "required" : [ "bodyEncoding", "bodyTruncated", "booleanProperties", "doubleProperties", "headers", "intProperties", "longProperties", "position", "redactions", "size", "stringProperties", "tombstone", "withheld" ]
+        "required" : [ "binaryProperties", "bodyEncoding", "bodyTruncated", "booleanProperties", "doubleProperties", "headers", "intProperties", "longProperties", "position", "redactions", "size", "stringProperties", "tombstone", "withheld" ]
       },
       "LogTailRecordView" : {
         "type" : "object",
@@ -69543,24 +73051,6 @@
           }
         },
         "required" : [ "nodeId", "nodeName", "sampled", "series" ]
-      },
-      "MetricPoint" : {
-        "type" : "object",
-        "properties" : {
-          "ts" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "value" : {
-            "type" : "number",
-            "format" : "double"
-          },
-          "peak" : {
-            "type" : [ "number", "null" ],
-            "format" : "double"
-          }
-        },
-        "required" : [ "ts", "value" ]
       },
       "MetricSeries" : {
         "type" : "object",
@@ -72940,6 +76430,76 @@
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
       },
+      "PagedViewCertificateView" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CertificateView"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "count" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "The total across all pages; null when it is not known."
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
+          }
+        },
+        "required" : [ "data", "hasNext", "page", "pageSize" ]
+      },
+      "PagedViewBoardView" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BoardView"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "count" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "The total across all pages; null when it is not known."
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
+          }
+        },
+        "required" : [ "data", "hasNext", "page", "pageSize" ]
+      },
       "IdentityProviderView" : {
         "type" : "object",
         "properties" : {
@@ -73075,6 +76635,41 @@
           }
         },
         "required" : [ "available" ]
+      },
+      "PagedViewAuditHandOverView" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AuditHandOverView"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "count" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "The total across all pages; null when it is not known."
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
+          }
+        },
+        "required" : [ "data", "hasNext", "page", "pageSize" ]
       },
       "PagedViewAuditDestinationView" : {
         "type" : "object",
@@ -73434,6 +77029,49 @@
         },
         "required" : [ "comparable", "from", "more", "rows", "to" ]
       },
+      "AlertStartView" : {
+        "type" : "object",
+        "properties" : {
+          "seq" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "clusterId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid",
+            "description" : "Null for an installation-scoped rule"
+          },
+          "ruleName" : {
+            "type" : "string"
+          },
+          "subscription" : {
+            "type" : [ "string", "null" ]
+          },
+          "severity" : {
+            "type" : "string"
+          },
+          "startedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "ruleName", "seq", "severity", "startedAt" ]
+      },
+      "AlertStartsView" : {
+        "type" : "object",
+        "properties" : {
+          "more" : {
+            "type" : "boolean"
+          },
+          "alerts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AlertStartView"
+            }
+          }
+        },
+        "required" : [ "alerts", "more" ]
+      },
       "ClusterFiringCountView" : {
         "type" : "object",
         "properties" : {
@@ -73776,6 +77414,13 @@
           "approvals" : {
             "anyOf" : [ {
               "$ref" : "#/components/schemas/PluginApprovalsView"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "audit" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/AuditOutlook"
             }, {
               "type" : "null"
             } ]

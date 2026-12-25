@@ -29,7 +29,6 @@ import java.util.stream.Collectors;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Component;
-import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -43,7 +42,6 @@ class HeldStore {
     static final String OPEN = "'HELD', 'APPROVED', 'EXECUTING'";
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
-    private static final TypeReference<List<DisplayRow>> DISPLAY = new TypeReference<>() {};
 
     private static final String COLUMNS = """
             id, type, type_version, state, mode, auth_kind, provider_id, requester_id, requester_username, token_id,
@@ -384,14 +382,14 @@ class HeldStore {
                 rs.getString("token_name"),
                 rs.getObject("approver_id", UUID.class),
                 rs.getString("approver_username"),
-                rs.getString("summary"),
+                StoredRequest.text(rs.getString("summary")),
                 rs.getString("approver_hint"),
                 rs.getString("decision_reason"),
-                rs.getString("outcome_detail"),
+                StoredRequest.text(rs.getString("outcome_detail")),
                 traits(rs.getArray("traits")),
                 readable(rs.getString("type"), rs.getString("params")),
-                JSON.readValue(rs.getString("display"), DISPLAY),
-                JSON.readValue(rs.getString("effect"), Effect.class),
+                StoredRequest.rows(rs.getString("type"), rs.getString("display")),
+                GateEngine.readable(JSON.readValue(rs.getString("effect"), Effect.class)),
                 JSON.readValue(rs.getString("policy"), PolicyRef.class),
                 rs.getBytes("params_hash"),
                 rs.getBytes("sealed_payload"),
@@ -419,7 +417,8 @@ class HeldStore {
         return operations
                 .forType(type)
                 .map(operation -> GateEngine.redact(canonical, operation.redactedPaths()))
-                .orElse(canonical);
+                // Its operation is no longer installed, so its paths are not known.
+                .orElseGet(() -> GateEngine.redact(canonical, Set.of()));
     }
 
     private static List<UUID> ids(Array array) throws SQLException {

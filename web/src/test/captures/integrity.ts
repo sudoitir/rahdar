@@ -166,6 +166,11 @@ export function integrityAnswer(state: string, method: string, url: URL): unknow
       } satisfies Partial<S['OperationView']>;
       return { data: state === 'waiting' ? [asked] : [], pageSize: 1, hasNext: false, next: null };
     }
+    case '/audit-hand-overs': {
+      const kept = { pluginId: 'acme-trail', startedAt: null, doneAt: null, outlook: null };
+      const data = (state === 'kept' ? [kept] : []) satisfies S['AuditHandOverView'][];
+      return { data, page: 1, pageSize: 50, count: data.length, hasNext: false };
+    }
     case '/legal-holds':
       return holdPage([
         hold(),

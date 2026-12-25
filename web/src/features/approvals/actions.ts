@@ -97,6 +97,9 @@ const WORDS: Readonly<Record<Area, Readonly<Record<string, string>>>> = {
     'environment.create': 'Create an environment',
     'environment.update': 'Change an environment',
     'environment.delete': 'Delete an environment',
+    'certificate.create': 'Add a certificate',
+    'certificate.replace': 'Replace a certificate',
+    'certificate.delete': 'Delete a certificate',
   },
   access: {
     'user.create': 'Create a user',
@@ -123,6 +126,8 @@ const WORDS: Readonly<Record<Area, Readonly<Record<string, string>>>> = {
     'team.share.add': 'Share between teams',
     'team.share.remove': 'Stop sharing between teams',
     'token.create': 'Create an API key',
+    'token.rotate-service': 'Rotate an API key of a service account',
+    'service-account.create': 'Create a service account',
   },
   alerts: {
     'alert-rule.create': 'Create an alert rule',

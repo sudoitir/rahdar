@@ -97,6 +97,55 @@ public final class ResourceIds {
                 : subscription.path().segments().getFirst();
     }
 
+    /**
+     * A subscription as people name it.
+     *
+     * @param name what lists show and permissions are checked against
+     * @param within the topic a group reads, or the namespace a queue is in; null for a system that has neither
+     */
+    public record SubjectName(String name, String within) {}
+
+    /**
+     * The name behind a {@link #subjectOf} text, which is all that a sample keeps. Empty where the text does not tell:
+     * outside the systems that name every subscription by a path, a slash may part a topic from its durable subscription or
+     * be a part of a queue's name, and without the cluster's kinds it may be anything.
+     */
+    public static Optional<SubjectName> subjectName(List<KindInfo> kinds, String subject) {
+        if (subject.indexOf('/') < 0) {
+            return Optional.of(new SubjectName(subject, null));
+        }
+        boolean namespaced = kinds.stream()
+                .filter(k -> k.resourceClass() == ResourceClass.SUBSCRIPTION)
+                .anyMatch(k -> kinds.stream()
+                        .anyMatch(p -> p.id().equals(k.parent()) && p.resourceClass() == ResourceClass.NAMESPACE));
+        if (!namespaced && kinds.stream().noneMatch(k -> k.resourceClass() == ResourceClass.PARTITION)) {
+            return Optional.empty();
+        }
+        try {
+            List<String> segments =
+                    ResourceId.parse("any.subscription/" + subject).path().segments();
+            return Optional.of(
+                    namespaced
+                            ? new SubjectName(segments.getLast(), segments.getFirst())
+                            : new SubjectName(segments.getFirst(), segments.getLast()));
+        } catch (RuntimeException _) {
+            return Optional.empty();
+        }
+    }
+
+    /** The name of a subscription by its id; empty for a path whose kind the list does not hold. */
+    public static Optional<SubjectName> subjectName(List<KindInfo> kinds, ResourceId id) {
+        List<String> segments = id.path().segments();
+        if (segments.size() == 1) {
+            return Optional.of(new SubjectName(id.name(), null));
+        }
+        if (kinds.stream().noneMatch(k -> k.id().equals(id.kind()))) {
+            return Optional.empty();
+        }
+        return Optional.of(new SubjectName(
+                ownerName(kinds, id), inNamespace(kinds, id) ? segments.getFirst() : segments.getLast()));
+    }
+
     /** The id of a resource of this class named by these segments, outermost first. */
     public static ResourceId of(ClusterConnection connection, ResourceClass resourceClass, String... segments) {
         return new ResourceId(kind(connection, resourceClass), ResourcePath.of(segments));

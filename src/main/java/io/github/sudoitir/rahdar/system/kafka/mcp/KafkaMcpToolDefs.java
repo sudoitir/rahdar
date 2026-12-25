@@ -148,7 +148,7 @@ public final class KafkaMcpToolDefs {
                     Param.shape(
                             "set",
                             "{ \"tasks.max\": \"4\" }",
-                            "With update: settings to set. A secret not named here is kept as it is."),
+                            "With update: settings to set. A hidden value left out, or sent as it was read, is kept."),
                     Param.note("remove", "With update: comma-separated settings to remove."),
                     Param.note(DRY_RUN, McpToolDef.DRY_RUN + " The preview carries the etag."),
                     Param.note("etag", ETAG),

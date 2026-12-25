@@ -6,7 +6,9 @@ import io.github.sudoitir.rahdar.kernel.audit.AuditParamsFilter;
 import io.github.sudoitir.rahdar.kernel.core.FailureText;
 import io.github.sudoitir.rahdar.kernel.core.Ids;
 import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
+import io.github.sudoitir.rahdar.kernel.gate.ChangedRows;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
+import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
 import io.github.sudoitir.rahdar.kernel.gate.OperationScope;
 import io.github.sudoitir.rahdar.kernel.gate.Requester;
@@ -14,6 +16,7 @@ import io.github.sudoitir.rahdar.kernel.replica.ReplicaRegistry;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -71,19 +74,35 @@ class OperationRuns {
 
     // ---- the run -----------------------------------------------------------------------------------
 
-    /** Records that {@code params} is about to run, under a new id. */
+    /**
+     * Records that {@code params} is about to run, under a new id.
+     *
+     * @param effect what it is expected to do, when that was estimated to decide about it; {@code null} otherwise
+     */
     <P extends Record> UUID start(
-            GatedOperation<P> type, P params, Requester requester, String tokenName, Map<String, String> approval) {
+            GatedOperation<P> type,
+            P params,
+            Effect effect,
+            Requester requester,
+            String tokenName,
+            Map<String, String> approval) {
         UUID id = Ids.v7();
+        Optional<OperationScope> scope = described(type, () -> type.scope(params));
         start(
                 id,
                 type,
-                described(type, () -> type.scope(params)).orElse(OperationScope.GLOBAL),
+                scope.orElse(OperationScope.GLOBAL),
                 described(type, () -> type.summary(params)).orElse(null),
                 described(type, () -> type.display(params)).orElse(List.of()),
                 requester,
                 tokenName,
-                approval);
+                approval,
+                new OperationStore.Kind(
+                        described(type, () -> type.traits(params)).orElse(null),
+                        effect,
+                        // Without its own place, those beside it are not everywhere it acts.
+                        scope.flatMap(_ -> described(type, () -> elsewhere(type, params)))
+                                .orElse(null)));
         return id;
     }
 
@@ -97,7 +116,8 @@ class OperationRuns {
                 row.display(),
                 row.requester(),
                 row.tokenName(),
-                approval);
+                approval,
+                new OperationStore.Kind(row.traits(), row.effect(), row.alsoClusterIds()));
     }
 
     private void start(
@@ -108,7 +128,8 @@ class OperationRuns {
             List<DisplayRow> display,
             Requester requester,
             String tokenName,
-            Map<String, String> approval) {
+            Map<String, String> approval,
+            OperationStore.Kind kind) {
         String text = readable(described);
         String summary = text == null || text.isBlank() ? type.type() : text;
         store.insert(new OperationStore.NewRun(
@@ -121,16 +142,21 @@ class OperationRuns {
                 requester == null ? null : requester.tokenId(),
                 tokenName,
                 summary.length() <= MAX_SUMMARY ? summary : summary.substring(0, MAX_SUMMARY - 1) + "…",
-                display.stream()
-                        .map(row -> SecretRedactor.isCredentialKey(row.label())
-                                ? new DisplayRow(row.label(), masked(row.from()), masked(row.to()))
-                                : new DisplayRow(row.label(), readable(row.from()), readable(row.to())))
-                        .toList(),
+                display.stream().map(this::kept).toList(),
                 approval,
                 scope.clusterId(),
                 scope.environmentId(),
-                replicas.id()));
+                replicas.id(),
+                kind));
         live.put(id, new Live());
+    }
+
+    private static <P extends Record> List<UUID> elsewhere(GatedOperation<P> type, P params) {
+        return type.alsoActsOn(params).stream()
+                .map(OperationScope::clusterId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
     }
 
     /** Work holds the operation's ticket: it is not over while any does. */
@@ -277,8 +303,11 @@ class OperationRuns {
         }
     }
 
-    private static String masked(String value) {
-        return value == null ? null : SecretRedactor.MASK;
+    /** The row as it may be kept. A value that changes still reads as a change when both sides are masked. */
+    private DisplayRow kept(DisplayRow row) {
+        return SecretRedactor.isCredentialKey(row.label())
+                ? ChangedRows.said(row, value -> SecretRedactor.MASK)
+                : ChangedRows.said(row, this::readable);
     }
 
     /** The text as it may be kept: under the content policy the audit trail follows, and without credentials. */

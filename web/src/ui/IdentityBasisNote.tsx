@@ -13,8 +13,7 @@ export function IdentityBasisNote({ basis }: Readonly<{ basis: IdentityBasis | n
   if (basis !== 'CONFIGURATION') return null;
   return (
     <Notice tone="info" title="A recreated resource is not told apart">
-      This system does not tell a recreated resource apart: if it is deleted and created again with the same
-      configuration before this runs, this applies to the new one.
+      If it is deleted and created again with the same configuration before this runs, this applies to the new one.
     </Notice>
   );
 }

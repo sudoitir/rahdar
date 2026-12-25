@@ -29,45 +29,50 @@ class PolicyOperations {
 
     static final String UNIT = "policies";
 
+    private static final String WAIT = " will wait for a second person.";
+
     @Bean
-    GatedOperation<PolicyCreateParams> approvalPolicyCreateOperation(ApprovalPolicies policies) {
+    GatedOperation<PolicyCreateParams> approvalPolicyCreateOperation(ApprovalPolicies policies, PolicyRows words) {
         return new OperationDeclaration<>(
                 ApprovalPolicies.CREATE,
                 PolicyCreateParams.class,
                 _ -> ApprovalPolicies.TRAITS,
                 _ -> OperationScope.GLOBAL,
                 p -> "Create approval policy \"" + p.policy().name() + "\"",
-                p -> PolicyRows.changed(null, p.policy()),
+                p -> words.changed(null, p.policy()),
                 p -> new Effect(
                         1,
                         UNIT,
                         policies.stateNow(p),
-                        p.first()
-                                ? "This is the first policy. From now on, changes to policies, to who may approve and to"
-                                        + " approval providers need a second person too."
-                                : null),
+                        words.covered(p.policy())
+                                + WAIT
+                                + (p.first()
+                                        ? " This is the first policy. From now on, changes to policies, to who may approve"
+                                                + " and to approval providers need a second person too."
+                                        : "")),
                 policies::replay);
     }
 
     @Bean
-    GatedOperation<PolicyUpdateParams> approvalPolicyUpdateOperation(ApprovalPolicies policies) {
+    GatedOperation<PolicyUpdateParams> approvalPolicyUpdateOperation(ApprovalPolicies policies, PolicyRows words) {
         return new OperationDeclaration<>(
                 ApprovalPolicies.UPDATE,
                 PolicyUpdateParams.class,
                 _ -> ApprovalPolicies.TRAITS,
                 _ -> OperationScope.GLOBAL,
                 p -> "Change approval policy \"" + p.before().name() + "\"",
-                p -> PolicyRows.changed(p.before(), p.policy()),
+                p -> words.changed(p.before(), p.policy()),
                 p -> new Effect(
                         1,
                         UNIT,
                         policies.stateNow(p),
-                        "Requests that are already open keep the version that held them."),
+                        words.covered(p.policy()) + WAIT
+                                + " Requests that are already open keep the version that held them."),
                 policies::replay);
     }
 
     @Bean
-    GatedOperation<PolicyDeleteParams> approvalPolicyDeleteOperation(ApprovalPolicies policies) {
+    GatedOperation<PolicyDeleteParams> approvalPolicyDeleteOperation(ApprovalPolicies policies, PolicyRows words) {
         return new OperationDeclaration<>(
                 ApprovalPolicies.DELETE,
                 PolicyDeleteParams.class,
@@ -75,7 +80,7 @@ class PolicyOperations {
                 _ -> OperationScope.GLOBAL,
                 p -> "Delete approval policy \"" + p.before().name() + "\""
                         + (p.last() ? ", which turns approvals off" : ""),
-                PolicyOperations::deleted,
+                p -> deleted(words, p),
                 p -> new Effect(
                         1,
                         UNIT,
@@ -83,7 +88,7 @@ class PolicyOperations {
                         p.last()
                                 ? "This is the last policy. No change needs a second person afterwards, and every open"
                                         + " request is cancelled."
-                                : null),
+                                : words.covered(p.before()) + " will no longer wait because of this policy."),
                 policies::replay);
     }
 
@@ -108,8 +113,8 @@ class PolicyOperations {
                 files::replay);
     }
 
-    private static List<DisplayRow> deleted(PolicyDeleteParams p) {
-        List<DisplayRow> rows = new ArrayList<>(PolicyRows.changed(p.before(), null));
+    private static List<DisplayRow> deleted(PolicyRows words, PolicyDeleteParams p) {
+        List<DisplayRow> rows = new ArrayList<>(words.changed(p.before(), null));
         if (p.last()) {
             rows.add(new DisplayRow("Approvals", "on", "off"));
         }

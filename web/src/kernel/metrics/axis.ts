@@ -146,6 +146,13 @@ export function bucketGrid(from: number, to: number, stepSeconds: number): numbe
   return grid;
 }
 
+/** `PT1M`, `PT1H30M`, `PT24H`: a bucket's width as the server writes it, in seconds. */
+export function secondsOf(step: string): number {
+  const [, days, hours, minutes, seconds] =
+    /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$/.exec(step) ?? [];
+  return Number(days ?? 0) * 86_400 + Number(hours ?? 0) * 3_600 + Number(minutes ?? 0) * 60 + Number(seconds ?? 0);
+}
+
 /** The grid of a live range over its window, at the bucket width the range asks for. */
 export function rangeGrid(range: MetricRange, from: number, to: number): number[] {
   return bucketGrid(from, to, rangeSpec(range).stepMs / 1_000);
@@ -163,11 +170,12 @@ export function rangeGrid(range: MetricRange, from: number, to: number): number[
  * bucket missing from every series is a gap in the line and not a stretch the line is drawn across. The grid is
  * used only when it is the points' own: each sits on a multiple of its step, and some two are one step apart. A
  * server that widened the bucket (an absolute window over many days, a split over many nodes) would otherwise leave
- * false gaps between its wider buckets, and a line of single points is not drawn at all.
+ * false gaps between its wider buckets, and a line of single points is not drawn at all. With `exact` the grid was made
+ * of the step the answer names, so points far apart are gaps and nothing is guessed.
  */
 export function mergeByTimestamp(
   named: Array<{ name: string; series: MetricSeries | undefined; field?: 'value' | 'peak' }>,
-  { fill }: { fill?: number[] } = {},
+  { fill, exact = false }: { fill?: number[]; exact?: boolean } = {},
 ): Array<Record<string, number>> {
   const rows = new Map<number, Record<string, number>>();
   const step = fill && fill.length > 1 ? fill[1] - fill[0] : 0;
@@ -176,7 +184,8 @@ export function mergeByTimestamp(
       .flatMap(({ series }) => (series?.points ?? []).map((point) => Date.parse(point.ts)))
       .filter((ts) => !Number.isNaN(ts)),
   );
-  const onGrid = step > 0 && [...at].every((ts) => ts % step === 0) && [...at].some((ts) => at.has(ts + step));
+  const onGrid =
+    step > 0 && [...at].every((ts) => ts % step === 0) && (exact || [...at].some((ts) => at.has(ts + step)));
   if (onGrid) for (const ts of fill!) rows.set(ts, { ts });
   for (const { name, series, field = 'value' } of named) {
     for (const point of series?.points ?? []) {
@@ -216,5 +225,7 @@ export function formatExact(value: number): string {
 }
 
 export function formatRate(value: number): string {
+  // A slow trickle is not nothing, and a quarter is not 0.3.
+  if (value > 0 && value < 1) return String(Number(value.toFixed(value < 0.01 ? 3 : 2)));
   return formatTenths(value);
 }

@@ -126,6 +126,10 @@ class ThirdPartyApprovalProviderIntegrationTest extends GatedAccessTestBase {
         assertThat(installs.findById(targetId)).isPresent();
         String detail =
                 approver.send("GET", "/api/v1/held-operations/" + id, null).body();
+        assertThat(JsonPath.<Object>read(detail, "$.approvers"))
+                .as("a plugin has rules of its own, so nobody is named")
+                .isNull();
+        assertThat(JsonPath.<Object>read(detail, "$.hindsight")).isNull();
         HttpResponse<String> decided = approver.post(
                 "/api/v1/held-operations/" + id + "/decision",
                 "{\"vote\":\"APPROVE\",\"paramsHash\":\"%s\",\"version\":%d}"

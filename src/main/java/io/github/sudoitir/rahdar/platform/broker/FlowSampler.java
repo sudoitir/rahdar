@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.platform.broker;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -91,6 +92,14 @@ public interface FlowSampler extends SystemExtension {
     /** What an operator changes so the user Rahdar connects with can list clients, or null when there is no snippet. */
     default String accessSnippet() {
         return null;
+    }
+
+    /**
+     * The addresses each cluster of this system was registered with that applications connect to, as URLs without an
+     * account. A node often reports itself by another name than the one its clients use.
+     */
+    default Map<UUID, List<String>> registeredAddresses() {
+        return Map.of();
     }
 
     /** Whether addresses can be wildcards that match other addresses (Artemis), which the graph then joins. */

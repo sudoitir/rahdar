@@ -255,7 +255,7 @@ describe('the estate Subscriptions page', () => {
     renderWithProviders(<EstateSubscriptionsPage />);
 
     expect(await screen.findByText('No clusters yet')).toBeInTheDocument();
-    expect(screen.getByText(/A cluster is a set of brokers of one system/)).toBeInTheDocument();
+    expect(screen.getByText(/Register the first one/)).toBeInTheDocument();
     expect(await screen.findByRole('link', { name: 'Register cluster' })).toHaveAttribute(
       'href',
       expect.stringMatching(/^\/clusters\/new/),

@@ -6,6 +6,7 @@ import { renderApp } from '../appShell.tsx';
 import { SCHEMES, type Scheme } from '../browser.tsx';
 import { answer } from './answers.ts';
 import { approvalsAnswer } from './approvals.ts';
+import { connectorsAnswer } from './connectors.ts';
 import { destinationsAnswer } from './destinations.ts';
 import { holdsAnswer } from './holds.ts';
 import { integrityAnswer } from './integrity.ts';
@@ -14,6 +15,7 @@ import { pluginsAnswer } from './plugins.ts';
 import { quietAnswer } from './quiet.ts';
 import { NEVER, Refusal } from './refusal.ts';
 import { NOW_ISO, SCREENS, type ScreenName } from './screens.ts';
+import { serviceAccountsAnswer } from './serviceAccounts.ts';
 import { SilentEventSource } from './stream.ts';
 
 /**
@@ -66,8 +68,10 @@ const state = params.get('case') ?? '';
 function answerTo(method: string, url: URL): unknown {
   let own: unknown;
   if (shown.startsWith('approvals')) own = approvalsAnswer(state, method, url);
+  if (shown.startsWith('connectors')) own = connectorsAnswer(method, url);
   if (shown.startsWith('holds')) own = holdsAnswer(state, method, url);
   if (shown.startsWith('destinations')) own = destinationsAnswer(state, method, url);
+  if (shown === 'service-accounts') own = serviceAccountsAnswer(state, method, url);
   if (shown === 'integrity') own = integrityAnswer(state, method, url);
   if (shown === 'approval-plugin') own = pluginsAnswer(state, method, url);
   if (shown === 'approval-notices') own = noticesAnswer(state, method, url);

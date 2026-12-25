@@ -118,6 +118,12 @@ class GateCoverageTest extends PostgresIntegrationTest {
             Map.entry(
                     "feature.auditexport.web.AuditDestinationController.test",
                     "sends one test message where the destination's records go already; it is recorded"),
+            Map.entry(
+                    "feature.auditexport.web.AuditHandOverController.start",
+                    "only keeps more: a copy of a plugin's chain and its holds; plugin.disable gates the switch"),
+            Map.entry(
+                    "feature.auditexport.web.AuditHandOverController.giveUp",
+                    "deletes a copy; the plugin goes on, and every hold stays until audit-hold.release"),
             Map.entry("feature.bulk.web.BulkController.stop", "only ends a run that was allowed or approved"),
             Map.entry(
                     "feature.plugins.web.PluginAdminController.checkUpdates",
@@ -178,6 +184,9 @@ class GateCoverageTest extends PostgresIntegrationTest {
             Map.entry("kernel.inbox.web.InboxController.read", OWN),
             Map.entry("kernel.preferences.web.PreferenceController.change", OWN),
             Map.entry("kernel.security.web.AuthSessionController.endOtherOwnSessions", OWN),
+            Map.entry("feature.boards.web.BoardController.create", OWN),
+            Map.entry("feature.boards.web.BoardController.delete", OWN),
+            Map.entry("feature.boards.web.BoardController.update", OWN),
             Map.entry("kernel.views.web.SavedViewController.create", OWN),
             Map.entry("kernel.views.web.SavedViewController.delete", OWN),
             Map.entry("kernel.views.web.SavedViewController.update", OWN),
@@ -233,7 +242,12 @@ class GateCoverageTest extends PostgresIntegrationTest {
             "a definition as RabbitMQ lists it to any administrator; Rahdar writes no kind whose definition holds one";
 
     /** Parameters whose name says credential, or whose keys are not fixed, that hold no credential, and why. */
+    private static final String OAUTH_EXTENSIONS =
+            "names such as a logical cluster, sent beside a token; an approver should see them";
+
     private static final Map<String, String> NOT_SECRET = Map.ofEntries(
+            Map.entry("cluster.register /connection/credentials/oauth/extensions", OAUTH_EXTENSIONS),
+            Map.entry("cluster.update /connection/credentials/oauth/extensions", OAUTH_EXTENSIONS),
             Map.entry("access-rule.clear /attributes", RABBITMQ_ATTRIBUTES),
             Map.entry("access-rule.set /attributes", RABBITMQ_ATTRIBUTES),
             Map.entry("namespace.create /attributes", RABBITMQ_ATTRIBUTES),

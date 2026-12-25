@@ -35,8 +35,8 @@ export function AdminTokensPanel() {
           title="You cannot see other users' keys"
           description={
             <>
-              The key inventory needs the global permission &ldquo;See and revoke every user&apos;s API tokens&rdquo; (
-              {TOKEN_ADMIN}). Ask an administrator to add it to one of your roles.
+              Ask an administrator for the global permission &ldquo;See and revoke every user&apos;s API tokens&rdquo; (
+              {TOKEN_ADMIN}).
             </>
           }
         />
@@ -142,7 +142,7 @@ function RevokeKey({
       confirmLabel="Revoke key"
       consequence={
         token
-          ? `Every request with this key is refused from the next one on, and ${token.owner} sees it as revoked. The revocation is audited. It cannot be undone; ${token.owner} can mint a new key.`
+          ? `The next request with this key is refused, and ${token.owner} sees it as revoked. This cannot be undone. ${token.owner} can create a new key.`
           : ''
       }
       onConfirm={() => token && confirm(token)}

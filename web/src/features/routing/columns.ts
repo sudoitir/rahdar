@@ -23,7 +23,7 @@ function linkTotal(
  * configured-but-undeployed diverts, so the product does not guess (ADR-0065).
  * What it can say honestly is which routes are its own, and it says that.
  */
-export function routeColumns(clusterId: string): Column<RouteView>[] {
+export function routeColumns(clusterId: string, deleteBlocked = false): Column<RouteView>[] {
   return [
     { id: 'name', header: 'Name', accessor: (r) => r.name, kind: 'identifier', priority: 'essential', sortKey: 'name' },
     kindColumn<RouteView>(),
@@ -88,7 +88,8 @@ export function routeColumns(clusterId: string): Column<RouteView>[] {
       id: 'action',
       header: 'Action',
       accessor: (r) => (r.owner === 'MESSAGE_CAPTURE' ? 'Owned by message capture' : 'Delete'),
-      min: 10,
+      // Where it is blocked, room for the "Why?" beside it.
+      min: deleteBlocked ? 19 : 10,
       cell: (r) => createElement(DeleteRouteCell, { clusterId, route: r }),
       kind: 'status',
       priority: 'low',

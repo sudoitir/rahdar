@@ -26,7 +26,7 @@ Choose RabbitMQ on **Clusters → Register cluster** (`/clusters/new?system=rabb
 - **One account**, used for both. A user name and password, or a token (Rahdar sends it as a bearer token on the
   management API and as the password, with an empty user name, over AMQP, which is how RabbitMQ's OAuth 2 plugin
   takes it).
-- A **TLS bundle** if the certificates are not trusted by the JVM, the **virtual host of the event exchange**
+- A **certificate** if the brokers' own are not trusted by the JVM, the **virtual host of the event exchange**
   (default `/`) and the **watch interval** (default 10 seconds).
 
 **Check connection** verifies every endpoint on its own, so "15672 on rabbit-2 refused" is shown even when

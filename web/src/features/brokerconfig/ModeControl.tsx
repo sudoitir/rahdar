@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Button, Group, Popover, Select, Stack, Switch, TagsInput, Text } from '@mantine/core';
 import { useForm } from '@mantine/form';
 
+import { branding } from '../../branding.ts';
 import { useConfigureBrokerConfig, type ConfigDeclarationView } from './api.ts';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { heldOf } from '../../ui/held.ts';
@@ -83,8 +84,11 @@ export function ModeControl({
             <Select
               label="Apply mode"
               data={[
-                { value: 'RAHDAR_MANAGED', label: 'Managed by Rahdar — apply over the management API' },
-                { value: 'CONFIG_MANAGED', label: 'Managed outside Rahdar — export broker.xml' },
+                {
+                  value: 'RAHDAR_MANAGED',
+                  label: `Managed by ${branding.productName}, applied over the management API`,
+                },
+                { value: 'CONFIG_MANAGED', label: `Managed outside ${branding.productName}, exported as broker.xml` },
               ]}
               disabled={!canWrite}
               {...form.getInputProps('applyMode')}

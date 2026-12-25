@@ -7,7 +7,14 @@ import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { DataTable } from '../../ui/table/index.ts';
-import { useRevokeToken, useRotateToken, useTokens, type CreatedTokenView, type TokenView } from './api.ts';
+import {
+  useRevokeToken,
+  useRotateToken,
+  useTokens,
+  type CreatedTokenView,
+  type KeyOwner,
+  type TokenView,
+} from './api.ts';
 import { keyColumns } from './columns.ts';
 import { instantLabel } from './format.ts';
 import { MintKeyForm } from './MintKeyForm.tsx';
@@ -21,10 +28,11 @@ const rowKey = (t: TokenView) => t.id;
 /**
  * Personal API keys (ADR-0039), and the only place a key is minted or rotated (ADR-0136). A key is
  * the credential the MCP surface authenticates with (ADR-0046), which is why minting asks for its
- * grants: a key created with no grants can sign in and do nothing.
+ * grants: a key created with no grants can sign in and do nothing. With `account` it is about the
+ * keys of a service account, which an administrator manages.
  */
-export function ApiKeysPanel() {
-  const tokens = useTokens();
+export function ApiKeysPanel({ account }: Readonly<{ account?: KeyOwner }>) {
+  const tokens = useTokens(account);
   const [creating, setCreating] = useState(false);
   const [minted, setMinted] = useState<CreatedTokenView | null>(null);
   const [rotating, setRotating] = useState<TokenView | null>(null);
@@ -55,8 +63,8 @@ export function ApiKeysPanel() {
         variant="static"
         // A long list scrolls in place, at the height its loading rows had, so the page below holds still.
         height={{ maxRows: 8 }}
-        label="API keys"
-        storageKey="apitokens.own"
+        label={account ? `API keys of ${account.name}` : 'API keys'}
+        storageKey={account ? 'apitokens.account' : 'apitokens.own'}
         columns={columns}
         data={tokens.data ?? []}
         rowKey={rowKey}
@@ -66,13 +74,19 @@ export function ApiKeysPanel() {
         empty={
           <EmptyState
             kind="empty"
-            title="You have no keys"
-            description="A key lets a script or an assistant act as you until it expires or you revoke it."
+            title={account ? 'No keys yet' : 'You have no keys'}
+            description={
+              account
+                ? 'A key lets a pipeline or a script act as this account.'
+                : 'A key lets a script or an assistant act as you until it expires or you revoke it.'
+            }
           />
         }
       />
       <Text size="sm" c="dimmed">
-        A key acts as you, with no more than your own permissions.
+        {account
+          ? `You cannot approve a change that ${account.name} asks for once you have seen one of its keys.`
+          : 'A key acts as you, with no more than your own permissions.'}
       </Text>
 
       <Modal
@@ -88,12 +102,12 @@ export function ApiKeysPanel() {
         {minted ? (
           <OneTimeSecret value={minted.value} onDone={closeCreate} />
         ) : (
-          <MintKeyForm onMinted={setMinted} onCancel={closeCreate} />
+          <MintKeyForm account={account} onMinted={setMinted} onCancel={closeCreate} />
         )}
       </Modal>
 
-      <RotateModal token={rotating} onClose={() => setRotating(null)} />
-      <RevokeKey token={revoking} opened={revokeOpen} onClose={() => setRevokeOpen(false)} />
+      <RotateModal account={account} token={rotating} onClose={() => setRotating(null)} />
+      <RevokeKey account={account} token={revoking} opened={revokeOpen} onClose={() => setRevokeOpen(false)} />
 
       <Drawer
         opened={usageOf !== null}
@@ -101,14 +115,18 @@ export function ApiKeysPanel() {
         position="right"
         title={usageOf ? `Usage of ${usageOf.name}` : ''}
       >
-        {usageOf ? <TokenUsagePanel scope="own" tokenId={usageOf.id} /> : null}
+        {usageOf ? <TokenUsagePanel scope="own" tokenId={usageOf.id} account={account} /> : null}
       </Drawer>
     </Stack>
   );
 }
 
-function RotateModal({ token, onClose }: Readonly<{ token: TokenView | null; onClose: () => void }>) {
-  const rotate = useRotateToken();
+function RotateModal({
+  account,
+  token,
+  onClose,
+}: Readonly<{ account?: KeyOwner; token: TokenView | null; onClose: () => void }>) {
+  const rotate = useRotateToken(account);
   const close = () => {
     rotate.reset();
     onClose();
@@ -124,6 +142,7 @@ function RotateModal({ token, onClose }: Readonly<{ token: TokenView | null; onC
           subject: `key "${t.name}"`,
           cause: error.message,
           next: 'The current secret still works. Try again.',
+          onHeld: close,
         }),
     });
 
@@ -146,8 +165,8 @@ function RotateModal({ token, onClose }: Readonly<{ token: TokenView | null; onC
       ) : (
         <Stack gap="sm">
           <Text size="sm">
-            A new secret replaces this key&apos;s current one. The current secret keeps working for the rotation
-            overlap, so you can update whatever uses it. The key keeps its permissions and its expiry.
+            The key gets a new secret. The current one keeps working for the rotation overlap, so replace it everywhere
+            before that ends. Permissions and expiry stay.
           </Text>
           <DialogActions>
             <Button variant="default" disabled={rotate.isPending} onClick={close}>
@@ -165,11 +184,12 @@ function RotateModal({ token, onClose }: Readonly<{ token: TokenView | null; onC
 
 /** States what revoking stops before it can be armed, then asks for the key's name. */
 function RevokeKey({
+  account,
   token,
   opened,
   onClose,
-}: Readonly<{ token: TokenView | null; opened: boolean; onClose: () => void }>) {
-  const revoke = useRevokeToken();
+}: Readonly<{ account?: KeyOwner; token: TokenView | null; opened: boolean; onClose: () => void }>) {
+  const revoke = useRevokeToken(account);
   const close = () => {
     revoke.reset();
     onClose();

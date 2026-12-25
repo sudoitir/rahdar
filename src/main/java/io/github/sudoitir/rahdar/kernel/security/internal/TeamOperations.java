@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.kernel.security.internal;
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.gate.ChangedRows;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
@@ -124,7 +125,7 @@ class TeamOperations {
 
             @Override
             public List<DisplayRow> display(RenameTeam p) {
-                return List.of(new DisplayRow("Team", team(p.teamId()).getName(), p.name()));
+                return ChangedRows.of(new DisplayRow("Team", team(p.teamId()).getName(), p.name()));
             }
 
             @Override
@@ -325,7 +326,7 @@ class TeamOperations {
                 List<DisplayRow> rows = new ArrayList<>();
                 rows.add(DisplayRow.of("Team", team(p.teamId()).getName()));
                 rows.add(DisplayRow.of("Member", words.member(member)));
-                rows.add(new DisplayRow("Role", role(member.getRoleId()), role(p.roleId())));
+                ChangedRows.add(rows, "Role", role(member.getRoleId()), role(p.roleId()));
                 rows.addAll(words.permissionRows(words.permissions(member.getRoleId()), words.permissions(p.roleId())));
                 return rows;
             }

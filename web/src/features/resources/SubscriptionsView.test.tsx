@@ -327,7 +327,7 @@ describe('SubscriptionsView rows', () => {
 
     const link = await screen.findByRole('link', { name: 'Destinations' });
     expect(link).toHaveAttribute('href', expect.stringContaining('/clusters/c1/destinations'));
-    expect(link.parentElement).toHaveTextContent(/Topics are listed under Destinations\s?\.$/);
+    expect(link.parentElement).toHaveTextContent(/topics under Destinations\s?\.$/);
   });
 
   it('states why the subscriptions could not be listed instead of showing an empty grid', async () => {
@@ -649,7 +649,7 @@ describe('SubscriptionsView empty grid', () => {
     renderWithProviders(<SubscriptionsView />);
 
     expect(await screen.findByText('node-a could not be reached')).toBeInTheDocument();
-    expect(screen.getByText(/This node did not answer the last scrape/)).toBeInTheDocument();
+    expect(screen.getByText(/Some nodes didn't answer\. Results may be missing/)).toBeInTheDocument();
     expect(screen.queryByText('No subscriptions yet')).not.toBeInTheDocument();
   });
 
@@ -664,7 +664,7 @@ describe('SubscriptionsView empty grid', () => {
     renderWithProviders(<SubscriptionsView />);
 
     expect(await screen.findByText('2 nodes could not be reached')).toBeInTheDocument();
-    expect(screen.getByText(/These nodes did not answer/)).toBeInTheDocument();
+    expect(screen.getByText(/Some nodes didn't answer\. Results may be missing/)).toBeInTheDocument();
     const nodes = screen.getByRole('list', { name: 'Nodes that could not be reached' });
     expect(
       within(nodes)
@@ -938,7 +938,7 @@ describe('SubscriptionsView on a Kafka cluster', () => {
     renderWithProviders(<SubscriptionsView />);
 
     expect(await screen.findByText(/committed offset or a live assignment/)).toBeInTheDocument();
-    expect(screen.getByText(/Groups with neither stay on Consumer groups/)).toBeInTheDocument();
+    expect(screen.getByText(/Others are on Consumer groups/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Create the first subscription' })).not.toBeInTheDocument();
   });
 

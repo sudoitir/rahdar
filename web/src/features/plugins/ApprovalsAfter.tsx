@@ -62,10 +62,11 @@ function Policies({ policies }: Readonly<{ policies: PluginApprovalsView['polici
 export function Obstacles({
   obstacles,
   passedBy,
-}: Readonly<{ obstacles: PluginApprovalsView['obstacles']; passedBy: boolean }>) {
+  title = 'It cannot be stopped yet',
+}: Readonly<{ obstacles: PluginApprovalsView['obstacles']; passedBy: boolean; title?: string }>) {
   if (obstacles.length === 0) return null;
   return (
-    <Notice tone="warning" title={passedBy ? 'Break-glass passes this by' : 'It cannot be stopped yet'}>
+    <Notice tone="warning" title={passedBy ? 'Break-glass passes this by' : title}>
       {obstacles.length === 1 ? (
         obstacles[0].message
       ) : (

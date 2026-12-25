@@ -9,6 +9,7 @@ import {
   clusterOf,
   clusterSummaries,
   consumerHealth,
+  certificates,
   environments,
   estateOverview,
   estateSeries,
@@ -182,8 +183,11 @@ export function answer(url: URL): unknown {
     case '/time':
       return { nowMs: NOW } satisfies S['TimeView'];
     case '/users':
+    case '/service-accounts':
     case '/legal-holds':
       return pageOf([], url);
+    case '/certificates':
+      return pageOf(certificates, url);
     case '/environments':
       return pageOf(environments, url);
     case '/clusters':

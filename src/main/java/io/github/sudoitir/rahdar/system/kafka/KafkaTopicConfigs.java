@@ -5,6 +5,7 @@ import io.github.sudoitir.openbroker.model.Resource;
 import io.github.sudoitir.openbroker.model.ResourceQuery;
 import io.github.sudoitir.rahdar.feature.resources.ResourcePermissions;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.gate.ChangedRows;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
@@ -189,18 +190,6 @@ public class KafkaTopicConfigs {
         return new Restore(set, remove, hidden);
     }
 
-    /** The values a change would set as an approver may read them: a sensitive setting's is masked. */
-    Map<String, String> shownValues(UUID clusterId, String topic, Map<String, String> set) {
-        Map<String, Setting> current = new TreeMap<>();
-        admin.settings(clusterId, topic).forEach(s -> current.put(s.name(), s));
-        Map<String, String> shown = new TreeMap<>();
-        set.forEach((name, value) -> {
-            Setting known = current.get(name);
-            shown.put(name, known != null && known.sensitive() ? MASKED : value);
-        });
-        return shown;
-    }
-
     private boolean overrides(
             UUID clusterId,
             String topic,
@@ -222,7 +211,7 @@ public class KafkaTopicConfigs {
             rows.add(new ConfigChangeRow(
                     change.getKey(),
                     shown(before),
-                    before.sensitive() ? MASKED : change.getValue(),
+                    before.sensitive() ? ChangedRows.NOT_SHOWN : change.getValue(),
                     null,
                     refusal(error, before)));
         }

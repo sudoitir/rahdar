@@ -53,7 +53,7 @@ class KafkaDeadLetterDestinationsTest {
         when(connection.resources().read(any(ResourceQuery.class)))
                 .thenReturn(
                         page(Optional.of("next"), group("a", "orders.dlt"), group("b", null), group("c", "  ")),
-                        page(Optional.empty(), group("d", "orders.dlt"), group("e", "payments.dlt")));
+                        page(Optional.empty(), group("d", "kafka.topic/orders.dlt"), group("e", "payments.dlt")));
 
         Map<String, String> declared = destinations.declared(cluster).orElseThrow();
 

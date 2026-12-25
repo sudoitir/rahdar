@@ -9,6 +9,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.github.sudoitir.rahdar.feature.bulk.internal.persistence.BulkRunItemEntity;
 import io.github.sudoitir.rahdar.feature.bulk.internal.persistence.BulkRunRepository;
 import io.github.sudoitir.rahdar.feature.bulk.web.BulkViews.BulkExecuteRequest;
 import io.github.sudoitir.rahdar.feature.bulk.web.BulkViews.BulkItemView;
@@ -171,6 +172,50 @@ class BulkRunTest extends BulkTestSupport {
                         BulkItemStatus.SUCCEEDED,
                         BulkItemStatus.SUCCEEDED);
         assertThat(run.run().status()).isEqualTo(BulkRunStatus.PARTIAL);
+    }
+
+    @Test
+    void theRecordNamesTheQueuesThatFailedByTheirCause() {
+        fourQueues();
+        when(queues.setPaused(eq(clusterId), anyString(), eq(true), eq(false)))
+                .thenAnswer(
+                        call -> ok("orders.1".equals(call.getArgument(1)) ? NodeStatus.APPLIED : NodeStatus.FAILED));
+
+        BulkRunDetailView run = execute(preview(BulkOperation.PAUSE, "orders"), true);
+
+        assertThat(auditOutcome(run.run().auditEventId())).isEqualTo("FAILURE");
+        assertThat(jdbc.queryForObject(
+                        "SELECT error FROM audit_event WHERE id = ?",
+                        String.class,
+                        run.run().auditEventId()))
+                .isEqualTo("1 of 4 queues succeeded.\na: refused: orders.2, orders.3, orders.4.");
+    }
+
+    @Test
+    void theRecordTellsFiveCausesAndCountsTheRest() {
+        List<BulkRunItemEntity> rows = new ArrayList<>();
+        for (int i = 0; i < 7; i++) {
+            rows.add(failed("orders." + i, "cause " + i + ".\n"));
+        }
+        for (int i = 0; i < 6; i++) {
+            rows.add(failed("more." + i, "cause 0"));
+        }
+
+        assertThat(BulkRunner.failures(rows).lines())
+                .containsExactly(
+                        "",
+                        "cause 0: orders.0, more.0, more.1, more.2, more.3 and 2 more.",
+                        "cause 1: orders.1.",
+                        "cause 2: orders.2.",
+                        "cause 3: orders.3.",
+                        "cause 4: orders.4.",
+                        "2 more queues failed for other reasons.");
+    }
+
+    private static BulkRunItemEntity failed(String queue, String error) {
+        BulkRunItemEntity item = new BulkRunItemEntity(UUID.randomUUID(), 0, "artemis.queue/" + queue, null, null);
+        item.finish(BulkItemStatus.FAILED, error, null, null, Instant.now());
+        return item;
     }
 
     @Test

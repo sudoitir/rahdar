@@ -20,6 +20,10 @@ changed just before. A chart that answers none of them is decoration. Paths are 
 | One metric a plugin publishes | `MetricChart` |
 | A trend in a card, read at a glance | `Sparkline` (`ui/overview/`) |
 | What arrives, waits and leaves, now | `Lane` (`ui/lane/`), `LaneRow` (`kernel/lanes/`) |
+| Metrics someone puts together themselves | a board (`features/boards/`); a new metric goes into `BOARD_METRICS` |
+
+`GET /metrics/query` answers one metric over many clusters as a total, by cluster or by subscription, with the largest
+first, the window before and what is left out. Ask it before writing another endpoint for a chart.
 
 `DepthChart`, `ThroughputChart`, `ConsumersChart`, `NodeSplitPanels`, `LatencyPanel` and the SQL charts still use
 `@mantine/charts`. Do not start another time chart on it: `TimeChart` already names lines at their end, hatches gaps
@@ -45,6 +49,11 @@ and reads by keyboard.
   things there: a failed read shown as a flat chart reads as a quiet cluster.
 - Two charts that are read against each other have the same window, the same width and one line to stand on.
 - The strong line is the one the chart is about and the rest are quiet. The accent never colours a series.
+- **Lines that are equals** take `line` 1 to 5 (`--as-line-*`), `named={false}` and a legend with their values. Colour
+  belongs to the thing and not to its rank: `huesOf` in `features/boards/series.ts` keeps it when others come and go.
+- `limits` are the values a reader compares with, `onWindow` lets them choose a stretch (drag, or Shift, arrows and
+  Enter), and the charts under one `ChartCursorContext` mark the same moment.
+- A line beside a figure is `bare`.
 - An exact value is also reachable without the pointer: arrow keys on the chart, or a table of the window.
 
 ## Live windows
@@ -107,10 +116,9 @@ a time again.
 
 Worth building when your change touches the place:
 
-- a limit line in `TimeChart`, and more than its one `mark`;
-- one cursor across `TimeChart`s on a page (the older charts share theirs through `syncId`);
-- dragging across a chart to set the page's window, with a keyboard way;
-- the same window a day or a week earlier as a quiet line, named by its date;
+- more than one `mark` in a `TimeChart`: alerts and changes on every chart;
+- the limit, the shared cursor, the chosen window and the earlier line on the charts outside boards, which `TimeChart` can
+  already draw;
 - lag against retention;
 - the alert's own window in the charts on its page: `SubscriptionHistoryPanels` always draws the last hour, so an alert of
   last night shows this morning;

@@ -14,6 +14,8 @@ import io.github.sudoitir.rahdar.feature.resources.QueueLifecycleService;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditScope;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.core.Counts;
+import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
 import io.github.sudoitir.rahdar.kernel.jobs.BackgroundRuns;
 import io.github.sudoitir.rahdar.kernel.replica.ReplicaRegistry;
 import io.github.sudoitir.rahdar.kernel.security.OperatorHandoff;
@@ -28,11 +30,13 @@ import io.github.sudoitir.rahdar.platform.clusters.LifecycleOutcome.NodeStatus;
 import io.github.sudoitir.rahdar.platform.clusters.ResourceTargets.Target;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -440,6 +444,42 @@ class BulkRunner {
         log.warn("Bulk run {} was taken over before it could finish ({}); left as it is", run.getId(), e.getMessage());
     }
 
+    /** Up to this many causes are told, and up to this many queues for each. */
+    private static final int TOLD = 5;
+
+    /**
+     * Why queues failed: a line for each cause with the queues it struck, so that whoever reads the operation need not
+     * look them up. The run's own page has all of them.
+     */
+    static String failures(List<BulkRunItemEntity> rows) {
+        Map<String, List<String>> byCause = rows.stream()
+                .filter(item -> item.getStatus().failed() && item.getError() != null)
+                .collect(Collectors.groupingBy(
+                        item -> item.getError().strip().replaceAll("\\s+", " ").replaceFirst("\\.$", ""),
+                        LinkedHashMap::new,
+                        Collectors.mapping(item -> BulkItemIds.label(item.getSubscription()), Collectors.toList())));
+        StringBuilder said = new StringBuilder();
+        byCause.entrySet().stream()
+                .limit(TOLD)
+                .forEach(cause -> said.append('\n')
+                        .append(SecretRedactor.redact(cause.getKey()))
+                        .append(": ")
+                        .append(named(cause.getValue()))
+                        .append('.'));
+        long untold = byCause.values().stream().skip(TOLD).mapToLong(List::size).sum();
+        if (untold > 0) {
+            said.append('\n')
+                    .append(Counts.of(untold, "more queue", "more queues"))
+                    .append(" failed for other reasons.");
+        }
+        return said.toString();
+    }
+
+    private static String named(List<String> queues) {
+        String names = String.join(", ", queues.subList(0, Math.min(TOLD, queues.size())));
+        return queues.size() > TOLD ? names + " and " + (queues.size() - TOLD) + " more" : names;
+    }
+
     private void finishAudit(
             BulkRunEntity run,
             List<BulkRunItemEntity> rows,
@@ -455,7 +495,7 @@ class BulkRunner {
         String summary = status == BulkRunStatus.SUCCEEDED
                 ? null
                 : Objects.requireNonNullElse(
-                        error, "%s: %d of %d queues succeeded.".formatted(status, succeeded, rows.size()));
+                        error, "%d of %d queues succeeded.%s".formatted(succeeded, rows.size(), failures(rows)));
         audit.finish(
                 event,
                 status != BulkRunStatus.SUCCEEDED,

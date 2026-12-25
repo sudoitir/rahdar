@@ -47,6 +47,21 @@ describe('an OAuth client of a Kafka connection', () => {
     expect(kafkaProblems(kafkaFieldsOf(token), token)).toEqual({});
   });
 
+  it('keeps the extensions, clears them, and says which line is wrong', () => {
+    const beside = { logicalCluster: 'lkc-1', identityPoolId: 'pool-1' };
+    const stored = storedKafka({ ...DETAIL, oauthExtensions: beside });
+    const fields = kafkaFieldsOf(stored);
+    expect(fields.oauthExtensions).toBe('identityPoolId=pool-1\nlogicalCluster=lkc-1');
+    expect(kafkaConnection(fields).credentials?.oauth?.extensions).toEqual(beside);
+    expect(kafkaConnection({ ...fields, oauthExtensions: ' ' }).credentials?.oauth).not.toHaveProperty('extensions');
+    const problem = (oauthExtensions: string) => kafkaProblems({ ...fields, oauthExtensions }, stored).oauthExtensions;
+    expect(problem('logicalCluster')).toBe('Enter each extension as name=value, one per line.');
+    expect(problem('logical_cluster=a')).toContain('letters only');
+    expect(problem('a=1\na=2')).toBe('a is there twice.');
+    expect(problem('a=b=c')).toBeUndefined();
+    expect(problem('constructor=a')).toBeUndefined();
+  });
+
   it('names every field a registration still needs', () => {
     const fields = {
       ...KAFKA_EMPTY,

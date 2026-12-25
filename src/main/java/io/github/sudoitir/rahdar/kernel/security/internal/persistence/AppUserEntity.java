@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.kernel.security.internal.persistence;
 
+import io.github.sudoitir.rahdar.kernel.security.ServiceAccounts;
 import io.github.sudoitir.rahdar.kernel.security.internal.LoginService;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -64,6 +65,22 @@ public class AppUserEntity {
 
     @Column(name = "failed_login_count", insertable = false, updatable = false)
     private int failedLoginCount;
+
+    /** Who created a service account; null for a person's. */
+    @Column(name = "created_by", updatable = false)
+    private UUID createdBy;
+
+    public static AppUserEntity service(String name, UUID createdBy) {
+        AppUserEntity u = new AppUserEntity();
+        u.providerId = ServiceAccounts.PROVIDER;
+        u.username = name;
+        u.createdBy = createdBy;
+        return u;
+    }
+
+    public boolean isService() {
+        return ServiceAccounts.is(providerId);
+    }
 
     public static AppUserEntity local(String username, String email, String passwordHash) {
         AppUserEntity u = new AppUserEntity();

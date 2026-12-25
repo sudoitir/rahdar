@@ -102,7 +102,7 @@ describe('TracingDiagnostics', () => {
     );
     renderWithProviders(<TracingDiagnostics clusterId="c1" />);
 
-    expect(await screen.findByText(/Rahdar.s own host/)).toBeInTheDocument();
+    expect(await screen.findByText(/Check the clock on Rahdar.s host, not the brokers/)).toBeInTheDocument();
   });
 
   it('lists what the sampler did for each traced destination in a table, with its heading level under the section', async () => {

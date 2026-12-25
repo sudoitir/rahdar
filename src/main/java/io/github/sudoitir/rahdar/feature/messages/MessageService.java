@@ -2212,6 +2212,7 @@ public class MessageService {
                 g.headers().get(GROUP_ID),
                 g.headers().get(CORRELATION_ID),
                 g.headers().get("userId"),
+                g.headers().get("replyTo"),
                 g.body(),
                 m.bodyEncoding().name(),
                 m.bodyCompression().apiName(),
@@ -2224,6 +2225,10 @@ public class MessageService {
                 longs,
                 doubles,
                 booleans,
+                m.binaryProperties().stream()
+                        .filter(strings::containsKey)
+                        .sorted()
+                        .toList(),
                 GovernanceViews.redactions(g),
                 GovernanceViews.withheld(g),
                 tombstone,

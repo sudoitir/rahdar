@@ -3,8 +3,9 @@ package io.github.sudoitir.rahdar.feature.metrics.web;
 import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.rahdar.feature.metrics.MetricQuery;
 import io.github.sudoitir.rahdar.feature.metrics.MetricQueryService;
+import io.github.sudoitir.rahdar.feature.metrics.SubscriptionNames;
 import io.github.sudoitir.rahdar.feature.metrics.web.MetricViews.MetricSeriesResponse;
-import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
+import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -24,6 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class MetricsController {
 
     private final MetricQueryService metricQuery;
+    private final SubscriptionNames names;
 
     @GetMapping
     public MetricSeriesResponse metrics(
@@ -36,17 +38,20 @@ public class MetricsController {
             @RequestParam(required = false) String splitBy) {
         Instant effectiveTo = to != null ? to : Instant.now();
         Instant effectiveFrom = from != null ? from : effectiveTo.minus(Duration.ofHours(1));
-        Duration requestedStep = step != null ? Duration.parse(step) : null;
+        Duration requestedStep = step != null ? MetricSteps.parse(step) : null;
+        // No resource asks for the cluster's totals.
+        String subject =
+                resource == null || resource.isBlank() ? null : ResourceIds.subjectOf(ResourceId.parse(resource));
         return metricQuery.query(
                 clusterId,
-                new MetricQuery(metric, subscriptionOf(resource), effectiveFrom, effectiveTo, requestedStep, splitBy));
-    }
-
-    /** The subscription a resource id names; null for none, which asks for the cluster's totals. */
-    private static ResourceRef subscriptionOf(String resource) {
-        return resource == null || resource.isBlank()
-                ? null
-                : ResourceRef.subscription(ResourceId.parse(resource).name());
+                new MetricQuery(
+                        metric,
+                        subject == null ? null : names.require(clusterId, subject),
+                        subject,
+                        effectiveFrom,
+                        effectiveTo,
+                        requestedStep,
+                        splitBy));
     }
 
     /** A plugin metric's series for one subject (ADR-0113). */
@@ -63,6 +68,6 @@ public class MetricsController {
         Instant effectiveTo = to != null ? to : Instant.now();
         Instant effectiveFrom = from != null ? from : effectiveTo.minus(Duration.ofHours(1));
         return metricQuery.pluginQuery(
-                clusterId, metric, subject, effectiveFrom, effectiveTo, step != null ? Duration.parse(step) : null);
+                clusterId, metric, subject, effectiveFrom, effectiveTo, step != null ? MetricSteps.parse(step) : null);
     }
 }

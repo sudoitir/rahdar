@@ -14,6 +14,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -51,12 +52,17 @@ class Verifier {
     static final String TRAIL_STORE = "audit";
     static final String CUTOFF = "cutoff";
 
-    private final ChainStore store;
+    private final ReadableChain store;
     private final AuditFeed feed;
     private final AuditFollowers followers;
     private final HoldEvidence holds;
     private final LifecycleRegistry stores;
     private final Clock clock;
+
+    /** The same checks of another chain against the same audit trail. */
+    Verifier of(ReadableChain chain) {
+        return new Verifier(chain, feed, followers, holds, stores, clock);
+    }
 
     VerificationProgress begin() {
         ChainState state = store.state();
@@ -92,7 +98,7 @@ class Verifier {
             if (!entry.prevHash().equals(hash)) {
                 return broken(p, seq, hash, AuditChainFindingCode.LINK_BROKEN);
             }
-            if (!intact(entry)) {
+            if (!entry.intact()) {
                 return broken(p, seq, hash, AuditChainFindingCode.ENTRY_CHANGED);
             }
             if (entry.kind() == AuditChainEntryKind.GAP) {
@@ -163,17 +169,6 @@ class Verifier {
         return stores.require(TRAIL_STORE).def().minRetention();
     }
 
-    private static boolean intact(ChainEntry entry) {
-        if (!entry.hash().equals(ChainEntry.hash(entry.prevHash(), entry.body()))) {
-            return false;
-        }
-        return switch (entry.kind()) {
-            case EVENT -> Canonical.isAbout(entry.body(), entry.eventId(), entry.position(), entry.ts());
-            case ANCHOR -> Canonical.isAnchor(entry);
-            case GAP -> Canonical.isGap(entry);
-        };
-    }
-
     /**
      * The entry after {@code seq} is not there. When retention removed it since this run began, the run starts again at
      * the oldest entry left, so that what it says it checked has no hole.
@@ -231,7 +226,8 @@ class Verifier {
                 String before = content;
                 newest = versions.get(i);
                 content = Canonical.contentOf(newest.body());
-                if (!Canonical.canBecome(before, content)) {
+                // Both entries are of the chain, so the run before has seen it when it has seen the later one.
+                if (newest.seq() > p.knownTo() && !Canonical.canBecome(before, content)) {
                     next = next.with(
                             new Finding(AuditChainFindingCode.RECORD_REWRITTEN, newest.seq(), newest.eventId()));
                 }
@@ -268,8 +264,11 @@ class Verifier {
 
     private static VerificationProgress repeated(VerificationProgress p, List<AuditRecord> same, long seq) {
         VerificationProgress next = p;
-        for (AuditRecord record : same.subList(1, same.size())) {
-            next = next.with(new Finding(AuditChainFindingCode.RECORD_REPEATED, seq, record.id()));
+        List<AuditRecord> inOrder = same.stream()
+                .sorted(Comparator.comparing(AuditRecord::position))
+                .toList();
+        for (AuditRecord record : inOrder.subList(1, inOrder.size())) {
+            next = next.with(new Finding(AuditChainFindingCode.RECORD_REPEATED, seq, record.id()), record.position());
         }
         return next;
     }
@@ -277,17 +276,22 @@ class Verifier {
     private static VerificationProgress compared(
             VerificationProgress p, AuditRecord record, ChainEntry entry, String entryContent, Reach reach) {
         if (!reach.given.includes(record.position())) {
-            return p.with(new Finding(AuditChainFindingCode.RECORD_OUT_OF_REACH, entry.seq(), record.id()));
+            return p.with(
+                    new Finding(AuditChainFindingCode.RECORD_OUT_OF_REACH, entry.seq(), record.id()),
+                    record.position());
         }
         String content = Canonical.contentOf(record);
         if (record.position().compareTo(p.newest()) > 0) {
             // Its newest state is not chained yet, but not every state can follow the one that is.
             return Canonical.canBecome(entryContent, content)
                     ? p.toBuilder().later(p.later() + 1).build()
-                    : p.with(new Finding(AuditChainFindingCode.RECORD_CHANGED, entry.seq(), record.id()));
+                    : p.with(
+                            new Finding(AuditChainFindingCode.RECORD_CHANGED, entry.seq(), record.id()),
+                            record.position());
         }
         if (!entryContent.equals(content)) {
-            return p.with(new Finding(AuditChainFindingCode.RECORD_CHANGED, entry.seq(), record.id()));
+            return p.with(
+                    new Finding(AuditChainFindingCode.RECORD_CHANGED, entry.seq(), record.id()), record.position());
         }
         Instant at = record.ts();
         return p.toBuilder()
@@ -323,6 +327,7 @@ class Verifier {
         return p.toBuilder().notProvable(p.notProvable() + 1).build();
     }
 
+    /** A record that is gone has no place that tells whether it was gone before, so it may be counted again. */
     private static VerificationProgress deleted(VerificationProgress p, ChainEntry entry) {
         return p.with(new Finding(AuditChainFindingCode.RECORD_DELETED, entry.seq(), entry.eventId()));
     }
@@ -330,8 +335,10 @@ class Verifier {
     /** A record of the trail that has no entry among those the run looks at. */
     private VerificationProgress withoutEntry(VerificationProgress p, AuditRecord record, Reach reach) {
         if (!reach.given.includes(record.position())) {
-            return p.with(new Finding(
-                    AuditChainFindingCode.RECORD_OUT_OF_REACH, store.seqAfter(record.position()), record.id()));
+            return p.with(
+                    new Finding(
+                            AuditChainFindingCode.RECORD_OUT_OF_REACH, store.seqAfter(record.position()), record.id()),
+                    record.position());
         }
         if (record.position().compareTo(p.newest()) > 0) {
             boolean recent = record.ts().isAfter(p.begunAt().minus(VerificationProgress.GRACE))
@@ -341,14 +348,19 @@ class Verifier {
                     : p.toBuilder().overdue(p.overdue() + 1).build();
         }
         if (record.position().compareTo(reach.state.purgedPosition()) > 0) {
-            return p.with(new Finding(
-                    AuditChainFindingCode.RECORD_NOT_CHAINED, store.seqAfter(record.position()), record.id()));
+            return p.with(
+                    new Finding(
+                            AuditChainFindingCode.RECORD_NOT_CHAINED, store.seqAfter(record.position()), record.id()),
+                    record.position());
         }
         return switch (reach.outOfChain(record.ts())) {
             case BY_THE_CHAIN ->
                 p.toBuilder().withoutEntry(p.withoutEntry() + 1).build();
             case NOT_CHAINED_YET -> notProvable(p);
-            case NOT -> p.with(new Finding(AuditChainFindingCode.ENTRY_REMOVED, reach.state.firstSeq(), record.id()));
+            case NOT ->
+                p.with(
+                        new Finding(AuditChainFindingCode.ENTRY_REMOVED, reach.state.firstSeq(), record.id()),
+                        record.position());
         };
     }
 

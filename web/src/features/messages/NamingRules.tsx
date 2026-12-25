@@ -101,8 +101,8 @@ function RuleSwitch({
               ? 'The topics it matches stop being listed as dead-letter topics'
               : `The ${matchesWords(rule.matches)} it matches stop${rule.matches === 1 ? 's' : ''} being listed as ${rule.matches === 1 ? 'a dead-letter topic' : 'dead-letter topics'}`}
             {rule.matches === 1
-              ? ', unless the broker, another rule or a mapping names it. The topic and its records are not touched, and switching the rule on again lists it again.'
-              : ', unless the broker, another rule or a mapping names them. The topics and their records are not touched, and switching the rule on again lists them again.'}
+              ? ', unless the broker, another rule or a mapping names it. The topic and its records are not touched.'
+              : ', unless the broker, another rule or a mapping names them. The topics and their records are not touched.'}
           </>
         }
         confirmLabel="Switch off"
@@ -311,7 +311,7 @@ function AddRule({
 }
 
 const DESCRIPTION =
-  "Rahdar lists a topic whose name matches an enabled rule and checks a few of its newest records for headers that name the original topic. {origin} stands for the original topic's name, {group} for a consumer group's.";
+  "Topics whose names match an enabled rule are listed. {origin} is the original topic's name, {group} a consumer group's.";
 
 /** What the closed section says: how many rules are on, and how many topics they list between them. */
 function rulesSummary(rules: DeadLetterRule[] | undefined): string | null {
@@ -414,7 +414,7 @@ export function NamingRules({
           removing ? (
             <>
               The {removing.matches == null ? '' : `${formatNumber(removing.matches)} `}topics it matches stop being
-              listed unless the broker, another rule or a mapping names them. The topics are not touched.
+              listed, unless the broker, another rule or a mapping names them. The topics are not touched.
             </>
           ) : null
         }

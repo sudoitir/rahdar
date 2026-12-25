@@ -183,7 +183,9 @@ class UnattendedAgreementTest {
                 .map(Case::name)
                 .filter(n -> n.startsWith("DLQ") || n.startsWith("ExpiryQueue"))
                 .forEach(n -> declared.put(n, n.startsWith("DLQ") ? "dead-letter" : "expiry"));
-        when(cache.of(CLUSTER)).thenReturn(new DeadLetterCache.Entry(declared, CLOCK.instant(), null, true));
+        when(cache.of(CLUSTER))
+                .thenReturn(
+                        new DeadLetterCache.Entry(declared, CLOCK.instant(), null, DeadLetterCache.Kept.DESTINATIONS));
         when(samples.everAboveZero(eq(CLUSTER), anyString(), any())).thenReturn(Set.of("ExpiryQueue.work"));
         Arrivals arrivals = mock(Arrivals.class);
         when(arrivals.lastDay(eq(CLUSTER), anyMap()))
@@ -516,7 +518,8 @@ class UnattendedAgreementTest {
     @Test
     void settingsNobodyHasReadYetLeaveEveryReaderWithTheOldAnswer() {
         when(marks.of(CLUSTER)).thenReturn(Map.of());
-        when(cache.of(CLUSTER)).thenReturn(new DeadLetterCache.Entry(Map.of(), null, null, true));
+        when(cache.of(CLUSTER))
+                .thenReturn(new DeadLetterCache.Entry(Map.of(), null, null, DeadLetterCache.Kept.DESTINATIONS));
 
         assertThat(onTheScreen())
                 .allSatisfy((name, verdict) -> assertThat(verdict).isEqualTo(Verdict.NO_CONSUMERS));

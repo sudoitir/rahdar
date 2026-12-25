@@ -55,9 +55,8 @@ function Providers() {
         title="No external identity provider"
         description={
           <>
-            There are no groups to map. An OpenID Connect provider appears here once{' '}
-            <span className={classes.code}>spring.security.oauth2.client.registration.*</span> is set, and so does the
-            sign-in of an installed plugin.
+            Set <span className={classes.code}>spring.security.oauth2.client.registration.*</span> for an OpenID Connect
+            provider, or install a plugin that adds a sign-in.
           </>
         }
       />
@@ -240,9 +239,7 @@ function DeleteMapping({
       pending={remove.isPending}
       confirmLabel="Delete mapping"
       consequence={
-        mapping
-          ? `Members of ${mapping.groupName} no longer get the role ${mapping.roleName} when they sign in. It is dropped from their grants at their next sign-in.`
-          : ''
+        mapping ? `Members of ${mapping.groupName} lose the role ${mapping.roleName} at their next sign-in.` : ''
       }
       onConfirm={() => mapping && confirm(mapping)}
     />

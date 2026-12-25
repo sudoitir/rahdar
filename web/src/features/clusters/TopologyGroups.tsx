@@ -503,9 +503,8 @@ export function TopologyGroups({
       </div>
       <Legend graph={graph} />
       <VisuallyHidden id={keysId}>
-        Arrow keys move between tiles, Home and End go to the first and the last, Enter chooses one and opens its panel,
-        and Escape closes the panel and keeps focus on the tile. A tile in a collapsed group is reached by opening the
-        group; the table lists every node.
+        Arrow keys, Home and End move between tiles. Enter opens a tile&apos;s panel and Escape closes it. Open a
+        collapsed group to reach its tiles.
       </VisuallyHidden>
       <VisuallyHidden role="status">{message}</VisuallyHidden>
     </div>

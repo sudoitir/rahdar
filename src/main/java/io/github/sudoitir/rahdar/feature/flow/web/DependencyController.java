@@ -1,5 +1,7 @@
 package io.github.sudoitir.rahdar.feature.flow.web;
 
+import io.github.sudoitir.rahdar.feature.flow.ApplicationSearch;
+import io.github.sudoitir.rahdar.feature.flow.ApplicationSearch.ApplicationMatches;
 import io.github.sudoitir.rahdar.feature.flow.DependencyService;
 import io.github.sudoitir.rahdar.feature.flow.DependencyService.Direction;
 import io.github.sudoitir.rahdar.feature.flow.DependencyService.NamedBy;
@@ -25,6 +27,10 @@ public class DependencyController {
     private static final HeavyRequests.Endpoint READ =
             new HeavyRequests.Endpoint("dependency reads", 2, Duration.ofSeconds(30), 500);
 
+    private static final HeavyRequests.Endpoint SEARCH =
+            new HeavyRequests.Endpoint("application searches", 3, Duration.ofSeconds(10), ApplicationSearch.MAX_ITEMS);
+
+    private final ApplicationSearch applications;
     private final DependencyService dependencies;
     private final HeavyRequests heavy;
     private final ActorResolver actors;
@@ -46,5 +52,11 @@ public class DependencyController {
                 READ,
                 actors.resolve().displayName(),
                 run -> dependencies.view(type, clusterId, name, namedBy, direction, run));
+    }
+
+    /** The applications a question can start from, by a part of their name. */
+    @GetMapping("/applications")
+    public ApplicationMatches applications(@RequestParam String q) {
+        return heavy.run(SEARCH, actors.resolve().displayName(), run -> applications.find(q, run));
     }
 }

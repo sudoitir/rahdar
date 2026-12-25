@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.kernel.security;
 
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -23,6 +24,12 @@ public interface PersonalTokens {
      * count as the token being used.
      */
     Optional<TokenPrincipal> principal(UUID tokenId);
+
+    /** Everyone who was ever shown a secret of one of the user's tokens, revoked ones included. */
+    Set<UUID> shownSecretsOf(UUID userId);
+
+    /** The other accounts of whose tokens the user was ever shown a secret. */
+    Set<UUID> accountsShownTo(UUID userId);
 
     /** Revoke every token of the user that is not already revoked; the number revoked. */
     int revokeAllOf(UUID userId);

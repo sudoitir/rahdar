@@ -16,6 +16,8 @@ export type PluginViolationView = Schemas['PluginViolationView'];
 export type PluginPurgePlanView = Schemas['PluginPurgePlanView'];
 export type PluginRemovalView = Schemas['PluginRemovalView'];
 export type PluginApprovalsView = Schemas['PluginApprovalsView'];
+export type AuditOutlook = Schemas['AuditOutlook'];
+export type AuditHandOverView = Schemas['AuditHandOverView'];
 export type PluginUpdateView = Schemas['PluginUpdateView'];
 export type PluginInstallerView = Schemas['PluginInstallerView'];
 export type PluginTrustView = Schemas['PluginTrustView'];
@@ -101,21 +103,49 @@ export function usePurgePlan(id: string | undefined, enabled: boolean): UseQuery
   });
 }
 
-/** What follows for approvals when the plugin is disabled or uninstalled; `approvals` is empty when it is not about them. */
+/** What follows for approvals and the audit trail when the plugin is stopped; each is empty when it is not about that. */
 export function useRemoval(
   id: string | undefined,
-  cascade: boolean,
+  { cascade, uninstall }: { cascade: boolean; uninstall: boolean },
   enabled: boolean,
 ): UseQueryResult<PluginRemovalView, ApiError> {
   return useQuery({
-    queryKey: [...keys.one(id ?? ''), 'removal', cascade],
+    queryKey: [...keys.one(id ?? ''), 'removal', cascade, uninstall],
     queryFn: () =>
-      request<PluginRemovalView>(`${BASE}/${encodeURIComponent(id!)}/removal${cascade ? '?cascade=true' : ''}`),
+      request<PluginRemovalView>(`${BASE}/${encodeURIComponent(id!)}/removal${lifecycleQuery({ cascade, uninstall })}`),
     enabled: !!id && enabled,
     // It is read right before the plugin is stopped, so nothing older will do.
     staleTime: 0,
     gcTime: 0,
   });
+}
+
+const HAND_OVERS = '/audit-hand-overs';
+
+/** The hand-over of the plugin's audit records; nothing for a plugin that keeps none. It is followed while it runs. */
+export function useHandOver(
+  id: string | undefined,
+  enabled: boolean,
+): UseQueryResult<AuditHandOverView | null, ApiError> {
+  return useQuery({
+    queryKey: [...keys.one(id ?? ''), 'audit-hand-over'],
+    queryFn: async () =>
+      (await requestAll<AuditHandOverView>(HAND_OVERS)).find((handOver) => handOver.pluginId === id) ?? null,
+    enabled: !!id && enabled,
+    refetchInterval: ({ state }) => (state.data?.startedAt && !state.data.doneAt ? 5000 : false),
+  });
+}
+
+export function useStartHandOver() {
+  return useInvalidating((id: string) =>
+    request<AuditHandOverView>(`${HAND_OVERS}/${encodeURIComponent(id)}/start`, { method: 'POST' }),
+  );
+}
+
+export function useGiveUpHandOver() {
+  return useInvalidating((id: string) =>
+    request<void>(`${HAND_OVERS}/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  );
 }
 
 export function useInstallers(enabled: boolean): UseQueryResult<PluginInstallerView[], ApiError> {
@@ -180,7 +210,7 @@ export function useActivateUpload() {
 
 export type LifecycleAction = 'enable' | 'rollback' | 'disable' | 'uninstall';
 
-function lifecycleQuery(flags: { cascade?: boolean; acceptUnheld?: boolean; acknowledge?: boolean }): string {
+function lifecycleQuery(flags: Record<string, boolean | undefined>): string {
   const query = new URLSearchParams();
   for (const [name, on] of Object.entries(flags)) {
     if (on) query.set(name, 'true');
@@ -191,7 +221,8 @@ function lifecycleQuery(flags: { cascade?: boolean; acceptUnheld?: boolean; ackn
 /**
  * Enable, roll back, disable or uninstall; `cascade` also disables the plugins that require it,
  * `acknowledge` confirms what an enable or rollback needs confirmed (the server says what), and
- * `acceptUnheld` that changes run without the approval the plugin asks for now.
+ * `acceptUnheld` that changes run without the approval the plugin asks for now, and `acceptAudit` that what
+ * moves or ends of its audit records does so for good.
  */
 export function useLifecycle() {
   return useInvalidating(
@@ -201,15 +232,17 @@ export function useLifecycle() {
       cascade,
       acknowledge,
       acceptUnheld,
+      acceptAudit,
     }: {
       id: string;
       action: LifecycleAction;
       cascade?: boolean;
       acknowledge?: boolean;
       acceptUnheld?: boolean;
+      acceptAudit?: boolean;
     }) =>
       request<PluginPlanView | undefined>(
-        `${BASE}/${encodeURIComponent(id)}/${action}${lifecycleQuery({ cascade, acceptUnheld, acknowledge })}`,
+        `${BASE}/${encodeURIComponent(id)}/${action}${lifecycleQuery({ cascade, acceptUnheld, acceptAudit, acknowledge })}`,
         { method: 'POST' },
       ),
   );

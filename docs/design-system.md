@@ -191,6 +191,11 @@ the danger tone, `--as-chart-grid` the hairline, `--as-chart-axis` dimmed. The s
 no samples is hatched and, where there is room, says so, and the pointer and the arrow keys read a moment. Its times are cut on
 the clock of the display zone, and the date stands where the day changes.
 
+Several lines that are equals take `--as-line-1..5` and a legend; the sixth and later are grey. A line keeps its colour when
+others come and go. `limits` draws the values a reader compares with, `onWindow` lets a stretch be chosen by dragging or with
+Shift, the arrows and Enter, `bare` leaves only the line beside a figure, and the charts under one `ChartCursorContext` mark
+the same moment.
+
 ### The lane
 
 What arrives, waits and leaves, drawn as one strip (`ui/lane`). The scale is one step for every power of ten, from 1 to 1M,

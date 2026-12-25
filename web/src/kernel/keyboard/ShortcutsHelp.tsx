@@ -151,7 +151,7 @@ export function ShortcutsHelp() {
                 onChange={(e) => setEnabled(e.currentTarget.checked)}
                 label="Single-key shortcuts"
                 data-autofocus
-                description="Keys without ⌘ or Ctrl. Turn them off for speech input or if they get in your way. Kept in this browser."
+                description="Keys without ⌘ or Ctrl. Turn them off if you use speech input. Kept in this browser."
               />
 
               {active}

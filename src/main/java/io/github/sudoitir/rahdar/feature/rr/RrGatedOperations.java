@@ -4,6 +4,7 @@ import io.github.sudoitir.rahdar.feature.rr.RequestReplyService.ExpectationCreat
 import io.github.sudoitir.rahdar.feature.rr.RequestReplyService.ExpectationDeleteParams;
 import io.github.sudoitir.rahdar.feature.rr.RequestReplyService.ExpectationUpdateParams;
 import io.github.sudoitir.rahdar.feature.rr.RequestReplyService.Tracing;
+import io.github.sudoitir.rahdar.kernel.gate.ChangedRows;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
@@ -94,7 +95,7 @@ class RrGatedOperations {
 
     private static List<DisplayRow> rows(
             ClusterEnvironmentIndex clusters, UUID clusterId, String request, Tracing before, Tracing after) {
-        return List.of(
+        return ChangedRows.of(
                 DisplayRow.of("Cluster", clusters.labelOf(clusterId)),
                 DisplayRow.of("Requests on", request),
                 row("Replies on", before, after, RrGatedOperations::replies),

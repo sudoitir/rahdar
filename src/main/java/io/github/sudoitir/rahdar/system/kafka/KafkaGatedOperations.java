@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.system.kafka;
 
+import io.github.sudoitir.rahdar.kernel.gate.ChangedRows;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
 import io.github.sudoitir.rahdar.kernel.gate.Trait;
@@ -21,6 +22,7 @@ import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.Acl;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -94,15 +96,7 @@ class KafkaGatedOperations {
                 ConfigChangeParams.class,
                 ConfigChangeParams::clusterId,
                 p -> "Change settings of topic " + p.topic() + " on " + clusters.labelOf(p.clusterId()),
-                p -> List.of(
-                        DisplayRow.of(CLUSTER, clusters.labelOf(p.clusterId())),
-                        DisplayRow.of(TOPIC, p.topic()),
-                        DisplayRow.of("Set", changes.shown(p)),
-                        DisplayRow.of(
-                                "Remove overrides",
-                                p.remove() == null || p.remove().isEmpty()
-                                        ? "none"
-                                        : p.remove().toString())),
+                p -> settingRows(clusters.labelOf(p.clusterId()), DisplayRow.of(TOPIC, p.topic()), changes.rows(p)),
                 changes::estimate,
                 changes::replay,
                 clusters,
@@ -117,19 +111,17 @@ class KafkaGatedOperations {
                 BrokerConfigParams.class,
                 BrokerConfigParams::clusterId,
                 p -> "Change settings of " + broker(p) + " on " + clusters.labelOf(p.clusterId()),
-                p -> List.of(
-                        DisplayRow.of(CLUSTER, clusters.labelOf(p.clusterId())),
-                        DisplayRow.of("Broker", broker(p)),
-                        DisplayRow.of("Set", changes.shown(p)),
-                        DisplayRow.of(
-                                "Remove overrides",
-                                p.remove() == null || p.remove().isEmpty()
-                                        ? "none"
-                                        : p.remove().toString())),
+                p -> settingRows(clusters.labelOf(p.clusterId()), DisplayRow.of("Broker", broker(p)), changes.rows(p)),
                 changes::estimate,
                 changes::replay,
                 clusters,
                 Set.of("/set"));
+    }
+
+    private static List<DisplayRow> settingRows(String cluster, DisplayRow target, List<DisplayRow> settings) {
+        List<DisplayRow> rows = new ArrayList<>(List.of(DisplayRow.of(CLUSTER, cluster), target));
+        rows.addAll(settings);
+        return rows;
     }
 
     private static String broker(BrokerConfigParams p) {
@@ -156,13 +148,14 @@ class KafkaGatedOperations {
         List<DisplayRow> rows = new ArrayList<>();
         rows.add(DisplayRow.of(CLUSTER, clusters.labelOf(p.clusterId())));
         rows.add(DisplayRow.of("Entity", KafkaQuotas.entity(p.entity()).label()));
+        // By the number and not by its words, which round it.
         p.set()
-                .forEach((key, value) -> rows.add(new DisplayRow(
+                .forEach((key, value) -> ChangedRows.add(
+                        rows,
                         KafkaQuotaWords.name(key),
-                        p.before().containsKey(key)
-                                ? KafkaQuotaWords.value(key, p.before().get(key))
-                                : null,
-                        KafkaQuotaWords.value(key, value))));
+                        p.before().get(key),
+                        value,
+                        limit -> KafkaQuotaWords.value(key, limit)));
         p.remove()
                 .forEach(key -> rows.add(new DisplayRow(
                         KafkaQuotaWords.name(key),
@@ -185,20 +178,39 @@ class KafkaGatedOperations {
                 changes::estimate,
                 changes::replay,
                 clusters,
-                Set.of("/secretSet"),
+                Set.of("/set", "/secretSet", "/before", "/etag"),
                 p -> KafkaConnectorChanges.CREATE.equals(p.action()) ? Set.of() : Set.of(Trait.DESTRUCTIVE));
     }
 
-    /** What an approver reads: every setting that is not a secret, and which secrets change, never their values. */
+    /**
+     * What an approver reads: every setting that is not a secret, and which secrets change, never their values. A
+     * connector declares only some of its secrets as such, so an account or a password in any other setting is masked.
+     */
     private static List<DisplayRow> connectorRows(ConnectorChangeParams p, ClusterEnvironmentIndex clusters) {
         List<DisplayRow> rows = new ArrayList<>();
         rows.add(DisplayRow.of(CLUSTER, clusters.labelOf(p.clusterId())));
         rows.add(DisplayRow.of("Connector", p.name()));
         rows.add(DisplayRow.of("Action", p.action()));
-        p.set().forEach((key, value) -> rows.add(new DisplayRow(key, p.before().get(key), value)));
-        p.secretSet().keySet().forEach(key -> rows.add(new DisplayRow(key, null, "a secret, not shown")));
-        p.remove().forEach(key -> rows.add(new DisplayRow(key, p.before().get(key), null)));
+        p.set().forEach((key, value) -> {
+            // One with a hidden part gets its row whatever is stored, or a missing row would say that a guess is right.
+            if (!Objects.equals(value, p.before().get(key))
+                    || !value.equals(KafkaConnectorChanges.settingText(key, value))) {
+                rows.add(ChangedRows.sent(
+                        new DisplayRow(key, p.before().get(key), value),
+                        text -> KafkaConnectorChanges.settingText(key, text)));
+            }
+        });
+        p.secretSet()
+                .keySet()
+                .forEach(key -> rows.add(ChangedRows.differing(key, p.before().get(key), ChangedRows.SECRET)));
+        p.remove()
+                .forEach(key ->
+                        rows.add(new DisplayRow(key, removed(key, p.before().get(key)), null)));
         return rows;
+    }
+
+    private static String removed(String key, String before) {
+        return ChangedRows.SECRET.equals(before) ? before : KafkaConnectorChanges.settingText(key, before);
     }
 
     @Bean
@@ -217,7 +229,8 @@ class KafkaGatedOperations {
                 changes::estimate,
                 changes::replay,
                 clusters,
-                Set.of(),
+                // The etag is taken of the settings as well, the passwords in them included.
+                Set.of("/etag"),
                 p -> KafkaConnectorChanges.RESTART.equals(p.action()) ? Set.of(Trait.DESTRUCTIVE) : Set.of());
     }
 

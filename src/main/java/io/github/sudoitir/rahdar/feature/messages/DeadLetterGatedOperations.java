@@ -5,6 +5,7 @@ import io.github.sudoitir.rahdar.feature.messages.DeadLetterConventions.DeadLett
 import io.github.sudoitir.rahdar.feature.messages.DeadLetterConventions.RuleChange;
 import io.github.sudoitir.rahdar.feature.messages.DeadLetterExclusions.DeadLetterExclusionParams;
 import io.github.sudoitir.rahdar.feature.messages.DeadLetterMappings.DeadLetterMappingParams;
+import io.github.sudoitir.rahdar.kernel.gate.ChangedRows;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
@@ -44,10 +45,11 @@ class DeadLetterGatedOperations {
                     List<DisplayRow> rows = new ArrayList<>();
                     rows.add(DisplayRow.of(LABEL_CLUSTER, clusters.labelOf(p.clusterId())));
                     rows.add(DisplayRow.of("Dead-letter topic", p.topicName()));
-                    rows.add(new DisplayRow(
+                    ChangedRows.add(
+                            rows,
                             "Collects for",
                             p.before() == null ? null : named(p.before().origins()),
-                            p.removes() ? null : named(p.origins())));
+                            p.removes() ? null : named(p.origins()));
                     if (p.excluded()) {
                         rows.add(new DisplayRow(LABEL_LISTED, "no", "yes"));
                     }

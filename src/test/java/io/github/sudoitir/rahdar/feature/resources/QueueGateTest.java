@@ -200,7 +200,8 @@ class QueueGateTest extends PostgresIntegrationTest {
 
         Effect effect = queueDeleteOperation.estimate(new QueueDeleteParams(clusterId, QUEUE, null, false, false));
 
-        assertThat(effect).isEqualTo(new Effect(5, "messages", "etag-1", null));
+        assertThat(effect)
+                .isEqualTo(new Effect(5, "messages", "etag-1", "Its 5 messages will be deleted with it, for good."));
         assertThat(queueDeleteOperation.traits(new QueueDeleteParams(clusterId, QUEUE, null, false, false)))
                 .isEqualTo(Set.of(Trait.DESTRUCTIVE));
     }

@@ -276,7 +276,7 @@ public class SeriesHistory {
     }
 
     /** Where the hourly values end and the samples take over; {@code from} when the samples cover the window. */
-    private Instant seam(Instant from, Instant to, Duration step) {
+    Instant seam(Instant from, Instant to, Duration step) {
         boolean dividesADay = step.toSeconds() % HOUR.toSeconds() == 0 && DAY.toSeconds() % step.toSeconds() == 0;
         if (!dividesADay || !readsHours(from, Duration.ZERO, clock.instant())) {
             return from;

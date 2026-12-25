@@ -12,6 +12,7 @@ import static org.springframework.security.test.web.servlet.setup.SecurityMockMv
 
 import com.jayway.jsonpath.JsonPath;
 import io.github.sudoitir.rahdar.feature.apitokens.ApiTokenService;
+import io.github.sudoitir.rahdar.feature.apitokens.TokenExpiry;
 import io.github.sudoitir.rahdar.feature.apitokens.TokenPermissions;
 import io.github.sudoitir.rahdar.kernel.approval.GateTestKit.FakeHandle;
 import io.github.sudoitir.rahdar.kernel.approval.GateTestKit.TestProvider;
@@ -422,9 +423,12 @@ class SettingsAndTokenGatingIntegrationTest extends PostgresIntegrationTest {
                 .extracting(PendingChange::heldId)
                 .doesNotContain(id);
         assertThat(jdbc.queryForObject(
-                        "SELECT count(*) FROM audit_event WHERE action = 'UPDATE_SETTING' AND target_name = ?",
+                        "SELECT count(*) FROM audit_event WHERE action = 'UPDATE_SETTING' AND target_name = ?"
+                                + " AND username = ?",
                         Long.class,
-                        BrokerSettings.BULK_CAP))
+                        BrokerSettings.BULK_CAP,
+                        alice.username()))
+                .as("the changes of other tests in this database are not hers")
                 .isEqualTo(1);
     }
 
@@ -692,7 +696,7 @@ class SettingsAndTokenGatingIntegrationTest extends PostgresIntegrationTest {
         whileDisarmed(() -> created[0] = tokens.mint(
                         owner.id(),
                         name,
-                        Instant.now().plus(1, ChronoUnit.DAYS),
+                        TokenExpiry.at(Instant.now().plus(1, ChronoUnit.DAYS)),
                         List.of(TokenGrant.of(Grant.ScopeType.GLOBAL, ScopeIds.GLOBAL, "cluster:read")),
                         List.of(),
                         false)

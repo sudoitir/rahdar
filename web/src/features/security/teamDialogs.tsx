@@ -116,7 +116,7 @@ function deletedWith(team: TeamSummary | TeamView): string {
     'memberCount' in team
       ? [team.memberCount, team.sharesOut + team.sharesIn]
       : [team.members.length, team.sharesOut.length + team.sharesIn.length];
-  return `This removes the team's ${countOf(team.patterns.length, 'pattern')}, ${countOf(members, 'member')} and ${countOf(shares, 'share')}. Its members lose the access the team gave them on their next request. The subscriptions and destinations themselves are not touched.`;
+  return `Removes the team's ${countOf(team.patterns.length, 'pattern')}, ${countOf(members, 'member')} and ${countOf(shares, 'share')}. Members lose the access it gave them on their next request. Subscriptions and destinations are not touched.`;
 }
 
 /** States what deleting a team ends, from its own counts, before it can be armed, then asks for its name. */

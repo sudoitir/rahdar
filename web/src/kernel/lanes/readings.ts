@@ -125,6 +125,8 @@ const STILL = 0.05;
 /** How a subscription stands, and when its backlog will be gone, in words. */
 export function clockOf(s: Stand): DrainClock {
   if (s.paused) return { words: 'Paused', state: 'paused', loud: true };
+  // A group that never committed on some partition: nothing is known to wait, which is not having caught up.
+  if (s.waiting === 0 && readsLog(s) && s.verdict === 'INSUFFICIENT_DATA') return { words: 'Unknown', loud: false };
   if (s.waiting === 0) return { words: readsLog(s) ? 'Caught up' : 'Empty', loud: false };
   if (s.consumers === 0) return withoutConsumers(s);
   if (s.verdict === 'STALLED') return { words: 'Stalled', state: 'stalled', loud: true };

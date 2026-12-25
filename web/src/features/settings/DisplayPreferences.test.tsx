@@ -34,7 +34,7 @@ describe('DisplayPreferences', () => {
     renderWithProviders(<DisplayPreferences />);
 
     await user.click(screen.getByRole('combobox', { name: /timezone/i }));
-    await user.click(await screen.findByText(/^UTC —/));
+    await user.click(await screen.findByText(/^UTC \(/));
 
     await waitFor(() => expect(displayZone()).toBe('UTC'));
     expect(displayZonePreference()).toBe('UTC');
@@ -48,7 +48,7 @@ describe('DisplayPreferences', () => {
     renderWithProviders(<DisplayPreferences />);
 
     await user.click(screen.getByRole('combobox', { name: /timezone/i }));
-    await user.click(await screen.findByText(/^UTC —/));
+    await user.click(await screen.findByText(/^UTC \(/));
 
     // The preview is the point of the control: it must show a real, zone-suffixed
     // timestamp rather than a bare IANA name the operator cannot verify.

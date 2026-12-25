@@ -17,7 +17,7 @@ Rahdar 用的词汇在各系统中保持一致：**exchange**（交换机）对�
 - **Management URLs**：一个或多个，例如 `https://rabbit-1:15671`。Rahdar 按顺序依次尝试。允许带路径前缀，URL 中不能包含用户名或密码。
 - **AMQP endpoints**：可选，例如 `amqps://rabbit-1:5671`。浏览 Stream、发送消息和插件投递都走这里。没有填写 AMQP endpoint 的集群只能管理，没有数据通道。
 - **一个账号**：管理和 AMQP 共用。可以是用户名加密码，也可以是 token（Rahdar 在管理 API 上把它作为 bearer token 发送；在 AMQP 上则以空用户名加 token 作为密码，这正是 RabbitMQ 的 OAuth 2 插件接收 token 的方式）。
-- 如果 JVM 不信任集群证书，需要提供 **TLS bundle**。另外还有 **event exchange 所在的虚拟主机**（默认 `/`）和 **watch interval**（默认 10 秒）。
+- 如果 JVM 不信任集群证书，需要选择一个**证书**。另外还有 **event exchange 所在的虚拟主机**（默认 `/`）和 **watch interval**（默认 10 秒）。
 
 **Check connection** 会逐个验证每个 endpoint，所以即使 rabbit-1 有响应，也会显示“rabbit-2 的 15672 端口连接被拒绝”。检查结果包括：最低节点版本，集群是单节点还是多节点，每个节点的 RabbitMQ 名称（`rabbit@host`）、是否在运行、告警和网络分区，以及该账号能做什么：管理读写、event exchange、浏览、Shovel、联邦和 Stream，无法执行时会给出对应的补救办法。没有任何 management URL 响应时注册会中止，并说明原因：
 

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { Notifications, notifications } from '@mantine/notifications';
@@ -6,10 +7,16 @@ import userEvent from '@testing-library/user-event';
 
 import { renderWithProviders } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
-import type { PluginApprovalsView, PluginView } from './api.ts';
+import type { AuditHandOverView, AuditOutlook, PluginApprovalsView, PluginView } from './api.ts';
 import { PluginDrawer } from './PluginDrawer.tsx';
 import { paged } from '../../kernel/api/paging.ts';
 import { holdButton } from '../../test/hold.ts';
+
+// The drawer is rendered without a router; its one link only needs to be one.
+vi.mock('@tanstack/react-router', async (original) => ({
+  ...(await original<typeof import('@tanstack/react-router')>()),
+  Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
+}));
 
 const NOW = new Date().toISOString();
 
@@ -80,8 +87,63 @@ function purgePlan(body: unknown, status = 200) {
 }
 
 /** What stopping the plugin leads to for approvals; by default it is not about them. */
-function removal(approvals: PluginApprovalsView | null = null) {
-  return http.get('*/api/v1/admin/plugins/acme-notes/removal', () => HttpResponse.json({ approvals }));
+function removal(approvals: PluginApprovalsView | null = null, audit: AuditOutlook | null = null) {
+  return http.get('*/api/v1/admin/plugins/acme-notes/removal', () => HttpResponse.json({ approvals, audit }));
+}
+
+function auditAfter(over: Partial<AuditOutlook> = {}): AuditOutlook {
+  return {
+    pluginId: 'acme-notes',
+    effect: 'SWITCH',
+    running: true,
+    startedAt: NOW,
+    chainEntries: 1200,
+    copied: 1200,
+    bytes: null,
+    activeHolds: 2,
+    destinations: [
+      {
+        id: 'd1',
+        name: 'Search',
+        address: 'a',
+        paused: false,
+        pausedBecause: null,
+        waiting: 0,
+        lost: 0,
+        mayRepeat: true,
+      },
+      {
+        id: 'd2',
+        name: 'Forwarder',
+        address: 'b',
+        paused: true,
+        pausedBecause: 'It is this machine.',
+        waiting: 0,
+        lost: 3,
+        mayRepeat: false,
+      },
+    ],
+    replaces: null,
+    differences: null,
+    gains: [],
+    losses: [],
+    policies: [],
+    policiesElsewhere: null,
+    alertChannels: ['on-call'],
+    notCarried: [],
+    obstacles: [],
+    follows: 'x',
+    needsConfirmation: true,
+    ...over,
+  };
+}
+
+function handOvers(over: Partial<AuditHandOverView> | null = null) {
+  return http.get('*/api/v1/audit-hand-overs', () =>
+    HttpResponse.json(
+      paged(over ? [{ pluginId: 'acme-notes', startedAt: null, doneAt: null, outlook: null, ...over }] : []),
+    ),
+  );
 }
 
 function approvals(over: Partial<PluginApprovalsView> = {}): PluginApprovalsView {
@@ -103,7 +165,7 @@ function approvals(over: Partial<PluginApprovalsView> = {}): PluginApprovalsView
   };
 }
 
-beforeEach(() => server.use(me(), history(), removal()));
+beforeEach(() => server.use(me(), history(), removal(), handOvers()));
 afterEach(() => act(() => notifications.clean()));
 
 function setup(p: PluginView | undefined, props: Partial<Parameters<typeof PluginDrawer>[0]> = {}) {
@@ -174,7 +236,7 @@ describe('PluginDrawer: overview', () => {
     );
 
     expect(await screen.findByText('Failed')).toBeInTheDocument();
-    expect(screen.getByText(/— The jar no longer verifies\./)).toBeInTheDocument();
+    expect(screen.getByText(/: The jar no longer verifies\./)).toBeInTheDocument();
     expect(screen.getByText('javascript:alert(1)')).toBeInTheDocument();
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
     expect(screen.getByText('2026.01.0 to 2026.06.0')).toBeInTheDocument();
@@ -218,12 +280,12 @@ describe('PluginDrawer: contributions', () => {
 
     expect(screen.getByText('Screens in Rahdar')).toBeInTheDocument();
     expect(screen.getByText('acme-notes:write').closest('li')).toHaveTextContent(
-      'Permission acme-notes:write — Write notes',
+      'Permission acme-notes:write: Write notes',
     );
     expect(screen.getByText('acme-notes:read').closest('li')).toHaveTextContent('Permission acme-notes:read');
-    expect(screen.getByText('acme-notes:read').closest('li')).not.toHaveTextContent('—');
+    expect(screen.getByText('acme-notes:read').closest('li')).not.toHaveTextContent('read:');
     expect(screen.getByText('notes_search').closest('li')).toHaveTextContent(
-      'Assistant tool notes_search (reads) — Search notes',
+      'Assistant tool notes_search (reads): Search notes',
     );
     expect(screen.getByText('notes_edit').closest('li')).toHaveTextContent(
       'Assistant tool notes_edit (changes things)',
@@ -231,7 +293,7 @@ describe('PluginDrawer: contributions', () => {
     expect(screen.getByText('notes.limit').closest('li')).toHaveTextContent('Setting notes.limit');
     expect(screen.getByText('notes.changed').closest('li')).toHaveTextContent('Live topic notes.changed');
     expect(screen.getByText('acme-notes:corp').closest('li')).toHaveTextContent(
-      'Sign-in acme-notes:corp — Corporate directory; receives the passwords typed for it',
+      'Sign-in acme-notes:corp (Corporate directory): receives the passwords typed for it',
     );
     expect(screen.getByText('Requires acme-core')).toBeInTheDocument();
     expect(screen.getByText('Required by acme-extras, acme-more')).toBeInTheDocument();
@@ -782,5 +844,152 @@ describe('PluginDrawer: confirmations', () => {
       await waitFor(() => expect(purged).toBe(true));
       await waitFor(() => expect(onClose).toHaveBeenCalled());
     });
+  });
+
+  it('hands the audit records over only after a hold, and says what moves and that there is no way back', async () => {
+    let posted: string | undefined;
+    server.use(
+      removal(null, auditAfter()),
+      http.post('*/api/v1/admin/plugins/acme-notes/disable', ({ request }) => {
+        posted = new URL(request.url).search;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { user } = setup(plugin());
+    await tab(user, 'Actions');
+    await user.click(screen.getByRole('button', { name: 'Disable…' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Disable Notes' });
+    const destinations = await within(dialog).findByRole('list', { name: 'Destinations' });
+    expect(destinations).toHaveTextContent('Goes on with the next entry. Its last batch may arrive twice');
+    expect(destinations).toHaveTextContent('Arrives paused. It is this machine. 3 entries are lost to it.');
+    expect(within(dialog).getByText(/There is no way back after this/)).toBeInTheDocument();
+    expect(within(dialog).queryByText(/Enable brings it back/)).not.toBeInTheDocument();
+    const confirm = await armed(dialog, 'Disable Notes');
+    await user.click(confirm);
+    expect(posted).toBeUndefined();
+    await holdButton(confirm);
+
+    await waitFor(() => expect(posted).toBe('?acceptAudit=true'));
+  });
+
+  it('says that the chain does not match the audit trail', async () => {
+    server.use(
+      removal(
+        null,
+        auditAfter({
+          differences: {
+            count: 1200,
+            entry: 3,
+            first: 'Audit record 7 has other content than its entry.',
+            kinds: [
+              { code: 'RECORD_CHANGED', text: 'Audit record 7 has other content than its entry.' },
+              { code: 'RECORD_NOT_CHAINED', text: 'Audit record 9 was never chained.' },
+            ],
+          },
+        }),
+      ),
+    );
+    const { user } = setup(plugin());
+    await tab(user, 'Actions');
+    await user.click(screen.getByRole('button', { name: 'Disable…' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Disable Notes' });
+    expect(await within(dialog).findByText(/does not match the audit trail/)).toHaveTextContent(
+      '1,200 findings, the first at entry 3. Audit record 7 has other content than its entry.',
+    );
+    expect(within(dialog).getByRole('list', { name: 'The first of each other kind' })).toHaveTextContent(
+      /^Audit record 9 was never chained\.$/,
+    );
+  });
+
+  it('cannot be stopped while the copy is behind', async () => {
+    server.use(
+      removal(
+        null,
+        auditAfter({ obstacles: [{ code: 'not-copied-yet', message: '9,000 entries are still to be copied.' }] }),
+      ),
+    );
+    const { user } = setup(plugin());
+    await tab(user, 'Actions');
+    await user.click(screen.getByRole('button', { name: 'Disable…' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Disable Notes' });
+    expect(await within(dialog).findByText('9,000 entries are still to be copied.')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Disable Notes' })).toBeDisabled();
+  });
+
+  it('tells the policies that hold the new operations from those that may not', async () => {
+    const policy = { added: [], onlyWith: [] };
+    server.use(
+      removal(
+        null,
+        auditAfter({
+          replaces: { entry: 40, hash: 'h' },
+          policies: [
+            { ...policy, policyId: 'p1', policy: 'Audit changes', added: ['audit-destination.delete'] },
+            { ...policy, policyId: 'p2', policy: 'Any removal', onlyWith: ['DESTRUCTIVE'] },
+          ],
+        }),
+      ),
+    );
+    const { user } = setup(plugin());
+    await tab(user, 'Actions');
+    await user.click(screen.getByRole('button', { name: 'Disable…' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Disable Notes' });
+    expect(
+      await within(dialog).findByRole('list', { name: 'Approval policies that hold the new operations too' }),
+    ).toHaveTextContent(/^Audit changes$/);
+    expect(
+      within(dialog).getByRole('list', { name: 'Hold only some kinds of change, so maybe not the new operations' }),
+    ).toHaveTextContent(/^Any removal$/);
+    expect(dialog).toHaveTextContent('It stays when one of its records would have no entry then.');
+  });
+
+  it('starts a hand-over, shows how far it is, and gives it up', async () => {
+    let started = false;
+    let deleted = false;
+    server.use(
+      http.get('*/api/v1/audit-hand-overs', () =>
+        HttpResponse.json(
+          paged([
+            {
+              pluginId: 'acme-notes',
+              startedAt: started && !deleted ? NOW : null,
+              doneAt: null,
+              outlook: auditAfter({ copied: started ? 300 : 0 }),
+            },
+          ]),
+        ),
+      ),
+      http.post('*/api/v1/audit-hand-overs/acme-notes/start', () => {
+        started = true;
+        return HttpResponse.json({ pluginId: 'acme-notes', startedAt: NOW, doneAt: null, outlook: auditAfter() });
+      }),
+      http.delete('*/api/v1/audit-hand-overs/acme-notes', () => {
+        deleted = true;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { user } = setup(plugin());
+    await tab(user, 'Actions');
+    await user.click(await screen.findByRole('button', { name: 'Start the hand-over' }));
+    expect(await screen.findByText(/300 of 1,200 entries copied/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Give up…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Give up the hand-over' });
+    expect(dialog).toHaveTextContent('Its holds stay legal holds until you release each.');
+    await user.click(within(dialog).getByRole('button', { name: 'Give up' }));
+
+    expect(await screen.findByRole('button', { name: 'Start the hand-over' })).toBeInTheDocument();
+  });
+
+  it('says that a plugin that handed over cannot be enabled again', async () => {
+    server.use(handOvers({ startedAt: NOW, doneAt: NOW }));
+    const { user } = setup(plugin({ status: 'disabled' }));
+    await tab(user, 'Actions');
+
+    expect(await screen.findByText(/cannot be enabled again until its data is purged/)).toBeInTheDocument();
   });
 });

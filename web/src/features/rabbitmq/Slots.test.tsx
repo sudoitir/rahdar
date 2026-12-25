@@ -43,7 +43,7 @@ describe('the feature', () => {
       'rabbitmq/permissions',
     ]);
     const slots = Object.values(rabbitmqFeature.slots ?? {}).flat();
-    expect(slots).toHaveLength(5);
+    expect(slots).toHaveLength(6);
     expect(slots.every((s) => s.feature === 'system.rabbitmq')).toBe(true);
   });
 });

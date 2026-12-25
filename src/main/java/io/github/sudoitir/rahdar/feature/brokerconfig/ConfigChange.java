@@ -7,6 +7,7 @@ import io.github.sudoitir.rahdar.feature.brokerconfig.Plan.Op;
 import io.github.sudoitir.rahdar.feature.brokerconfig.Plan.Step;
 import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
 import io.github.sudoitir.rahdar.kernel.gate.CanonicalJson;
+import io.github.sudoitir.rahdar.kernel.gate.ChangedRows;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -172,10 +173,10 @@ record ConfigChange(String kind, String item, String from, String to) {
         return noun + (noun.endsWith("s") ? "es" : "s");
     }
 
-    /** A row for each change kept, and one that counts the others. */
+    /** A row for each change kept, also when two long values are cut to the same text, and one that counts the others. */
     static List<DisplayRow> rows(List<ConfigChange> kept, String rest) {
         List<DisplayRow> rows = new ArrayList<>();
-        kept.forEach(c -> rows.add(new DisplayRow(c.item(), c.from(), c.to())));
+        kept.forEach(c -> rows.add(ChangedRows.differing(c.item(), c.from(), c.to())));
         if (rest != null) {
             rows.add(DisplayRow.of("Not listed here", rest + " more"));
         }

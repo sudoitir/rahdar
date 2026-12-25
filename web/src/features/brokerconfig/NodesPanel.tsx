@@ -77,8 +77,8 @@ export function NodesPanel({
       ))}
       {declaration.reportUndeclared ? null : (
         <Text size="sm" c="dimmed">
-          Undeclared reporting is off for this cluster: settings and diverts the declaration does not mention are not
-          listed. Turn it on from the mode control in the header.
+          Undeclared settings and diverts are not listed. Turn on “Report undeclared items” under the apply mode in the
+          header.
         </Text>
       )}
     </Section>
@@ -210,9 +210,7 @@ function NodeCard({
       headingLevel={3}
       title={node.nodeName}
       actions={
-        <StatusBadge tone={state.tone ?? 'neutral'}>
-          {node.live ? state.text : 'not live — backups inherit through replication and are not evaluated'}
-        </StatusBadge>
+        <StatusBadge tone={state.tone ?? 'neutral'}>{node.live ? state.text : 'not live, not evaluated'}</StatusBadge>
       }
       description={
         <>

@@ -52,7 +52,7 @@ class EffectivePermissionHolders implements PermissionHolders {
     }
 
     private List<UUID> whoever(Predicate<RahdarPrincipal> may, int limit) {
-        return users.findByDisabledFalseOrderByCreatedAt().stream()
+        return users.enabledPeople().stream()
                 .filter(u -> may.test(RahdarPrincipal.live(u.getId(), u.getUsername(), false)))
                 .map(AppUserRepository.EnabledAccount::getId)
                 .limit(limit)

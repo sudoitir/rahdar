@@ -147,8 +147,8 @@ function softDeleteLead(permanent: boolean, name: string): ReactNode {
   if (permanent) return undefined;
   return (
     <Text size="sm">
-      This hides subject {name} from the default list. It stays readable as a deleted subject, and it cannot be undone
-      from here.
+      Hides subject {name} from the default list. It stays readable as a deleted subject. This cannot be undone from
+      here.
     </Text>
   );
 }

@@ -365,7 +365,7 @@ function PlanStage({
   const { planning } = applyActivity(apply);
   return (
     <Stack gap="md">
-      {planning ? <Text size="sm">Planning — reading every live node…</Text> : null}
+      {planning ? <Text size="sm">Planning. Reading every live node…</Text> : null}
       {!previewed && apply.isPending ? <LoadingState label="Planning the apply" blockSize="8rem" /> : null}
       {planError ? (
         <Stack gap="sm">
@@ -374,9 +374,9 @@ function PlanStage({
         </Stack>
       ) : null}
       {moved ? (
-        <Notice tone="warning" title="The cluster moved — this is a new plan">
-          Something changed on a node between the plan you were reading and the confirmation. The plan below has been
-          made again from what the nodes run now; review it, acknowledge its hazards, and continue. Nothing was written.
+        <Notice tone="warning" title="The cluster changed, so this is a new plan">
+          A node changed after you read the plan. Nothing was written. Review the new plan below and acknowledge its
+          hazards to continue.
         </Notice>
       ) : null}
 
@@ -384,8 +384,7 @@ function PlanStage({
 
       {noNodes ? (
         <Notice tone="warning" title="Select at least one node">
-          No node is selected, so there is nothing to plan. Tick the nodes this apply should write to — an empty
-          selection is not a shortcut for all of them.
+          Tick the nodes to write to. Selecting none does not mean all.
         </Notice>
       ) : null}
       {previewed ? <PlanBody flow={flow} previewed={previewed} declaration={declaration} scope={scope} /> : null}
@@ -463,7 +462,7 @@ function PlanBody({
       {scope?.label ? null : (
         <Switch
           label="Also remove settings and diverts Rahdar did not apply"
-          description="Off: only what Rahdar applied and is no longer declared is removed. On: undeclared items are removed too — if broker.xml also has one, the removal reverts on the next restart and Rahdar cannot tell. A High hazard per item."
+          description="Off: removes only what was applied from here and is no longer declared. On: also removes undeclared items, each a High hazard. One that broker.xml also has returns on the next restart, and this console cannot tell."
           size="xs"
           checked={removeUndeclared}
           onChange={(e) => setRemoveUndeclared(e.currentTarget.checked)}
@@ -481,7 +480,8 @@ function PlanBody({
         <Section headingLevel={3} title="Noticed, not acted on">
           {previewed.plan.findings.map((f) => (
             <Text key={`${f.nodeName}:${f.section}:${f.key}:${f.detail}`} size="sm" c="dimmed">
-              {f.nodeName} · {wireSectionLabel(f.section)} {f.key ?? ''} — {f.detail}
+              {f.nodeName} · {wireSectionLabel(f.section)}
+              {f.key ? ` ${f.key}` : ''}: {f.detail}
             </Text>
           ))}
         </Section>
@@ -573,14 +573,14 @@ function HazardList({
     );
   }
   return (
-    <Section headingLevel={3} title={`Hazards (${hazards.length}) — ${highCount} High`}>
+    <Section headingLevel={3} title={`Hazards (${hazards.length}), ${highCount} High`}>
       {hazards.map((h) => (
         <div key={h.id} className={classes.hazard} data-class={h.hazardClass}>
           <Text size="sm">
             <Text component="span" size="sm" fw="strong">
               {hazardClassWords(h.hazardClass)}
             </Text>{' '}
-            · {h.nodeName} · {wireSectionLabel(h.section)} {h.key} — {h.message}
+            · {h.nodeName} · {wireSectionLabel(h.section)} {h.key}: {h.message}
           </Text>
           {h.hazardClass === 'HIGH' ? (
             <Checkbox
@@ -627,9 +627,9 @@ function ConfirmStage({ flow, previewed }: Readonly<{ flow: Flow; previewed: Con
     <Section headingLevel={3} title="Confirm">
       <Text size="sm">
         {formatNumber(previewed.plan.stepCount)} management write{plural(previewed.plan.stepCount)} on{' '}
-        {targets.map((id) => nodeNameOf(flow, id) ?? id).join(', ')}, canary first, halting at the first failure.
-        Nothing is rolled back if it halts; re-running converges. Steps that create queues or addresses destroy nothing;
-        settings replace the broker's whole entry for their match.
+        {targets.map((id) => nodeNameOf(flow, id) ?? id).join(', ')}, canary first, halting at the first failure. If it
+        halts, nothing is rolled back, so apply again to finish. Settings replace the broker's whole entry for their
+        match.
       </Text>
       {blockers.length > 0 ? (
         <Stack gap="xs">

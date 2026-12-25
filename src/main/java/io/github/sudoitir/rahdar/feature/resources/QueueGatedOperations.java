@@ -5,6 +5,7 @@ import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.rahdar.feature.resources.QueueLifecycleService.AddressDeleteParams;
 import io.github.sudoitir.rahdar.feature.resources.QueueLifecycleService.QueueDeleteParams;
 import io.github.sudoitir.rahdar.feature.resources.QueueLifecycleService.Reach;
+import io.github.sudoitir.rahdar.kernel.core.Counts;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.ExecutionMode;
@@ -32,6 +33,16 @@ import org.springframework.context.annotation.Configuration;
  */
 @Configuration(proxyBeanMethods = false)
 class QueueGatedOperations {
+
+    /** What goes with the queue, before anything else there is to say. A count of 0 may also be one that is not known. */
+    private static String withMessages(Reach reach) {
+        if (reach.count() == 0) {
+            return reach.detail();
+        }
+        String said = (reach.count() == 1 ? "Its 1 message" : "Its " + Counts.messages(reach.count()))
+                + " will be deleted with it, for good.";
+        return reach.detail() == null ? said : said + " " + reach.detail();
+    }
 
     @Bean
     GatedOperation<QueueDeleteParams> queueDeleteOperation(
@@ -97,10 +108,10 @@ class QueueGatedOperations {
                             ResourceId.parse(p.id()),
                             LifecycleKind.DELETE_SUBSCRIPTION,
                             p.disconnectConsumers());
-                    return new Effect(whole.count(), "messages", whole.identity(), whole.detail());
+                    return new Effect(whole.count(), "messages", whole.identity(), withMessages(whole));
                 }
                 Reach reach = lifecycle.reachOfQueueDelete(p.clusterId(), p.queue());
-                return new Effect(reach.count(), "messages", reach.identity(), reach.detail());
+                return new Effect(reach.count(), "messages", reach.identity(), withMessages(reach));
             }
 
             @Override

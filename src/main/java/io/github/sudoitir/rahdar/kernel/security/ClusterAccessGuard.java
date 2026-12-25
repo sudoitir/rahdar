@@ -251,6 +251,17 @@ public class ClusterAccessGuard {
                         + "' can match. Narrow it to names your teams own.");
     }
 
+    /**
+     * Reading a resource of which nothing tells whose it is: allowed to a caller who may read every one of its type.
+     * Anyone else gets the not-found that {@link #requireResource} gives, so the answer does not tell whether it exists.
+     */
+    public void requireReadableByAll(UUID clusterId, ResourceRef resource) {
+        if (!perm.canOnAll(clusterId, resource.type(), "#", resource.readPermission())) {
+            events.publishEvent(new AccessRefused(clusterId, resource.readPermission(), resource, true));
+            throw unreadable(clusterId, resource);
+        }
+    }
+
     /** Whether {@link #requireOnAll} would pass, for filtering a list rather than refusing a request. */
     public boolean mayOnAll(UUID clusterId, ResourceType kind, String pattern, String permission) {
         return perm.canOnAll(clusterId, kind, pattern, permission);

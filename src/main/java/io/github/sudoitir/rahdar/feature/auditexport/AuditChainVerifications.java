@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.feature.auditexport;
 import io.github.sudoitir.rahdar.feature.auditexport.VerificationProgress.Stage;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.auditfeed.AuditHandOvers;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.CursorPage;
 import io.github.sudoitir.rahdar.kernel.core.Ids;
@@ -22,6 +23,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Verification of the audit chain, in the background and one at a time (ADR-0306). Asking for it stores a run; a job goes
@@ -40,11 +42,20 @@ public class AuditChainVerifications {
     /** After this long nobody is about to give the audit event of a run that ended its outcome. */
     private static final Duration UNRECORDED = Duration.ofMinutes(1);
 
+    /** Whoever began this long after a switch can still have read the chain from before it. */
+    private static final Duration SWITCHING = Duration.ofMinutes(1);
+
+    private static final String REPLACED =
+            "The chain it began on was replaced by the one that a plugin handed over. Verify the chain again.";
+
     private static final Pattern HASH = Pattern.compile("[0-9a-f]{64}");
     private static final String MAY = AuditChain.MAY;
 
     private final VerificationStore store;
     private final Verifier verifier;
+    private final ChainStore chain;
+    private final AuditHandOvers handOvers;
+    private final TransactionTemplate transactions;
     private final AuditService audit;
     private final ActorResolver actors;
     private final Clock clock;
@@ -72,8 +83,21 @@ public class AuditChainVerifications {
                 Map.of("verification", id.toString(), "headEntry", begin.headSeq(), "givenHeads", asked.size()),
                 false);
         try {
-            store.add(new Verification(
-                    id, AuditVerificationStatus.RUNNING, by, now(), null, asked, begin, event.getId(), 0));
+            // Under the lock, so that the chain it begins on is not replaced by that of a plugin before it can be seen
+            // here.
+            transactions.executeWithoutResult(_ -> {
+                chain.lock();
+                store.add(new Verification(
+                        id,
+                        AuditVerificationStatus.RUNNING,
+                        by,
+                        now(),
+                        null,
+                        asked,
+                        verifier.begin(),
+                        event.getId(),
+                        0));
+            });
         } catch (DuplicateKeyException _) {
             ConflictException refusal = running();
             audit.refuse(event, refusal.getMessage());
@@ -130,6 +154,11 @@ public class AuditChainVerifications {
     /** One page; null when the run ended, or is no longer this replica's. */
     private Verification goOn(Verification run) {
         try {
+            if (beganOnAnotherChain(run)) {
+                store.finish(run.id(), AuditVerificationStatus.CANCELLED, now());
+                end(require(run.id()), REPLACED);
+                return null;
+            }
             VerificationProgress next = verifier.step(run.progress(), run.heads());
             if (!store.save(run, next)) {
                 return null;
@@ -150,6 +179,17 @@ public class AuditChainVerifications {
             end(run.id(), AuditVerificationStatus.FAILED);
         }
         return null;
+    }
+
+    /**
+     * One that a release asked for which does not take the lock can have begun on the chain that a plugin's then took the place
+     * of. That says nothing about the chain there is now.
+     */
+    private boolean beganOnAnotherChain(Verification run) {
+        VerificationProgress p = run.progress();
+        return handOvers.all().stream()
+                        .anyMatch(h -> h.done() && h.doneAt().plus(SWITCHING).isAfter(p.begunAt()))
+                && !p.headHash().equals(chain.hashes(List.of(p.headSeq())).get(p.headSeq()));
     }
 
     private void end(UUID id, AuditVerificationStatus status) {

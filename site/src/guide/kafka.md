@@ -24,14 +24,16 @@ These settings come from each provider's own documentation.
 | --- | --- | --- | --- |
 | Confluent Cloud | SASL over TLS | `PLAIN` | A cluster API key as the username, its secret as the password |
 | Amazon MSK | SASL over TLS, port 9096 inside AWS | `SCRAM-SHA-512` | The username and password of the cluster's secret in Secrets Manager |
-| Aiven | SASL over TLS, on the SASL port | `SCRAM-SHA-256` | A service user, with a TLS bundle that trusts the project's CA |
+| Aiven | SASL over TLS, on the SASL port | `SCRAM-SHA-256` | A service user, with a [certificate](/guide/configuration#certificates) that trusts the project's CA |
 | Azure Event Hubs | SASL over TLS, port 9093 | `PLAIN` | `$ConnectionString` as the username, the namespace's connection string as the password |
 
-IAM access control on Amazon MSK and OAuth on Confluent Cloud are not supported. Event Hubs answers only part of Kafka's
+IAM access control on Amazon MSK is not supported. Event Hubs answers only part of Kafka's
 administration API; the cluster's Supported features lists what is missing.
 
 **An OAuth client.** For a cluster that takes `OAUTHBEARER`, give the token endpoint, a client id and its secret, and
-Rahdar signs in and renews the token itself. A token you paste is used until it expires, and then you have to replace it.
+Rahdar signs in and renews the token itself. What the brokers want beside the token goes into **Extensions**, one
+`name=value` per line: for Confluent Cloud, `logicalCluster` with the cluster's id (`lkc-…`) and, unless it maps pools by
+itself, `identityPoolId` with the pool's (`pool-…`). A token you paste is used until it expires, and then you have to replace it.
 
 ## Consumer groups
 

@@ -141,8 +141,8 @@ describe('ApiKeysPanel', () => {
     expect(screen.queryByRole('button', { name: /Queues/ })).not.toBeInTheDocument();
   });
 
-  it('posts the chosen grants, an expiry within the cap and the tools, and shows the value once', async () => {
-    let posted: { grants?: unknown[]; expiresAt?: string; mcpTools?: string[] } = {};
+  it('posts the chosen grants, the lifetime and the tools, and shows the value once', async () => {
+    let posted: { grants?: unknown[]; lifetimeDays?: number; mcpTools?: string[] } = {};
     mockBaseApis([{ scopeType: 'GLOBAL', scopeId: null, permissions: ['cluster:read'] }]);
     server.use(
       http.post('*/api/v1/tokens', async ({ request }) => {
@@ -164,9 +164,28 @@ describe('ApiKeysPanel', () => {
     expect(await screen.findByDisplayValue('as_zzzz_secret-value')).toBeInTheDocument();
     expect(posted.grants).toEqual([{ action: 'cluster:read', scopeType: 'GLOBAL', scopeId: null }]);
     expect(posted.mcpTools).toEqual([]);
-    const days = (Date.parse(posted.expiresAt!) - Date.now()) / DAY;
-    expect(days).toBeGreaterThan(29);
-    expect(days).toBeLessThanOrEqual(30);
+    expect(posted.lifetimeDays).toBe(30);
+  });
+
+  it('says so when creating a key waits for approval', async () => {
+    mockBaseApis([{ scopeType: 'GLOBAL', scopeId: null, permissions: ['cluster:read'] }]);
+    server.use(
+      http.post('*/api/v1/tokens', () =>
+        HttpResponse.json(
+          { heldOperation: { id: 'h1', summary: 'Create API token agent' } },
+          { status: 202, headers: { 'X-Rahdar-Held-Operation': 'h1' } },
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderKeys();
+
+    await user.click(await screen.findByRole('button', { name: 'New key' }));
+    await user.type(await screen.findByRole('textbox', { name: /Name/ }), 'agent');
+    await user.click(await screen.findByRole('checkbox', { name: 'Select all in Clusters' }));
+    await user.click(screen.getByRole('button', { name: 'Create key' }));
+
+    expect(await screen.findByText(/sent for approval/i)).toBeInTheDocument();
   });
 
   it('limits the permissions that act on queues to the names a pattern matches', async () => {
@@ -408,11 +427,8 @@ describe('ApiKeysPanel', () => {
   });
 
   it.each([
-    [
-      'session-required',
-      /only be created from a signed-in console session.*Sign in to the console and create it there/,
-    ],
-    ['mfa-required', /has not completed it\. Sign out, sign in with your second factor, then create the key/],
+    ['session-required', /A key cannot create another key.*Sign in to the console and create it there/],
+    ['mfa-required', /has not completed\. Sign out, then sign in with your second factor/],
   ])('says why a key was refused (%s) and what to do', async (slug, advice) => {
     mockBaseApis([{ scopeType: 'GLOBAL', scopeId: null, permissions: ['cluster:read'] }]);
     server.use(

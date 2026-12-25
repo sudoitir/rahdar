@@ -40,7 +40,13 @@ public class UserAccounts {
             boolean disabled,
             boolean mustChangePassword,
             String providerId,
-            String externalSubject) {}
+            String externalSubject) {
+
+        /** Whether it belongs to no person ({@link ServiceAccounts}). */
+        public boolean service() {
+            return ServiceAccounts.is(providerId);
+        }
+    }
 
     @Transactional(readOnly = true)
     public Optional<Account> byUsername(String username) {

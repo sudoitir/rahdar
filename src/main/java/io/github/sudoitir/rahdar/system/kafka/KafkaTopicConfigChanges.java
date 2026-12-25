@@ -9,6 +9,7 @@ import io.github.sudoitir.openbroker.operation.Operation.Update;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
+import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
 import io.github.sudoitir.rahdar.kernel.gate.Operation;
@@ -53,33 +54,13 @@ public class KafkaTopicConfigChanges {
 
     public Effect estimate(ConfigChangeParams p) {
         ConfigPreview preview = configs.preview(p.clusterId(), p.topic(), request(p));
-        return new Effect(preview.changes().size(), "settings", preview.etag(), now(preview));
+        return new Effect(preview.changes().size(), "settings", preview.etag(), null);
     }
 
-    /** Up to this many settings are named with their value now. */
-    private static final int LISTED = 10;
-
-    /** What the change replaces, so nobody overwrites a value they have not seen. A sensitive one is masked. */
-    private static String now(ConfigPreview preview) {
-        List<ConfigChangeRow> rows = preview.changes();
-        String now = rows.stream()
-                .limit(LISTED)
-                .map(row -> row.name() + " is " + (row.before() == null ? "not set" : row.before()))
-                .collect(Collectors.joining(", "));
-        return "Now " + now + (rows.size() > LISTED ? ", and " + (rows.size() - LISTED) + " more" : "") + ".";
-    }
-
-    /** The settings an approver is shown: each name and its value, a sensitive value masked. */
-    String shown(ConfigChangeParams p) {
-        if (p.set() == null || p.set().isEmpty()) {
-            return "none";
-        }
-        try {
-            return configs.shownValues(p.clusterId(), p.topic(), p.set()).toString();
-        } catch (RuntimeException _) {
-            // The values are left out rather than shown unmasked when the settings cannot be read.
-            return p.set().keySet().toString();
-        }
+    /** The settings an approver is shown, with their values now and after; a sensitive one is masked. */
+    List<DisplayRow> rows(ConfigChangeParams p) {
+        ConfigChangeRequest request = request(p);
+        return KafkaConfigRows.of(request, () -> configs.preview(p.clusterId(), p.topic(), request));
     }
 
     public void replay(ConfigChangeParams p) {

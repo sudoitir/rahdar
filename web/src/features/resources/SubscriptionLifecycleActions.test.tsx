@@ -108,7 +108,7 @@ describe('SubscriptionLifecycleActions feature gating', () => {
     renderWithProviders(<Harness />);
 
     // The uncertainty is stated once the capability ledger has loaded...
-    expect(await screen.findByText(/has not yet seen a management write on this connection/i)).toBeInTheDocument();
+    expect(await screen.findByText(/unknown until the first management write/i)).toBeInTheDocument();
     // ...and absence of evidence still does not block the operator.
     expect(screen.getByRole('button', { name: 'Delete subscription' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Pause' })).toBeEnabled();
@@ -310,7 +310,7 @@ describe('the destructive flow is keyboard-complete', () => {
     const dialog = await screen.findByRole('dialog');
     expect(await within(dialog).findByText('A recreated resource is not told apart')).toBeInTheDocument();
     // Stated once: the preview's node carries no copy of it.
-    expect(within(dialog).getAllByText(/does not tell a recreated resource apart/)).toHaveLength(1);
+    expect(within(dialog).getAllByText(/created again with the same configuration/)).toHaveLength(1);
   });
 
   it.each([
@@ -340,7 +340,7 @@ describe('the destructive flow is keyboard-complete', () => {
 
     const dialog = await screen.findByRole('dialog');
     expect(await within(dialog).findByText('would destroy 12 messages')).toBeInTheDocument();
-    const route = within(dialog).queryByText(/forward route into this subscription/);
+    const route = within(dialog).queryByText(/forward routes into it are removed too/);
     if (stated) expect(route).toBeInTheDocument();
     else expect(route).not.toBeInTheDocument();
   });

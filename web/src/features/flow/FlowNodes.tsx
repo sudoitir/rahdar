@@ -27,7 +27,7 @@ function nodeSentence(view: FlowNodeView): string {
   if (view.kind === 'SUBSCRIPTION') {
     parts.push(
       view.messageCount === null || view.messageCount === undefined
-        ? 'not swept yet'
+        ? 'not read yet'
         : `${formatCount(view.messageCount)} waiting, ${view.consumerCount ?? 0} consumers`,
     );
   }
@@ -158,7 +158,7 @@ export const ClientNode = memo(function ClientNode({ id, data }: NodeProps) {
 });
 
 const ADDRESS_ROLE: Record<string, string> = {
-  ANONYMOUS: 'no destination named — chosen per message',
+  ANONYMOUS: 'no destination named, chosen per message',
   DEAD_LETTER: 'dead-letter destination',
   EXPIRY: 'expiry destination',
   CAPTURE: "Rahdar's message capture",
@@ -187,7 +187,9 @@ export const DestinationNode = memo(function DestinationNode({ id, data, width, 
           {v.label}
         </span>
       </div>
-      <span className={classes.meta}>{role ?? (routing.length ? routing.join(' / ') : 'no subscription bound')}</span>
+      <span className={classes.meta}>
+        {role ?? (routing.length ? routing.join(' / ') : d.leads ? null : 'no subscription bound')}
+      </span>
     </Frame>
   );
 });
@@ -198,7 +200,7 @@ export const SubscriptionNode = memo(function SubscriptionNode({ id, data }: Nod
   const swept = v.messageCount !== null && v.messageCount !== undefined;
   const sweptLabel = swept
     ? `${formatCount(v.messageCount!)} waiting · ${v.consumerCount ?? 0} consumers`
-    : 'not swept yet';
+    : 'not read yet';
   return (
     <Frame id={id} data={d} shape="box" inbound outbound>
       <div className={classes.head}>

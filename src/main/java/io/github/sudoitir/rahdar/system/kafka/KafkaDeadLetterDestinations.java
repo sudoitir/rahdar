@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.system.kafka;
 import io.github.sudoitir.openbroker.BrokerException;
 import io.github.sudoitir.openbroker.kafka.admin.KafkaKinds;
 import io.github.sudoitir.openbroker.model.Resource;
+import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.openbroker.model.ResourceQuery;
 import io.github.sudoitir.openbroker.model.StandardAttributes;
 import io.github.sudoitir.rahdar.platform.broker.BrokerFailures;
@@ -45,7 +46,7 @@ class KafkaDeadLetterDestinations implements DeadLetterTopics {
                 for (Resource group : page.items()) {
                     group.attributes().get(StandardAttributes.DEAD_LETTER).ifPresent(topic -> {
                         if (!topic.isBlank()) {
-                            topics.putIfAbsent(topic, "dead-letter");
+                            topics.putIfAbsent(nameOf(topic), "dead-letter");
                         }
                     });
                 }
@@ -55,5 +56,12 @@ class KafkaDeadLetterDestinations implements DeadLetterTopics {
         } catch (BrokerException e) {
             throw BrokerFailures.translate(e);
         }
+    }
+
+    /** The driver gives the topic as a resource id's text; everything that reads the cache looks for its name. */
+    private static String nameOf(String topic) {
+        return topic.startsWith(KafkaKinds.TOPIC.value() + "/")
+                ? ResourceId.parse(topic).name()
+                : topic;
     }
 }

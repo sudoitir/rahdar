@@ -4,6 +4,7 @@ import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
+import io.github.sudoitir.rahdar.kernel.gate.ChangedRows;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
@@ -42,6 +43,9 @@ class UserOperations {
             return "CreateUser[username=" + username + ", email=" + email + ", password=" + SecretRedactor.MASK + "]";
         }
     }
+
+    /** @param createdBy who asked, kept so that they may never approve what the account asks for */
+    record CreateServiceAccount(String name, UUID createdBy) {}
 
     record DisableUser(UUID userId) {}
 
@@ -108,6 +112,31 @@ class UserOperations {
     }
 
     @Bean
+    GatedOperation<CreateServiceAccount> serviceAccountCreateOperation(ServiceAccountService service) {
+        return new AccessOperation<>("service-account.create", CreateServiceAccount.class) {
+            @Override
+            public String summary(CreateServiceAccount p) {
+                return "Create service account " + p.name();
+            }
+
+            @Override
+            public List<DisplayRow> display(CreateServiceAccount p) {
+                return List.of(DisplayRow.of("Name", p.name()));
+            }
+
+            @Override
+            public Effect estimate(CreateServiceAccount p) {
+                return new Effect(1, "service account", etag(p.name().toLowerCase()), null);
+            }
+
+            @Override
+            public void replay(CreateServiceAccount p) {
+                service.replay(p);
+            }
+        };
+    }
+
+    @Bean
     GatedOperation<DisableUser> userDisableOperation(UserService service) {
         return new AccessOperation<>("user.disable", DisableUser.class) {
             @Override
@@ -122,7 +151,7 @@ class UserOperations {
 
             @Override
             public List<DisplayRow> display(DisableUser p) {
-                return List.of(
+                return ChangedRows.of(
                         DisplayRow.of("User", user(p.userId()).getUsername()),
                         new DisplayRow("Account", account(p.userId()), "disabled"));
             }
@@ -154,7 +183,7 @@ class UserOperations {
 
             @Override
             public List<DisplayRow> display(EnableUser p) {
-                return List.of(
+                return ChangedRows.of(
                         DisplayRow.of("User", user(p.userId()).getUsername()),
                         new DisplayRow("Account", account(p.userId()), "enabled"));
             }
@@ -182,7 +211,7 @@ class UserOperations {
             @Override
             public List<DisplayRow> display(UnlockUser p) {
                 Instant until = user(p.userId()).getLockedUntil();
-                return List.of(
+                return ChangedRows.of(
                         DisplayRow.of("User", user(p.userId()).getUsername()),
                         new DisplayRow(
                                 "Sign-in",
@@ -213,7 +242,7 @@ class UserOperations {
 
             @Override
             public List<DisplayRow> display(ResetSecondFactors p) {
-                return List.of(
+                return ChangedRows.of(
                         DisplayRow.of("User", user(p.userId()).getUsername()),
                         new DisplayRow("Second factors", factors(p.userId()), "none"));
             }
@@ -253,7 +282,7 @@ class UserOperations {
                 boolean held = states.held(p.userId(), p.roleId(), p.scopeType(), p.scopeId());
                 List<DisplayRow> rows = new ArrayList<>();
                 rows.add(DisplayRow.of("User", user(p.userId()).getUsername()));
-                rows.add(new DisplayRow("Role", held ? role(p.roleId()) : null, role(p.roleId())));
+                ChangedRows.add(rows, "Role", held ? role(p.roleId()) : null, role(p.roleId()));
                 rows.add(DisplayRow.of("Scope", words.scope(p.scopeType(), p.scopeId())));
                 List<String> permissions = words.permissions(p.roleId());
                 rows.addAll(words.permissionRows(held ? permissions : List.of(), permissions));

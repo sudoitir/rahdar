@@ -1,10 +1,14 @@
 package io.github.sudoitir.rahdar.kernel.security;
 
+import io.github.sudoitir.rahdar.kernel.security.internal.persistence.AppUserEntity;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.AppUserRepository;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,8 +29,25 @@ public class UserIdentityFacts {
     /**
      * @param email as stored, null when the account has none; compare it ignoring case
      * @param identities empty for a local account
+     * @param createdBy who created a service account; null for a person's
      */
-    public record Facts(UUID userId, Instant createdAt, String email, Set<Identity> identities, boolean enabled) {}
+    public record Facts(
+            UUID userId, Instant createdAt, String email, Set<Identity> identities, boolean enabled, UUID createdBy) {}
+
+    /** The service accounts the user created. */
+    @Transactional(readOnly = true)
+    public Set<UUID> createdBy(UUID userId) {
+        return users.findByCreatedBy(userId).stream().map(AppUserEntity::getId).collect(Collectors.toSet());
+    }
+
+    /** The usernames of these accounts, sorted. One that is gone is left out. */
+    @Transactional(readOnly = true)
+    public List<String> usernames(Collection<UUID> userIds) {
+        return users.findAllById(userIds).stream()
+                .map(AppUserEntity::getUsername)
+                .sorted(String.CASE_INSENSITIVE_ORDER)
+                .toList();
+    }
 
     @Transactional(readOnly = true)
     public Optional<Facts> of(UUID userId) {
@@ -38,6 +59,7 @@ public class UserIdentityFacts {
                         user.getExternalSubject() == null
                                 ? Set.of()
                                 : Set.of(new Identity(user.getProviderId(), user.getExternalSubject())),
-                        !user.isDisabled()));
+                        !user.isDisabled(),
+                        user.getCreatedBy()));
     }
 }

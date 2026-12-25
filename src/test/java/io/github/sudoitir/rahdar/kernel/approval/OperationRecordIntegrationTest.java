@@ -48,6 +48,7 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
@@ -86,6 +87,9 @@ class OperationRecordIntegrationTest extends PostgresIntegrationTest {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    TransactionTemplate tx;
 
     private final UUID alice = UUID.randomUUID();
 
@@ -278,7 +282,7 @@ class OperationRecordIntegrationTest extends PostgresIntegrationTest {
                 .thenReturn(
                         List.of(new DisplayRow("custom.api-key", null, "s3cret"), DisplayRow.of("Queue", "orders")));
 
-        UUID id = runs.start(type, ORDERS, new Requester(alice, "alice", AuthKind.SESSION, null), null, null);
+        UUID id = runs.start(type, ORDERS, null, new Requester(alice, "alice", AuthKind.SESSION, null), null, null);
         runs.returned(id);
 
         Operations.Detail detail = operations.get(id);
@@ -287,6 +291,29 @@ class OperationRecordIntegrationTest extends PostgresIntegrationTest {
         assertThat(detail.display())
                 .containsExactly(
                         new DisplayRow("custom.api-key", null, "[redacted]"), DisplayRow.of("Queue", "orders"));
+        assertThat(alsoOn(id)).as("where it acts is not known").isNull();
+        service.purge(ORDERS);
+        assertThat(alsoOn(mine().getFirst().id())).as("nowhere else").isEqualTo("{}");
+    }
+
+    private String alsoOn(UUID id) {
+        return jdbc.queryForObject("SELECT also_cluster_ids::text FROM operation_run WHERE id = ?", String.class, id);
+    }
+
+    /** Compared with a volatile function, the bound would filter rows after every one of them was read. */
+    @Test
+    void theLatestChangesAreReadFromTheEndOfEachPrimaryKey() {
+        List<String> plan = tx.execute(status -> {
+            jdbc.execute("SET LOCAL enable_seqscan = off");
+            jdbc.execute("SET LOCAL enable_bitmapscan = off");
+            return jdbc.queryForList(
+                    "EXPLAIN (COSTS OFF) " + OperationStore.ASKED, String.class, -30, 5000, -30, 5000, 5000);
+        });
+
+        assertThat(plan)
+                .filteredOn(line -> line.contains("Index Cond: (id >= "))
+                .hasSize(2);
+        assertThat(plan).noneMatch(line -> line.contains("Filter") && line.contains("uuidv7"));
     }
 
     @Test

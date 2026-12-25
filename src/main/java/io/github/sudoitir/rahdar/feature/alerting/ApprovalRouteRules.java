@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.feature.alerting;
 
 import io.github.sudoitir.rahdar.feature.alerting.ApprovalRoute.Facts;
+import io.github.sudoitir.rahdar.kernel.gate.ChangedRows;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterEnvironmentIndex;
 import java.util.ArrayList;
@@ -80,9 +81,7 @@ class ApprovalRouteRules {
             List<DisplayRow> rows, String label, Facts before, Facts after, Function<Facts, String> says) {
         String was = before == null ? null : says.apply(before);
         String is = after == null ? null : says.apply(after);
-        if (!Objects.equals(was, is)) {
-            rows.add(new DisplayRow(label, was, is));
-        }
+        ChangedRows.add(rows, label, was, is);
     }
 
     /** Everything a route tells, in one line. */

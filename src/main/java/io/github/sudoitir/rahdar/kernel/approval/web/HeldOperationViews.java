@@ -64,6 +64,70 @@ public final class HeldOperationViews {
 
             @Schema(nullable = true) String name) {}
 
+    /** Names only: who they are is for whoever administers users. */
+    public record HeldApproversView(
+            @Schema(requiredMode = REQUIRED, description = "Up to ten usernames, sorted; none when nobody may.")
+            List<String> usernames,
+
+            @Schema(requiredMode = REQUIRED, description = "Whether there are more than are named.")
+            boolean more) {
+
+        static HeldApproversView of(Approvals.Approvers approvers) {
+            return approvers == null ? null : new HeldApproversView(approvers.usernames(), approvers.more());
+        }
+    }
+
+    public record HindsightExampleView(
+            @Schema(requiredMode = REQUIRED, description = "The operation.")
+            UUID id,
+
+            @Schema(requiredMode = REQUIRED) String summary,
+            @Schema(requiredMode = REQUIRED) Instant at) {}
+
+    public record PolicyHindsightView(
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "From when on changes are counted: 30 days ago, or later when the records start later"
+                            + " or there were more than 5,000 changes.")
+            Instant since,
+
+            @Schema(requiredMode = REQUIRED, description = "How many changes people asked for since then.")
+            int changes,
+
+            @Schema(nullable = true, description = "How many of them the policy covers as it is; null for a new one.")
+            Integer heldBefore,
+
+            @Schema(nullable = true, description = "How many it would cover; null when it is deleted.")
+            Integer held,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "How many more there were that cannot be told, because their kind, size or"
+                            + " clusters were not recorded: those of an earlier release, and those made while nothing"
+                            + " decided about changes. They are not in changes.")
+            int untold,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "Up to three of the changes it makes a difference to, the latest first, that the"
+                            + " current user may read.")
+            List<HindsightExampleView> examples) {
+
+        static PolicyHindsightView of(Approvals.Hindsight hindsight) {
+            return hindsight == null
+                    ? null
+                    : new PolicyHindsightView(
+                            hindsight.since(),
+                            hindsight.changes(),
+                            hindsight.heldBefore(),
+                            hindsight.held(),
+                            hindsight.untold(),
+                            hindsight.examples().stream()
+                                    .map(e -> new HindsightExampleView(e.id(), e.summary(), e.at()))
+                                    .toList());
+        }
+    }
+
     public record HeldPolicyRuleView(
             @Schema(requiredMode = REQUIRED, description = "How long it waits for its decision.")
             int ttlSeconds,
@@ -226,6 +290,26 @@ public final class HeldOperationViews {
             String noApprover,
 
             @Schema(nullable = true) String approverHint,
+
+            @Schema(nullable = true, description = "The name of its cluster.")
+            String clusterName,
+
+            @Schema(nullable = true, description = "The name of its environment.")
+            String environmentName,
+
+            @Schema(
+                    nullable = true,
+                    description =
+                            "Who may approve it now, while it waits. Null when that is not known, as when a plugin"
+                                    + " decides.")
+            HeldApproversView approvers,
+
+            @Schema(
+                    nullable = true,
+                    description = "For a change of an approval policy that waits: how many of the latest changes the"
+                            + " policy covers.")
+            PolicyHindsightView hindsight,
+
             @Schema(nullable = true) UUID approverId,
             @Schema(nullable = true) String decisionReason,
             @Schema(nullable = true) String outcomeDetail,
@@ -273,6 +357,10 @@ public final class HeldOperationViews {
                             .toList(),
                     detail.noApprover(),
                     detail.approverHint(),
+                    detail.clusterName(),
+                    detail.environmentName(),
+                    HeldApproversView.of(detail.approvers()),
+                    PolicyHindsightView.of(detail.hindsight()),
                     view.approverId(),
                     view.decisionReason(),
                     view.outcomeDetail(),

@@ -163,8 +163,8 @@ export function ActiveMqConnectionForm({
         consequence={
           <Stack gap="xs">
             <Text size="sm">
-              This changes where or as whom Rahdar connects to <strong>{cluster.name}</strong>. The nodes accepted it in
-              the check; if they stop accepting it later, the cluster reads as unreachable until it is corrected.
+              Changes the address or account used for <strong>{cluster.name}</strong>. The nodes accepted it in the
+              check. If they later refuse it, the cluster shows as unreachable until you correct it.
             </Text>
             {update.isError ? <ErrorState variant="inline" error={update.error} /> : null}
           </Stack>

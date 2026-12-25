@@ -1,3 +1,4 @@
+import { branding } from '../../branding.ts';
 import { nameOf } from '../../kernel/api/resourceId.ts';
 import type { RouteView } from './api.ts';
 
@@ -30,5 +31,5 @@ export function routeState(r: RouteView): string {
 /** The owner as the cell writes it, which sizes the column. */
 export function ownerWords(r: RouteView): string {
   if (r.owner === 'MESSAGE_CAPTURE') return 'message capture';
-  return r.owner === 'OPERATOR' ? 'Rahdar — not in broker.xml' : 'not recorded';
+  return r.owner === 'OPERATOR' ? `${branding.productName}, not in broker.xml` : 'not recorded';
 }

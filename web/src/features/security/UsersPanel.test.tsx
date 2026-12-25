@@ -239,7 +239,7 @@ describe('UsersPanel two-step verification', () => {
 
   it.each([
     ['self-reset', 409, /cannot reset your own two-step verification here\. Sign in with one of your recovery codes/],
-    ['mfa-required', 403, /your own session has to have verified one\. Sign out, sign in with your second factor/],
+    ['mfa-required', 403, /your session needs one too\. Sign out, sign in with yours/],
   ])('says what a refused reset (%s) means and what to do', async (slug, status, advice) => {
     serveUsers({ users: [{ ...user('alice', null), secondFactors: ['TOTP'] }] });
     server.use(

@@ -144,6 +144,26 @@ public final class AlertViews {
             @Schema(requiredMode = REQUIRED) boolean more,
             @Schema(requiredMode = REQUIRED) List<AlertWeekRow> rows) {}
 
+    /** @param subscription the subscription it is about; null when it is about something else */
+    public record AlertStartView(
+            @Schema(requiredMode = REQUIRED) long seq,
+
+            @Schema(nullable = true, description = "Null for an installation-scoped rule")
+            UUID clusterId,
+
+            @Schema(requiredMode = REQUIRED) String ruleName,
+            @Schema(nullable = true) String subscription,
+            @Schema(requiredMode = REQUIRED) String severity,
+            @Schema(requiredMode = REQUIRED) Instant startedAt) {}
+
+    /**
+     * @param more whether more started than are listed
+     * @param alerts newest first
+     */
+    public record AlertStartsView(
+            @Schema(requiredMode = REQUIRED) boolean more,
+            @Schema(requiredMode = REQUIRED) List<AlertStartView> alerts) {}
+
     public record AlertFiringView(
             @Schema(requiredMode = REQUIRED) long seq,
             @Schema(requiredMode = REQUIRED) UUID ruleId,

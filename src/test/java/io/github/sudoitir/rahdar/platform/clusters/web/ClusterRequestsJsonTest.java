@@ -14,6 +14,8 @@ import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -75,6 +77,52 @@ class ClusterRequestsJsonTest {
                 .containsExactly("Put the account in the credentials, not in a URL.");
         assertThat(validator.validate(new NodeOverrideRequest("http://u:s3cret@broker:8161/jolokia", null)))
                 .hasSize(1);
+    }
+
+    /** Java reads no account from an address whose host or password it cannot parse, and it was held as it was typed. */
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "http://ops:example@artemis_1:8161/jolokia",
+                "http://ops:exa^mple@broker:8161/jolokia",
+                "http://ops:exa/mple@broker:8161/jolokia",
+                "ops:example@broker:8161"
+            })
+    void anAccountInASeedIsRefusedWhateverItsHostOrPassword(String seed) {
+        String register = """
+                {"system":"artemis","connection":{"system":"artemis","seedUrls":["%s"]}}
+                """.formatted(seed);
+        String edit = """
+                {"connection":{"system":"artemis","seedUrls":["%s"]}}
+                """.formatted(seed);
+
+        assertThat(validator.validate(mapper.readValue(register, RegisterClusterRequest.class)))
+                .extracting(v -> v.getMessage())
+                .contains("Put the account in the Management account fields, not in the URL.");
+        assertThat(validator.validate(mapper.readValue(edit, UpdateClusterRequest.class)))
+                .extracting(v -> v.getMessage())
+                .contains("Put the account in the Management account fields, not in the URL.");
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "\"bootstrapServers\":[\"k:9092\",\"ops:example@k2:9092\"]",
+                "\"bootstrapServers\":[\"SASL_SSL://ops:example@k:9092\"]",
+                "\"bootstrapServers\":[\"k:9092\"],\"registryUrl\":\"http://ops:exa/mple@registry:8081\"",
+                "\"bootstrapServers\":[\"k:9092\"],\"connectUrl\":\"http://ops:exa/mple@connect:8083\""
+            })
+    void anAccountInAnyKafkaAddressIsRefusedBeforeTheRequestCanBeHeld(String addresses) {
+        String connection =
+                "{\"connection\":{\"system\":\"kafka\",\"securityProtocol\":\"PLAINTEXT\"," + addresses + "}";
+
+        assertThat(validator.validate(
+                        mapper.readValue(connection + ",\"system\":\"kafka\"}", RegisterClusterRequest.class)))
+                .extracting(v -> v.getMessage())
+                .containsExactly("Put the account in the credentials, not in a URL.");
+        assertThat(validator.validate(mapper.readValue(connection + "}", UpdateClusterRequest.class)))
+                .extracting(v -> v.getMessage())
+                .containsExactly("Put the account in the credentials, not in a URL.");
     }
 
     @Test

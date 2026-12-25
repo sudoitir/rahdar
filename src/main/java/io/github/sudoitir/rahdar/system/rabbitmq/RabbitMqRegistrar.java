@@ -20,6 +20,7 @@ import io.github.sudoitir.openbroker.model.ConditionStatus;
 import io.github.sudoitir.openbroker.model.ConditionTypes;
 import io.github.sudoitir.openbroker.model.NodeDescription;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.BrokerVersion;
 import io.github.sudoitir.rahdar.platform.broker.ConnectionOptions.TlsBundle;
@@ -83,7 +84,6 @@ class RabbitMqRegistrar implements ClusterRegistrar {
     static final String DATA_UNREACHABLE = "DATA_UNREACHABLE";
 
     private static final String TIMEOUT = "TIMEOUT";
-    private static final Pattern USER_INFO = Pattern.compile("(?i)([a-z][a-z0-9+.-]*://)[^/@\\s]+@");
     private static final String DNS = "DNS";
     private static final String REFUSED = "REFUSED";
     private static final String UNREACHABLE = "UNREACHABLE";
@@ -442,19 +442,14 @@ class RabbitMqRegistrar implements ClusterRegistrar {
     private static void logRefused(List<String> urls, BrokerException e) {
         List<String> chain = new ArrayList<>();
         for (Throwable t = e; t != null; t = t.getCause()) {
-            chain.add(t.getClass().getName() + ": " + redacted(t.getMessage()));
+            chain.add(t.getClass().getName() + ": " + SecretRedactor.redact(t.getMessage()));
         }
         log.info(
                 "RabbitMQ connection check refused cause={} managementUrls={} reason={} chain={}",
                 causeOf(e),
-                urls.stream().map(RabbitMqRegistrar::redacted).toList(),
+                urls.stream().map(SecretRedactor::redact).toList(),
                 e.reason(),
                 chain);
-    }
-
-    /** The text with the user info of any URL in it removed. */
-    private static String redacted(String text) {
-        return text == null ? null : USER_INFO.matcher(text).replaceAll("$1***@");
     }
 
     private ConnectionCheck failed(BrokerException e, RabbitMqConnection rabbit, List<EndpointReach> endpoints) {
@@ -492,7 +487,7 @@ class RabbitMqRegistrar implements ClusterRegistrar {
                 "Check the host and port, that the management plugin listens there and that no firewall blocks it.";
             case TIMEOUT ->
                 "Check the host and port are reachable from Rahdar and that a firewall is not dropping the traffic.";
-            case "TLS" -> "Check the TLS bundle trusts the certificate and that the host name matches it.";
+            case "TLS" -> "Check the chosen certificate trusts the broker's and that the host name matches it.";
             case "AUTHENTICATION" -> "Check the user name and password, or the token.";
             case AUTHORIZATION ->
                 "Give the account the monitoring tag so it can read the cluster: rabbitmqctl set_user_tags "

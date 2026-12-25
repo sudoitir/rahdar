@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.feature.plugins.web;
 
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
+import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.AuditOutlook;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.RoleGrant;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalSwitch.Outlook;
 import io.github.sudoitir.rahdar.kernel.plugin.PluginLicenseStore;
@@ -293,11 +294,16 @@ public final class PluginAdminViews {
                     allowableValues = {"ERROR", "WARNING"})
             String severity) {}
 
-    /** @param approvals what follows for approvals; null when the plugin does not decide about them */
-    public record PluginRemovalView(@Schema(nullable = true) PluginApprovalsView approvals) {
+    /**
+     * @param approvals what follows for approvals; null when the plugin does not decide about them
+     * @param audit what follows for the audit trail; null when the plugin keeps none of it
+     */
+    public record PluginRemovalView(
+            @Schema(nullable = true) PluginApprovalsView approvals,
+            @Schema(nullable = true) AuditOutlook audit) {
 
-        static PluginRemovalView of(Optional<Outlook> outlook) {
-            return new PluginRemovalView(outlook.map(PluginApprovalsView::of).orElse(null));
+        static PluginRemovalView of(Optional<Outlook> outlook, Optional<AuditOutlook> audit) {
+            return new PluginRemovalView(outlook.map(PluginApprovalsView::of).orElse(null), audit.orElse(null));
         }
     }
 

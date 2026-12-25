@@ -52,7 +52,7 @@ class OwnedNameSharing implements TeamSharing {
     @Override
     public List<UUID> ownersWhoMayShare(UUID clusterId, ResourceRef resource, int limit) {
         return index.ownerOf(clusterId, resource)
-                .map(team -> users.findByDisabledFalseOrderByCreatedAt().stream()
+                .map(team -> users.enabledPeople().stream()
                         .map(AppUserRepository.EnabledAccount::getId)
                         .filter(id -> access.of(id).holdsInTeam(team, Permissions.TEAM_ADMIN))
                         .limit(limit)

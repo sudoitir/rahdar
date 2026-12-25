@@ -20,13 +20,14 @@ import {
 } from './kafkaConnection.ts';
 import type { SecurityProtocol } from './api.ts';
 import { ICON } from '../../ui/icons.ts';
+import { CertificateField } from './CertificateField.tsx';
 
 function ProtocolNote({ protocol }: Readonly<{ protocol: SecurityProtocol }>) {
   if (protocol === 'SASL_PLAINTEXT') {
     return (
       <Notice title="The credentials travel unencrypted" tone="warning">
-        SASL over plaintext sends the username and password, or the token, in the clear. You can still register the
-        cluster; choose SASL over TLS if the brokers offer it.
+        SASL over plaintext sends the username and password, or the token, in the clear. Use SASL over TLS if the
+        brokers offer it.
       </Notice>
     );
   }
@@ -133,6 +134,7 @@ export function KafkaConnectionFields({
                 form.clearFieldError('oauthTokenUrl');
                 form.clearFieldError('oauthClientId');
                 form.clearFieldError('oauthClientSecret');
+                form.clearFieldError('oauthExtensions');
               }}
             />
           ) : null}
@@ -161,6 +163,15 @@ export function KafkaConnectionFields({
                 spellCheck={false}
                 {...form.getInputProps('oauthScope')}
               />
+              <Textarea
+                label="Extensions"
+                description="Optional, one name=value per line. Confluent Cloud takes logicalCluster and identityPoolId."
+                autosize
+                minRows={2}
+                autoComplete="off"
+                spellCheck={false}
+                {...form.getInputProps('oauthExtensions')}
+              />
             </>
           ) : null}
           {f.saslMechanism === 'OAUTHBEARER' && f.oauthSource === 'token' ? (
@@ -182,11 +193,7 @@ export function KafkaConnectionFields({
 
       {usesTls(f.securityProtocol) ? (
         <>
-          <TextInput
-            label="TLS bundle"
-            description="Optional. Name of a Spring SSL bundle holding the trust store and a client certificate."
-            {...form.getInputProps('tlsBundle')}
-          />
+          <CertificateField {...form.getInputProps('tlsBundle')} />
           <Text size="xs" c="dimmed" className={classes.note}>
             Host name verification is always on: a broker whose certificate does not name the address it advertises is
             refused.

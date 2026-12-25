@@ -72,10 +72,9 @@ export function AddManagementUrl({
       <form noValidate onSubmit={save}>
         <Stack gap="sm">
           <Text size="sm" c="dimmed">
-            Its pair reported <code>{endpoint?.coreUrl}</code>, which is a connector between brokers. Rahdar derives one
-            from the cluster&apos;s management URL pattern, but could not for this node
-            {endpoint?.urlProblem ? `: ${urlProblemWords(endpoint.urlProblem)}` : ' yet'}. Enter the Jolokia URL you can
-            reach this broker on.
+            No management URL could be derived for this node
+            {endpoint?.urlProblem ? `: ${urlProblemWords(endpoint.urlProblem)}` : ' yet'}. Enter this broker&apos;s
+            Jolokia URL.
           </Text>
           <TextInput
             label="Management URL"

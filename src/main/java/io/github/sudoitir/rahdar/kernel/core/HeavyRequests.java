@@ -237,6 +237,12 @@ public class HeavyRequests {
             }
         }
 
+        /** Ends the request because its time is up, when what it has so far would mislead. */
+        public HeavyTimeoutException outOfTime() {
+            reached = Bound.TIME;
+            return new HeavyTimeoutException(endpoint.name(), endpoint.time());
+        }
+
         /** The bound the request stopped at, or null when it ran to its end. */
         public Bound reached() {
             return reached;

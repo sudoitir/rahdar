@@ -105,7 +105,7 @@ export function BulkActionPreview({
           <Stack gap="sm">
             {action === 'retry' ? (
               <Text size="sm" c="dimmed">
-                {systemName} has no by-selector retry — this replays <strong>every</strong> message on the subscription.
+                {systemName} cannot retry by selector. This replays <strong>every</strong> message on the subscription.
                 Preview to see how many.
               </Text>
             ) : (

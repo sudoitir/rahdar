@@ -26,6 +26,7 @@ export function RemoveClusterSection({ clusterId }: Readonly<{ clusterId: string
   const [confirming, setConfirming] = useState(false);
   // While grants load the control is offered; the server is the enforcement point.
   const denied = !loading && !can('cluster:write', clusterId);
+  const declared = cluster.data?.connection?.declared ?? false;
   const name = cluster.data?.name;
   const environment = useEnvironments().data?.find((e) => e.id === cluster.data?.environmentId);
 
@@ -45,8 +46,8 @@ export function RemoveClusterSection({ clusterId }: Readonly<{ clusterId: string
           </List.Item>
         </List>
         <Text size="sm">
-          Nothing on the broker changes: subscriptions, messages and any capture diverts stay. The audit trail is kept.
-          Registering the cluster again starts from scratch.
+          Nothing on the broker changes, so any capture diverts stay. The audit log is kept. Registering the cluster
+          again starts from scratch.
         </Text>
 
         {denied ? (
@@ -55,9 +56,15 @@ export function RemoveClusterSection({ clusterId }: Readonly<{ clusterId: string
           </Text>
         ) : null}
 
+        {declared && !denied ? (
+          <Text size="sm" c="dimmed">
+            The server&apos;s clusters file declares this cluster. Take it out of the file first.
+          </Text>
+        ) : null}
+
         <Button
           variant="danger"
-          disabled={denied}
+          disabled={denied || declared}
           className={classes.start}
           onClick={() => {
             remove.reset();
@@ -82,9 +89,9 @@ export function RemoveClusterSection({ clusterId }: Readonly<{ clusterId: string
               </Text>
             ) : null}
             <span>
-              Removes <strong>{name}</strong> from Rahdar, with its registration, nodes, stored broker credentials,
-              alert rules, request-reply flows, message-index subscriptions and configuration history. Nothing on the
-              broker changes.
+              Deletes the registration of <strong>{name}</strong>, with its nodes, stored broker credentials, alert
+              rules, request-reply flows, message-index subscriptions and configuration history. Nothing on the broker
+              changes.
             </span>
             {remove.isError ? (
               <>

@@ -139,6 +139,24 @@
     "statuses" : [ 409 ],
     "title" : "The destination does not refuse this entry"
   }, {
+    "description" : "Something is in the way of going on with the audit records of the plugin; the detail says what. Nothing was changed and the plugin goes on. Read the hand-over again for everything that is in the way.",
+    "module" : "kernel.auditfeed",
+    "slug" : "audit-hand-over-refused",
+    "statuses" : [ 409 ],
+    "title" : "The audit records cannot be handed over now"
+  }, {
+    "description" : "Stopping the plugin moves or ends its audit chain and its destinations. Read what follows, then send acceptAudit=true. After a hand-over there is no way back except a database backup from before.",
+    "module" : "kernel.auditfeed",
+    "slug" : "audit-hand-over-unconfirmed",
+    "statuses" : [ 409 ],
+    "title" : "What follows for the audit records is not accepted"
+  }, {
+    "description" : "The audit chain of the plugin goes on without it, and a second chain would give out the same numbers, so the plugin cannot be started again. Purge its data first; it then starts with nothing.",
+    "module" : "kernel.auditfeed",
+    "slug" : "audit-handed-over",
+    "statuses" : [ 409 ],
+    "title" : "The plugin handed its audit records over"
+  }, {
     "description" : "Only a running verification can be cancelled. Read this one to see how it ended.",
     "module" : "feature.auditexport",
     "slug" : "audit-verification-ended",
@@ -156,6 +174,24 @@
     "slug" : "bad-request",
     "statuses" : [ 400, 401, 402, 403, 404, 405, 406, 407, 408, 409, 410, 411, 412, 413, 413, 414, 415, 416, 417, 418, 421, 422, 422, 423, 424, 425, 426, 428, 429, 431, 451 ],
     "title" : "Bad request"
+  }, {
+    "description" : "The board is no longer the one the change was made to, so nothing was saved. Read it again and repeat the change.",
+    "module" : "feature.boards",
+    "slug" : "board-changed",
+    "statuses" : [ 409 ],
+    "title" : "The board was changed meanwhile"
+  }, {
+    "description" : "The caller keeps as many boards as one user may. Delete one first.",
+    "module" : "feature.boards",
+    "slug" : "board-limit",
+    "statuses" : [ 409 ],
+    "title" : "Too many boards"
+  }, {
+    "description" : "The caller already has a board of this name. Choose another name, or change that board.",
+    "module" : "feature.boards",
+    "slug" : "board-name-taken",
+    "statuses" : [ 409 ],
+    "title" : "Board name already used"
   }, {
     "description" : "The broker answered with something Rahdar could not read or does not expect. Check that the endpoint is the right system and version.",
     "module" : "platform.broker",
@@ -277,11 +313,23 @@
     "statuses" : [ 422 ],
     "title" : "Bulk run refused"
   }, {
+    "description" : "A cluster's connection uses the certificate, so it cannot be deleted. Point the clusters the detail names at another one first.",
+    "module" : "platform.clusters",
+    "slug" : "certificate-in-use",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
     "description" : "The brokers belong to a cluster that is already registered. The problem names that cluster when the caller may read it; use it instead of registering another.",
     "module" : "platform.clusters",
     "slug" : "cluster-already-registered",
     "statuses" : [ 409 ],
     "title" : "These brokers are already registered"
+  }, {
+    "description" : "The server's clusters file declares this cluster, so its connection is not changed and it is not removed here. Change the file, or take the cluster out of it first.",
+    "module" : "platform.clusters",
+    "slug" : "cluster-declared",
+    "statuses" : [ 409 ],
+    "title" : "The cluster is declared in a file"
   }, {
     "description" : "The brokers did not report an identity for the cluster, so Rahdar cannot tell whether it is already registered. Check the connection and the brokers' health, then retry.",
     "module" : "platform.clusters",
@@ -420,6 +468,12 @@
     "slug" : "duplicate-audit-destination-name",
     "statuses" : [ 409 ],
     "title" : "The name is taken"
+  }, {
+    "description" : "A certificate or a configured SSL bundle with this name already exists. Choose another name, or replace the certificate.",
+    "module" : "platform.clusters",
+    "slug" : "duplicate-certificate-name",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
   }, {
     "description" : "A notification channel with this name already exists. Choose another name.",
     "module" : "feature.alerting",
@@ -1158,6 +1212,12 @@
     "slug" : "send-is-not-produce",
     "statuses" : [ 400 ],
     "title" : "A topic is produced to, not sent to"
+  }, {
+    "description" : "An instance of an older release still runs, and it would take a service account for a person. Finish the upgrade, then create the account.",
+    "module" : "kernel.security",
+    "slug" : "service-account-releases-differ",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
   }, {
     "description" : "The action needs a person signed in to the console, not an API token or an assistant. Sign in in a browser and repeat it.",
     "module" : "kernel.security",

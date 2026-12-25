@@ -157,8 +157,8 @@ function TeamList({ search, onCreated }: Readonly<{ search: TeamsSearch; onCreat
     <Section title={title} description={description}>
       {userAdmin ? null : (
         <Notice title="Team admin">
-          You see the teams you administer. Creating, renaming and deleting teams, and changing a team&apos;s patterns
-          and shares, need the user:admin permission. You can change who is a member.
+          You see only the teams you administer, and can change their members. Anything else needs the user:admin
+          permission.
         </Notice>
       )}
       <DataTable

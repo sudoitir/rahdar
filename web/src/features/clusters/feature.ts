@@ -12,6 +12,7 @@ import { RemoveClusterSection } from './RemoveClusterSection.tsx';
 import { ClusterSwitcher } from './ClusterSwitcher.tsx';
 import { ConnectionSection } from './ClusterSettings.tsx';
 import { SupportedFeatures } from './SupportedFeatures.tsx';
+import { CertificatesPanel } from './CertificatesPanel.tsx';
 import { EnvironmentsPanel } from './EnvironmentsPanel.tsx';
 import { validateTopologySearch } from './topologySearch.ts';
 
@@ -125,6 +126,7 @@ export const clustersFeature = defineFeature({
     ],
     'admin.tabs': [
       { id: 'environments', order: 30, title: 'Environments', group: 'installation', Component: EnvironmentsPanel },
+      { id: 'certificates', order: 35, title: 'Certificates', group: 'installation', Component: CertificatesPanel },
     ],
   },
   streamTopics: {

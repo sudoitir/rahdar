@@ -25,9 +25,13 @@ is itself held for a second person, and so is deleting one.
 
 ## What happens to a held change {#what-happens}
 
-- Whoever asked sees that it was sent for approval, and follows it under **Operations → Mine**.
+- Whoever asked sees that it was sent for approval, and follows it under **Operations → Mine**. Its page names who may decide
+  it, and is where they can cancel it.
 - Approvers get it in their inbox and under **Operations → Waiting for me**. The request shows what will change, how much,
   who asked and which policy holds it.
+- A request for a new, changed or deleted policy also says how many of the changes of the last 30 days that policy covers, with
+  examples. Changes recorded by an earlier release, or while there was no policy, lack their size, kind or clusters: those the
+  policy cannot be tried on are counted apart. The totals include changes on clusters you may not see; the examples do not.
 - **Approve** runs it once, as the person who asked. A result only they may see, such as a new API key, they collect
   themselves, within 15 minutes unless you change that.
 - **Reject** needs a reason, which the requester reads.
@@ -85,7 +89,8 @@ Somebody who
 - had an account before the request was made;
 - decides in the console. An API key or an assistant cannot approve, and after a while you have to sign in again to do it.
 
-A request can no longer be approved once its requester has changed somebody else's access after asking.
+A request can no longer be approved once its requester has changed somebody else's access after asking. The
+same goes for the [service accounts](./teams-and-permissions.md#service-accounts) they know a key of, and, when a service account asks, for whoever knows its keys.
 
 Rahdar refuses an access change that would leave fewer than two approvers while a policy is in force.
 

@@ -20,7 +20,7 @@ Choose ActiveMQ Classic on **Clusters → Register cluster** (`/clusters/new?sys
 - a **Jolokia URL**, such as `https://host:8161/api/jolokia`. It is required on every node, because Rahdar asks every
   node which one holds the store's lock.
 
-One account (user name and password) is used for both, with a **TLS bundle** if the certificates are not trusted
+One account (user name and password) is used for both, with a **certificate** if the certificates are not trusted
 by the JVM. **Check connection** asks every node and lists which serves and which stands by, and which features
 will be available, which will not with the reason, and which are not known yet. Nothing is saved until you
 register. A pair where two nodes both serve is refused: that is a split brain on one store.

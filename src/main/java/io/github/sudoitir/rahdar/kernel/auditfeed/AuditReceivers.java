@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.kernel.auditfeed;
 
+import io.github.sudoitir.rahdar.kernel.audit.AuditKeeper;
 import io.github.sudoitir.rahdar.kernel.audit.AuditReceiver;
 import io.github.sudoitir.rahdar.kernel.audit.AuditRetentionHold;
 import io.github.sudoitir.rahdar.kernel.plugin.PluginBridge;
@@ -36,6 +37,7 @@ public class AuditReceivers implements PluginBridge {
     private final JdbcTemplate jdbc;
     private final Map<String, Attached<AuditReceiver>> receivers = new ConcurrentHashMap<>();
     private final Map<String, Attached<AuditRetentionHold>> holds = new ConcurrentHashMap<>();
+    private final Map<String, Attached<AuditKeeper>> keepers = new ConcurrentHashMap<>();
 
     @Override
     public void attach(PluginHandle handle) {
@@ -49,6 +51,7 @@ public class AuditReceivers implements PluginBridge {
                 AuditRetentionHold.class,
                 "retentionHold",
                 handle.descriptor().audit().retentionHold());
+        AuditKeeper keeper = keeper(handle);
         if (receiver == null) {
             jdbc.update("DELETE FROM audit_receiver WHERE plugin_id = ?", handle.id());
         } else {
@@ -58,6 +61,23 @@ public class AuditReceivers implements PluginBridge {
         if (hold != null) {
             holds.put(handle.id(), new Attached<>(handle, hold));
         }
+        if (keeper != null) {
+            keepers.put(handle.id(), new Attached<>(handle, keeper));
+        }
+    }
+
+    /** Optional, and only for a plugin that receives the trail: without that it has no chain of it to hand over. */
+    private static AuditKeeper keeper(PluginHandle handle) {
+        var beans = handle.beansOfType(AuditKeeper.class).values();
+        if (beans.isEmpty()) {
+            return null;
+        }
+        if (beans.size() > 1 || !handle.descriptor().audit().receive()) {
+            throw new IllegalStateException(
+                    "Plugin \"%s\" must provide at most one AuditKeeper and declare audit.receive in plugin.json for it"
+                            .formatted(handle.id()));
+        }
+        return beans.iterator().next();
     }
 
     /** The one bean of {@code type} when the manifest declares {@code flag}, null when it does not; anything else refuses activation. */
@@ -83,6 +103,7 @@ public class AuditReceivers implements PluginBridge {
     public void detach(PluginHandle handle) {
         receivers.computeIfPresent(handle.id(), (id, current) -> current.handle() == handle ? null : current);
         holds.computeIfPresent(handle.id(), (id, current) -> current.handle() == handle ? null : current);
+        keepers.computeIfPresent(handle.id(), (id, current) -> current.handle() == handle ? null : current);
     }
 
     /** The receivers attached on this replica. */
@@ -97,6 +118,15 @@ public class AuditReceivers implements PluginBridge {
     /** The retention hold of a plugin attached on this replica, null for any other. */
     Attached<AuditRetentionHold> hold(String pluginId) {
         return holds.get(pluginId);
+    }
+
+    /** The plugins on this replica that can hand their audit records over. */
+    List<String> keepers() {
+        return keepers.keySet().stream().sorted().toList();
+    }
+
+    Attached<AuditKeeper> keeper(String pluginId) {
+        return keepers.get(pluginId);
     }
 
     /** Runs inside the transaction that uninstalls the plugin; its gaps go with the cursor. */

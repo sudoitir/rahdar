@@ -145,7 +145,7 @@ describe('the estate Alerts page', () => {
     serve([], 403);
     renderAppAt('/alerts');
 
-    expect(await screen.findByText(/alert:read permission, on Rahdar or on a cluster/)).toBeInTheDocument();
+    expect(await screen.findByText(/alert:read permission, on a cluster or on all of them/)).toBeInTheDocument();
     expect(screen.queryByRole('grid', { name: 'Firing alerts' })).not.toBeInTheDocument();
   });
 

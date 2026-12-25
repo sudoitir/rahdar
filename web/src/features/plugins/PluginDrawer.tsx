@@ -14,6 +14,8 @@ import { safeHref } from '../../ui/safeHref.ts';
 import { Section } from '../../ui/Section.tsx';
 import { DataTable } from '../../ui/table/index.ts';
 import { ApprovalsAfter, Obstacles } from './ApprovalsAfter.tsx';
+import { AuditAfter } from './AuditAfter.tsx';
+import { AuditHandOver } from './AuditHandOver.tsx';
 import { ConfirmAction } from './ConfirmAction.tsx';
 import { LicenseTab } from './LicenseTab.tsx';
 import {
@@ -132,7 +134,7 @@ function OverviewTab({ plugin, info }: Readonly<{ plugin: PluginView; info: Plug
       <Group gap="xs">
         <Text size="sm">
           <b>{STATUS[plugin.status] ?? plugin.status}</b>
-          {plugin.failure ? ` — ${plugin.failure}` : ''}
+          {plugin.failure ? `: ${plugin.failure}` : ''}
         </Text>
         {plugin.verified ? null : <UnverifiedBadge />}
       </Group>
@@ -157,13 +159,13 @@ function ContributionsTab({ plugin, info }: Readonly<{ plugin: PluginView; info:
       {info.contributions.permissions.map((p) => (
         <List.Item key={p.action}>
           Permission <Code>{p.action}</Code>
-          {p.description ? ` — ${p.description}` : ''}
+          {p.description ? `: ${p.description}` : ''}
         </List.Item>
       ))}
       {info.contributions.mcpTools.map((t) => (
         <List.Item key={t.name}>
           Assistant tool <Code>{t.name}</Code> ({t.posture === 'read' ? 'reads' : 'changes things'})
-          {t.description ? ` — ${t.description}` : ''}
+          {t.description ? `: ${t.description}` : ''}
         </List.Item>
       ))}
       {info.contributions.settingKeys.map((k) => (
@@ -178,7 +180,7 @@ function ContributionsTab({ plugin, info }: Readonly<{ plugin: PluginView; info:
       ))}
       {info.contributions.identityProviders.map((i) => (
         <List.Item key={i.id}>
-          Sign-in <Code>{i.id}</Code> — {i.label}; receives the passwords typed for it
+          Sign-in <Code>{i.id}</Code> ({i.label}): receives the passwords typed for it
         </List.Item>
       ))}
       {info.requires.length > 0 ? <List.Item>Requires {info.requires.join(', ')}</List.Item> : null}
@@ -310,7 +312,9 @@ function enableLabel(pending: Pending, plugin: PluginView): string {
 }
 
 /** What stops with the plugin. With approvals to tell about, it is said in fewer words. */
-function whatStops(uninstall: boolean, aboutApprovals: boolean): string {
+function whatStops(uninstall: boolean, aboutApprovals: boolean, forGood: boolean): string {
+  if (forGood && !uninstall)
+    return 'Its screens, API and jobs stop for everyone. Its data is kept, but it cannot be enabled again.';
   if (aboutApprovals) {
     return `Its screens, API and jobs stop for everyone. ${uninstall ? 'Its data is kept.' : 'Enable brings it back.'}`;
   }
@@ -354,9 +358,10 @@ function Confirmations({
   onPurged: () => void;
 }>) {
   const approvals = removal.data?.approvals;
+  const audit = removal.data?.audit;
   const gate = useGateStatus();
   // Break-glass passes by what is in the way; while it is not known, the server has the last word.
-  const inTheWay = !!approvals?.obstacles.length && gate.data?.breakGlass === false;
+  const inTheWay = (!!approvals?.obstacles.length && gate.data?.breakGlass === false) || !!audit?.obstacles.length;
   const reading = removal.isFetching && !removal.data;
   return (
     <>
@@ -389,7 +394,9 @@ function Confirmations({
         onClose={onCancel}
         title={pending === 'uninstall' ? `Uninstall ${info.title}` : `Disable ${info.title}`}
         confirmLabel={pending === 'uninstall' ? `Uninstall ${info.title}` : `Disable ${info.title}`}
-        danger={pending === 'uninstall'}
+        danger={pending === 'uninstall' || !!audit?.needsConfirmation}
+        // What is for good is said last, so it is read before the button and not hidden in a box above it.
+        scroll={audit?.effect === 'SWITCH' ? 'dialog' : 'body'}
         pending={lifecycle.isPending}
         waiting={removal.isFetching || inTheWay}
         error={lifecycle.error}
@@ -397,9 +404,12 @@ function Confirmations({
       >
         <Stack gap="sm">
           {approvals ? <Obstacles obstacles={approvals.obstacles} passedBy={gate.data?.breakGlass === true} /> : null}
+          {audit ? <Obstacles obstacles={audit.obstacles} passedBy={false} /> : null}
           {/* What stops is said once it is known whether approvals are part of it, so no sentence changes while it is read. */}
           <Text size="sm">
-            {reading ? 'Checking what stops with it…' : whatStops(pending === 'uninstall', !!approvals)}
+            {reading
+              ? 'Checking what stops with it…'
+              : whatStops(pending === 'uninstall', !!approvals, audit?.effect === 'SWITCH')}
           </Text>
           {approvals ? (
             <ApprovalsAfter
@@ -409,10 +419,9 @@ function Confirmations({
               onAccept={unheld.onChange}
             />
           ) : null}
-          {removal.error ? (
-            <Text size="sm">What follows for approvals is unavailable: {removal.error.message}</Text>
-          ) : null}
-          {info.contributions.auditRetentionHold ? (
+          {audit ? <AuditAfter audit={audit} /> : null}
+          {removal.error ? <Text size="sm">What follows is unavailable: {removal.error.message}</Text> : null}
+          {info.contributions.auditRetentionHold && !audit ? (
             <Text size="sm">
               {pending === 'uninstall'
                 ? 'Audit records it holds back can be deleted again.'
@@ -507,13 +516,14 @@ export function PluginDrawer({
   const [ackMissing, setAckMissing] = useState(false);
   const [unheld, setUnheld] = useState(false);
   const [unheldMissing, setUnheldMissing] = useState(false);
+  const [givingUp, setGivingUp] = useState(false);
   const [tab, setTab] = useDrawerTab(plugin);
   const lifecycle = useLifecycle();
   const purge = usePurge();
   const history = usePluginHistory(plugin?.id);
   const purgePlan = usePurgePlan(plugin?.id, !!plugin && (tab === 'data' || pending === 'purge'));
   const stopping = pending === 'disable' || pending === 'uninstall';
-  const removal = useRemoval(plugin?.id, cascade, stopping);
+  const removal = useRemoval(plugin?.id, { cascade, uninstall: pending === 'uninstall' }, stopping);
   const info = plugin?.info;
 
   // Enable and roll back are first tried plainly; when the server says they need confirming, it says
@@ -532,7 +542,14 @@ export function PluginDrawer({
     }
     if (plugin) {
       lifecycle.mutate(
-        { id: plugin.id, action, cascade, acknowledge: acknowledged, acceptUnheld: mayRunUnheld },
+        {
+          id: plugin.id,
+          action,
+          cascade,
+          acknowledge: acknowledged,
+          acceptUnheld: mayRunUnheld,
+          acceptAudit: stopping && !!removal.data?.audit?.needsConfirmation,
+        },
         {
           onSuccess: () => {
             notify.succeeded({ action: VERBS[action], subject: `plugin ${plugin.info.title}` });
@@ -566,7 +583,7 @@ export function PluginDrawer({
       opened={!!plugin}
       onClose={onClose}
       // One Escape closes one layer: while a confirmation is open, it closes that, not the drawer.
-      closeOnEscape={pending === null}
+      closeOnEscape={pending === null && !givingUp}
       position="right"
       size="lg"
       title={info ? `${info.title} ${plugin?.version}` : ''}
@@ -611,24 +628,29 @@ export function PluginDrawer({
           </Tabs.Panel>
 
           <Tabs.Panel value="actions" pt="md">
-            <ActionsTab
-              plugin={plugin}
-              info={info}
-              canInstall={canInstall}
-              cannotInstall={cannotInstall}
-              actions={actions}
-              onUpdate={onUpdate}
-              onPick={(key) => {
-                lifecycle.reset();
-                purge.reset();
-                setCascade(false);
-                setAcknowledged(false);
-                setAckMissing(false);
-                setUnheld(false);
-                setUnheldMissing(false);
-                setPending(key);
-              }}
-            />
+            <Stack gap="xl">
+              {plugin.status === 'uninstalled' ? null : (
+                <AuditHandOver pluginId={plugin.id} title={info.title} asking={givingUp} onAsk={setGivingUp} />
+              )}
+              <ActionsTab
+                plugin={plugin}
+                info={info}
+                canInstall={canInstall}
+                cannotInstall={cannotInstall}
+                actions={actions}
+                onUpdate={onUpdate}
+                onPick={(key) => {
+                  lifecycle.reset();
+                  purge.reset();
+                  setCascade(false);
+                  setAcknowledged(false);
+                  setAckMissing(false);
+                  setUnheld(false);
+                  setUnheldMissing(false);
+                  setPending(key);
+                }}
+              />
+            </Stack>
           </Tabs.Panel>
         </Tabs>
       ) : null}

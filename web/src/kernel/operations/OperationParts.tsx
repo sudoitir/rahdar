@@ -1,4 +1,5 @@
-import { Text } from '@mantine/core';
+import { List, Text } from '@mantine/core';
+import type { ReactNode } from 'react';
 
 import { Notice } from '../../ui/Notice.tsx';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
@@ -64,20 +65,42 @@ export function OperationSteps({ steps }: Readonly<{ steps: readonly OperationSt
   );
 }
 
-/** What follows from how it ended, when that is not simply "done". The header's badge names the state. */
-export function OperationOutcome({ operation }: Readonly<{ operation: Operation }>) {
-  const cause = operation.error ? `${operation.error} ` : '';
+/**
+ * What follows from how it ended, when that is not simply "done". The header's badge names the state.
+ *
+ * An error of several lines says what happened in the first and one cause in each of the others.
+ */
+export function OperationOutcome({
+  operation,
+  action,
+}: Readonly<{
+  operation: Operation;
+  /** The way to all that failed, for work that has a page of its own. */
+  action?: ReactNode;
+}>) {
+  const [said = '', ...causes] = operation.error?.split('\n') ?? [];
+  const cause = said ? `${said} ` : '';
+  const each =
+    causes.length > 0 ? (
+      <List size="sm" mt="xs" aria-label="Causes">
+        {causes.map((line) => (
+          <List.Item key={line}>{line}</List.Item>
+        ))}
+      </List>
+    ) : null;
   switch (operation.state) {
     case 'PARTIAL':
       return (
-        <Notice tone="warning" title="Part of it was not done">
+        <Notice tone="warning" title="Part of it was not done" action={action}>
           {cause}What was done stays done.
+          {each}
         </Notice>
       );
     case 'FAILED':
       return (
-        <Notice tone="danger" title="It did not complete">
+        <Notice tone="danger" title="It did not complete" action={action}>
           {cause}Check the target before you try again.
+          {each}
         </Notice>
       );
     case 'REFUSED':

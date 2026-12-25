@@ -20,6 +20,7 @@ import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.kernel.security.RahdarPrincipal;
 import io.github.sudoitir.rahdar.kernel.security.ScopeHierarchy;
 import io.github.sudoitir.rahdar.kernel.security.SessionAuthentication;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -57,6 +58,7 @@ public class Approvals {
     private final UngatedReplicas ungated;
     private final ScopeHierarchy clusters;
     private final ApproverHeadcount headcount;
+    private final PolicyHindsight hindsight;
 
     Approvals(
             HeldStore store,
@@ -72,7 +74,8 @@ public class Approvals {
             RequestPolicies policies,
             UngatedReplicas ungated,
             ScopeHierarchy clusters,
-            ApproverHeadcount headcount) {
+            ApproverHeadcount headcount,
+            PolicyHindsight hindsight) {
         this.store = store;
         this.approvers = approvers;
         this.providers = providers;
@@ -87,6 +90,7 @@ public class Approvals {
         this.ungated = ungated;
         this.clusters = clusters;
         this.headcount = headcount;
+        this.hindsight = hindsight;
     }
 
     /** Which requests a listing shows. */
@@ -102,6 +106,10 @@ public class Approvals {
      *
      * @param version what a decision must echo, with {@code view.paramsHash()}
      * @param link the request's page in the console
+     * @param clusterName the name of its cluster, or null when it acts on none or the cluster is gone
+     * @param environmentName the same of its environment
+     * @param approvers who may approve it now, while it waits; null when that is not known
+     * @param hindsight what a change of a policy would have meant lately, while it waits; null for any other change
      * @param policy what Rahdar's own policies ask of it; null when a plugin held it, or when they cannot be read
      * @param alsoActsOn the clusters it acts on besides its own, while it is open
      * @param noApprover why it would wait in vain, for its requester: nobody else could approve it now. Null otherwise
@@ -114,6 +122,10 @@ public class Approvals {
             String tokenName,
             int version,
             String approverHint,
+            String clusterName,
+            String environmentName,
+            Approvers approvers,
+            Hindsight hindsight,
             PolicyFacts policy,
             List<OtherCluster> alsoActsOn,
             String noApprover,
@@ -125,6 +137,23 @@ public class Approvals {
             boolean canCancel,
             boolean mfaVerified,
             Boolean requesterLacksPermission) {}
+
+    /** Who may approve a request: some of them by name, and whether there are more. Names and nothing else. */
+    public record Approvers(List<String> usernames, boolean more) {}
+
+    /**
+     * How many of the changes people asked for lately a policy covers, before and after a change of it.
+     *
+     * @param since from when on changes were counted
+     * @param heldBefore null for a new policy
+     * @param held null for a policy that is deleted
+     * @param untold how many are left out of {@code changes}, as their kind, size or clusters were not recorded
+     * @param examples some of those the change makes a difference to
+     */
+    public record Hindsight(
+            Instant since, int changes, Integer heldBefore, Integer held, int untold, List<Example> examples) {}
+
+    public record Example(UUID id, String summary, Instant at) {}
 
     /** A cluster a request also acts on. Both are null for one the reader may neither see nor approve on. */
     public record OtherCluster(UUID clusterId, String name) {}
@@ -231,15 +260,18 @@ public class Approvals {
         boolean mine = row.requesterId().equals(me.userId());
         String refusal;
         String noApprover = null;
+        Approvers named = null;
         if (row.state() != HeldState.HELD) {
             refusal = "It is no longer waiting for a decision.";
         } else {
             Optional<AttachedProvider> deciding = decidingOn(row);
-            if (mine
-                    && deciding.filter(provider -> approvers.nobodyCan(row, provider))
-                            .isPresent()) {
-                noApprover = GateEngine.NOBODY_NOW;
+            if (mine) {
+                noApprover = deciding.flatMap(provider -> approvers.nobodyCan(row, provider))
+                        .orElse(null);
             }
+            named = deciding.flatMap(provider -> approvers.named(row, provider))
+                    .map(who -> new Approvers(who.usernames(), who.more()))
+                    .orElse(null);
             refusal = deciding.map(provider -> refusal(me, row, provider))
                     .orElse(Optional.of("The provider that held it does not decide requests here now."))
                     .orElse(null);
@@ -249,6 +281,10 @@ public class Approvals {
                 row.tokenName(),
                 row.version(),
                 row.approverHint(),
+                row.clusterId() == null ? null : clusters.clusterName(row.clusterId()),
+                row.environmentId() == null ? null : clusters.environmentName(row.environmentId()),
+                named,
+                hindsight.of(me, row).orElse(null),
                 policies.of(row.providerId(), row.policy()).orElse(null),
                 alsoActsOn(me, row),
                 noApprover,

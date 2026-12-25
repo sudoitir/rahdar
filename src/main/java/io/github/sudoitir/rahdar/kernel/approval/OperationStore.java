@@ -1,18 +1,23 @@
 package io.github.sudoitir.rahdar.kernel.approval;
 
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
+import io.github.sudoitir.rahdar.kernel.gate.Effect;
+import io.github.sudoitir.rahdar.kernel.gate.Trait;
 import java.nio.charset.StandardCharsets;
+import java.sql.Array;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -31,7 +36,6 @@ import tools.jackson.databind.json.JsonMapper;
 class OperationStore {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
-    private static final TypeReference<List<DisplayRow>> DISPLAY = new TypeReference<>() {};
     private static final TypeReference<Map<String, String>> APPROVAL = new TypeReference<>() {};
 
     /** An event is written by the instance's clock and the run by the database's, so they may differ a little. */
@@ -83,7 +87,37 @@ class OperationStore {
             Map<String, String> approval,
             UUID clusterId,
             UUID environmentId,
-            UUID replicaId) {}
+            UUID replicaId,
+            Kind kind) {}
+
+    /**
+     * What a run is judged by when a policy is tried on it.
+     *
+     * @param traits {@code null} when the operation could not say
+     * @param effect what it was expected to do; {@code null} while nothing decides about changes, as nobody asks then
+     * @param alsoClusterIds the other clusters it acts on; {@code null} when they are not known
+     */
+    record Kind(Set<Trait> traits, Effect effect, Collection<UUID> alsoClusterIds) {}
+
+    /**
+     * A change somebody asked for, whether or not it was held or ran.
+     *
+     * @param traits {@code null} when they were not recorded
+     * @param effect {@code null} when it was not recorded; it has no state key
+     * @param alsoClusterIds the other clusters it acts on; {@code null} when they were not recorded
+     */
+    record Asked(
+            UUID id,
+            String type,
+            Set<Trait> traits,
+            Effect effect,
+            UUID clusterId,
+            UUID environmentId,
+            List<UUID> alsoClusterIds,
+            String summary,
+            UUID userId,
+            UUID tokenId,
+            Instant at) {}
 
     /** A run that has not ended, and for how long it has been running. */
     record Running(UUID id, UUID replicaId, Duration age) {}
@@ -143,8 +177,8 @@ class OperationStore {
         own.executeWithoutResult(status -> jdbc.update(
                 """
                 INSERT INTO operation_run (id, type, type_version, origin, user_id, username, token_id, token_name, summary, display,
-                    approval, cluster_id, environment_id, replica_id)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?, ?, ?)""",
+                    approval, cluster_id, environment_id, replica_id, traits, effect_count, effect_unit, also_cluster_ids)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?, ?, ?, ?::text[], ?, ?, ?::uuid[])""",
                 run.id(),
                 run.type(),
                 run.typeVersion(),
@@ -158,7 +192,13 @@ class OperationStore {
                 run.approval() == null ? null : JSON.writeValueAsString(run.approval()),
                 run.clusterId(),
                 run.environmentId(),
-                run.replicaId()));
+                run.replicaId(),
+                run.kind().traits() == null
+                        ? null
+                        : array(run.kind().traits().stream().sorted().toList()),
+                run.kind().effect() == null ? null : run.kind().effect().count(),
+                run.kind().effect() == null ? null : run.kind().effect().unit(),
+                run.kind().alsoClusterIds() == null ? null : array(run.kind().alsoClusterIds())));
     }
 
     /** How many bytes the input is as it is stored. */
@@ -241,6 +281,64 @@ class OperationStore {
                 .stream().findFirst();
     }
 
+    /**
+     * What {@link #asked(int, int)} reads. Ids are ordered by time, so each half reads the end of its primary key. The
+     * first id of the days is a subselect on purpose: {@code uuidv7()} is volatile, and compared with it directly every id
+     * down to the oldest would be read and thrown away. A subselect is worked out once and bounds the index.
+     */
+    static final String ASKED = """
+                (SELECT h.id, h.type, h.traits, (h.effect ->> 'count')::bigint AS effect_count,
+                        h.effect ->> 'unit' AS effect_unit, h.cluster_id, h.environment_id, h.also_cluster_ids, h.summary,
+                        h.requester_id AS user_id, h.token_id, h.requested_at AS at
+                 FROM held_operation h
+                 WHERE h.id >= (SELECT uuidv7(make_interval(days => ?))) ORDER BY h.id DESC LIMIT ?)
+                UNION ALL
+                (SELECT r.id, r.type, r.traits, r.effect_count, r.effect_unit, r.cluster_id, r.environment_id,
+                        r.also_cluster_ids, r.summary, r.user_id, r.token_id, r.started_at AS at
+                 FROM operation_run r
+                 WHERE r.id >= (SELECT uuidv7(make_interval(days => ?))) AND r.origin <> 'SYSTEM' AND NOT EXISTS
+                       (SELECT 1 FROM held_operation h WHERE h.id = r.id)
+                 ORDER BY r.id DESC LIMIT ?)
+                ORDER BY id DESC LIMIT ?""";
+
+    /**
+     * The changes people asked for in the last {@code days}, newest first and at most {@code limit}. What ran without a
+     * person is left out: nobody could have approved it.
+     */
+    List<Asked> asked(int days, int limit) {
+        return jdbc.query(ASKED, OperationStore::asked, -days, limit, -days, limit, limit);
+    }
+
+    /** When the first change that is still recorded was asked for. */
+    Optional<Instant> firstAsked() {
+        return Optional.ofNullable(jdbc.queryForObject("""
+                SELECT least((SELECT requested_at FROM held_operation ORDER BY id LIMIT 1),
+                             (SELECT started_at FROM operation_run ORDER BY id LIMIT 1))""", OffsetDateTime.class))
+                .map(OffsetDateTime::toInstant);
+    }
+
+    private static Asked asked(ResultSet rs, int i) throws SQLException {
+        Array traits = rs.getArray("traits");
+        Array also = rs.getArray("also_cluster_ids");
+        String unit = rs.getString("effect_unit");
+        return new Asked(
+                rs.getObject("id", UUID.class),
+                rs.getString("type"),
+                traits == null
+                        ? null
+                        : Arrays.stream((String[]) traits.getArray())
+                                .map(Trait::valueOf)
+                                .collect(Collectors.toSet()),
+                unit == null ? null : new Effect(rs.getLong("effect_count"), unit, "", null),
+                rs.getObject("cluster_id", UUID.class),
+                rs.getObject("environment_id", UUID.class),
+                also == null ? null : List.of((UUID[]) also.getArray()),
+                StoredRequest.text(rs.getString("summary")),
+                rs.getObject("user_id", UUID.class),
+                rs.getObject("token_id", UUID.class),
+                instant(rs, "at"));
+    }
+
     /** Newest first, those asked before {@code before} (an id) when it is given. */
     List<Row> list(Readable readable, Filter filter, UUID before, int limit) {
         List<Object> args = new ArrayList<>();
@@ -317,7 +415,7 @@ class OperationStore {
                 rs.getObject("id", UUID.class),
                 rs.getString("type"),
                 rs.getInt("type_version"),
-                rs.getString("summary"),
+                StoredRequest.text(rs.getString("summary")),
                 origin(rs.getString("auth_kind")),
                 rs.getString("username"),
                 rs.getString("token_name"),
@@ -328,8 +426,8 @@ class OperationStore {
                 instant(rs, "ended_at"),
                 OperationState.valueOf(rs.getString("state")),
                 rs.getObject("affected_count", Long.class),
-                rs.getString("error"),
-                JSON.readValue(rs.getString("display"), DISPLAY),
+                StoredRequest.text(rs.getString("error")),
+                StoredRequest.rows(rs.getString("type"), rs.getString("display")),
                 approval == null ? null : JSON.readValue(approval, APPROVAL),
                 wayBack == null ? null : JSON.readValue(wayBack, WayBackRow.class),
                 rs.getBoolean("held"));

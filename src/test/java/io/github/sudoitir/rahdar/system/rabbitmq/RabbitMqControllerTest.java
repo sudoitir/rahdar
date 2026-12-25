@@ -38,7 +38,15 @@ class RabbitMqControllerTest {
     private final RabbitMqShovels shovels = mock(RabbitMqShovels.class);
     private final RabbitMqFederation federation = mock(RabbitMqFederation.class);
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new RabbitMqController(
-                    vhosts, queues, exchanges, bindings, policies, permissions, shovels, federation))
+                    vhosts,
+                    queues,
+                    exchanges,
+                    bindings,
+                    mock(RabbitMqRouting.class),
+                    policies,
+                    permissions,
+                    shovels,
+                    federation))
             .build();
 
     @Test

@@ -125,7 +125,7 @@ export function TransformerFields({
       <FieldRow>
         <TextInput
           label="Add a transformer property"
-          description="Passed to the class as it is loaded. Properties on their own configure nothing — a class is required."
+          description="Passed to the class as it is loaded. Properties do nothing without a class."
           size="xs"
           {...property.getInputProps('key')}
         />

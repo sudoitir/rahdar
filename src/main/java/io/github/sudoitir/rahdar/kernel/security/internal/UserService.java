@@ -15,6 +15,7 @@ import io.github.sudoitir.rahdar.kernel.security.RahdarPrincipal;
 import io.github.sudoitir.rahdar.kernel.security.ScopeIds;
 import io.github.sudoitir.rahdar.kernel.security.SecondFactors;
 import io.github.sudoitir.rahdar.kernel.security.SecurityProblems;
+import io.github.sudoitir.rahdar.kernel.security.ServiceAccounts;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.AppUserEntity;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.AppUserRepository;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.RoleEntity;
@@ -72,7 +73,7 @@ public class UserService {
     @Transactional(readOnly = true)
     public List<UserView> list() {
         Set<String> credential = credentialProviders();
-        return users.findAllByOrderByUsername().stream()
+        return users.findByProviderIdNotOrderByUsername(ServiceAccounts.PROVIDER).stream()
                 .map(u -> toView(u, lockOf(u), credential))
                 .toList();
     }
@@ -320,11 +321,13 @@ public class UserService {
                 .filter(ur -> GLOBAL_SCOPE.equals(ur.getScopeType()))
                 .map(UserRoleEntity::getUserId)
                 .distinct()
-                .filter(id -> users.findById(id).map(u -> !u.isDisabled()).orElse(false))
+                .filter(id -> users.findById(id)
+                        .map(u -> !u.isDisabled() && !u.isService())
+                        .orElse(false))
                 .count();
         boolean userHoldsAdmin = userRoles.findByIdUserId(user.getId()).stream()
                 .anyMatch(ur -> ur.getRoleId().equals(admin.getId()) && GLOBAL_SCOPE.equals(ur.getScopeType()));
-        if (userHoldsAdmin && adminHolders <= 1) {
+        if (!user.isService() && userHoldsAdmin && adminHolders <= 1) {
             throw new ConflictException(
                     SecurityProblems.LAST_ADMIN, "Cannot " + verb + " the last enabled global administrator.");
         }
@@ -357,16 +360,6 @@ public class UserService {
     }
 
     private UserView toView(AppUserEntity user, Instant lockedUntil, Set<String> credentialProviders) {
-        List<GrantSummary> grants = userRoles.findByIdUserId(user.getId()).stream()
-                .map(ur -> new GrantSummary(
-                        roles.findById(ur.getRoleId()).map(RoleEntity::getName).orElse("?"),
-                        ur.getRoleId(),
-                        ur.getScopeType(),
-                        GLOBAL_SCOPE.equals(ur.getScopeType()) || ScopeIds.GLOBAL.equals(ur.getScopeId())
-                                ? null
-                                : ur.getScopeId()))
-                .distinct()
-                .toList();
         return new UserView(
                 user.getId(),
                 user.getUsername(),
@@ -378,6 +371,19 @@ public class UserService {
                 secondFactors.map(f -> f.enrolledMethods(user.getId())).orElse(List.of()),
                 secondFactors.map(f -> f.required(user.getId())).orElse(false),
                 credentialProviders.contains(user.getProviderId()),
-                grants);
+                grantsOf(user.getId()));
+    }
+
+    List<GrantSummary> grantsOf(UUID userId) {
+        return userRoles.findByIdUserId(userId).stream()
+                .map(ur -> new GrantSummary(
+                        roles.findById(ur.getRoleId()).map(RoleEntity::getName).orElse("?"),
+                        ur.getRoleId(),
+                        ur.getScopeType(),
+                        GLOBAL_SCOPE.equals(ur.getScopeType()) || ScopeIds.GLOBAL.equals(ur.getScopeId())
+                                ? null
+                                : ur.getScopeId()))
+                .distinct()
+                .toList();
     }
 }

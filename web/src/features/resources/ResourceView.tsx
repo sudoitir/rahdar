@@ -25,6 +25,7 @@ import { PageHeader } from '../../ui/PageHeader.tsx';
 import { Pager } from '../../ui/Pager.tsx';
 import { Toolbar } from '../../ui/Toolbar.tsx';
 import { ClusterListGaps, ShortListEmpty, useCluster } from '../clusters/index.ts';
+import { useCloseDestinationGate } from './closeGates.ts';
 import { resourceColumns, type ColumnDeps } from './columns.tsx';
 import { ResourceActions } from '../../kernel/actions/ResourceActions.tsx';
 import type { ActionKind, ActionTargets } from '../../kernel/actions/types.ts';
@@ -81,12 +82,12 @@ const CONFIG: {
   destinations: {
     hook: useDestinations,
     columns: resourceColumns.destinations,
-    rowKey: (r) => `${r.nodeId}:${r.name}`,
+    // The id and not the name: two virtual hosts may each have an exchange of one name.
+    rowKey: (r) => `${r.nodeId}:${r.id}`,
     filter: 'Destination name',
     noun: 'destination',
     summary: 'Destinations with their subscriptions and messages, read live from each node.',
-    about:
-      'A destination is a named place that producers send to; the broker routes each message to the subscriptions bound to it. One appears when a subscription is created or a producer first sends to it.',
+    about: 'Destinations are listed once a subscription is created or a producer first sends to them.',
     menu: {
       kind: 'destination',
       target: (r) => ({ ...refOfView(r), snapshot: r }),
@@ -100,8 +101,7 @@ const CONFIG: {
     filter: 'Subscription name or channel id',
     noun: 'consumer',
     summary: 'Consumers attached to a subscription, read live from each node.',
-    about:
-      'A consumer is a client attached to a subscription and receiving its messages. There are none while no client is attached; one appears as soon as a client attaches.',
+    about: 'Consumers are listed while their client is attached to a subscription.',
     menu: {
       kind: 'consumer',
       target: (r) => ({
@@ -122,8 +122,7 @@ const CONFIG: {
     filter: 'Channel id, connection id or user',
     noun: 'channel',
     summary: 'Client channels, read live from each node.',
-    about:
-      "A channel is a client's unit of work on a connection; it owns that client's producers and consumers. There are none while no client is connected; one appears when a client opens a channel.",
+    about: 'Channels are listed while a client has them open.',
     menu: {
       kind: 'channel',
       target: (r) => ({
@@ -143,8 +142,7 @@ const CONFIG: {
     filter: 'Remote address, client id or connection id',
     noun: 'connection',
     summary: 'Client connections, read live from each node.',
-    about:
-      "A connection is a client's network link to a broker node. There are none while no client is connected; one appears when a client connects to a node's acceptor.",
+    about: 'Connections are listed while a client is connected to a node.',
     menu: {
       kind: 'connection',
       target: (r) => ({
@@ -163,8 +161,7 @@ const CONFIG: {
     filter: 'Destination, producer name or channel id',
     noun: 'producer',
     summary: 'Producers sending to a destination, read live from each node.',
-    about:
-      "A producer is a client's sender to a destination. There are none while no client holds one open; one appears when a client creates a producer on a channel.",
+    about: 'Producers are listed while a client holds them open on a channel.',
     menu: {
       kind: 'producer',
       target: (r) => ({
@@ -239,9 +236,7 @@ function ResourceEmpty({
             ? `${unreachable[0]} could not be reached`
             : `${unreachable.length} nodes could not be reached`
         }
-        description={`There may be ${nouns} here that Rahdar cannot currently see. ${
-          unreachable.length === 1 ? 'This node' : 'These nodes'
-        } did not answer the last scrape, so this is an incomplete view rather than an empty cluster.`}
+        description="Some nodes didn't answer. Results may be missing."
         nodes={unreachable}
       />
     );
@@ -251,7 +246,7 @@ function ResourceEmpty({
       <EmptyState
         kind="empty"
         title="You're not in any team on this cluster"
-        description={`${nouns.charAt(0).toUpperCase()}${nouns.slice(1)} here belong to teams, and you are in none that owns ${nouns} on this cluster. Ask a platform administrator to add you to a team.`}
+        description={`${nouns.charAt(0).toUpperCase()}${nouns.slice(1)} here belong to teams, and none of yours owns any. Ask a platform administrator to add you to a team.`}
       />
     );
   }
@@ -259,9 +254,7 @@ function ResourceEmpty({
     <EmptyState
       kind="empty"
       title={reach === 'teams' ? `No ${nouns} in your teams on this cluster` : `No ${nouns} right now`}
-      description={
-        perNode ? `${about} This view is a live read across every serving node, one request per node per load.` : about
-      }
+      description={perNode ? `${about} Read live from every serving node.` : about}
     />
   );
 }
@@ -346,9 +339,10 @@ export function ResourceView({ kind }: Readonly<{ kind: Kind }>) {
 
   const fetchedAt = query.dataUpdatedAt > 0 ? query.dataUpdatedAt : null;
   const system = cluster.data?.system?.id;
+  const closeBlocked = useCloseDestinationGate(clusterId)?.kind === 'blocked';
   const columns = useMemo(
-    () => config.columns({ clusterId, fetchedAt, system, oneKind: kindLabel !== undefined }),
-    [config, clusterId, fetchedAt, system, kindLabel],
+    () => config.columns({ clusterId, fetchedAt, closeBlocked, system, oneKind: kindLabel !== undefined }),
+    [config, clusterId, fetchedAt, closeBlocked, system, kindLabel],
   );
 
   const cellFilters = Object.fromEntries(

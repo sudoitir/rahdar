@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.system.rabbitmq;
 
 import io.github.sudoitir.openbroker.Endpoint;
 import io.github.sudoitir.openbroker.Plane;
+import io.github.sudoitir.rahdar.kernel.core.AddressSecrets;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.LinkedHashSet;
@@ -89,8 +90,8 @@ final class ManagementUrls {
             throw invalid(token);
         }
         if (uri.getRawUserInfo() != null) {
-            throw new IllegalArgumentException(
-                    "'" + hidden(token) + "' must not carry an account: put it in the credentials.");
+            throw new IllegalArgumentException("'" + AddressSecrets.withoutAccount(token)
+                    + "' must not carry an account: put it in the credentials.");
         }
         if (uri.getRawQuery() != null || uri.getRawFragment() != null) {
             throw new IllegalArgumentException("'" + token + "' must not carry a query or a fragment.");
@@ -110,15 +111,9 @@ final class ManagementUrls {
         return HTTPS.equals(scheme) ? HTTPS_PORT : HTTP_PORT;
     }
 
-    /** The token without what stands before an {@code @}, so a mistaken password never reaches a message. */
-    private static String hidden(String token) {
-        int scheme = token.indexOf("://");
-        int at = token.indexOf('@');
-        return scheme >= 0 && at > scheme ? token.substring(0, scheme + 3) + token.substring(at + 1) : token;
-    }
-
     private static IllegalArgumentException invalid(String token) {
-        return new IllegalArgumentException("'" + hidden(token) + "' must be http(s)://host:port, optionally followed"
-                + " by a path prefix, with a port from 1 to 65535.");
+        return new IllegalArgumentException(
+                "'" + AddressSecrets.withoutAccount(token) + "' must be http(s)://host:port, optionally followed"
+                        + " by a path prefix, with a port from 1 to 65535.");
     }
 }

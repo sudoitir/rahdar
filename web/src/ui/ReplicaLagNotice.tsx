@@ -8,8 +8,7 @@ export function ReplicaLagNotice({ mayLag }: Readonly<{ mayLag: boolean | undefi
   if (!mayLag) return null;
   return (
     <Notice title="Read from a replica" tone="info">
-      This list comes from a read replica of the database, which can be a few seconds behind. The newest entries may not
-      be shown yet.
+      The replica can be a few seconds behind. The newest entries may not be shown yet.
     </Notice>
   );
 }

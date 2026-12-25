@@ -68,6 +68,22 @@ describe('timeline', () => {
     ]);
   });
 
+  it('leaves out events of other subscriptions, and keeps those of a node', () => {
+    const events: BrokerEventView[] = [
+      event,
+      { ...event, seq: 10, destination: 'bills' },
+      { ...event, seq: 11, destination: 'topic', routingName: 'orders' },
+      { ...event, seq: 12, type: 'openbroker.node.stopped', destination: null },
+    ];
+    const keys = (of: AlertDetailView) =>
+      timeline(of, [], events)
+        .filter((m) => m.kind === 'event')
+        .map((m) => m.key);
+
+    expect(keys(detail)).toEqual(['event-9', 'event-11', 'event-12']);
+    expect(keys({ ...detail, subject: { label: 'the cluster' } })).toHaveLength(4);
+  });
+
   it('leaves out previews and the audit of its own answers, and says what failed', () => {
     const moments = timeline(
       detail,

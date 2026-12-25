@@ -166,6 +166,47 @@ class DependencyControllerTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void aQueueNobodyUsesIsAnAnswerAndAHiddenNameIsNot() throws Exception {
+        ask("type", "SUBSCRIPTION", "clusterId", eu.toString(), "name", "shop/idle")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.things[*].name").value(contains("shop/idle")))
+                .andExpect(jsonPath("$.links").isEmpty());
+
+        TeamAccessFixture access = new TeamAccessFixture(teams, roles, users);
+        UUID member = access.member(access.team("audit", eu, "shop/orders"), "TEAM_OPERATOR");
+        SecurityContextHolder.getContext().setAuthentication(access.session(member));
+        ask("type", "SUBSCRIPTION", "clusterId", eu.toString(), "name", "shop/idle")
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void aClusterThatWasNeverReadIsSaidToBeIncomplete() throws Exception {
+        jdbc.update("DELETE FROM flow_known_client WHERE cluster_id = :c", Map.of("c", us));
+
+        ask("clusterId", us.toString())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.clusters[?(@.id == '" + us + "')].incomplete")
+                        .value(contains(true)));
+    }
+
+    /** Else a reader of one cluster would learn when another is registered. */
+    @Test
+    void whetherThereMayBeMoreIsToldFromTheReadersRightsAlone() throws Exception {
+        TeamAccessFixture access = new TeamAccessFixture(teams, roles, users);
+        UUID member = access.member(access.team("nothing", eu, "shop/none"), "TEAM_OPERATOR");
+        jdbc.update("""
+                INSERT INTO user_role (scope_type, user_id, role_id, scope_id)
+                SELECT 'CLUSTER', :user, id, :eu FROM role WHERE name = 'ADMIN'
+                """, Map.of("user", member, "eu", eu));
+        SecurityContextHolder.getContext().setAuthentication(access.session(member));
+        jdbc.update("DELETE FROM cluster WHERE id = :us", Map.of("us", us));
+
+        ask("clusterId", eu.toString())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.partial").value(true));
+    }
+
+    @Test
     void aHiddenUseOfAClusterIsNotTold() throws Exception {
         client(us, "CONSUME", "audit", "", "shop/secret");
         TeamAccessFixture access = new TeamAccessFixture(teams, roles, users);
@@ -206,6 +247,36 @@ class DependencyControllerTest extends PostgresIntegrationTest {
         } finally {
             jdbc.update("DELETE FROM cluster WHERE id = :id", Map.of("id", hidden));
         }
+    }
+
+    @Test
+    void findsApplicationsByAPartOfTheirNameThoseThatBeginWithItFirst() throws Exception {
+        client(us, "PRODUCE", "shop", "shop/invoices", "");
+        client(eu, "PRODUCE", "web-shop", "shop/orders", "");
+        client(eu, "PRODUCE", "100%_shop", "shop/orders", "");
+
+        find("SHOP")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].name").value(contains("shop", "100%_shop", "web-shop")))
+                .andExpect(jsonPath("$.items[0].clusters.length()").value(2))
+                .andExpect(jsonPath("$.cut").value(false));
+        find("%_").andExpect(jsonPath("$.items[*].name").value(contains("100%_shop")));
+        find("s").andExpect(status().is4xxClientError());
+    }
+
+    @Test
+    void anApplicationIsFoundOnlyByAUseTheReaderMayRead() throws Exception {
+        TeamAccessFixture access = new TeamAccessFixture(teams, roles, users);
+        UUID member = access.member(access.team("audit", eu, "shop/orders.audit"), "TEAM_OPERATOR");
+        SecurityContextHolder.getContext().setAuthentication(access.session(member));
+
+        find("audit").andExpect(jsonPath("$.items[*].name").value(contains("audit")));
+        find("shop").andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
+        find("billing").andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
+    }
+
+    private ResultActions find(String text) throws Exception {
+        return mvc.perform(get("/api/v1/dependencies/applications").param("q", text));
     }
 
     @Test

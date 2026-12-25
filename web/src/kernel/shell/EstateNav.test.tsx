@@ -67,11 +67,13 @@ describe('the estate sidebar', () => {
     expect(links).toEqual([
       'Dashboard',
       'Clusters',
+      'Boards',
       'Alerts',
       'Outlook',
       'Subscriptions',
       'Catalog',
       'Message search',
+      'Dependencies',
       'Inbox',
       'Operations',
       'Requests',

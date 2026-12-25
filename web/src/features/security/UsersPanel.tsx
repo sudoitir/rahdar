@@ -28,6 +28,7 @@ import {
   useSetUserDisabled,
   useUnlockUser,
   useUsers,
+  type AccountRow,
   type UserView,
 } from './api.ts';
 import { formatNumber } from '../../ui/number.ts';
@@ -53,17 +54,17 @@ export function UsersPanel() {
   const [resetting, setResetting] = useState<UserView | null>(null);
   const [resetOpen, setResetOpen] = useState(false);
   // The dialog keeps what it was about while it fades out, so its words do not change under the reader.
-  const [disabling, setDisabling] = useState<UserView | null>(null);
+  const [disabling, setDisabling] = useState<AccountRow | null>(null);
   const [disableOpen, setDisableOpen] = useState(false);
-  const [removing, setRemoving] = useState<{ user: UserView; grant: UserGrant } | null>(null);
+  const [removing, setRemoving] = useState<{ user: AccountRow; grant: UserGrant } | null>(null);
   const [removeOpen, setRemoveOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
-  const [grantingFor, setGrantingFor] = useState<UserView | null>(null);
+  const [grantingFor, setGrantingFor] = useState<AccountRow | null>(null);
   const [previewing, setPreviewing] = useState<{ id: string; username: string } | null>(null);
   const [inspectingSessions, setInspectingSessions] = useState<{ id: string; username: string } | null>(null);
   const scopeLabel = useScopeLabel();
 
-  const change = (u: UserView, onDone?: () => void) =>
+  const change = (u: AccountRow, onDone?: () => void) =>
     setDisabled.mutate(
       { userId: u.id, disabled: !u.disabled },
       withNotice(
@@ -74,7 +75,7 @@ export function UsersPanel() {
       ),
     );
   // Enabling gives access back and asks nothing; disabling signs someone out, so it is confirmed first.
-  const toggle = (u: UserView) => {
+  const toggle = (u: AccountRow) => {
     if (u.disabled) {
       change(u);
       return;
@@ -175,11 +176,11 @@ function DisableDialog({
   onClose,
   onConfirm,
 }: Readonly<{
-  user: UserView | null;
+  user: AccountRow | null;
   opened: boolean;
   pending: boolean;
   onClose: () => void;
-  onConfirm: (user: UserView) => void;
+  onConfirm: (user: AccountRow) => void;
 }>) {
   const me = useMe().data;
   const self = user !== null && me?.id === user.id;
@@ -198,7 +199,7 @@ function DisableDialog({
       confirmLabel="Disable account"
       consequence={
         user
-          ? `${user.username} is signed out everywhere and cannot sign in, their API keys stop working and their trusted devices are forgotten. Enabling the account again restores sign-in.`
+          ? `${user.username} is signed out everywhere and cannot sign in. Their API keys stop working and their trusted devices are forgotten. Enabling the account restores sign-in.`
           : ''
       }
       onConfirm={() => user && onConfirm(user)}
@@ -207,19 +208,19 @@ function DisableDialog({
 }
 
 /** States what removing a role takes from the user; it is granted again as easily, so it asks once. */
-function RemoveGrantDialog({
+export function RemoveGrantDialog({
   removing,
   opened,
   onClose,
   scopeLabel,
 }: Readonly<{
-  removing: { user: UserView; grant: UserGrant } | null;
+  removing: { user: AccountRow; grant: UserGrant } | null;
   opened: boolean;
   onClose: () => void;
   scopeLabel: ScopeLabel;
 }>) {
   const removeGrant = useRemoveGrant();
-  const confirm = ({ user, grant }: { user: UserView; grant: UserGrant }) =>
+  const confirm = ({ user, grant }: { user: AccountRow; grant: UserGrant }) =>
     removeGrant.mutate(
       {
         userId: user.id,
@@ -261,7 +262,7 @@ function resetFailure(error: { type: string; message: string }): string {
     return 'You cannot reset your own two-step verification here. Sign in with one of your recovery codes instead.';
   }
   if (error.type.endsWith('/mfa-required')) {
-    return 'This user must hold a second factor, so your own session has to have verified one. Sign out, sign in with your second factor, then try again.';
+    return 'This user must hold a second factor, so your session needs one too. Sign out, sign in with yours, then try again.';
   }
   return 'Nothing was reset. Try again.';
 }
@@ -398,7 +399,7 @@ function NewUserModal({ opened, onClose }: Readonly<{ opened: boolean; onClose: 
   );
 }
 
-function GrantModal({ user, onClose }: Readonly<{ user: UserView | null; onClose: () => void }>) {
+export function GrantModal({ user, onClose }: Readonly<{ user: AccountRow | null; onClose: () => void }>) {
   const roles = useRoles();
   const addGrant = useAddGrant();
   const form = useForm<{ roleId: string | null; scope: GrantScope }>({

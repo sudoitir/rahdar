@@ -131,7 +131,7 @@ export function AddressSettingEditor({
     validate: {
       match: (v) => {
         const m = v.trim();
-        if (!m) return 'A match pattern is required — it names the addresses these settings apply to.';
+        if (!m) return 'A match pattern is required.';
         return keyTaken(declaration.document.addressSettings, (i) => i.match, m, item?.match)
           ? `"${m}" is already declared. Edit that entry instead.`
           : null;
@@ -339,16 +339,15 @@ export function AddressSettingEditor({
             ))}
           </Group>
           <Text size="xs" c="dimmed">
-            Fills the fields below from this cluster's own {[deadLetter, expiry].filter(Boolean).join(' and ')} —
-            nothing is saved until you do.
+            Fills the fields below from this cluster's own {[deadLetter, expiry].filter(Boolean).join(' and ')}. Nothing
+            is saved yet.
           </Text>
         </Stack>
       ) : null}
 
       <Text size="xs" c="dimmed">
-        Applying replaces the broker's whole entry for this match. A key not declared here is not kept — it falls back
-        to the parent match. The plan lists every such change before anything is written. Keys the broker does not
-        report back cannot be seen or kept; re-declare them here if your broker.xml sets them.
+        Applying replaces the broker's whole entry for this match. Keys not declared here fall back to the parent match.
+        The plan cannot list keys the broker does not report. Declare here any that broker.xml sets.
       </Text>
 
       <Stack gap="sm">{common.map(field)}</Stack>
@@ -361,15 +360,15 @@ export function AddressSettingEditor({
           <Stack gap="sm" mt="sm">
             <TextInput
               label="Find a key"
-              description="By element name, JSON name or a word from its explanation — “page”, “expiry”, “auto-delete”."
+              description="By element name, JSON name or explanation, such as “page” or “expiry”."
               value={filter}
               onChange={(e) => setFilter(e.currentTarget.value)}
               size="xs"
             />
             {shownRest.length === 0 ? (
               <Text size="xs" c="dimmed">
-                No key matches “{filter}”. A key Rahdar does not know cannot be declared: the broker would accept it and
-                silently ignore it.
+                No key matches “{filter}”. Unknown keys cannot be declared, because the broker accepts and silently
+                ignores them.
               </Text>
             ) : (
               shownRest.map(field)

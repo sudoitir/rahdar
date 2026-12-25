@@ -452,7 +452,7 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
         stage(purges());
         UUID open = hold(alice, () -> service.purge(new PurgeParams("orders", null)));
 
-        UUID disabling = hold(admin, () -> administration.disable(PROVIDER, false, false));
+        UUID disabling = hold(admin, () -> administration.disable(PROVIDER, false, false, false));
 
         assertThat(jdbc.queryForObject("SELECT summary FROM held_operation WHERE id = ?", String.class, disabling))
                 .contains("the built-in approval policies decide");
@@ -539,10 +539,10 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
         signIn(admin);
 
         refused(
-                () -> administration.disable(PROVIDER, false, false),
+                () -> administration.disable(PROVIDER, false, false, false),
                 ApprovalProblems.APPROVAL_UNHELD_UNCONFIRMED,
                 "no change needs a second person");
-        UUID disabling = hold(admin, () -> administration.disable(PROVIDER, false, true));
+        UUID disabling = hold(admin, () -> administration.disable(PROVIDER, false, true, false));
 
         assertThat(jdbc.queryForObject(
                         "SELECT display::text FROM held_operation WHERE id = ?", String.class, disabling))
@@ -572,7 +572,7 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
         refused(this::switchOver, ApprovalProblems.APPROVAL_RELEASES_DIFFER, "2026.11.1", "old-host");
         signIn(admin);
         refused(
-                () -> administration.disable(PROVIDER, false, true),
+                () -> administration.disable(PROVIDER, false, true, false),
                 ApprovalProblems.APPROVAL_RELEASES_DIFFER,
                 "old-host");
         jdbc.update("DELETE FROM rahdar_replica WHERE host = 'old-host'");
@@ -590,7 +590,7 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
     @Test
     void aRequestToDisableIsAskedForAgainWhenOtherPoliciesWouldTakeOver() {
         stage(purges());
-        UUID disabling = hold(admin, () -> administration.disable(PROVIDER, false, false));
+        UUID disabling = hold(admin, () -> administration.disable(PROVIDER, false, false, false));
         stage(offer(new Policy(PURGES, List.of(version(3, "Purges", "test.token")))));
 
         approve(bob, disabling);
@@ -625,7 +625,7 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
     @Test
     void policiesSwappedAfterTheRequestRefuseIt() {
         stage(purges());
-        UUID disabling = hold(admin, () -> administration.disable(PROVIDER, false, false));
+        UUID disabling = hold(admin, () -> administration.disable(PROVIDER, false, false, false));
         SecurityContextHolder.clearContext();
         swapForWeakPolicies();
 
@@ -654,7 +654,7 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
         };
         signIn(admin);
 
-        assertThatThrownBy(() -> administration.disable(PROVIDER, false, false))
+        assertThatThrownBy(() -> administration.disable(PROVIDER, false, false, false))
                 .isInstanceOf(StalePreviewException.class);
 
         assertThat(swapping).isTrue();
@@ -674,7 +674,7 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
     @Test
     void policiesSwappedAfterTheRequestWasCheckedAgainStopItToo() {
         stage(purges());
-        UUID disabling = hold(admin, () -> administration.disable(PROVIDER, false, false));
+        UUID disabling = hold(admin, () -> administration.disable(PROVIDER, false, false, false));
         AtomicBoolean swapped = new AtomicBoolean();
         provider.duringRunCheck = () -> {
             if (swapped.compareAndSet(false, true)) {
@@ -706,7 +706,7 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
     void theRequestSaysWhatRolesGotAndWhatCannotBeKnown() {
         stage(purges());
 
-        UUID disabling = hold(admin, () -> administration.disable(PROVIDER, false, false));
+        UUID disabling = hold(admin, () -> administration.disable(PROVIDER, false, false, false));
 
         assertThat(shown(disabling)).contains("got at the hand-over", ApprovalPermissions.DECIDE, "cannot be told");
     }
@@ -803,7 +803,7 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
             jdbc.execute("ALTER TABLE " + table + " RENAME TO " + table + "_away");
         }
         try {
-            administration.disable(PROVIDER, false, false);
+            administration.disable(PROVIDER, false, false, false);
         } finally {
             for (String table : List.of("approval_policy_version", "approval_hand_over")) {
                 jdbc.execute("ALTER TABLE " + table + "_away RENAME TO " + table);
@@ -892,7 +892,7 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
     void uninstallingIsTheSwitchToo() {
         stage(purges());
 
-        UUID uninstalling = hold(admin, () -> administration.uninstall(PROVIDER, false, false));
+        UUID uninstalling = hold(admin, () -> administration.uninstall(PROVIDER, false, false, false));
         assertThat(shown(uninstalling)).contains("Purges", "the built-in approval policies");
         approve(bob, uninstalling);
 
@@ -911,11 +911,11 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
         try {
             signIn(admin);
             refused(
-                    () -> administration.disable(base, true, false),
+                    () -> administration.disable(base, true, false, false),
                     ApprovalProblems.APPROVAL_UNHELD_UNCONFIRMED,
                     PROVIDER);
             stage(purges());
-            UUID disabling = hold(admin, () -> administration.disable(base, true, false));
+            UUID disabling = hold(admin, () -> administration.disable(base, true, false, false));
             approve(bob, disabling);
 
             awaitState(disabling, HeldState.SUCCEEDED);
@@ -1007,7 +1007,7 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
         assertThat(outlook().noticeRoutes())
                 .singleElement()
                 .satisfies(route -> assertThat(route.says()).contains("requested", "cancelled"));
-        UUID disabling = hold(admin, () -> administration.disable(PROVIDER, false, false));
+        UUID disabling = hold(admin, () -> administration.disable(PROVIDER, false, false, false));
         assertThat(shown(disabling)).contains("Approval requests told to hand-over-on-call");
 
         approve(bob, disabling);
@@ -1109,7 +1109,7 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
                 .extracting(route -> route.route().channelId())
                 .containsExactlyInAnyOrder(handedOver, madeHere);
         stage(purges());
-        UUID disabling = hold(admin, () -> administration.disable(PROVIDER, false, false));
+        UUID disabling = hold(admin, () -> administration.disable(PROVIDER, false, false, false));
         assertThat(shown(disabling)).contains("hand-over-again", "hand-over-by-hand");
         jdbc.update("UPDATE approval_notice_route SET content = 'SUMMARY' WHERE channel_id = ?", madeHere);
         approve(bob, disabling);
@@ -1380,7 +1380,7 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
         signInManager();
         assertThat(files.importPolicies(file, null, MANAGE, false, false).stored())
                 .isTrue();
-        UUID disabling = hold(admin, () -> administration.disable(PROVIDER, false, false));
+        UUID disabling = hold(admin, () -> administration.disable(PROVIDER, false, false, false));
         approve(bob, disabling);
 
         awaitState(disabling, HeldState.SUCCEEDED);

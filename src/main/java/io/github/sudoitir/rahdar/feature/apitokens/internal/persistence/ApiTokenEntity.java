@@ -81,6 +81,20 @@ public class ApiTokenEntity {
     @Column(name = "minted_with_mfa", nullable = false, updatable = false)
     private boolean mintedWithMfa;
 
+    /** Everyone who was shown one of its secrets; null for a token of an earlier release, which only its owner saw. */
+    @Column(name = "shown_to", columnDefinition = "uuid[]")
+    @JdbcTypeCode(SqlTypes.ARRAY)
+    private List<UUID> shownTo;
+
+    /** Records that the user was shown the current secret. */
+    public void showTo(UUID person) {
+        List<UUID> all = shownTo == null ? new ArrayList<>() : new ArrayList<>(shownTo);
+        if (!all.contains(person)) {
+            all.add(person);
+        }
+        shownTo = all;
+    }
+
     public ApiTokenEntity(
             UUID userId,
             String name,

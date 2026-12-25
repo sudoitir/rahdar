@@ -1,5 +1,5 @@
 import { Suspense, useMemo, useState } from 'react';
-import { Outlet, useParams } from '@tanstack/react-router';
+import { useParams } from '@tanstack/react-router';
 
 import { ActionHostProvider } from '../actions/ActionHost.tsx';
 import { useFeatures } from '../features.ts';
@@ -7,6 +7,7 @@ import { useSlot } from '../slots.ts';
 import { useClusterStream } from '../stream/useClusterStream.ts';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { PageStatus } from '../../ui/PageTrail.ts';
+import { ClusterView } from './ClusterView.tsx';
 import styles from './ClusterLayout.module.css';
 
 /**
@@ -47,7 +48,7 @@ export function ClusterLayout() {
                 <Component key={id} clusterId={clusterId} />
               ))}
             </div>
-            <Outlet />
+            <ClusterView clusterId={clusterId} />
           </Suspense>
         </PageStatus>
       </div>

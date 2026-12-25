@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Button, Modal, Stack, Text } from '@mantine/core';
 
+import { branding } from '../../branding.ts';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import type { RouteView } from './api.ts';
 import { BrokerXmlRemedy, DRIFT_SENTENCE } from './DivertActions.tsx';
@@ -17,7 +18,7 @@ function RahdarOwned({ route }: Readonly<{ route: RouteView }>) {
   return (
     <>
       <Button size="compact-xs" variant="default" onClick={() => setOpen(true)}>
-        Rahdar — not in broker.xml
+        {branding.productName}, not in broker.xml
       </Button>
       <Modal opened={open} onClose={() => setOpen(false)} title={`"${route.name}" is not in broker.xml`} size="lg">
         <Stack gap="sm">

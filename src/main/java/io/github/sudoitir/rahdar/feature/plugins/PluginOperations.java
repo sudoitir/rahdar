@@ -1,11 +1,14 @@
 package io.github.sudoitir.rahdar.feature.plugins;
 
+import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch;
+import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.AuditOutlook;
 import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.RoleGrant;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalSwitch;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalSwitch.Outlook;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalUnavailableException;
+import io.github.sudoitir.rahdar.kernel.gate.ChangedRows;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
@@ -13,6 +16,7 @@ import io.github.sudoitir.rahdar.kernel.gate.Trait;
 import io.github.sudoitir.rahdar.kernel.plugin.internal.host.PluginHost;
 import io.github.sudoitir.rahdar.kernel.plugin.internal.host.PluginSummary;
 import io.github.sudoitir.rahdar.kernel.security.AccessOperation;
+import io.github.sudoitir.rahdar.kernel.security.UserAccounts;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.EnumSet;
@@ -27,7 +31,8 @@ import org.springframework.context.annotation.Configuration;
 /**
  * The gated operations of {@link PluginAdministration}, which a replay reaches through a provider: the plugin runtime
  * collects every {@code @PluginApi} bean while it is being built, and the administration depends on that runtime. All are access control: they decide whose code runs in
- * Rahdar. They also carry {@code GATE_INTEGRITY} when they could remove or replace the approval provider, and
+ * Rahdar. They also carry {@code GATE_INTEGRITY} when they could remove or replace the approval provider or end what a
+ * plugin keeps of the audit trail, and
  * always for installers, trusted keys and the trust policy, which decide what a replacement provider may be.
  */
 @Configuration(proxyBeanMethods = false)
@@ -51,19 +56,35 @@ class PluginOperations {
      * @param acceptUnheld true or absent, never false, so that a request of a release that did not have it reads and
      *     compares the same
      * @param follows what follows for approvals, as whoever asked saw it; absent when it is not about them
+     * @param acceptAudit as {@code acceptUnheld}, for what moves or ends for the audit trail for good
+     * @param auditFollows as {@code follows}, for the audit trail
      */
-    record DisablePlugin(String id, boolean cascade, Boolean acceptUnheld, String follows) {
+    record DisablePlugin(
+            String id,
+            boolean cascade,
+            Boolean acceptUnheld,
+            String follows,
+            Boolean acceptAudit,
+            String auditFollows) {
 
         DisablePlugin {
             acceptUnheld = Boolean.TRUE.equals(acceptUnheld) ? Boolean.TRUE : null;
+            acceptAudit = Boolean.TRUE.equals(acceptAudit) ? Boolean.TRUE : null;
         }
     }
 
     /** The parameters are those of {@link DisablePlugin}. */
-    record UninstallPlugin(String id, boolean cascade, Boolean acceptUnheld, String follows) {
+    record UninstallPlugin(
+            String id,
+            boolean cascade,
+            Boolean acceptUnheld,
+            String follows,
+            Boolean acceptAudit,
+            String auditFollows) {
 
         UninstallPlugin {
             acceptUnheld = Boolean.TRUE.equals(acceptUnheld) ? Boolean.TRUE : null;
+            acceptAudit = Boolean.TRUE.equals(acceptAudit) ? Boolean.TRUE : null;
         }
     }
 
@@ -88,14 +109,26 @@ class PluginOperations {
 
     private final ApprovalProviderRegistry providers;
     private final ObjectProvider<ApprovalSwitch> approvals;
+    private final ObjectProvider<AuditSwitch> auditSwitches;
 
     PluginOperations(
             ObjectProvider<PluginHost> hosts,
             ApprovalProviderRegistry providers,
-            ObjectProvider<ApprovalSwitch> approvals) {
+            ObjectProvider<ApprovalSwitch> approvals,
+            ObjectProvider<AuditSwitch> auditSwitches) {
         this.hosts = hosts;
         this.providers = providers;
         this.approvals = approvals;
+        this.auditSwitches = auditSwitches;
+    }
+
+    /** What follows for the audit trail, if it is still what whoever asked saw. */
+    private Optional<AuditOutlook> auditAfter(String id, boolean cascade, boolean uninstall, String follows) {
+        AuditSwitch audits = follows == null ? null : auditSwitches.getIfAvailable();
+        return audits == null
+                ? Optional.empty()
+                : audits.outlook(host().leaving(id, cascade), uninstall)
+                        .filter(outlook -> outlook.follows().equals(follows));
     }
 
     @Bean
@@ -149,7 +182,7 @@ class PluginOperations {
 
             @Override
             public List<DisplayRow> display(EnablePlugin p) {
-                return List.of(
+                return ChangedRows.of(
                         DisplayRow.of(LABEL_PLUGIN, p.id()), new DisplayRow(LABEL_STATUS, statusOf(p.id()), "enabled"));
             }
 
@@ -202,7 +235,7 @@ class PluginOperations {
         return new AccessOperation<>("plugin.disable", DisablePlugin.class) {
             @Override
             public Set<Trait> traits(DisablePlugin p) {
-                return access(removesProvider(p.id(), p.cascade()));
+                return access(removesProvider(p.id(), p.cascade()) || endsAuditKeeping(p.id(), p.cascade(), false));
             }
 
             @Override
@@ -212,11 +245,14 @@ class PluginOperations {
 
             @Override
             public List<DisplayRow> display(DisablePlugin p) {
-                List<DisplayRow> rows = new ArrayList<>(List.of(
+                List<DisplayRow> rows = new ArrayList<>(ChangedRows.of(
                         DisplayRow.of(LABEL_PLUGIN, p.id()),
                         new DisplayRow(LABEL_STATUS, statusOf(p.id()), "disabled"),
                         DisplayRow.of("Also its dependents", String.valueOf(p.cascade()))));
-                if (mayHoldAudit(p.id())) {
+                Optional<AuditOutlook> audit = auditAfter(p.id(), p.cascade(), false, p.auditFollows());
+                if (audit.isPresent()) {
+                    rows.addAll(AuditRows.of(audit.get()));
+                } else if (mayHoldAudit(p.id())) {
                     rows.add(DisplayRow.of(LABEL_AUDIT, "none is deleted while the plugin is disabled"));
                 }
                 seen(p.id(), p.cascade(), p.follows()).ifPresent(outlook -> rows.addAll(approvalRows(outlook)));
@@ -240,7 +276,7 @@ class PluginOperations {
         return new AccessOperation<>("plugin.uninstall", UninstallPlugin.class) {
             @Override
             public Set<Trait> traits(UninstallPlugin p) {
-                return access(removesProvider(p.id(), p.cascade()));
+                return access(removesProvider(p.id(), p.cascade()) || endsAuditKeeping(p.id(), p.cascade(), true));
             }
 
             @Override
@@ -253,7 +289,10 @@ class PluginOperations {
                 List<DisplayRow> rows = new ArrayList<>(List.of(
                         DisplayRow.of(LABEL_PLUGIN, p.id()),
                         DisplayRow.of("Also its dependents", String.valueOf(p.cascade()))));
-                if (mayHoldAudit(p.id())) {
+                Optional<AuditOutlook> audit = auditAfter(p.id(), p.cascade(), true, p.auditFollows());
+                if (audit.isPresent()) {
+                    rows.addAll(AuditRows.of(audit.get()));
+                } else if (mayHoldAudit(p.id())) {
                     rows.add(DisplayRow.of(LABEL_AUDIT, "the ones it holds back are no longer kept"));
                 }
                 seen(p.id(), p.cascade(), p.follows()).ifPresent(outlook -> rows.addAll(approvalRows(outlook)));
@@ -396,7 +435,8 @@ class PluginOperations {
     }
 
     @Bean
-    GatedOperation<RevokeInstaller> pluginInstallerRemoveOperation(ObjectProvider<PluginAdministration> service) {
+    GatedOperation<RevokeInstaller> pluginInstallerRemoveOperation(
+            ObjectProvider<PluginAdministration> service, UserAccounts accounts) {
         return new AccessOperation<>("plugin.installer.remove", RevokeInstaller.class) {
             @Override
             public Set<Trait> traits(RevokeInstaller p) {
@@ -405,12 +445,18 @@ class PluginOperations {
 
             @Override
             public String summary(RevokeInstaller p) {
-                return "Stop letting a user install plugins";
+                return "Stop letting " + username(p) + " install plugins";
             }
 
             @Override
             public List<DisplayRow> display(RevokeInstaller p) {
-                return List.of(DisplayRow.of("User", p.userId().toString()));
+                return List.of(DisplayRow.of("User", username(p)));
+            }
+
+            private String username(RevokeInstaller p) {
+                return accounts.byId(p.userId())
+                        .map(UserAccounts.Account::username)
+                        .orElseGet(() -> p.userId().toString());
             }
 
             @Override
@@ -538,6 +584,15 @@ class PluginOperations {
         } catch (ApprovalUnavailableException _) {
             return true;
         }
+    }
+
+    /** Whether what the plugin keeps of the audit trail moves or ends for good: evidence, like the approvals themselves. */
+    private boolean endsAuditKeeping(String id, boolean cascade, boolean uninstall) {
+        AuditSwitch audits = auditSwitches.getIfAvailable();
+        return audits != null
+                && audits.outlook(host().leaving(id, cascade), uninstall)
+                        .filter(AuditOutlook::needsConfirmation)
+                        .isPresent();
     }
 
     // ---- when the approval provider stops -------------------------------------------------------------

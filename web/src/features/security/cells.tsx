@@ -3,7 +3,14 @@ import { IconDevices, IconPencil, IconShieldSearch, IconTrash, IconX } from '@ta
 
 import { absoluteLabel } from '../../kernel/time/time.ts';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
-import type { AccessCheckView, EffectivePermissionView, GroupMappingView, RoleView, UserView } from './api.ts';
+import type {
+  AccountRow,
+  AccessCheckView,
+  EffectivePermissionView,
+  GroupMappingView,
+  RoleView,
+  UserView,
+} from './api.ts';
 import classes from './Security.module.css';
 import { factorWords, grantText, sourceText, twoStepText, type ScopeLabel } from './words.ts';
 
@@ -130,9 +137,9 @@ export interface UserControls {
   /** The user being unlocked, or undefined; every other unlock is locked meanwhile. */
   unlockingId: string | undefined;
   onReset: (user: UserView) => void;
-  onRemoveGrant: (user: UserView, grant: UserView['grants'][number]) => void;
-  onGrant: (user: UserView) => void;
-  onToggle: (user: UserView) => void;
+  onRemoveGrant: (user: AccountRow, grant: AccountRow['grants'][number]) => void;
+  onGrant: (user: AccountRow) => void;
+  onToggle: (user: AccountRow) => void;
   onUnlock: (user: UserView) => void;
   onSessions: (user: UserView) => void;
   onPermissions: (user: UserView) => void;
@@ -141,7 +148,10 @@ export interface UserControls {
 }
 
 /** The roles a user holds, each removable, and the way to grant another. */
-export function UserGrants({ user: u, controls }: Readonly<{ user: UserView; controls: UserControls }>) {
+export function UserGrants({
+  user: u,
+  controls,
+}: Readonly<{ user: AccountRow; controls: Pick<UserControls, 'onRemoveGrant' | 'onGrant' | 'scopeLabel'> }>) {
   return (
     <ul className={classes.grants} aria-label={`Roles of ${u.username}`}>
       {u.grants.map((g) => (
@@ -173,7 +183,10 @@ export function UserGrants({ user: u, controls }: Readonly<{ user: UserView; con
 }
 
 /** The enabled switch. Turning it off asks first; turning it on does not. */
-export function UserEnabled({ user: u, controls }: Readonly<{ user: UserView; controls: UserControls }>) {
+export function UserEnabled({
+  user: u,
+  controls,
+}: Readonly<{ user: AccountRow; controls: Pick<UserControls, 'togglingId' | 'onToggle'> }>) {
   return (
     <Switch
       checked={!u.disabled}

@@ -5,6 +5,7 @@ import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertFiri
 import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertRuleEntity;
 import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertRuleRepository;
 import io.github.sudoitir.rahdar.feature.alerting.web.AlertViews.AlertFiringView;
+import io.github.sudoitir.rahdar.feature.alerting.web.AlertViews.AlertStartsView;
 import io.github.sudoitir.rahdar.feature.alerting.web.AlertViews.AlertWeekView;
 import io.github.sudoitir.rahdar.feature.alerting.web.AlertViews.ClusterFiringCountView;
 import io.github.sudoitir.rahdar.kernel.core.Cursor;
@@ -104,24 +105,50 @@ public class AlertService {
      * {@link #firingAcrossClusters} and each cluster's history show them. Refused for a caller who may read alerts nowhere.
      */
     public AlertWeekView week() {
+        AlertWeek.Reach reach = reach(Set.of());
+        requireSome(info.clustersHolding(AlertPermissions.ALERT_READ).keySet(), reach.installation());
+        return heavy.run(
+                        HISTORY,
+                        actors.resolve().displayName(),
+                        run -> run.read(routing, client -> AlertWeek.read(client, reach, clock.instant())))
+                .value();
+    }
+
+    /**
+     * The alerts that started between the two instants, newest first, over the ones the caller may see. {@code clusters}
+     * narrows them, and leaves the installation's out; one the caller may not read alerts on is left out like one that
+     * is not there, and a caller who may read none gets none: marks on a chart are no reason to refuse and record it.
+     * {@code subscription} narrows them to the alerts about that name.
+     */
+    public AlertStartsView started(Set<UUID> clusters, FiringTime time, String subscription) {
+        AlertWeek.Reach reach = reach(clusters);
+        if (reach.clusters().isEmpty() && reach.rules().isEmpty() && !reach.installation()) {
+            return new AlertStartsView(false, List.of());
+        }
+        return heavy.run(
+                        HISTORY,
+                        actors.resolve().displayName(),
+                        run -> run.read(routing, client -> AlertStarts.read(client, reach, time, subscription)))
+                .value();
+    }
+
+    /** Whose alerts the caller may read, of {@code asked}, or of every cluster and the installation when it is empty. */
+    private AlertWeek.Reach reach(Set<UUID> asked) {
         boolean installation = perm.can(AlertPermissions.ALERT_READ);
         Set<UUID> readable = info.clustersHolding(AlertPermissions.ALERT_READ).keySet();
-        requireSome(readable, installation);
         List<UUID> whole = new ArrayList<>();
         List<UUID> rules = new ArrayList<>();
         for (UUID id : readable) {
+            if (!asked.isEmpty() && !asked.contains(id)) {
+                continue;
+            }
             if (clusterAccess.holds(id, Permissions.SUBSCRIPTION_READ)) {
                 whole.add(id);
             } else {
                 rules.addAll(visibleRuleIds(id, false));
             }
         }
-        AlertWeek.Reach reach = new AlertWeek.Reach(whole, rules, installation);
-        return heavy.run(
-                        HISTORY,
-                        actors.resolve().displayName(),
-                        run -> run.read(routing, client -> AlertWeek.read(client, reach, clock.instant())))
-                .value();
+        return new AlertWeek.Reach(whole, rules, installation && asked.isEmpty());
     }
 
     private static void requireSome(Collection<UUID> readable, boolean installation) {

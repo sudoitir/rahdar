@@ -96,7 +96,7 @@ describe('the configuration screen', () => {
     await open('/clusters/c1/artemis/configuration?tab=addressSettings');
 
     // The sentence a save produces: a revision exists, and a broker has not been written.
-    expect(await screen.findByText('Revision 3 — applied to 1 of 2 live nodes')).toBeInTheDocument();
+    expect(await screen.findByText('Revision 3: applied to 1 of 2 live nodes')).toBeInTheDocument();
     // The item's live state is on the item's own row, in words, with the difference.
     const row = (await screen.findByRole('button', { name: 'Apply this address setting orders.#' })).closest('tr')!;
     expect(within(row).getByText(/differs on broker-2/)).toBeInTheDocument();
@@ -119,7 +119,7 @@ describe('the configuration screen', () => {
     await holdButton(within(drawer).getByRole('button', { name: 'Apply to 2 nodes, canary first' }));
 
     // Partial is the outcome that matters most, and it is stated before any row.
-    expect(await within(drawer).findByText('Halted — applied to some nodes and not others')).toBeInTheDocument();
+    expect(await within(drawer).findByText('Halted: applied to some nodes and not others')).toBeInTheDocument();
     expect(within(drawer).getByText(/Nothing was rolled back/)).toBeInTheDocument();
     expect(within(drawer).getAllByText('not attempted').length).toBeGreaterThanOrEqual(1);
   });
@@ -223,7 +223,7 @@ describe('the configuration screen', () => {
     await user.click(within(drawer).getByRole('checkbox', { name: /I understand: message loss policy on broker-1/ }));
     await user.click(within(drawer).getByRole('button', { name: 'Continue to confirm' }));
     await holdButton(within(drawer).getByRole('button', { name: 'Apply to 2 nodes, canary first' }));
-    await within(drawer).findByText('Halted — applied to some nodes and not others');
+    await within(drawer).findByText('Halted: applied to some nodes and not others');
 
     // One small region carrying the stage, so a screen reader is told the
     // outcome rather than re-read the plan every time a checkbox moves.
@@ -286,7 +286,7 @@ describe('the configuration screen', () => {
     await user.click(within(editor).getByRole('button', { name: /Save as revision 4/ }));
 
     // The screen the editor returns to is the one that says no broker has it yet.
-    expect(await screen.findByText('Revision 4 — applied to 0 of 2 live nodes')).toBeInTheDocument();
+    expect(await screen.findByText('Revision 4: applied to 0 of 2 live nodes')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Review & apply' })).toBeEnabled();
   });
 });

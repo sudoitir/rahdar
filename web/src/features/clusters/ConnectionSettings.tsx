@@ -16,6 +16,7 @@ import { checkPassed, rejectedAccounts } from './connectionCheck.ts';
 import { hostPort, isValidPattern } from './pattern.ts';
 import { normaliseSeeds, seedRow, type SeedRow } from './normaliseSeeds.ts';
 import { ICON } from '../../ui/icons.ts';
+import { CertificateField } from './CertificateField.tsx';
 
 const SAVE: ActionVerb = { verb: 'Save', past: 'Saved', progressive: 'Saving' };
 
@@ -254,12 +255,7 @@ export function ConnectionForm({ cluster, connection }: Readonly<{ cluster: Clus
               {...form.getInputProps('pattern')}
               size="sm"
             />
-            <TextInput
-              label="TLS bundle"
-              description="Optional. Name of a Spring SSL bundle for an HTTPS broker."
-              {...form.getInputProps('tlsBundle')}
-              size="sm"
-            />
+            <CertificateField {...form.getInputProps('tlsBundle')} size="sm" />
           </Stack>
         </Collapse>
       </div>
@@ -336,8 +332,8 @@ export function ConnectionForm({ cluster, connection }: Readonly<{ cluster: Clus
         consequence={
           <Stack gap="xs">
             <Text size="sm">
-              This changes the account Rahdar signs in to <strong>{cluster.name}</strong> with. The brokers accepted it
-              in the check; if they stop accepting it later, the cluster reads as rejected until it is corrected.
+              Changes the account used to sign in to <strong>{cluster.name}</strong>. The brokers accepted it in the
+              check. If they later refuse it, the cluster shows as rejected until you correct it.
             </Text>
             {update.isError ? <ErrorState variant="inline" error={update.error} /> : null}
           </Stack>

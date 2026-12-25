@@ -61,7 +61,7 @@ export function ResourceAccessPanel({
               <EmptyState
                 kind="empty"
                 title={`No team has access to this ${noun}`}
-                description="Only a role granted on the cluster or above reaches it. A team gets access when a pattern it owns, or a share to it, covers this name."
+                description="Only a role granted on the cluster or above reaches it. A team needs a pattern or share covering this name."
               />
             }
           />

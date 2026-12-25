@@ -16,6 +16,7 @@ import io.github.sudoitir.rahdar.system.kafka.KafkaConnectors;
 import io.github.sudoitir.rahdar.system.kafka.KafkaProblemException;
 import io.github.sudoitir.rahdar.system.kafka.KafkaProblems;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.ConnectorActionResult;
+import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.ConnectorConfigRequest;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.ConnectorCreateRequest;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.ConnectorList;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.ConnectorPreviewView;
@@ -169,5 +170,18 @@ class KafkaMcpConnectToolsTest {
 
         assertThat(result.isError()).isFalse();
         assertThat(result.content().toString()).contains("unreachable");
+    }
+
+    /** A masked setting reads null, and an agent sends back what it read. */
+    @Test
+    void aNullSettingStaysNullAndIsNotTheWord() {
+        when(changes.previewUpdate(any(), any(), any())).thenReturn(preview());
+
+        tools.kafkaChangeConnector(
+                CLUSTER.toString(), "update", "s3-sink", null, "{\"password\":null}", null, null, null, null);
+
+        ArgumentCaptor<ConnectorConfigRequest> request = ArgumentCaptor.forClass(ConnectorConfigRequest.class);
+        verify(changes).previewUpdate(eq(CLUSTER), eq("s3-sink"), request.capture());
+        assertThat(request.getValue().set()).containsEntry("password", null);
     }
 }

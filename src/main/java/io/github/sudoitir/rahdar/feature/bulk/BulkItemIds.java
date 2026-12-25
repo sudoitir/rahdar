@@ -17,6 +17,11 @@ final class BulkItemIds {
         return parse(id).path().segments().getFirst();
     }
 
+    /** How people know it, without its kind: {@code orders}, {@code billing/payments}. */
+    static String label(String id) {
+        return String.join("/", parse(id).path().segments());
+    }
+
     /** The id of the subscription's kind. */
     static String kind(String id) {
         return parse(id).kind().value();

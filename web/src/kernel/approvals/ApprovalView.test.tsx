@@ -72,62 +72,160 @@ function renderPage(features?: RahdarFeature[]) {
 }
 
 describe('ApprovalRequest', () => {
-  it('shows what will happen, the request and the timeline to an approver', async () => {
-    serve(detail());
+  it('says what it does, who asked, how long there is and who may decide, each once', async () => {
+    serve(
+      detail({
+        effect: {
+          count: 1204,
+          unit: 'messages',
+          detail: '1,204 messages in orders.dlq on prod-eu will be deleted for good. Some nodes did not answer.',
+        },
+        approvers: { usernames: ['alice.m', 'bob'], more: false },
+        clusterName: 'prod-eu',
+        environmentName: 'production',
+      }),
+    );
     renderPage();
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Purge subscription orders.dlq on prod-eu' }),
     ).toBeInTheDocument();
     expect(screen.getByText('Waiting for approval')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: 'What will happen' })).toBeInTheDocument();
-    expect(screen.getByText('orders.dlq')).toBeInTheDocument();
-    expect(screen.getByText('1,204')).toBeInTheDocument();
-    expect(screen.getByText('messages')).toBeInTheDocument();
-    expect(screen.getByText('Signed-in session')).toBeInTheDocument();
-    expect(screen.getByText('Two people for destructive changes')).toBeInTheDocument();
-    expect(screen.getByText('Anyone with the operator role on prod-eu')).toBeInTheDocument();
-    const timeline = screen.getByRole('list', { name: 'Timeline' });
-    expect(within(timeline).getByText('Requested')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Approve…' })).toBeInTheDocument();
+    // The names inside do not break over two lines, so the sentence is more than one element.
+    const sentence = '1,204 messages in orders.dlq on prod-eu will be deleted for good.';
+    expect(screen.getByText((_, el) => el?.tagName === 'P' && el.textContent === sentence)).toBeInTheDocument();
+    expect(screen.getByText('Some nodes did not answer.')).toBeInTheDocument();
+    // The title names both, so no fact does again.
+    expect(screen.queryByText('orders.dlq', { exact: true })).not.toBeInTheDocument();
+    expect(screen.queryByText('prod-eu', { selector: 'dd, dd *' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Affects')).not.toBeInTheDocument();
+    expect(screen.getByText('production')).toBeInTheDocument();
+
+    const side = screen.getByRole('complementary', { name: 'Decision' });
+    expect(side).toHaveTextContent('alice asked');
+    expect(side).toHaveTextContent('Signed in to the console');
+    expect(side).toHaveTextContent(/left to decide/);
+    expect(side).toHaveTextContent('Held by Two people for destructive changes.');
+    await waitFor(() => expect(side).toHaveTextContent('Can decide: you, alice.m.'));
+    expect(within(side).getByRole('button', { name: 'Approve…' })).toBeInTheDocument();
+    const progress = screen.getByRole('list', { name: 'Progress' });
+    expect(within(progress).getByText('Requested')).toBeInTheDocument();
+    expect(within(progress).getByText('Waits for a decision').closest('li')).toHaveAttribute('aria-current', 'step');
     expect(screen.queryByRole('button', { name: 'Cancel request' })).not.toBeInTheDocument();
   });
 
-  it('names the cluster once, in the facts, when the operation also lists it among its rows', async () => {
-    serve(detail({}, { clusterId: 'c-1' }));
-    renderPage();
-    await screen.findByRole('heading', { level: 2, name: 'What will happen' });
-    expect(screen.getAllByText('Cluster')).toHaveLength(1);
-    expect(screen.queryByText('prod-eu', { exact: true })).not.toBeInTheDocument();
-  });
-
-  it('keeps the operation’s Cluster row when the request names no cluster of its own', async () => {
+  it('keeps ids, versions and the full history closed until they are asked for', async () => {
     serve(detail());
     renderPage();
-    expect(await screen.findByText('prod-eu', { exact: true })).toBeInTheDocument();
+    const technical = await screen.findByText('Technical details');
+    expect(screen.getByText(HELD_ID)).not.toBeVisible();
+    await userEvent.click(technical);
+    expect(screen.getByText(HELD_ID)).toBeVisible();
+    expect(screen.getByText('subscription.purge v1')).toBeVisible();
+    expect(within(screen.getByRole('list', { name: 'History' })).getByText(/Requested by alice/)).toBeVisible();
   });
 
-  it('shows changed values as a table, with a secret as hidden', async () => {
+  it('says how much it reaches when neither the title nor a sentence did', async () => {
+    serve(detail());
+    renderPage();
+    expect(await screen.findByText('1,204 messages')).toBeInTheDocument();
+  });
+
+  it('names those who may decide only as far as the server did', async () => {
+    serve(detail({ approvers: { usernames: ['carol'], more: false }, canDecide: false }));
+    const { unmount } = renderPage();
+    expect(await screen.findByText('Only carol can decide it.')).toBeInTheDocument();
+    unmount();
+    serve(detail({ approvers: { usernames: ['carol', 'dave'], more: true }, canDecide: false }));
+    renderPage();
+    expect(await screen.findByText('Can decide: carol, dave and others.')).toBeInTheDocument();
+  });
+
+  it('says that nobody can approve it any more, and that it can still be rejected', async () => {
+    serve(detail({ approvers: { usernames: [], more: false } }));
+    renderPage();
+    expect(await screen.findByText('Nobody can approve it now. You can reject it.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approve…' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reject…' })).toBeEnabled();
+  });
+
+  it('shows a changed secret on the page and where the decision is confirmed', async () => {
     serve(
       detail({
         display: [
+          { label: 'ssl.key.password', from: 'set, sensitive', to: 'a new value, not shown' },
+          { label: 'Token', from: '••••', to: '••••' },
+        ],
+        clusterName: 'prod-eu',
+        mfaVerified: true,
+      }),
+    );
+    renderPage();
+    const same = '••••, which reads the same before and after';
+    const change = await screen.findByLabelText('The change');
+    expect(change).toHaveTextContent('ssl.key.password');
+    expect(change).toHaveTextContent('a new value, not shown');
+    expect(change).toHaveTextContent(same);
+    await userEvent.click(screen.getByRole('button', { name: 'Approve…' }));
+    const recap = await screen.findByLabelText('The request');
+    expect(recap).toHaveTextContent('set, sensitive → a new value, not shown');
+    expect(recap).toHaveTextContent(same);
+  });
+
+  it('repeats the hint of a plugin that decides, whose approvers are not known', async () => {
+    serve(detail());
+    renderPage();
+    expect(await screen.findByText('Anyone with the operator role on prod-eu can decide it.')).toBeInTheDocument();
+  });
+
+  it('says what a new policy would have held, with examples to open', async () => {
+    const example = { id: 'e-1', summary: 'Purge queue ledger on prod-eu', at: '2026-10-06T10:00:00Z' };
+    const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
+    const hindsight = { since, changes: 212, heldBefore: null, held: 14, untold: 3, examples: [example] };
+    serve(detail({ hindsight }));
+    const { unmount } = renderPage();
+    const tried = await screen.findByRole('region', { name: 'Tried on earlier changes' });
+    expect(tried).toHaveTextContent('Would have held 14 of 212 changes in the last 30 days.');
+    expect(tried).toHaveTextContent('3 more cannot be judged: their kind, size or clusters were not recorded.');
+    expect(within(tried).getByRole('link', { name: example.summary })).toHaveAttribute('href', '/operations/e-1');
+    unmount();
+
+    serve(detail({ hindsight: { ...hindsight, heldBefore: 9, held: 0, untold: 0, examples: [] } }));
+    const update = renderPage();
+    expect(
+      await screen.findByText('Would have held none of 212 changes in the last 30 days, instead of 9.'),
+    ).toBeInTheDocument();
+    update.unmount();
+
+    serve(detail({ hindsight: { ...hindsight, heldBefore: 14, held: null, untold: 0, examples: [] } }));
+    renderPage();
+    expect(await screen.findByText('It covers 14 of 212 changes in the last 30 days.')).toBeInTheDocument();
+  });
+
+  it('shows a value and what takes its place, one that goes, and a secret as hidden', async () => {
+    serve(
+      detail({
+        display: [
+          { label: 'Role', from: 'Operator', to: 'Operator' },
           { label: 'Max delivery attempts', from: '10', to: '3' },
           { label: 'Password', from: '[redacted]', to: '[redacted]' },
+          { label: 'Permissions lost', from: 'message:send', to: null },
           { label: 'Expiry address', from: null, to: 'DLQ' },
         ],
       }),
     );
     renderPage();
-    const table = await screen.findByRole('table', { name: 'Changes' });
-    expect(within(table).getByRole('columnheader', { name: 'Current' })).toBeInTheDocument();
-    expect(within(table).getAllByText('Hidden')).toHaveLength(2);
-    expect(within(table).getByText('Not set')).toBeInTheDocument();
-    expect(within(table).queryByText('[redacted]')).not.toBeInTheDocument();
+    const value = async (term: string) => (await screen.findByText(term)).nextElementSibling;
+    expect(await value('Max delivery attempts')).toHaveTextContent(/^10\s*becomes\s*3$/);
+    expect(await value('Password')).toHaveTextContent('Hidden before and after');
+    expect((await value('Permissions lost'))?.querySelector('del')).toHaveTextContent('message:send');
+    expect(await value('Expiry address')).toHaveTextContent('DLQ');
+    expect(await value('Role')).toHaveTextContent('Operator, which reads the same before and after');
   });
 
   it('states an effect it could not estimate as unavailable, never as zero', async () => {
     serve(detail({ effect: null as never }));
     renderPage();
-    expect(await screen.findByText('Unavailable')).toBeInTheDocument();
+    expect(await screen.findByText('How much it affects could not be estimated.')).toBeInTheDocument();
   });
 
   it('tells the requester someone else decides and offers Cancel, with no decision to make', async () => {
@@ -137,12 +235,14 @@ describe('ApprovalRequest', () => {
         canDecide: false,
         canCancel: true,
         decideRefusal: 'You made this request, so someone else must decide it.',
+        approvers: { usernames: ['carol'], more: false },
       }),
     );
     renderPage();
-    expect(await screen.findByText('Someone else decides')).toBeVisible();
-    expect(screen.getByText('It runs only once another person approves it.', { exact: false })).toBeVisible();
-    expect(screen.queryByRole('heading', { name: 'Decision' })).not.toBeInTheDocument();
+    const side = await screen.findByRole('complementary', { name: 'Request' });
+    expect(side).toHaveTextContent('You asked');
+    expect(side).toHaveTextContent('Only carol can decide it.');
+    expect(side).toHaveTextContent('You are told in your inbox when it is decided.');
     expect(screen.queryByRole('button', { name: 'Approve…' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cancel request' })).toBeInTheDocument();
   });
@@ -166,28 +266,28 @@ describe('ApprovalRequest', () => {
       }),
     );
     renderPage();
-    const why = await screen.findByRole('region', { name: 'Why it waits' });
-    expect(why).toHaveTextContent('Destructive changes, version 3');
-    expect(why).toHaveTextContent('The built-in rule for changes to approvals');
-    expect(why).toHaveTextContent('The strictest of their rules applies.');
-    expect(why).toHaveTextContent('1 day');
-    expect(why).toHaveTextContent('Up to 1,325 messages');
+    const side = await screen.findByRole('complementary', { name: 'Decision' });
+    await waitFor(() => expect(side).toHaveTextContent('Held by Destructive changes.'));
+    expect(within(side).getByRole('link', { name: 'Destructive changes' })).toHaveAttribute(
+      'href',
+      '/admin/approvals/p-1',
+    );
+    expect(side).toHaveTextContent('A change to approvals always needs a second person.');
+    expect(side).toHaveTextContent('May affect up to 10% more than approved.');
     expect(screen.getByRole('link', { name: 'orders-us' })).toBeInTheDocument();
     expect(screen.getByText('1 cluster you cannot see')).toBeInTheDocument();
     expect(screen.getByText('Approving needs a second factor')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Approve…' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Reject…' })).toBeEnabled();
-    // The policies have a section of their own, so the facts of the request do not name one again.
     expect(screen.queryByText('Two people for destructive changes')).not.toBeInTheDocument();
   });
 
-  it('tells the requester that nobody can approve it, with what to do', async () => {
+  it('tells the requester that nobody can approve it, and offers no change of access that would settle it', async () => {
     serve(detail({ mine: true, canDecide: false, canCancel: true, noApprover: 'Nobody else may approve this now.' }));
     renderPage();
     expect(await screen.findByText('No approver')).toBeInTheDocument();
     expect(screen.getByText('Nobody else may approve this now.')).toBeInTheDocument();
-    expect(screen.queryByText('Someone else decides')).not.toBeInTheDocument();
-    expect(await screen.findByRole('link', { name: 'Open users' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Open users' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cancel request' })).toBeInTheDocument();
   });
 
@@ -200,8 +300,8 @@ describe('ApprovalRequest', () => {
   it('shows an approved request as running, read-only', async () => {
     serve(detail({ canDecide: false }, { state: 'EXECUTING', approverUsername: 'bob' }));
     renderPage();
-    expect(await screen.findByText('bob approved it, and Rahdar is running it now.')).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Decision' })).not.toBeInTheDocument();
+    expect((await screen.findByText('Approved')).closest('li')).toHaveTextContent('bob');
+    expect(screen.queryByRole('complementary', { name: 'Decision' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Approve/ })).not.toBeInTheDocument();
   });
 
@@ -228,7 +328,19 @@ describe('ApprovalRequest', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('The subscription changed since it was requested.');
     expect(alert).toHaveTextContent('Nothing was changed');
-    expect(screen.getByRole('heading', { level: 2, name: 'What it asked for' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'As it was asked' })).toBeInTheDocument();
+  });
+
+  it('leaves out what was asked when the title says it all', async () => {
+    serve(
+      detail(
+        { canDecide: false, effect: { count: 1, unit: 'teams', detail: null }, display: [] },
+        { state: 'REJECTED', summary: 'Create team Payments', approverUsername: 'bob' },
+      ),
+    );
+    renderPage();
+    expect(await screen.findByRole('list', { name: 'Progress' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'As it was asked' })).not.toBeInTheDocument();
   });
 
   it('shows a rejected request with the approver and their reason', async () => {
@@ -236,16 +348,17 @@ describe('ApprovalRequest', () => {
       detail({ canDecide: false, decisionReason: 'Drain it instead' }, { state: 'REJECTED', approverUsername: 'bob' }),
     );
     renderPage();
-    expect(await screen.findByText('It will not run')).toBeInTheDocument();
-    expect(screen.getByText('bob rejected it: “Drain it instead”')).toBeInTheDocument();
+    expect(await screen.findByText("The approver's reason")).toBeInTheDocument();
+    expect(screen.getByText('“Drain it instead”')).toBeInTheDocument();
+    expect(screen.getByText('Did not run')).toBeInTheDocument();
   });
 
   it('shows an expired request as closed, with no countdown and no decision', async () => {
     serve(detail({ canDecide: false }, { state: 'EXPIRED' }));
     renderPage();
-    expect(await screen.findByText('Nobody decided it in time', { exact: false })).toBeInTheDocument();
-    expect(screen.queryByText(/left$/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Decision' })).not.toBeInTheDocument();
+    expect(await screen.findByText('Nobody decided in time')).toBeInTheDocument();
+    expect(screen.queryByText(/left to decide$/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('complementary', { name: 'Decision' })).not.toBeInTheDocument();
   });
 
   it('says a request that does not exist, or is not the caller’s to see, cannot be shown', async () => {
@@ -272,15 +385,15 @@ describe('ApprovalRequest', () => {
     const soon = detail({}, { expiresAt: new Date(Date.now() + 1_500).toISOString() });
     const seen = serve(soon, detail({ canDecide: false }, { state: 'EXPIRED' }));
     renderPage();
-    expect(await screen.findByText(/^\ds left$/)).toBeInTheDocument();
-    expect(await screen.findByText('Nobody decided it in time', { exact: false })).toBeInTheDocument();
+    expect(await screen.findByText(/^\ds left to decide$/)).toBeInTheDocument();
+    expect(await screen.findByText('Nobody decided in time')).toBeInTheDocument();
     expect(seen.gets).toBeGreaterThanOrEqual(2);
   });
 
   it('shows a long time left in hours and minutes', async () => {
     serve(detail({}, { expiresAt: new Date(Date.now() + 90 * 60_000 + 30_000).toISOString() }));
     renderPage();
-    expect(await screen.findByText(/^1h 30m left$/)).toBeInTheDocument();
+    expect(await screen.findByText(/^1h 30m left to decide$/)).toBeInTheDocument();
   });
 
   it('approves after a confirmation that repeats what is approved, bound to what was shown', async () => {
@@ -309,7 +422,7 @@ describe('ApprovalRequest', () => {
     await holdButton(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Approve' }));
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]).toEqual({ vote: 'APPROVE', reason: null, paramsHash: 'hash-1', version: 3 });
-    expect(await screen.findByText('bob approved it, and Rahdar is running it now.')).toBeInTheDocument();
+    expect((await screen.findByText('Approved')).closest('li')).toHaveTextContent('bob');
   });
 
   it('requires a reason to reject, beside the field', async () => {
@@ -427,7 +540,7 @@ describe('ApprovalRequest', () => {
     expect(dialog).toHaveTextContent('Purge subscription orders.dlq on prod-eu');
     await user.click(within(dialog).getByRole('button', { name: 'Cancel request' }));
     await waitFor(() => expect(cancelled).toBe(1));
-    expect(await screen.findByText('alice cancelled it.')).toBeInTheDocument();
+    expect(await screen.findByText('Did not run')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Cancel request' })).not.toBeInTheDocument();
   });
 

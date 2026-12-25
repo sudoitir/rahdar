@@ -135,6 +135,24 @@ const orchid: MantineColorsTuple = [
   '#501A47',
 ] as unknown as MantineColorsTuple;
 
+/**
+ * The lines of a chart that are equals, such as one for each cluster: blue, green, rose, violet and olive, steps 0 to 4
+ * on dark and 5 to 9 on light. None is near the accent or a tone, and every two of them stay apart in the three common
+ * kinds of colour blindness (OKLab distance 0.11 at the least), which a sixth hue would not.
+ */
+const line: MantineColorsTuple = [
+  '#2080F1',
+  '#8AC77D',
+  '#B54481',
+  '#D1A0DC',
+  '#797A08',
+  '#288DE5',
+  '#225C13',
+  '#CD5A97',
+  '#6D2C7B',
+  '#8E8F2B',
+] as unknown as MantineColorsTuple;
+
 /** The two surfaces that are not on a ramp: a menu or dialog is the lightest surface of the dark scheme. */
 const OVERLAY = { light: '#FFFFFF', dark: '#18272E' };
 const RAISED_LIGHT = '#FFFFFF';
@@ -221,6 +239,7 @@ export const theme = createTheme({
     signal,
     petrol,
     orchid,
+    line,
     // Mantine's own names for the same three tones, so a control that still asks for "red" gets signal.
     blue: teal,
     yellow: amber,

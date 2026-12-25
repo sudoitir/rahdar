@@ -62,8 +62,7 @@ export function ReviewDialog({
           {requesting ? (
             <Notice tone="info" title="Needs approval">
               {preview?.policyLabel ? `The policy “${preview.policyLabel}” holds` : 'An approval policy holds'} these
-              changes until a second person approves them. Nothing changes until then, and you can cancel the request
-              while it waits.
+              changes until a second person approves them. You can cancel the request while it waits.
             </Notice>
           ) : (
             <Text size="sm">These settings change together as soon as you apply them, with no restart.</Text>

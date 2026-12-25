@@ -203,18 +203,14 @@ describe('the hanging transactions', () => {
     expect(within(dialog).queryByText('The transaction changed since the preview')).not.toBeInTheDocument();
   });
 
-  it('keeps Find and Abort visible but disabled, with the reason, without the permissions', async () => {
-    mockKafkaCluster(['cluster:read']);
+  it('finds them for someone who may not abort them, and keeps Abort visible but disabled', async () => {
+    mockKafkaCluster(['cluster:read', 'transaction:read']);
     server.use(
       http.get('*/api/v1/clusters/k1/kafka/transactions', () => HttpResponse.json(cursorPaged([]))),
       http.post(FIND, () => HttpResponse.json(cursorPaged([ITEM]))),
     );
     const user = userEvent.setup();
-    renderAppAt('/clusters/k1/kafka/transactions');
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Find hanging transactions' })).toBeDisabled());
-    await user.click(
-      await screen.findByRole('button', { name: 'Why looking for hanging transactions is unavailable' }),
-    );
-    expect(await screen.findByText(/You do not have the "Find hanging transactions" permission/)).toBeInTheDocument();
+    await find(user);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Abort on orders-0' })).toBeDisabled());
   });
 });

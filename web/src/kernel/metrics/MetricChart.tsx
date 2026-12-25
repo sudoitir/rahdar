@@ -1,7 +1,7 @@
-import type { MetricRange } from '../time/ranges.ts';
+import { rangeSpec, type MetricRange } from '../time/ranges.ts';
 import { useDisplayZone } from '../time/timezone.ts';
 import { CHART_HEIGHT_PX, ChartPanel } from './ChartPanel.tsx';
-import { formatCount, formatRate, mergeByTimestamp, rangeGrid } from './axis.ts';
+import { formatCount, formatRate, mergeByTimestamp, rangeGrid, secondsOf } from './axis.ts';
 import { usePluginSeries } from './pluginSeries.ts';
 import { TimeChart } from './TimeChart.tsx';
 import { formatPercent } from '../../ui/number.ts';
@@ -23,7 +23,7 @@ export function MetricChart({
   subject,
   title,
   range = '1h',
-  emptyLabel = 'No samples yet. Metrics are sampled on every subscription scrape, about every 15 seconds.',
+  emptyLabel = 'No samples yet. They appear after the next updates.',
 }: Readonly<{
   clusterId: string;
   metric: string;
@@ -38,6 +38,7 @@ export function MetricChart({
   const unit = UNITS[series?.unit ?? 'count'] ?? UNITS.count;
   const fromMs = Date.parse(result.window.from);
   const toMs = Date.parse(result.window.to);
+  const stepMs = (result.data && secondsOf(result.data.step) * 1_000) || rangeSpec(range).stepMs;
   const data = mergeByTimestamp([{ name: 'value', series }], { fill: rangeGrid(range, fromMs, toMs) });
   const error = result.isError ? result.error : null;
   const isPending = result.isPending && !result.data;
@@ -53,7 +54,8 @@ export function MetricChart({
     >
       <TimeChart
         label={`${title}, ${unit.label}`}
-        times={data.map((row) => row.ts)}
+        // A sample is known when its bucket closes.
+        times={data.map((row) => Math.min(row.ts + stepMs, toMs))}
         window={[fromMs, toMs]}
         series={[{ key: 'value', label: '', values: data.map((row) => row.value ?? null), weight: 'strong' }]}
         format={unit.format}

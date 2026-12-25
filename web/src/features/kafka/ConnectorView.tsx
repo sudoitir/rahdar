@@ -33,7 +33,7 @@ const SETTING_COLUMNS: Column<ConnectorSetting>[] = [
     id: 'value',
     header: 'Value',
     accessor: (s) => {
-      if (s.masked) return 'Hidden (set)';
+      if (s.masked) return s.value ?? 'Hidden (set)';
       return s.reference ? `${s.value ?? ''} (reference)` : (s.value ?? '');
     },
     kind: 'text',

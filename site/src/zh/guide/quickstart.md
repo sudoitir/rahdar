@@ -88,7 +88,7 @@ docker run -p 8080:8080 \
 
 填写一个或多个 **bootstrap servers**，格式为 `host:port`，可以用逗号、空格或换行分隔。端口默认为 9092，每个服务器会在输入框下方显示为单独一项。带协议前缀（`PLAINTEXT://k1:9092`）或带账号的写法会被拒绝，并提示需要删掉什么。一个服务器就够了：Rahdar 会向它询问其余 broker。
 
-选择 **security protocol**：明文、TLS、明文 SASL 或 TLS 上的 SASL。选 SASL 协议时还要选 **mechanism**：`PLAIN`、`SCRAM-SHA-256` 和 `SCRAM-SHA-512` 需要用户名和密码（要么都填，要么都不填），`OAUTHBEARER` 需要令牌。明文 SASL 会以未加密方式发送凭据，所以表单会给出警告，但仍允许注册。TLS 协议可以指定一个 **TLS bundle**（Spring SSL bundle），用于信任库和客户端证书。主机名校验始终开启：broker 证书中不包含其所通告地址的，会被拒绝。client id 在 *Advanced* 下。
+选择 **security protocol**：明文、TLS、明文 SASL 或 TLS 上的 SASL。选 SASL 协议时还要选 **mechanism**：`PLAIN`、`SCRAM-SHA-256` 和 `SCRAM-SHA-512` 需要用户名和密码（要么都填，要么都不填），`OAUTHBEARER` 需要令牌。明文 SASL 会以未加密方式发送凭据，所以表单会给出警告，但仍允许注册。TLS 协议可以指定一个**证书**：信任哪些颁发机构，以及向要求客户端证书的 broker 出示什么。请先在 **Administration → Certificates** 中添加。主机名校验始终开启：broker 证书中不包含其所通告地址的，会被拒绝。client id 在 *Advanced* 下。
 
 **Check connection** 会报告 Kafka 版本（broker 无法给出更多信息时，给出的是下限）和运行模式，列出每个 broker 的 **advertised** 地址以及 Rahdar 能否通过该地址连上，同时报告控制器仲裁（quorum）的状态或不可用的原因，以及该账号被允许做什么。检查失败时，会指出原因和下一步该做什么：
 
@@ -97,7 +97,7 @@ docker run -p 8080:8080 \
 | 名称无法解析 | DNS 对某个服务器没有应答。 | 检查拼写，并确认 Rahdar 所在网络能解析它。 |
 | 连接被拒绝 | 该端口上没有进程在监听。 | 检查端口和 listener。 |
 | 连接超时 | 防火墙或路由丢弃了流量。 | 检查从 Rahdar 出发的网络路径。 |
-| 证书不受信任，或与主机名不匹配 | TLS 失败。 | 提供一个信任 broker 证书的 TLS bundle，并确认证书包含所通告的地址。 |
+| 证书不受信任，或与主机名不匹配 | TLS 失败。 | 选择一个信任 broker 证书的证书条目，并确认证书包含所通告的地址。 |
 | 认证失败 | broker 拒绝了凭据。 | 检查 mechanism、用户名和密钥。 |
 | 该账号无权描述集群 | 凭据已被接受，但账号缺少权限。 | 授予集群上的 `Describe` 权限。这与密码被拒绝是两回事。 |
 | 不支持此 Kafka 版本 | 集群版本低于 2.1。 | 参见 [支持的 broker 版本](/zh/guide/supported-versions)。 |

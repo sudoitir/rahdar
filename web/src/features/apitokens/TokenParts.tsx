@@ -10,7 +10,7 @@ import { LoadingState } from '../../ui/LoadingState.tsx';
 import { Stat } from '../../ui/Stat.tsx';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import { DataTable } from '../../ui/table/index.ts';
-import { useTokenUsage, type UsagePeriod } from './api.ts';
+import { useTokenUsage, type KeyOwner, type UsagePeriod } from './api.ts';
 import { usageColumns } from './columns.ts';
 import classes from './TokenParts.module.css';
 
@@ -23,7 +23,7 @@ export function OneTimeSecret({ value, note, onDone }: Readonly<{ value: string;
     <Stack gap="sm">
       <div>
         <StatusBadge tone="warning">Shown once</StatusBadge>
-        <Text size="sm">This value is shown once. Copy it now — it cannot be retrieved again.</Text>
+        <Text size="sm">Copy this value now. It is shown once and cannot be retrieved again.</Text>
       </div>
       {note ? <Text size="sm">{note}</Text> : null}
       <FieldRow>
@@ -44,7 +44,7 @@ export function OneTimeSecret({ value, note, onDone }: Readonly<{ value: string;
         </CopyButton>
       </FieldRow>
       <Text size="xs" c="dimmed">
-        This window stays open until you confirm below, so the key is not lost by a stray click or key press.
+        This window stays open until you confirm below.
       </Text>
       <DialogActions>
         <Button onClick={onDone}>I&apos;ve copied the key</Button>
@@ -60,9 +60,13 @@ const PERIODS = [
 ];
 
 /** One token's requests per day over the chosen period, with denials, limits and errors. */
-export function TokenUsagePanel({ scope, tokenId }: Readonly<{ scope: 'own' | 'admin'; tokenId: string }>) {
+export function TokenUsagePanel({
+  scope,
+  tokenId,
+  account,
+}: Readonly<{ scope: 'own' | 'admin'; tokenId: string; account?: KeyOwner }>) {
   const [days, setDays] = useState<UsagePeriod>(7);
-  const usage = useTokenUsage(scope, tokenId, days);
+  const usage = useTokenUsage(scope, tokenId, days, account);
 
   return (
     <Stack gap="md">

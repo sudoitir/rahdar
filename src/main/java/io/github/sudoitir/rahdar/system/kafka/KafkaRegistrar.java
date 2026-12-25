@@ -21,6 +21,7 @@ import io.github.sudoitir.openbroker.kafka.connect.ConnectCatalog;
 import io.github.sudoitir.openbroker.kafka.schema.SchemaCatalog;
 import io.github.sudoitir.openbroker.model.NodeDescription;
 import io.github.sudoitir.openbroker.model.NodeFunction;
+import io.github.sudoitir.rahdar.kernel.core.AddressSecrets;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.security.SecretVault;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
@@ -144,6 +145,9 @@ class KafkaRegistrar implements ClusterRegistrar {
     private final KafkaConnectSecrets connectSecrets;
     private final KafkaOAuthSecrets oauthSecrets;
     private final KafkaOAuthTokens tokens;
+
+    private static final Pattern EXTENSION_NAME = Pattern.compile("[A-Za-z]{1,64}");
+    private static final Pattern EXTENSION_VALUE = Pattern.compile("[\\x20-\\x7E]{0,255}[\\x21-\\x7E]");
 
     @Override
     public String system() {
@@ -287,6 +291,7 @@ class KafkaRegistrar implements ClusterRegistrar {
             params.put("account", oauth.clientId());
             params.put("oauthTokenUrl", oauth.tokenUrl());
             params.put("oauthScope", oauth.scope());
+            params.put("oauthExtensions", oauth.extensions());
             return params;
         }
         params.put(
@@ -309,12 +314,13 @@ class KafkaRegistrar implements ClusterRegistrar {
         KafkaOAuth oauth = oauthOf(kafka);
         KafkaOAuthTokens.Client client = oauth == null ? null : client(oauth);
         UnaryOperator<KafkaConnectionEntity> withClient = row -> client == null
-                ? row.withOAuth(null, null, null, null)
+                ? row.withOAuth(null, null, null, null, null)
                 : row.withOAuth(
                         client.tokenUrl(),
                         client.clientId(),
                         oauthSecrets.seal(clusterId, client.clientSecret()),
-                        client.scope());
+                        client.scope(),
+                        client.extensions());
         connections
                 .findById(clusterId)
                 .ifPresentOrElse(
@@ -389,7 +395,8 @@ class KafkaRegistrar implements ClusterRegistrar {
                 stored.getConnectUrl(),
                 stored.getConnectSecret() != null,
                 client ? stored.getOauthTokenUrl() : null,
-                client ? stored.getOauthScope() : null);
+                client ? stored.getOauthScope() : null,
+                client ? stored.getOauthExtensions() : null);
     }
 
     @Override
@@ -557,7 +564,8 @@ class KafkaRegistrar implements ClusterRegistrar {
                     stored.tokenUrl(),
                     stored.clientId(),
                     stored.clientSecret(),
-                    given == null ? stored.scope() : given.scope());
+                    given == null ? stored.scope() : given.scope(),
+                    given == null ? stored.extensions() : given.extensions());
         }
         // The client replaces whatever account was stored.
         return new ResolvedAccount(
@@ -565,7 +573,12 @@ class KafkaRegistrar implements ClusterRegistrar {
                         null,
                         null,
                         null,
-                        new KafkaOAuth(client.tokenUrl(), client.clientId(), client.clientSecret(), client.scope())),
+                        new KafkaOAuth(
+                                client.tokenUrl(),
+                                client.clientId(),
+                                client.clientSecret(),
+                                client.scope(),
+                                client.extensions())),
                 new Account(null, null));
     }
 
@@ -969,7 +982,8 @@ class KafkaRegistrar implements ClusterRegistrar {
                         + " When the address answers a TCP connection but the check still times out, the broker's name"
                         + " lookup or SASL login is outlasting the connection setup: a reverse DNS with no zone behind it"
                         + " and a stopped policy server both do this.";
-            case "TLS" -> "Check the TLS bundle trusts the broker's certificate and that the host name matches it.";
+            case "TLS" ->
+                "Check the chosen certificate trusts the broker's certificate and that the host name matches it.";
             case "AUTHENTICATION" -> "Check the user name, password or token and the SASL mechanism.";
             case AUTHORIZATION -> "Grant the account permission to describe the cluster.";
             default -> "Register a cluster that runs a supported version.";
@@ -1052,11 +1066,13 @@ class KafkaRegistrar implements ClusterRegistrar {
     }
 
     private static KafkaOAuthTokens.Client client(KafkaOAuth oauth) {
+        requireExtensions(oauth);
         return new KafkaOAuthTokens.Client(
                 oauth.tokenUrl() == null ? null : oauth.tokenUrl().strip(),
                 oauth.clientId() == null ? null : oauth.clientId().strip(),
                 blankToNull(oauth.clientSecret()),
-                blankToNull(oauth.scope()));
+                blankToNull(oauth.scope()),
+                oauth.extensions());
     }
 
     private CredentialSource credentials(KafkaConnection kafka) {
@@ -1140,11 +1156,30 @@ class KafkaRegistrar implements ClusterRegistrar {
 
     private static void requireClient(KafkaOAuth oauth) {
         KafkaOAuthTokens.requireUrl(oauth.tokenUrl());
+        requireExtensions(oauth);
         if (blankToNull(oauth.clientId()) == null) {
             throw new IllegalArgumentException("credentials.oauth.clientId is required.");
         }
         if (blankToNull(oauth.clientSecret()) == null) {
             throw new IllegalArgumentException("credentials.oauth.clientSecret is required.");
+        }
+    }
+
+    private static void requireExtensions(KafkaOAuth oauth) {
+        if (oauth.extensions() != null) {
+            oauth.extensions().forEach(KafkaRegistrar::requireExtension);
+        }
+    }
+
+    /** What RFC 7628 lets a client send beside its token. */
+    private static void requireExtension(String name, String value) {
+        if (!EXTENSION_NAME.matcher(name).matches() || "auth".equals(name)) {
+            throw new IllegalArgumentException(
+                    "credentials.oauth.extensions: a name has letters only and is not \"auth\".");
+        }
+        if (value == null || !EXTENSION_VALUE.matcher(value).matches()) {
+            throw new IllegalArgumentException(
+                    "credentials.oauth.extensions." + name + " needs a value of printable ASCII characters.");
         }
     }
 
@@ -1164,8 +1199,8 @@ class KafkaRegistrar implements ClusterRegistrar {
                     continue;
                 }
                 if (token.contains("://") || token.contains("@")) {
-                    throw new IllegalArgumentException(
-                            "'" + token + "' must be host or host:port, without a scheme or an account.");
+                    throw new IllegalArgumentException("'" + AddressSecrets.withoutSecrets(token)
+                            + "' must be host or host:port, without a scheme or an account.");
                 }
                 servers.add(withPort(token));
             }

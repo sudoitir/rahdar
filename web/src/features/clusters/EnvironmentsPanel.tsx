@@ -120,8 +120,8 @@ export function EnvironmentsPanel() {
         consequence={
           <Stack gap="xs">
             <span>
-              Deleting <strong>{deleting?.name}</strong> removes the grouping. Its clusters stay registered and have no
-              environment afterwards; permission grants scoped to this environment are removed with it.
+              Deleting <strong>{deleting?.name}</strong> also removes the permission grants scoped to it. Its clusters
+              stay registered, without an environment.
             </span>
             {remove.isError ? <ErrorState variant="inline" error={remove.error} /> : null}
           </Stack>
