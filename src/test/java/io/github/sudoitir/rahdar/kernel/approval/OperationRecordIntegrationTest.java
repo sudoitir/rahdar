@@ -495,6 +495,56 @@ class OperationRecordIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void aCauseThatIsRecordedOnBothClustersIsShownOnNeitherToWhoMayReadOne() {
+        UUID source = cluster("source-");
+        UUID target = cluster("target-");
+        try {
+            service.duringCopy = params -> {
+                audit.fail(beginOn(source, "orders"), "Queue payroll is full.");
+                audit.fail(beginOn(target, "payroll"), "Queue payroll is full.");
+            };
+            service.copy(new CopyParams(source, target));
+            UUID id = mine().getFirst().id();
+
+            signInOn(UUID.randomUUID(), "bob", Permissions.CLUSTER_READ, source);
+            Operations.Detail shown = operations.get(id);
+
+            assertThat(shown.operation().error()).isNotBlank().doesNotContain("payroll");
+            assertThat(listed(id).error()).isNotBlank().doesNotContain("payroll");
+            assertThat(shown.steps())
+                    .singleElement()
+                    .satisfies(step -> assertThat(step.error()).isNotBlank().doesNotContain("payroll"));
+        } finally {
+            clusters.deleteById(source);
+            clusters.deleteById(target);
+        }
+    }
+
+    @Test
+    void aCauseIsWithheldWhenNothingSaysWhereTheOperationActed() {
+        UUID source = cluster("source-");
+        UUID target = cluster("target-");
+        try {
+            service.duringCopy = params -> {
+                throw new IllegalStateException("Queue payroll is full.");
+            };
+            CopyParams copy = new CopyParams(source, target);
+            assertThatThrownBy(() -> service.copy(copy)).isInstanceOf(IllegalStateException.class);
+            UUID id = mine().getFirst().id();
+            jdbc.update("UPDATE operation_run SET also_cluster_ids = NULL WHERE id = ?", id);
+
+            signInOn(UUID.randomUUID(), "bob", Permissions.CLUSTER_READ, source);
+            assertThat(operations.get(id).operation().error()).isNotBlank().doesNotContain("payroll");
+
+            signIn(UUID.randomUUID(), "carol", Permissions.CLUSTER_READ, Permissions.USER_ADMIN);
+            assertThat(operations.get(id).operation().error()).isEqualTo("Queue payroll is full.");
+        } finally {
+            clusters.deleteById(source);
+            clusters.deleteById(target);
+        }
+    }
+
+    @Test
     void whatTheActionThrewIsNotShownToWhoMayNotReadEveryClusterItActsOn() {
         UUID source = cluster("source-");
         UUID target = cluster("target-");

@@ -62,6 +62,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -1054,6 +1055,83 @@ class ApprovalPolicyIntegrationTest extends GatedAccessTestBase {
         assertThatThrownBy(() -> approvals.get(id)).isInstanceOf(NotFoundException.class);
         assertThat(approvals.list(Approvals.Scope.MINE, List.of(), null, 50).items())
                 .isEmpty();
+    }
+
+    @Test
+    void anApiTokenIsGivenNothingToDecide() {
+        turnOn(purges());
+        UUID id = holdPurge();
+        signIn(carol);
+        assertThat(approvals
+                        .list(Approvals.Scope.DECIDABLE, List.of(), null, 50)
+                        .items())
+                .extracting(HeldOperationView::id)
+                .contains(id);
+
+        signInWithTokenOf(carol);
+
+        assertThat(approvals
+                        .list(Approvals.Scope.DECIDABLE, List.of(), null, 50)
+                        .items())
+                .isEmpty();
+    }
+
+    @Test
+    void anApiTokenCancelsOnlyWhatWasAskedForWithIt() {
+        turnOn(purges());
+        Person dave = newUser(GateTestKit.SERVICE_PERMISSION, Permissions.CLUSTER_READ, Permissions.USER_ADMIN);
+        UUID id = hold(dave, () -> service.purge(ORDERS));
+        signInWithTokenOf(dave, Permissions.CLUSTER_READ, Permissions.USER_ADMIN);
+        assertThat(approvals.get(id).canCancel()).isFalse();
+
+        assertThatThrownBy(() -> approvals.cancel(id)).isInstanceOf(AccessDeniedException.class);
+
+        assertThat(jdbc.queryForObject("SELECT state FROM held_operation WHERE id = ?", String.class, id))
+                .isEqualTo("HELD");
+    }
+
+    @Test
+    void theNoticeOfAFailureLeavesOutACauseItsRequesterMayNotRead() {
+        UUID source = cluster("source-");
+        UUID target = cluster("target-");
+        try {
+            Person ofBoth = approverOn(source, target);
+            Person second = approverOn(source, target);
+            mayDecideOn(source, ofBoth, second);
+            mayDecideOn(target, ofBoth, second);
+            turnOn(policy("Copies", "test.copy", 0, false));
+            service.duringCopy = params -> {
+                throw new IllegalStateException("Queue payroll is full.");
+            };
+            UUID id = hold(alice, () -> service.copy(new CopyParams(source, target)));
+            approve(ofBoth, id);
+            awaitState(id, HeldState.FAILED);
+
+            assertThat(jdbc.queryForList(
+                            "SELECT body FROM inbox_item WHERE recipient_id = ? AND dedupe_key = ?",
+                            String.class,
+                            alice.id(),
+                            "held-outcome:" + id))
+                    .singleElement()
+                    .satisfies(body -> assertThat(body).isNotBlank().doesNotContain("payroll"));
+        } finally {
+            clusters.deleteById(source);
+            clusters.deleteById(target);
+        }
+    }
+
+    private static void signInWithTokenOf(Person owner, String... permissions) {
+        TokenPrincipal token = new TokenPrincipal(
+                owner.id(),
+                owner.username(),
+                Arrays.stream(permissions)
+                        .map(permission -> TokenGrant.of(Grant.ScopeType.GLOBAL, ScopeIds.GLOBAL, permission))
+                        .collect(Collectors.toSet()),
+                UUID.randomUUID(),
+                "narrow",
+                Set.of());
+        SecurityContextHolder.getContext()
+                .setAuthentication(UsernamePasswordAuthenticationToken.authenticated(token, null, List.of()));
     }
 
     @Test

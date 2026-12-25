@@ -40,23 +40,50 @@ class OperationSight {
 
     /** Where each of these operations wrote audit events; nothing for a reader from whom none are kept. */
     Map<UUID, List<OperationStore.Place>> places(RahdarPrincipal me, Collection<UUID> ids) {
-        boolean readsAll = permissions.can(me, null, Permissions.CLUSTER_READ)
-                && permissions.can(me, null, Permissions.USER_ADMIN);
-        return readsAll || ids.isEmpty() ? Map.of() : store.places(ids);
+        return ids.isEmpty() || readsAll(me) ? Map.of() : store.places(ids);
     }
 
     /** The error as this reader may know it: as it is, unless it may tell of a cluster they may not read. */
     String error(RahdarPrincipal me, Subject operation, List<OperationStore.Place> places, String error) {
-        if (error == null) {
-            return null;
+        if (error == null || OperationRuns.OWN_WORDS.contains(error)) {
+            return error;
+        }
+        if (places.isEmpty() && operation.also() == null) {
+            // Nothing says where it acted.
+            return readsAll(me) ? error : CAUSE_WITHHELD;
         }
         boolean elsewhere = Stream.concat(
                         places.stream().map(OperationStore.Place::clusterId),
                         operation.also() == null ? Stream.empty() : operation.also().stream())
                 .anyMatch(cluster -> !shows(me, operation, cluster));
-        // A step they may read says the same.
-        boolean known = places.stream().anyMatch(place -> place.sameError() && shows(me, operation, place.clusterId()));
+        // A step they may read says the same, and none that they may not read does.
+        List<OperationStore.Place> telling =
+                places.stream().filter(OperationStore.Place::sameError).toList();
+        boolean known =
+                !telling.isEmpty() && telling.stream().allMatch(place -> shows(me, operation, place.clusterId()));
         return elsewhere && !known ? CAUSE_WITHHELD : error;
+    }
+
+    /** How a request ended, in words this reader may read: what went wrong may tell of a cluster they may not. */
+    String outcome(RahdarPrincipal me, HeldRow row) {
+        return switch (row.state()) {
+            case FAILED, REFUSED, OUTCOME_UNKNOWN ->
+                error(
+                        me,
+                        new Subject(
+                                row.id(),
+                                row.clusterId(),
+                                row.alsoClusterIds(),
+                                OperationReaders.owns(me, row.requesterId(), row.tokenId()),
+                                true),
+                        places(me, List.of(row.id())).getOrDefault(row.id(), List.of()),
+                        row.outcomeDetail());
+            default -> row.outcomeDetail();
+        };
+    }
+
+    private boolean readsAll(RahdarPrincipal me) {
+        return permissions.can(me, null, Permissions.CLUSTER_READ) && permissions.can(me, null, Permissions.USER_ADMIN);
     }
 
     /** Whether what the operation did there may be shown; null is what it did on no cluster. */

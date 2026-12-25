@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -144,6 +145,8 @@ public class Operations {
                 .toList();
         List<UUID> elsewhere = new ArrayList<>();
         hidden.forEach(place -> elsewhere.add(place.clusterId()));
+        String error = sight.error(me, subject(me, row), places, row.error());
+        String withheld = Objects.equals(error, row.error()) ? null : row.error();
         List<Step> steps = store.steps(id, elsewhere, MAX_STEPS).stream()
                 .map(s -> new Step(
                         s.id(),
@@ -154,7 +157,8 @@ public class Operations {
                         s.clusterId(),
                         s.outcome(),
                         s.affected(),
-                        s.error()))
+                        // The same cause may be recorded on each cluster it happened on.
+                        s.error() != null && s.error().equals(withheld) ? OperationSight.CAUSE_WITHHELD : s.error()))
                 .toList();
         return new Detail(
                 summary(me, row, places),

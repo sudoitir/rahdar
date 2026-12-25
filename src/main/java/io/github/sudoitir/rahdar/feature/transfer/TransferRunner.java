@@ -121,7 +121,15 @@ class TransferRunner {
     }
 
     /** How a segment ended. {@code snippet} is the {@code broker.xml} that would have avoided a failure. */
-    private record End(TransferState state, String error, String snippet) {
+    private record End(TransferState state, String error, String snippet, CauseOf cause) {
+        End(TransferState state, String error, String snippet) {
+            this(state, error, snippet, CauseOf.NEITHER);
+        }
+
+        End from(CauseOf whose) {
+            return new End(state, error, snippet, whose);
+        }
+
         static End of(TransferState state) {
             return new End(state, null, null);
         }
@@ -186,7 +194,8 @@ class TransferRunner {
                                             ? "Every message not yet delivered is held in the staging queue. Resume once"
                                                     + " the node answers, or return them to the source."
                                             : "Resume once the node answers."),
-                    null);
+                    null,
+                    CauseOf.EITHER);
         } catch (RunLost e) {
             log.warn(
                     "Transfer {} is no longer executing on this replica ({}); stopped without writing",
@@ -195,7 +204,8 @@ class TransferRunner {
             return;
         } catch (RuntimeException e) {
             log.error("Transfer {} stopped unexpectedly", runId, e);
-            end = new End(TransferState.FAILED, "The run stopped unexpectedly: " + e.getMessage(), null);
+            end = new End(
+                    TransferState.FAILED, "The run stopped unexpectedly: " + e.getMessage(), null, CauseOf.EITHER);
         }
         finish(s, end);
     }
@@ -216,7 +226,8 @@ class TransferRunner {
                     "The source broker did not create the staging queue %s, so nothing was moved: %s Rahdar's broker"
                                     .formatted(stagingQueue, e.getMessage())
                             + " user needs rights on rahdar.transfer.#.",
-                    BrokerXmlSnippets.STAGING_SECURITY_SETTING);
+                    BrokerXmlSnippets.STAGING_SECURITY_SETTING,
+                    CauseOf.SOURCE);
         }
         RelayLink.Route route = new RelayLink.Route(
                 stagingQueue, true, null, Optional.empty(), s.run.getTargetQueue(), provenance(s, true));
@@ -689,7 +700,8 @@ class TransferRunner {
             return new End(
                     TransferState.FAILED,
                     verdict.refusal().words(),
-                    verdict.refusal().snippet());
+                    verdict.refusal().snippet(),
+                    CauseOf.TARGET);
         }
         if (verdict.waitReason() != null) {
             return waitForCapacity(s, verdict.waitReason());
@@ -744,7 +756,8 @@ class TransferRunner {
                 return new End(
                         TransferState.FAILED,
                         verdict.refusal().words(),
-                        verdict.refusal().snippet());
+                        verdict.refusal().snippet(),
+                        CauseOf.TARGET);
             }
             if (verdict.waitReason() == null) {
                 s.run.running(Instant.now());
@@ -754,8 +767,9 @@ class TransferRunner {
             }
             reason = verdict.waitReason();
             if (Instant.now().isAfter(deadline)) {
-                return End.stopped(
-                        "The target stayed full for %s: %s Resume the run once it has room.".formatted(wait, reason));
+                return End.stopped("The target stayed full for %s: %s Resume the run once it has room."
+                                .formatted(wait, reason))
+                        .from(CauseOf.TARGET);
             }
             delay = delay.multipliedBy(2).compareTo(MAX_BACKOFF) > 0 ? MAX_BACKOFF : delay.multipliedBy(2);
         }
@@ -994,10 +1008,14 @@ class TransferRunner {
         }
         detail.put("expired", run.getExpired());
         detail.put("returned", run.getReturned());
-        for (Long id : new Long[] {run.getAuditEventId(), run.getTargetAuditEventId()}) {
-            if (id != null) {
-                audit.byId(id).ifPresent(event -> audit.finish(event, !ok, affected, summary, detail));
-            }
+        boolean across = !run.getSourceClusterId().equals(run.getTargetClusterId());
+        finishEvent(run.getAuditEventId(), !ok, affected, end.cause().onSource(summary, across), detail);
+        finishEvent(run.getTargetAuditEventId(), !ok, affected, end.cause().onTarget(summary, across), detail);
+    }
+
+    private void finishEvent(Long id, boolean failed, long affected, String summary, Map<String, Object> detail) {
+        if (id != null) {
+            audit.byId(id).ifPresent(event -> audit.finish(event, failed, affected, summary, detail));
         }
     }
 }

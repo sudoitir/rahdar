@@ -1159,8 +1159,65 @@ class TransferRunnerTest {
 
         execute();
 
-        verify(audit).finish(eq(source), eq(true), eq(0L), eq("The run stopped unexpectedly: bug"), any());
-        verify(audit).finish(eq(target), eq(true), eq(0L), eq("The run stopped unexpectedly: bug"), any());
+        // Each event is read by those who may read its cluster, and nobody knows whose words the cause is in.
+        assertThat(run.getLastError()).isEqualTo("The run stopped unexpectedly: bug");
+        assertThat(auditedError(source)).contains("transfer").doesNotContain("bug");
+        assertThat(auditedError(target)).contains("transfer").doesNotContain("bug");
+    }
+
+    @Test
+    void whatTheTargetAnsweredIsAuditedOnTheTargetOnly() {
+        TransferRunEntity run = copyOfAll(0L);
+        run.attachAudit(11L, 12L);
+        AuditEvent source = mock(AuditEvent.class);
+        AuditEvent target = mock(AuditEvent.class);
+        when(audit.byId(11L)).thenReturn(Optional.of(source));
+        when(audit.byId(12L)).thenReturn(Optional.of(target));
+        when(acceptance.batch(any(), anyLong(), anyInt(), any(), any()))
+                .thenReturn(refusing("DROPS", "Address payroll drops messages.", null));
+
+        execute();
+
+        assertThat(auditedError(source)).contains("target").doesNotContain("payroll");
+        assertThat(auditedError(target)).isEqualTo("Address payroll drops messages.");
+    }
+
+    @Test
+    void whatTheSourceAnsweredIsAuditedOnTheSourceOnly() {
+        TransferRunEntity run = moveAcross(SelectionKind.ALL, null);
+        run.attachAudit(11L, 12L);
+        AuditEvent source = mock(AuditEvent.class);
+        AuditEvent target = mock(AuditEvent.class);
+        when(audit.byId(11L)).thenReturn(Optional.of(source));
+        when(audit.byId(12L)).thenReturn(Optional.of(target));
+        doThrow(new BrokerConnectionException(BrokerConnectionException.Kind.BAD_RESPONSE, "denied"))
+                .when(staging)
+                .create(any(), any(), any());
+
+        execute();
+
+        assertThat(auditedError(source)).contains("denied");
+        assertThat(auditedError(target)).contains("source").doesNotContain("denied");
+    }
+
+    @Test
+    void aTransferWithinOneClusterKeepsTheCauseInTheAuditLog() {
+        TransferRunEntity run = moveOnOneNode(SelectionKind.ALL, null);
+        run.attachAudit(11L, 12L);
+        AuditEvent source = mock(AuditEvent.class);
+        when(audit.byId(11L)).thenReturn(Optional.of(source));
+        when(audit.byId(12L)).thenReturn(Optional.empty());
+        when(acceptance.read(any(), any(), any())).thenThrow(new IllegalStateException("bug"));
+
+        execute();
+
+        assertThat(auditedError(source)).isEqualTo("The run stopped unexpectedly: bug");
+    }
+
+    private String auditedError(AuditEvent event) {
+        ArgumentCaptor<String> error = ArgumentCaptor.forClass(String.class);
+        verify(audit).finish(eq(event), eq(true), anyLong(), error.capture(), any());
+        return error.getValue();
     }
 
     @Test

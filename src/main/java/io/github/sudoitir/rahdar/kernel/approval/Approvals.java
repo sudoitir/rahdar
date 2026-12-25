@@ -189,6 +189,9 @@ public class Approvals {
         List<HeldRow> rows;
         if (scope == Scope.MINE) {
             rows = store.requestedBy(me.userId(), OperationReaders.tokenOf(me), states, before, limit + 1);
+        } else if (OperationReaders.tokenOf(me) != null) {
+            // Only a person decides, so a token is not told what its owner may.
+            return new Page(List.of(), null);
         } else {
             Optional<AttachedProvider> provider = providers.armedProviderId().flatMap(providers::attached);
             if (provider.isEmpty()) {
@@ -261,7 +264,7 @@ public class Approvals {
 
     private Detail detail(RahdarPrincipal me, HeldRow row) {
         boolean mine = OperationReaders.owns(me, row.requesterId(), row.tokenId());
-        String outcome = outcome(me, row, mine);
+        String outcome = sight.outcome(me, row);
         String refusal;
         String noApprover = null;
         Approvers named = null;
@@ -302,19 +305,6 @@ public class Approvals {
                 mine && (row.state() == HeldState.HELD || row.state() == HeldState.APPROVED),
                 sessions.current().map(facts -> facts.mfaVerifiedAt() != null).orElse(false),
                 executions.requesterLacksPermission(row).orElse(null));
-    }
-
-    /** How it ended, in words this reader may read: what went wrong may tell of a cluster they may not. */
-    private String outcome(RahdarPrincipal me, HeldRow row, boolean mine) {
-        return switch (row.state()) {
-            case FAILED, REFUSED, OUTCOME_UNKNOWN ->
-                sight.error(
-                        me,
-                        new OperationSight.Subject(row.id(), row.clusterId(), row.alsoClusterIds(), mine, true),
-                        sight.places(me, List.of(row.id())).getOrDefault(row.id(), List.of()),
-                        row.outcomeDetail());
-            default -> row.outcomeDetail();
-        };
     }
 
     private static HeldOperationView told(HeldOperationView view, String outcome) {
