@@ -17,13 +17,32 @@ top to bottom direction
 
 System_Boundary("RahdarApplication_boundary", "RahdarApplication", $tags="") {
   Container_Boundary("RahdarApplication.RahdarApplication_boundary", "RahdarApplication", $tags="") {
+    Component(RahdarApplication.RahdarApplication.Core, "Core", $techn="Module", $descr="", $tags="", $link="")
+    Component(RahdarApplication.RahdarApplication.Outboundcalls, "Outbound calls", $techn="Module", $descr="", $tags="", $link="")
     Component(RahdarApplication.RahdarApplication.Pluginclusters, "Plugin clusters", $techn="Module", $descr="", $tags="", $link="")
+    Component(RahdarApplication.RahdarApplication.Plugincontract, "Plugin contract", $techn="Module", $descr="", $tags="", $link="")
+    Component(RahdarApplication.RahdarApplication.Replicas, "Replicas", $techn="Module", $descr="", $tags="", $link="")
     Component(RahdarApplication.RahdarApplication.Security, "Security", $techn="Module", $descr="", $tags="", $link="")
   }
 
 }
 
-Rel(RahdarApplication.RahdarApplication.Pluginclusters, RahdarApplication.RahdarApplication.Security, "depends on", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Outboundcalls, RahdarApplication.RahdarApplication.Plugincontract, "depends on", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Pluginclusters, RahdarApplication.RahdarApplication.Core, "depends on", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Pluginclusters, RahdarApplication.RahdarApplication.Outboundcalls, "uses", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Pluginclusters, RahdarApplication.RahdarApplication.Plugincontract, "depends on", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Pluginclusters, RahdarApplication.RahdarApplication.Replicas, "listens to", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Pluginclusters, RahdarApplication.RahdarApplication.Replicas, "uses", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Pluginclusters, RahdarApplication.RahdarApplication.Security, "uses", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Plugincontract, RahdarApplication.RahdarApplication.Core, "depends on", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Plugincontract, RahdarApplication.RahdarApplication.Replicas, "listens to", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Plugincontract, RahdarApplication.RahdarApplication.Replicas, "uses", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Replicas, RahdarApplication.RahdarApplication.Core, "depends on", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Security, RahdarApplication.RahdarApplication.Core, "depends on", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Security, RahdarApplication.RahdarApplication.Plugincontract, "listens to", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Security, RahdarApplication.RahdarApplication.Plugincontract, "uses", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Security, RahdarApplication.RahdarApplication.Replicas, "listens to", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Security, RahdarApplication.RahdarApplication.Replicas, "uses", $techn="", $tags="", $link="")
 
 SHOW_LEGEND(true)
 hide stereotypes

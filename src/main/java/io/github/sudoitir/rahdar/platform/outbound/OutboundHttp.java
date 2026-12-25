@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.platform.outbound;
 
 import io.github.sudoitir.rahdar.kernel.plugin.PluginApi;
+import io.github.sudoitir.rahdar.platform.outbound.OutboundException.Reason;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
@@ -82,6 +83,21 @@ public interface OutboundHttp extends AutoCloseable {
 
         public boolean successful() {
             return status >= 200 && status < 300;
+        }
+
+        /**
+         * This answer, when it is a successful one.
+         *
+         * @throws OutboundException with the reason {@code CREDENTIALS_REJECTED} after a 401, else {@code STATUS}
+         */
+        public Response requireSuccessful() {
+            if (status == 401) {
+                throw new OutboundException(Reason.CREDENTIALS_REJECTED, "It refused the sign-in (HTTP 401).", null);
+            }
+            if (!successful()) {
+                throw new OutboundException(Reason.STATUS, "It answered with HTTP " + status + ".", null);
+            }
+            return this;
         }
 
         public Optional<String> header(String name) {

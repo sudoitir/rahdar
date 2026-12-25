@@ -43,7 +43,14 @@ public class OutboundClients implements PluginScopedBeans, PluginBridge {
         return new ServiceClient(spec, http, null, null);
     }
 
-    void requireAllowed(String field, String address) {
+    /** Another object after the certificate was replaced, and null when there is none so named. */
+    public Object certificateState(String certificate) {
+        return certificate != null && bundles.getBundleNames().contains(certificate)
+                ? bundles.getBundle(certificate)
+                : null;
+    }
+
+    public void requireAllowed(String field, String address) {
         try {
             policy.requireAtConnect(field, address);
         } catch (EndpointRefusedException e) {
@@ -51,7 +58,7 @@ public class OutboundClients implements PluginScopedBeans, PluginBridge {
         }
     }
 
-    Optional<SSLContext> tls(String certificate) {
+    public Optional<SSLContext> tls(String certificate) {
         return bundles.getBundleNames().contains(certificate)
                 ? Optional.of(bundles.getBundle(certificate).createSslContext())
                 : Optional.empty();

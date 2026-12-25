@@ -10,6 +10,7 @@ import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -57,6 +58,12 @@ public final class LeaseRing {
         }
     }
 
+    /** Which of the ready replicas may own a row, asked once a tick. One that may not gives up what it holds. */
+    @FunctionalInterface
+    public interface Candidates {
+        Function<UUID, Set<UUID>> among(Set<UUID> ready);
+    }
+
     private static final Duration DEBOUNCE = Duration.ofMillis(100);
     private static final Duration NOT_READY_POLL = Duration.ofMillis(250);
 
@@ -67,6 +74,7 @@ public final class LeaseRing {
     private final ReplicaRegistry replicas;
     private final RahdarBus bus;
     private final HaProperties ha;
+    private final Candidates candidates;
     private final Consumer<UUID> acquired;
     private final Consumer<UUID> released;
 
@@ -84,6 +92,7 @@ public final class LeaseRing {
             ReplicaRegistry replicas,
             RahdarBus bus,
             HaProperties ha,
+            Candidates candidates,
             Consumer<UUID> acquired,
             Consumer<UUID> released) {
         this.table = table;
@@ -93,6 +102,7 @@ public final class LeaseRing {
         this.replicas = replicas;
         this.bus = bus;
         this.ha = ha;
+        this.candidates = candidates;
         this.acquired = acquired;
         this.released = released;
     }
@@ -183,17 +193,21 @@ public final class LeaseRing {
                 (rs, _) -> new Row(rs.getObject("id", UUID.class), rs.getBoolean("expired"), rs.getBoolean("orphaned")),
                 ttl);
 
+        Function<UUID, Set<UUID>> able = candidates.among(ready);
         Set<UUID> result = new HashSet<>();
         List<UUID> handedOver = new ArrayList<>();
         for (Row row : rows) {
-            boolean desired = me.equals(ownerOf(row.id(), ready));
+            Set<UUID> those = able.apply(row.id());
+            boolean desired = me.equals(ownerOf(row.id(), those));
             if (mine.contains(row.id())) {
                 if (desired) {
                     result.add(row.id());
                 } else {
                     handedOver.add(row.id());
                 }
-            } else if (row.expired() && (desired || row.orphaned()) && acquire(row.id(), me, ttl)) {
+            } else if (row.expired()
+                    && (desired || (row.orphaned() && those.contains(me)))
+                    && acquire(row.id(), me, ttl)) {
                 result.add(row.id());
             }
         }

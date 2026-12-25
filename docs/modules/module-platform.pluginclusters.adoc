@@ -2,4 +2,14 @@
 |===
 |Base package
 |`io.github.sudoitir.rahdar.platform.pluginclusters`
+|Bean references
+|* `i.g.s.r.k.r.ReplicaRegistry` (in Replicas)
+* `i.g.s.r.k.r.RahdarBus` (in Replicas)
+* `i.g.s.r.k.r.HaProperties` (in Replicas)
+* `i.g.s.r.p.o.OutboundClients` (in Outbound calls)
+* `i.g.s.r.k.s.SecretVault` (in Security)
+|Events listened to
+|* `i.g.s.r.k.r.DrainStarted` 
+
+* `i.g.s.r.k.r.ReplicaSignal` 
 |===

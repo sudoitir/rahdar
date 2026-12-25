@@ -19,8 +19,10 @@ public class OutboundException extends RuntimeException {
         TIMEOUT,
         /** The answer is longer than the client accepts. */
         TOO_LARGE,
-        /** The token endpoint did not accept the client. */
+        /** The service or its token endpoint refused the sign-in. */
         CREDENTIALS_REJECTED,
+        /** It answered, and not with success. */
+        STATUS,
         /** The calling thread was interrupted. */
         INTERRUPTED,
         /** The client was closed, as when its plugin is turned off. */

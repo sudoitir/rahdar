@@ -3,7 +3,15 @@
  */
 @ApplicationModule(
         displayName = "Plugin clusters",
-        allowedDependencies = {"kernel.security", "platform.clusters"})
+        allowedDependencies = {
+            "kernel.core",
+            "kernel.plugin",
+            "kernel.plugin :: descriptor",
+            "kernel.replica",
+            "kernel.security",
+            "platform.clusters",
+            "platform.outbound"
+        })
 package io.github.sudoitir.rahdar.platform.pluginclusters;
 
 import org.springframework.modulith.ApplicationModule;
