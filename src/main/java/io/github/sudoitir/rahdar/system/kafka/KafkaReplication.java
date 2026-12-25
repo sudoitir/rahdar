@@ -14,6 +14,7 @@ import io.github.sudoitir.openbroker.operation.AttributeChange;
 import io.github.sudoitir.openbroker.operation.Election;
 import io.github.sudoitir.openbroker.operation.Operation;
 import io.github.sudoitir.openbroker.operation.OperationResult;
+import io.github.sudoitir.openbroker.operation.Operations;
 import io.github.sudoitir.openbroker.operation.Precondition;
 import io.github.sudoitir.openbroker.operation.Preview;
 import io.github.sudoitir.rahdar.feature.resources.ResourcePermissions;
@@ -27,6 +28,7 @@ import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
+import io.github.sudoitir.rahdar.platform.broker.ChangeInDoubtException;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaReplicationViews.CancelOutcome;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaReplicationViews.CancelPartition;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaReplicationViews.CancelPreview;
@@ -224,17 +226,23 @@ public class KafkaReplication {
                 null,
                 Map.of("leaders", plan.leadersBefore()),
                 false);
+        List<String> done = new ArrayList<>();
         try {
+            Operations operations =
+                    KafkaFailures.call(() -> gateway.cluster(p.clusterId()).operations());
             int already = plan.countAlready((topic, partition, driverEtag, alreadyPreferred) -> {
-                OperationResult result = KafkaFailures.call(() -> gateway.cluster(p.clusterId())
-                        .operations()
+                OperationResult result = KafkaFailures.change(() -> operations
                         .execute(
                                 partitionId(topic, partition),
                                 new Operation.ElectLeader(Election.PREFERRED),
                                 Scope.whole(),
                                 Precondition.ifMatch(driverEtag))
                         .orThrow());
-                return result.alreadyInState() || alreadyPreferred;
+                boolean unchanged = result.alreadyInState() || alreadyPreferred;
+                if (!unchanged) {
+                    done.add(topic + "-" + partition);
+                }
+                return unchanged;
             });
             int elected = plan.size() - already;
             audit.finish(
@@ -245,7 +253,7 @@ public class KafkaReplication {
                     Map.of("leaders", plan.leadersAfter(), SCOPE, KafkaTopicLifecycle.WHOLE_CLUSTER));
             return new ElectionOutcome(KafkaTopicLifecycle.WHOLE_CLUSTER, APPLIED, elected, already);
         } catch (RuntimeException e) {
-            audit.fail(event, e.getMessage());
+            stopped(event, done, e);
             throw e;
         }
     }
@@ -271,8 +279,9 @@ public class KafkaReplication {
                 before,
                 false);
         try {
-            OperationResult result = KafkaFailures.call(() -> gateway.cluster(p.clusterId())
-                    .operations()
+            Operations operations =
+                    KafkaFailures.call(() -> gateway.cluster(p.clusterId()).operations());
+            OperationResult result = KafkaFailures.change(() -> operations
                     .execute(
                             partitionId(p.topic(), p.partition()),
                             move(p.partition(), p.replicas(), p.throttleBytesPerSecond()),
@@ -296,6 +305,12 @@ public class KafkaReplication {
                             SCOPE,
                             KafkaTopicLifecycle.WHOLE_CLUSTER));
             return new ReassignOutcome(KafkaTopicLifecycle.WHOLE_CLUSTER, APPLIED, preview.throttleOutcome());
+        } catch (ChangeInDoubtException e) {
+            // What the throttle replaced comes with the answer, so nothing here can put it back afterwards.
+            ChangeInDoubtException told = new ChangeInDoubtException(
+                    e.getMessage() + " If the move started, its replication throttle stays until you remove it.", e);
+            audit.inDoubt(event, told.getMessage());
+            throw told;
         } catch (RuntimeException e) {
             audit.fail(event, e.getMessage());
             throw e;
@@ -505,15 +520,20 @@ public class KafkaReplication {
                 null,
                 Map.of(REPLICAS, plan.replicasBefore()),
                 false);
+        List<String> done = new ArrayList<>();
         try {
-            plan.each((topic, partition, driverEtag) -> KafkaFailures.call(() -> gateway.cluster(p.clusterId())
-                    .operations()
-                    .execute(
-                            partitionId(topic, partition),
-                            stop(partition),
-                            Scope.whole(),
-                            Precondition.ifMatch(driverEtag))
-                    .orThrow()));
+            Operations operations =
+                    KafkaFailures.call(() -> gateway.cluster(p.clusterId()).operations());
+            plan.each((topic, partition, driverEtag) -> {
+                KafkaFailures.change(() -> operations
+                        .execute(
+                                partitionId(topic, partition),
+                                stop(partition),
+                                Scope.whole(),
+                                Precondition.ifMatch(driverEtag))
+                        .orThrow());
+                done.add(topic + "-" + partition);
+            });
             audit.finish(
                     event,
                     false,
@@ -523,8 +543,19 @@ public class KafkaReplication {
             return new CancelOutcome(
                     KafkaTopicLifecycle.WHOLE_CLUSTER, APPLIED, plan.view().partitions());
         } catch (RuntimeException e) {
-            audit.fail(event, e.getMessage());
+            stopped(event, done, e);
             throw e;
+        }
+    }
+
+    /** Records a run over several partitions that stopped: the ones before it stay changed, the rest were not asked. */
+    private void stopped(AuditEvent event, List<String> done, RuntimeException e) {
+        if (e instanceof ChangeInDoubtException) {
+            audit.inDoubt(event, done.size(), e.getMessage(), Map.of("changed", done));
+        } else if (done.isEmpty()) {
+            audit.fail(event, e.getMessage());
+        } else {
+            audit.finish(event, true, done.size(), e.getMessage(), Map.of("changed", done));
         }
     }
 

@@ -16,6 +16,7 @@ import io.github.sudoitir.rahdar.kernel.gate.Operation;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
+import io.github.sudoitir.rahdar.platform.broker.ChangeInDoubtException;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -331,8 +332,9 @@ public class KafkaSchemaReviews {
 
     static void close(AuditService audit, AuditEvent event, RuntimeException failure) {
         String detail = SecretRedactor.redact(failure.getMessage());
-        if (failure instanceof ConflictException conflict
-                && KafkaProblems.SCHEMA_DELETE_IN_DOUBT.equals(conflict.type())) {
+        if (failure instanceof ChangeInDoubtException
+                || failure instanceof ConflictException conflict
+                        && KafkaProblems.SCHEMA_DELETE_IN_DOUBT.equals(conflict.type())) {
             audit.inDoubt(event, detail);
         } else {
             audit.fail(event, detail);

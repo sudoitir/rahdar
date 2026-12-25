@@ -100,7 +100,8 @@ public final class BrokerFailures {
         return e.dispatch() == Dispatch.IN_DOUBT;
     }
 
-    private static ChangeInDoubtException inDoubt(BrokerException e) {
+    /** A write that is known to be unanswered, for a caller that has terms of its own for its other failures. */
+    public static ChangeInDoubtException inDoubt(BrokerException e) {
         return new ChangeInDoubtException(
                 translate(e) instanceof BrokerConnectionException known
                         ? known

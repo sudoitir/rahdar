@@ -62624,11 +62624,12 @@
           },
           "outcome" : {
             "type" : "string",
-            "enum" : [ "applied", "failed", "not-attempted" ]
+            "description" : "unknown: the cluster did not confirm it, so it may have been applied.",
+            "enum" : [ "applied", "failed", "unknown", "not-attempted" ]
           },
           "cause" : {
             "type" : [ "string", "null" ],
-            "description" : "Why it failed, in the broker's words; never a secret."
+            "description" : "Why it failed or is unknown, in the broker's words; never a secret."
           }
         },
         "required" : [ "acl", "action", "outcome" ]

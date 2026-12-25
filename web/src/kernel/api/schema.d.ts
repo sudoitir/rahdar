@@ -10763,9 +10763,12 @@ export interface components {
             acl: components["schemas"]["Acl"];
             /** @enum {string} */
             action: "add" | "remove";
-            /** @enum {string} */
-            outcome: "applied" | "failed" | "not-attempted";
-            /** @description Why it failed, in the broker's words; never a secret. */
+            /**
+             * @description unknown: the cluster did not confirm it, so it may have been applied.
+             * @enum {string}
+             */
+            outcome: "applied" | "failed" | "unknown" | "not-attempted";
+            /** @description Why it failed or is unknown, in the broker's words; never a secret. */
             cause?: string | null;
         };
         AclResult: {

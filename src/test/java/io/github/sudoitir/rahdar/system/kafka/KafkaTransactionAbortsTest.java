@@ -8,15 +8,19 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.github.sudoitir.openbroker.ClusterConnection;
+import io.github.sudoitir.openbroker.Dispatch;
 import io.github.sudoitir.openbroker.kafka.admin.KafkaKinds;
 import io.github.sudoitir.openbroker.model.Attributes;
 import io.github.sudoitir.openbroker.model.Resource;
 import io.github.sudoitir.openbroker.model.ResourceId;
+import io.github.sudoitir.openbroker.operation.Operations;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
+import io.github.sudoitir.rahdar.support.Unanswered;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTransactionAborts.AbortParams;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.AbortPreview;
 import java.time.Duration;
@@ -87,5 +91,21 @@ class KafkaTransactionAbortsTest {
 
         assertThat(planned).isEqualTo(new AbortParams(CLUSTER, "tx", "etag"));
         assertThat(aborts.estimate(planned).etag()).isEqualTo("etag");
+    }
+
+    @Test
+    void anAbortTheClusterDidNotConfirmIsInDoubt() {
+        when(transactions.abortPreview(CLUSTER, "tx"))
+                .thenReturn(new AbortPreview("tx", "ongoing", List.of(), "fences its producer", true, "etag"));
+        ClusterConnection connection = mock(ClusterConnection.class);
+        Operations operations = mock(Operations.class);
+        when(gateway.cluster(CLUSTER)).thenReturn(connection);
+        when(connection.operations()).thenReturn(operations);
+        when(operations.execute(any(), any(), any(), any())).thenThrow(Unanswered.timeout(Dispatch.IN_DOUBT));
+        AbortParams params = new AbortParams(CLUSTER, "tx", "etag");
+
+        assertThatThrownBy(() -> aborts.replay(params)).hasMessageContaining(Unanswered.ADVICE);
+        verify(audit).inDoubt(any(), any());
+        verify(audit, never()).fail(any(), any());
     }
 }

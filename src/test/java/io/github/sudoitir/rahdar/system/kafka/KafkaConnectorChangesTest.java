@@ -1341,4 +1341,28 @@ class KafkaConnectorChangesTest {
                 .hasMessageContaining("org.example.Sink")
                 .satisfies(e -> assertThat(e.getMessage() + e.getCause()).doesNotContain("after-example"));
     }
+
+    @Test
+    void anUnansweredChangeIsInDoubtWhateverStatusTheDriverGaveIt() {
+        for (Status status : List.of(Status.DEADLINE_EXCEEDED, Status.NOT_FOUND, Status.RESOURCE_EXHAUSTED)) {
+            assertThat(((KafkaProblemException) KafkaConnectors.translate(failure(status, Dispatch.IN_DOUBT, Map.of())))
+                            .type())
+                    .isEqualTo(KafkaProblems.CONNECTOR_IN_DOUBT);
+        }
+    }
+
+    @Test
+    void aChangeConnectDidNotConfirmIsRecordedAsInDoubt() {
+        when(catalog.connector(NAME)).thenReturn(withPlain(Map.of()));
+        when(catalog.previewUpdate(eq(NAME), any()))
+                .thenReturn(preview("e1", true, List.of(plain("topics", "a", "b", Kind.CHANGED))));
+        when(catalog.update(eq(NAME), any(), any()))
+                .thenThrow(failure(Status.DEADLINE_EXCEEDED, Dispatch.IN_DOUBT, Map.of()));
+        ConnectorChangeParams p = new ConnectorChangeParams(
+                CLUSTER, "update", NAME, Map.of("topics", "b"), Map.of(), List.of(), Map.of("topics", "a"), "e1");
+
+        assertThatThrownBy(() -> changes.replay(p)).hasMessageContaining("did not confirm");
+        verify(audit).inDoubt(any(), any());
+        verify(audit, never()).fail(any(), any());
+    }
 }

@@ -13,6 +13,7 @@ import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.CursorPage;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
+import io.github.sudoitir.rahdar.platform.broker.BrokerFailures;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.system.kafka.internal.persistence.KafkaConnectionEntity;
 import io.github.sudoitir.rahdar.system.kafka.internal.persistence.KafkaConnectionRepository;
@@ -123,6 +124,11 @@ public class KafkaSchemaRegistry {
     }
 
     static RuntimeException translate(String system, BrokerException e) {
+        // The driver says ABORTED only for the second half of a permanent delete. Any other write without an answer is
+        // in doubt as a whole.
+        if (e.dispatch() == Dispatch.IN_DOUBT && e.status() != Status.ABORTED) {
+            return BrokerFailures.inDoubt(e);
+        }
         if (e.dispatch() == Dispatch.IN_DOUBT) {
             return new ConflictException(
                     KafkaProblems.SCHEMA_DELETE_IN_DOUBT,
