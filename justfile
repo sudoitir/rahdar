@@ -12,11 +12,15 @@ npm          := "npm --prefix web"
 # Pinned to match .github/workflows/ci.yml, so a local preview matches the release.
 git_cliff    := "git-cliff@2.13.1"
 
+# What a person pastes into a coding agent to be asked what they need and have it installed.
+agent_line   := "Read and follow https://rahdar.dev/deploy/SKILL.md"
+
 # ── default ──────────────────────────────────────────────────────────────────
 
 # List all recipes, grouped.
 default:
     @just --list --unsorted --list-heading $'Rahdar tasks\n'
+    @echo; echo "New here? Paste this into your coding agent: {{agent_line}}"
 
 # The files the stacks bind-mount are read by the containers' own users (postgres, haproxy, artemis), not by
 # whoever cloned the repo. A clone made under a strict umask (077) leaves them owner-only, and Postgres and
@@ -43,6 +47,11 @@ up-single: mounts setup
     @echo "→ http://localhost:8080"
     @{{compose_prod}} logs rahdar 2>/dev/null | grep -A8 'Created administrator' \
         || echo "→ admin account already exists (its password was shown on first boot)"
+
+# Print the line that makes a coding agent install Rahdar for you.
+[group('stack')]
+agent:
+    @echo "{{agent_line}}"
 
 # Stop the HA stack (keeps the Postgres volume).
 [group('stack')]

@@ -18,6 +18,7 @@ _Others_
 * `i.g.s.r.k.a.Approvals`
 * `i.g.s.r.k.a.EmergencyBrakes`
 * `i.g.s.r.k.a.Operations`
+* `i.g.s.r.k.a.PolicyActivity`
 |Bean references
 |* `i.g.s.r.k.i.InboxService` (in Inbox)
 * `i.g.s.r.k.s.UserSignals` (in Event stream)

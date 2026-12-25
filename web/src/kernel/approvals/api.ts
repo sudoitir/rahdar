@@ -23,7 +23,8 @@ export type HeldScope = 'MINE' | 'DECIDABLE';
 /** Every key starts from {@link heldOperationsKey}, so the user stream's `held` signal refreshes all of them. */
 export const heldKeys = {
   all: heldOperationsKey,
-  list: (scope: HeldScope, limit: number) => [...heldOperationsKey, 'list', scope, limit] as const,
+  list: (scope: HeldScope, limit: number, approvers = false) =>
+    [...heldOperationsKey, 'list', scope, limit, approvers] as const,
   detail: (id: string) => [...heldOperationsKey, 'detail', id] as const,
   gate: ['gate', 'status'] as const,
 };
@@ -34,19 +35,23 @@ export const REDACTED = '[redacted]';
 /** Whether a request has ended: nothing more happens to it, and nobody can act on it. */
 export const isClosed = (state: HeldState) => !(state === 'HELD' || state === 'APPROVED' || state === 'EXECUTING');
 
-function listPath(scope: HeldScope, limit: number, before?: string) {
+function listPath(scope: HeldScope, limit: number, approvers: boolean, before?: string) {
   const params = new URLSearchParams({ scope, limit: String(limit) });
   // The decidable list is what still waits for a decision; a closed request needs nobody.
   if (scope === 'DECIDABLE') params.set('state', 'HELD');
+  if (approvers) params.set('approvers', 'true');
   if (before) params.set('before', before);
   return `/held-operations?${params}`;
 }
 
-/** The caller's own requests, or the ones waiting for them, newest first, a page at a time by keyset. */
-export function useHeldList(scope: HeldScope, limit = 25) {
+/**
+ * The caller's own requests, or the ones waiting for them, newest first, a page at a time by keyset. With `approvers`
+ * each says who can approve it, and a page has at most 25.
+ */
+export function useHeldList(scope: HeldScope, limit = 25, approvers = false) {
   return useInfiniteQuery({
-    queryKey: heldKeys.list(scope, limit),
-    queryFn: ({ pageParam }) => request<HeldOperationPage>(listPath(scope, limit, pageParam)),
+    queryKey: heldKeys.list(scope, limit, approvers),
+    queryFn: ({ pageParam }) => request<HeldOperationPage>(listPath(scope, limit, approvers, pageParam)),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.next ?? undefined,
   });

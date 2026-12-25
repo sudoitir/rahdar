@@ -93,7 +93,8 @@ function Review({ name, file, result }: Readonly<{ name: string; file: PolicyFil
   const label = `Import ${importText(sum)}`.trim();
   // That it waits for the plugin is said above, before the file is chosen.
   let after: string | null = null;
-  if (!plugin && status?.enforcing) after = 'A second person must approve the import.';
+  if (!plugin && status?.breakGlass) after = 'It is imported at once. Policies hold nothing while break-glass is on.';
+  else if (!plugin && status?.enforcing) after = 'A second person must approve the import.';
   else if (!plugin && status) after = 'These are the first policies: from then on, some changes need a second person.';
 
   return (

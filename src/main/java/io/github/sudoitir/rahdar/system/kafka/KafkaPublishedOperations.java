@@ -5,6 +5,7 @@ import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 import io.github.sudoitir.rahdar.kernel.gate.PublishedOperation;
 import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureIds;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureGuard;
+import io.github.sudoitir.rahdar.system.kafka.KafkaAclChanges.AclChangeParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaOffsetResets.OffsetResetParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaQuotaChanges.QuotaChangeParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTopicConfigChanges.ConfigChangeParams;
@@ -16,6 +17,8 @@ import io.github.sudoitir.rahdar.system.kafka.KafkaTopicLifecycle.PartitionsPara
 import io.github.sudoitir.rahdar.system.kafka.KafkaTopicLifecycle.PreviewView;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaQuotaViews.EntityPart;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaQuotaViews.QuotaChangeRequest;
+import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.Acl;
+import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.AclChangeRequest;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.ConfigChangeRequest;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.OffsetRequest;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -125,6 +128,16 @@ class KafkaPublishedOperations {
             Map<String, Double> set,
 
             @Schema(description = "Limits to remove.") List<String> remove) {}
+
+    record AclChangeInput(
+            @Schema(requiredMode = REQUIRED, description = CLUSTER)
+            UUID clusterId,
+
+            @Schema(description = "ACLs to create. One that exists already stays as it is.")
+            List<Acl> add,
+
+            @Schema(description = "ACLs to delete, each named in full. One that does not exist is left out.")
+            List<Acl> remove) {}
 
     private record Published<I extends Record, P extends Record>(
             Class<P> paramsType,
@@ -287,5 +300,18 @@ class KafkaPublishedOperations {
                 Optional.of(ClusterFeatureIds.KAFKA_QUOTAS_MANAGE),
                 "Sets or removes a Kafka client quota.",
                 i -> quotas.resolve(i.clusterId(), new QuotaChangeRequest(i.entity(), i.set(), i.remove(), null)));
+    }
+
+    @Bean
+    PublishedOperation<AclChangeInput, AclChangeParams> publishedAclChange(
+            KafkaAclChanges acls, ClusterFeatureGuard guard) {
+        return new Published<>(
+                AclChangeParams.class,
+                AclChangeInput.class,
+                AclChangeInput::clusterId,
+                guard,
+                Optional.of(ClusterFeatureIds.KAFKA_ACLS),
+                "Creates and deletes Kafka ACLs, the rules for who may do what. Clients can lose access at once.",
+                i -> acls.resolve(i.clusterId(), new AclChangeRequest(i.add(), i.remove(), null)));
     }
 }

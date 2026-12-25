@@ -60,6 +60,12 @@ public class KafkaAcls {
     /** The most ACLs one preview reads; past it the preview says its answer is partial. */
     static final int MAX_READ = 20_000;
 
+    /** The most ACLs one change may name. */
+    static final int MAX_CHANGES = 1_000;
+
+    /** Past this many principals on a type, every rule on the type is read once instead of principal by principal. */
+    static final int MAX_PRINCIPAL_READS = 10;
+
     private static final String PRINCIPAL = "principal";
 
     private static final String RESOURCE_TYPE = "resource_type";
@@ -109,9 +115,14 @@ public class KafkaAcls {
      */
     Held held(UUID clusterId, List<Acl> changes) {
         Set<Map<String, String>> scopes = new LinkedHashSet<>();
+        Map<String, Set<String>> principals = new LinkedHashMap<>();
+        changes.forEach(c -> principals
+                .computeIfAbsent(c.resourceType(), t -> new LinkedHashSet<>())
+                .add(c.principal()));
         for (Acl change : changes) {
             String type = change.resourceType();
-            boolean broad = "prefixed".equals(change.pattern())
+            boolean broad = principals.get(type).size() > MAX_PRINCIPAL_READS
+                    || "prefixed".equals(change.pattern())
                     || "*".equals(change.name())
                     || KafkaAclAccess.WILDCARD_PRINCIPAL.equals(change.principal());
             if (broad) {
@@ -153,6 +164,13 @@ public class KafkaAcls {
         access.requireClusterOrForbid(clusterId, ResourcePermissions.ACCESS_RULE_WRITE);
         List<Acl> add = normalised(request.add());
         List<Acl> remove = normalised(request.remove());
+        if (add.size() + remove.size() > MAX_CHANGES) {
+            throw new IllegalArgumentException("Change at most " + MAX_CHANGES + " ACLs at a time.");
+        }
+        if (add.stream().anyMatch(remove::contains)) {
+            // They are added first and removed last, so the rule would be gone although it was asked for.
+            throw new IllegalArgumentException("The same ACL cannot be both added and removed.");
+        }
         Held held = held(clusterId, concat(add, remove));
         List<Acl> before = held.acls();
         Set<Acl> state = new LinkedHashSet<>(before);
@@ -167,10 +185,10 @@ public class KafkaAcls {
         List<String> losses = new ArrayList<>();
         List<String> notes = new ArrayList<>();
         AccessWork work = new AccessWork(before, after, effective, losses, notes, new LinkedHashSet<>());
+        noteLimits(add, remove, held, added, removed, notes);
         for (Acl change : concat(add, remove)) {
             consider(change, work);
         }
-        noteLimits(add, remove, held, added, removed, notes);
         List<String> key = new ArrayList<>(
                 new TreeSet<>(before.stream().map(KafkaAcls::key).toList()));
         return new AclPreview(
@@ -238,13 +256,15 @@ public class KafkaAcls {
                             + " resources that the rule on " + type + " " + change.name() + " covers.");
             covered = covered.subList(0, MAX_COVERED);
         }
+        boolean gone = work.before().contains(change) && !work.after().contains(change);
         for (String name : covered) {
             for (String principal : principals(change, work.before(), work.after())) {
                 if (work.seen().add(principal + "|" + type + "|" + name)) {
                     accessOf(principal, type, name, work);
-                    if (work.before().contains(change) && !work.after().contains(change)) {
-                        work.notes().addAll(KafkaAclAccess.explainRemoval(change, work.after(), principal, type, name));
-                    }
+                }
+                // For every rule removed, not only the first on a resource: each can give or keep other access.
+                if (gone) {
+                    work.notes().addAll(KafkaAclAccess.explainRemoval(change, work.after(), principal, type, name));
                 }
             }
         }
@@ -261,6 +281,13 @@ public class KafkaAcls {
         }
         if (added == 0 && removed == 0) {
             notes.add("Nothing changes: the ACLs to add exist and the ACLs to remove do not.");
+            return;
+        }
+        if (added < add.size()) {
+            notes.add("ACLs to add that exist already: " + (add.size() - added) + " of " + add.size() + ".");
+        }
+        if (removed < remove.size()) {
+            notes.add("ACLs to remove that do not exist: " + (remove.size() - removed) + " of " + remove.size() + ".");
         }
     }
 

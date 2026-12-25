@@ -132,7 +132,9 @@ class KafkaAclChangesTest {
                 .thenThrow(new IllegalStateException("denied"));
 
         assertThatThrownBy(() -> changes.replay(params()))
-                .isInstanceOf(KafkaAclChanges.AclPartialException.class)
+                .isInstanceOfSatisfying(
+                        KafkaAclChanges.AclPartialException.class,
+                        e -> assertThat(e.type()).isEqualTo(KafkaProblems.KAFKA_ACL_PARTIAL))
                 .hasMessageContaining("add User:b read on topic t2: failed (denied)")
                 .hasMessageContaining("remove User:old read on topic t3: not-attempted");
     }
@@ -172,7 +174,7 @@ class KafkaAclChangesTest {
                 .thenThrow(new IllegalStateException("the broker went away"));
 
         AclChangeParams change = params();
-        assertThatThrownBy(() -> changes.replay(change)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> changes.replay(change)).isInstanceOf(KafkaAclChanges.AclPartialException.class);
 
         ArgumentCaptor<Object> detail = ArgumentCaptor.forClass(Object.class);
         verify(audit).finish(any(), eq(true), eq(1L), any(), detail.capture());

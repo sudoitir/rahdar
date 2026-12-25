@@ -63,7 +63,7 @@ function facts(policy: Policy, places: Places) {
       hint: policy.minCount > 0 ? 'Anything not counted in messages is held whatever its size.' : undefined,
     },
     { term: 'Waits at most', value: waitLabel(policy.ttlSeconds) },
-    { term: 'May grow by', value: `${policy.tolerancePct}%` },
+    { term: 'May affect more than approved', value: `${policy.tolerancePct}%` },
     { term: 'Second factor', value: policy.mfaRequired ? 'Required to approve' : 'Not required' },
   ];
 }

@@ -268,7 +268,8 @@ describe('ApprovalRequest', () => {
     renderPage();
     const side = await screen.findByRole('complementary', { name: 'Decision' });
     await waitFor(() => expect(side).toHaveTextContent('Held by Destructive changes.'));
-    expect(within(side).getByRole('link', { name: 'Destructive changes' })).toHaveAttribute(
+    // A link only once the reader's permissions are known.
+    expect(await within(side).findByRole('link', { name: 'Destructive changes' })).toHaveAttribute(
       'href',
       '/admin/approvals/p-1',
     );

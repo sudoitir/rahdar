@@ -24,6 +24,12 @@ public final class KafkaProblems {
             "The account signed in, but no Kafka ACL lets it read access control lists: that needs the Describe operation on the Cluster resource. Grant it that ACL, or use an account that has it.",
             FORBIDDEN);
 
+    public static final ProblemType KAFKA_ACL_PARTIAL = ProblemType.define(
+            "kafka-acl-partial",
+            "Only part of the ACL change was applied",
+            "Kafka changes access control lists one at a time, and one of them failed. The ones before it are applied and stay applied; the rest were not attempted. The detail names each one that is missing. Preview the change again to see what is left, then run it again.",
+            BAD_GATEWAY);
+
     public static final ProblemType TRANSACTION_NOT_HANGING = ProblemType.define(
             "transaction-not-hanging",
             "Conflict",

@@ -13,9 +13,9 @@ import org.springframework.web.servlet.resource.PathResourceResolver;
  * bookmark, refresh, or open from a link. Without this, anything but {@code /}
  * hits the static handler, finds no file, and returns Spring's 404 page.
  *
- * <p>Unknown {@code api/}, {@code actuator/} and {@code mcp} paths keep 404-ing — the client
- * parses those as problem details, so handing them an HTML shell with a 200
- * would turn a missing endpoint into an unreadable error.
+ * <p>Unknown {@code api/}, {@code actuator/}, {@code mcp} and {@code .well-known/} paths keep 404-ing — the
+ * client parses those, so handing them an HTML shell with a 200 would turn a missing endpoint into an
+ * unreadable error. An agent looks under {@code .well-known/} for how to sign in.
  */
 @Configuration
 public class SpaRoutingConfig implements WebMvcConfigurer {
@@ -59,6 +59,7 @@ public class SpaRoutingConfig implements WebMvcConfigurer {
                         if (path.startsWith("api/")
                                 || path.startsWith("actuator/")
                                 || isMcp(path)
+                                || path.startsWith(".well-known/")
                                 || isPluginUi(path)) {
                             return null;
                         }
