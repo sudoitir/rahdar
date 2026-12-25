@@ -64,6 +64,14 @@ CycloneDX SBOM: [verify a release](https://rahdar.dev/guide/verify-releases).
 
 [![Every cluster on one line, on Artemis, Kafka, RabbitMQ and ActiveMQ Classic: what arrives, what waits on one scale, what leaves and how many nodes answer, with 5 of 6 in red. Below, the charts, the other backlogs and what happened.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/dashboard-clusters-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/dashboard-clusters-light.webp)
 
+**Boards of your own, or the ready one for each system, with alerts and changes marked.**
+
+[![A board named Payments on call: messages waiting with a warning, in and out a second and the consumers of one queue as figures, two charts by subscription with marks where alerts started and people changed something, the largest queues and the alerts that fire.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/board-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/board-light.webp)
+
+**Outlook: what is lost or runs out unless somebody acts.**
+
+[![Outlook: what is lost or runs out unless somebody acts. A Kafka group whose records were deleted unread, one whose records may expire within 9 hours, two nodes whose storage fills up and when, and Rahdar's own database.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/outlook-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/outlook-light.webp)
+
 **An offset reset is previewed per partition before it is held to confirm.**
 
 [![The reset-offsets preview: each partition's current and new offset and the records skipped, with a press-and-hold button that names the partition count.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/offset-reset-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/offset-reset-light.webp)

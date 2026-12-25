@@ -245,6 +245,7 @@ export function quietAnswer(url: URL): unknown {
   if (body === undefined) return undefined;
   const path = url.pathname.replace('/api/v1', '');
   if (path.endsWith('/alerts/firing') || path === '/alerts/firing/counts') return NONE;
+  if (path === '/alerts/started') return { more: false, alerts: [] } satisfies S['AlertStartsView'];
   if (path === '/estate/overview') return estate(body as S['Overview']);
   if (path === '/estate/series') return series(body as S['EstateSeries']);
   if (path.endsWith('/metrics') && !url.searchParams.has('resource')) return hour(body as S['MetricSeriesResponse']);

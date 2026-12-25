@@ -5,8 +5,8 @@
 # it signs in with the password and a code computed from ADMIN_TOTP_SECRET, the secret the first run printed.
 #
 # Needs RAHDAR, COOKIES (a curl cookie jar) and ADMIN_USER, ADMIN_PASSWORD and, once enrolled, ADMIN_TOTP_SECRET.
-# Provides csrf, api and rahdar_sign_in. Works sourced from bash (3.2 and later) and zsh, so no variable here is
-# named path, status or options, which zsh ties to its own state.
+# Provides csrf, api, find_id, register_cluster and rahdar_sign_in. Works sourced from bash (3.2 and later) and zsh,
+# so no variable here is named path, status or options, which zsh ties to its own state.
 
 _SIGNIN_LIB=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)
 
@@ -21,14 +21,17 @@ api() {
     -H 'Content-Type: application/json' -H "X-XSRF-TOKEN: $(csrf)" "$@"
 }
 
+# find_id PATH FIELD NAME → the id of the row with that name, or nothing.
+find_id() {
+  api GET "$1?size=500" | python3 -c "import json,sys; print(next((r['id'] for r in json.load(sys.stdin)['data'] if r['$2']=='$3'), ''))"
+}
+
 # Registers a cluster under a name, replacing a previous registration of that name, and prints its id.
 # A refusal is tried again (the brokers may still be starting, or the previous registration still being removed),
 # and Rahdar's answer is shown on stderr when it never succeeds. Usage: id=$(register_cluster <name> '<json body>')
 register_cluster() {
   local cname=$1 cbody=$2 previous answer cid try=1
-  previous=$(api GET "/clusters?size=500" | python3 -c 'import json, sys
-name = sys.argv[1]
-print(next((c["id"] for c in json.load(sys.stdin)["data"] if c["name"] == name), ""))' "$cname")
+  previous=$(find_id /clusters name "$cname")
   if [ -n "$previous" ]; then
     echo "removing the previous registration: $previous" >&2
     api DELETE "/clusters/$previous" >/dev/null
