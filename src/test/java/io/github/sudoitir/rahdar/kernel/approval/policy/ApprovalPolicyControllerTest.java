@@ -18,6 +18,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import io.github.sudoitir.rahdar.kernel.approval.PolicyActivity;
 import io.github.sudoitir.rahdar.kernel.approval.web.ApprovalPolicyController;
 import io.github.sudoitir.rahdar.kernel.approval.web.GateProblemAdvice;
 import io.github.sudoitir.rahdar.kernel.core.CursorPage;
@@ -41,7 +42,8 @@ class ApprovalPolicyControllerTest {
 
     private final ApprovalPolicies policies = mock(ApprovalPolicies.class);
     private final PolicyFiles files = mock(PolicyFiles.class);
-    private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new ApprovalPolicyController(policies, files))
+    private final PolicyActivity activity = mock(PolicyActivity.class);
+    private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new ApprovalPolicyController(policies, files, activity))
             .setControllerAdvice(new GateProblemAdvice())
             .build();
 
@@ -70,6 +72,29 @@ class ApprovalPolicyControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.version").value(1))
                 .andExpect(jsonPath("$.mfaRequired").value(false));
+    }
+
+    @Test
+    void aPolicyIsTriedBeforeItIsComplete() throws Exception {
+        PolicyDraft unnamed = new PolicyDraft("", List.of("a"), List.of(), List.of(), List.of(), 5, 0, 0, false);
+        when(activity.tried(List.of(unnamed)))
+                .thenReturn(new PolicyActivity.Trials(
+                        Instant.EPOCH,
+                        true,
+                        7,
+                        List.of(new PolicyActivity.Tried(
+                                2, 3, 4, List.of(new PolicyActivity.Day(Instant.EPOCH, 7, 2)), List.of()))));
+
+        mvc.perform(post("/approval-policies/trial")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"policies\":[{\"types\":[\"a\"],\"minCount\":5}]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.limited").value(true))
+                .andExpect(jsonPath("$.changes").value(7))
+                .andExpect(jsonPath("$.policies[0].held").value(2))
+                .andExpect(jsonPath("$.policies[0].untold").value(3))
+                .andExpect(jsonPath("$.policies[0].alwaysHeld").value(4))
+                .andExpect(jsonPath("$.policies[0].days[0].changes").value(7));
     }
 
     @Test

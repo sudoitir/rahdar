@@ -6,6 +6,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.SortedMap;
+import java.util.TreeMap;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -49,17 +51,44 @@ public class ApproverHeadcount {
         return holders(permission, Set.of());
     }
 
-    private List<UUID> holders(String permission, Set<UUID> without) {
+    /** The people {@link #holding} counts, by username and sorted, each with the roles that let them. */
+    public SortedMap<String, List<String>> rolesOf(String permission) {
+        SortedMap<String, List<String>> people = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        UUID[] covering = covering(permission, Set.of());
+        if (covering.length == 0) {
+            return people;
+        }
+        jdbc.sql("""
+                        SELECT u.username, array_agg(DISTINCT r.name ORDER BY r.name) AS roles
+                        FROM app_user u
+                        JOIN user_role g ON g.user_id = u.id AND g.scope_type = 'GLOBAL' AND g.role_id = ANY (?)
+                        JOIN role r ON r.id = g.role_id
+                        WHERE u.id = ANY (?)
+                        GROUP BY u.id, u.username""")
+                .param(covering)
+                .param(holders(permission).toArray(UUID[]::new))
+                .query(rs -> {
+                    people.put(rs.getString("username"), List.of((String[])
+                            rs.getArray("roles").getArray()));
+                });
+        return people;
+    }
+
+    private UUID[] covering(String permission, Set<UUID> without) {
         Map<UUID, Set<String>> byRole = new HashMap<>();
         jdbc.sql("SELECT role_id, action FROM role_permission").query(rs -> {
             byRole.computeIfAbsent(rs.getObject("role_id", UUID.class), _ -> new HashSet<>())
                     .add(rs.getString("action"));
         });
         without.forEach(role -> byRole.getOrDefault(role, new HashSet<>()).remove(permission));
-        UUID[] covering = byRole.entrySet().stream()
+        return byRole.entrySet().stream()
                 .filter(role -> Grant.covers(role.getValue(), permission))
                 .map(Map.Entry::getKey)
                 .toArray(UUID[]::new);
+    }
+
+    private List<UUID> holders(String permission, Set<UUID> without) {
+        UUID[] covering = covering(permission, without);
         if (covering.length == 0) {
             return List.of();
         }

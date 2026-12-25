@@ -208,6 +208,28 @@ public class BrokerCommands {
             audit.fail(event, e.getMessage());
             throw e;
         }
+        List<NodeOutcome> outcomes = new ArrayList<>();
+        try {
+            return run(c, event, targets, outcomes);
+        } catch (BulkCapExceededException e) {
+            throw e;
+        } catch (RuntimeException e) {
+            // A failure that is no node's outcome stops the command. What was done before it stays done, and is
+            // counted.
+            long applied = outcomes.stream()
+                    .filter(node -> node.status() == NodeStatus.APPLIED)
+                    .count();
+            if (applied == 0) {
+                audit.fail(event, e.getMessage());
+            } else {
+                audit.failPartial(event, applied, e.getMessage());
+            }
+            throw e;
+        }
+    }
+
+    /** The command on its targets; each node's outcome is added to {@code outcomes} as soon as it is known. */
+    private LifecycleOutcome run(Command c, AuditEvent event, List<Target> targets, List<NodeOutcome> outcomes) {
         long cap = settings.intValue(BrokerSettings.BULK_CAP);
 
         Map<UUID, Long> estimates = estimate(c, targets);
@@ -220,7 +242,6 @@ public class BrokerCommands {
         boolean overCap = c.estimate() != null
                 && (total > cap || (incomplete && c.estimate().unknownNeedsOverride()));
 
-        List<NodeOutcome> outcomes = new ArrayList<>();
         if (c.dryRun()) {
             for (Target t : targets) {
                 outcomes.add(preview(c, t, estimates));

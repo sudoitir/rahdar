@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.kernel.approval;
 
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
+import io.github.sudoitir.rahdar.kernel.gate.HeldState;
 import io.github.sudoitir.rahdar.kernel.gate.Trait;
 import java.nio.charset.StandardCharsets;
 import java.sql.Array;
@@ -13,9 +14,11 @@ import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -39,12 +42,14 @@ class OperationStore {
     private static final TypeReference<Map<String, String>> APPROVAL = new TypeReference<>() {};
 
     /** An event is written by the instance's clock and the run by the database's, so they may differ a little. */
-    private static final String EVENTS = """
+    private static final String JOINED = """
             FROM operation_run r
             JOIN audit_event e ON e.operation_id = r.id
              AND e.ts >= r.started_at - interval '5 minutes'
              AND e.ts <= coalesce(r.ended_at, now()) + interval '5 minutes'
-            WHERE r.id = ?""";
+            WHERE r.id = """;
+
+    private static final String EVENTS = JOINED + "?";
 
     /** A request that ran shows how its run stands; one that did not, how the request does. */
     private static final String HELD = """
@@ -53,13 +58,14 @@ class OperationStore {
                    CASE WHEN r.id IS NULL THEN h.finished_at ELSE r.ended_at END AS ended_at,
                    coalesce(r.state, CASE h.state WHEN 'EXECUTING' THEN 'RUNNING' ELSE h.state END) AS state,
                    r.affected_count, coalesce(r.error, CASE WHEN h.state IN ('FAILED', 'REFUSED', 'OUTCOME_UNKNOWN',
-                   'CANCELLED', 'EXPIRED') THEN h.outcome_detail END) AS error, h.display, r.approval, r.way_back, true AS held
+                   'CANCELLED', 'EXPIRED') THEN h.outcome_detail END) AS error, h.display, r.approval, r.way_back,
+                   coalesce(r.also_cluster_ids, h.also_cluster_ids) AS also_cluster_ids, true AS held
             FROM held_operation h LEFT JOIN operation_run r ON r.id = h.id""";
 
     private static final String RUN = """
             SELECT r.id, r.type, r.type_version, r.summary, r.origin AS auth_kind, r.username, r.token_name, r.user_id,
                    r.token_id, r.cluster_id, r.started_at AS asked_at, r.ended_at, r.state, r.affected_count, r.error, r.display,
-                   r.approval, r.way_back, false AS held
+                   r.approval, r.way_back, r.also_cluster_ids, false AS held
             FROM operation_run r""";
 
     private static final String NOT_HELD = "NOT EXISTS (SELECT 1 FROM held_operation h WHERE h.id = r.id)";
@@ -105,6 +111,7 @@ class OperationStore {
      * @param traits {@code null} when they were not recorded
      * @param effect {@code null} when it was not recorded; it has no state key
      * @param alsoClusterIds the other clusters it acts on; {@code null} when they were not recorded
+     * @param held how its request stands; {@code null} for a change that ran at once
      */
     record Asked(
             UUID id,
@@ -117,12 +124,37 @@ class OperationStore {
             String summary,
             UUID userId,
             UUID tokenId,
-            Instant at) {}
+            Instant at,
+            String username,
+            Waited held) {}
+
+    /**
+     * A change that waited.
+     *
+     * @param decidedAt {@code null} while nobody has decided
+     * @param policyIds the policies that held it, as {@code PolicyRefs} writes them
+     */
+    record Waited(HeldState state, Instant decidedAt, List<String> policyIds) {}
+
+    /** The requests that wait now, and when the oldest was asked for; null when none waits. */
+    record Open(int count, Instant oldest) {}
 
     /** A run that has not ended, and for how long it has been running. */
     record Running(UUID id, UUID replicaId, Duration age) {}
 
-    /** An operation as its page and the list read it. */
+    /**
+     * Where an operation wrote audit events.
+     *
+     * @param clusterId null for those of no cluster
+     * @param sameError whether one of them ended with the very error the operation did
+     */
+    record Place(UUID clusterId, int steps, boolean sameError) {}
+
+    /**
+     * An operation as its page and the list read it.
+     *
+     * @param alsoClusterIds the other clusters it says it acts on; {@code null} when they were not recorded
+     */
     record Row(
             UUID id,
             String type,
@@ -142,6 +174,7 @@ class OperationStore {
             List<DisplayRow> display,
             Map<String, String> approval,
             WayBackRow wayBack,
+            List<UUID> alsoClusterIds,
             boolean held) {}
 
     /** The operation that puts back what this one changed; no type when nothing can be. */
@@ -244,10 +277,30 @@ class OperationStore {
                 id);
     }
 
-    List<Step> steps(UUID id, int limit) {
+    /** Where each of these operations wrote audit events; one that wrote none is left out. */
+    Map<UUID, List<Place>> places(Collection<UUID> ids) {
+        Map<UUID, List<Place>> found = new HashMap<>();
+        jdbc.query(
+                "SELECT r.id, e.cluster_id, count(*) AS steps, coalesce(bool_or(e.error = r.error), false) AS same_error "
+                        + JOINED + "ANY (?::uuid[]) GROUP BY r.id, e.cluster_id",
+                rs -> {
+                    found.computeIfAbsent(rs.getObject("id", UUID.class), id -> new ArrayList<>())
+                            .add(new Place(
+                                    rs.getObject("cluster_id", UUID.class),
+                                    rs.getInt("steps"),
+                                    rs.getBoolean("same_error")));
+                },
+                array(ids));
+        return found;
+    }
+
+    /** The first steps, without those of {@code hidden} clusters; null in it hides those of no cluster. */
+    List<Step> steps(UUID id, Collection<UUID> hidden, int limit) {
         return jdbc.query(
                 "SELECT e.id, e.ts, e.action, e.target_type, e.target_name, e.cluster_id, e.outcome, e.affected_count,"
-                        + " e.error " + EVENTS + " ORDER BY e.id LIMIT ?",
+                        + " e.error " + EVENTS
+                        + " AND CASE WHEN e.cluster_id IS NULL THEN NOT ? ELSE e.cluster_id <> ALL (?::uuid[]) END"
+                        + " ORDER BY e.id LIMIT ?",
                 (rs, i) -> new Step(
                         rs.getLong("id"),
                         instant(rs, "ts"),
@@ -259,6 +312,8 @@ class OperationStore {
                         rs.getObject("affected_count", Long.class),
                         rs.getString("error")),
                 id,
+                hidden.stream().anyMatch(Objects::isNull),
+                array(hidden.stream().filter(Objects::nonNull).toList()),
                 limit);
     }
 
@@ -289,15 +344,18 @@ class OperationStore {
     static final String ASKED = """
                 (SELECT h.id, h.type, h.traits, (h.effect ->> 'count')::bigint AS effect_count,
                         h.effect ->> 'unit' AS effect_unit, h.cluster_id, h.environment_id, h.also_cluster_ids, h.summary,
-                        h.requester_id AS user_id, h.token_id, h.requested_at AS at
+                        h.requester_id AS user_id, h.token_id, h.requested_at AS at, h.requester_username AS username,
+                        h.state AS held_state, h.decided_at, h.policy ->> 'id' AS policy_ids
                  FROM held_operation h
                  WHERE h.id >= (SELECT uuidv7(make_interval(days => ?))) ORDER BY h.id DESC LIMIT ?)
                 UNION ALL
                 (SELECT r.id, r.type, r.traits, r.effect_count, r.effect_unit, r.cluster_id, r.environment_id,
-                        r.also_cluster_ids, r.summary, r.user_id, r.token_id, r.started_at AS at
+                        r.also_cluster_ids, r.summary, r.user_id, r.token_id, r.started_at AS at, r.username, NULL, NULL,
+                        NULL
                  FROM operation_run r
                  WHERE r.id >= (SELECT uuidv7(make_interval(days => ?))) AND r.origin <> 'SYSTEM' AND NOT EXISTS
-                       (SELECT 1 FROM held_operation h WHERE h.id = r.id)
+                       (SELECT 1 FROM held_operation h WHERE h.id = r.id
+                               AND h.id >= (SELECT uuidv7(make_interval(days => ?))))
                  ORDER BY r.id DESC LIMIT ?)
                 ORDER BY id DESC LIMIT ?""";
 
@@ -306,7 +364,7 @@ class OperationStore {
      * person is left out: nobody could have approved it.
      */
     List<Asked> asked(int days, int limit) {
-        return jdbc.query(ASKED, OperationStore::asked, -days, limit, -days, limit, limit);
+        return jdbc.query(ASKED, OperationStore::asked, -days, limit, -days, -days, limit, limit);
     }
 
     /** When the first change that is still recorded was asked for. */
@@ -317,10 +375,19 @@ class OperationStore {
                 .map(OffsetDateTime::toInstant);
     }
 
+    /** What {@link #open()} reads: a partial index holds the requests that wait, by when they expire. */
+    static final String OPEN = "SELECT count(*) AS waiting, min(requested_at) AS oldest FROM held_operation"
+            + " WHERE state = 'HELD' AND expires_at > now()";
+
+    Open open() {
+        return jdbc.queryForObject(OPEN, (rs, i) -> new Open(rs.getInt("waiting"), instant(rs, "oldest")));
+    }
+
     private static Asked asked(ResultSet rs, int i) throws SQLException {
         Array traits = rs.getArray("traits");
         Array also = rs.getArray("also_cluster_ids");
         String unit = rs.getString("effect_unit");
+        String state = rs.getString("held_state");
         return new Asked(
                 rs.getObject("id", UUID.class),
                 rs.getString("type"),
@@ -336,7 +403,14 @@ class OperationStore {
                 StoredRequest.text(rs.getString("summary")),
                 rs.getObject("user_id", UUID.class),
                 rs.getObject("token_id", UUID.class),
-                instant(rs, "at"));
+                instant(rs, "at"),
+                rs.getString("username"),
+                state == null
+                        ? null
+                        : new Waited(
+                                HeldState.valueOf(state),
+                                instant(rs, "decided_at"),
+                                List.of(rs.getString("policy_ids").split(","))));
     }
 
     /** Newest first, those asked before {@code before} (an id) when it is given. */
@@ -411,6 +485,7 @@ class OperationStore {
     private Row row(ResultSet rs, int i) throws SQLException {
         String approval = rs.getString("approval");
         String wayBack = rs.getString("way_back");
+        Array also = rs.getArray("also_cluster_ids");
         return new Row(
                 rs.getObject("id", UUID.class),
                 rs.getString("type"),
@@ -430,6 +505,7 @@ class OperationStore {
                 StoredRequest.rows(rs.getString("type"), rs.getString("display")),
                 approval == null ? null : JSON.readValue(approval, APPROVAL),
                 wayBack == null ? null : JSON.readValue(wayBack, WayBackRow.class),
+                also == null ? null : List.of((UUID[]) also.getArray()),
                 rs.getBoolean("held"));
     }
 

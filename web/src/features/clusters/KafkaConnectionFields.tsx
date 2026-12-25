@@ -66,7 +66,7 @@ export function KafkaConnectionFields({
   form,
   editing = false,
 }: Readonly<{ form: UseFormReturnType<KafkaFields>; editing?: boolean }>) {
-  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useState(!editing && form.values.clientId !== '');
   useRevalidatePairs(form, KAFKA_PAIRS);
   const f = form.values;
   const entries = parseBootstrapServers(f.bootstrap);

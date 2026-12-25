@@ -55,6 +55,9 @@ Rahdar 提供的是**面向意图**的工具，例如 `diagnose`、
 }
 ```
 
+使用 MCP 2026-07-28 的客户端和使用更早版本的客户端连接同一个地址，看到的工具也相同。
+其他网站的网页不能调用它：`Origin` 不是 Rahdar 自身地址的请求会得到 `403`。
+
 不用客户端，也可以直接做冒烟测试：
 
 ```bash
@@ -92,6 +95,7 @@ curl -s https://rahdar.example.com/mcp \
 | Tool | `produce_record` | 预览要写入 topic 的一条记录，或带上预览返回的 `etag` 真正写入 |
 | Tool | `copy_records` | 预览把一个 topic 的记录复制到另一个 topic，或重新投递死信 topic 的记录，再带上预览的 `planHash` 执行；不会删除任何内容 |
 | Tool | `describe_topology` | 任意系统的集群，内容与 **Observe → Topology** 所示一致：分组、带状态和负载的节点（broker 没有上报的数值为 null 并附原因）、边、健康概览以及需要关注的事项；需要 `cluster:read` |
+| Tool | `prepare_cluster` | 一个打开 **Register cluster** 的链接，地址和用户名已填好；由本人在页面上输入密码、检查连接并注册。带有密码或令牌的调用会被拒绝；需要 `cluster:write` |
 | Tool | `kafka_list_groups`, `kafka_describe_group` | 消费者组及其状态、成员和 lag（消费滞后），以及单个消费者组的分区和成员 |
 | Tool | `kafka_preview_offset_reset`, `kafka_reset_offsets` | 预览重置会移动什么，以及对照预览执行的重置本身 |
 | Tool | `kafka_topic_config`, `kafka_set_topic_config` | topic 的各项设置及其来源，以及修改这些设置 |

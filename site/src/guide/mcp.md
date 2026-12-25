@@ -59,6 +59,9 @@ it may call → copy the value. It is shown once. For something that belongs to 
 }
 ```
 
+Clients that speak MCP 2026-07-28 and clients that speak an earlier version use the same address and are offered
+the same tools. A web page on another site cannot call it: a request whose `Origin` is not Rahdar's own address gets `403`.
+
 Smoke-test it without a client:
 
 ```bash
@@ -97,6 +100,7 @@ can be run again.
 | Tool | `produce_record` | preview one record for a topic, or produce it with the preview's `etag` |
 | Tool | `copy_records` | preview a copy of a topic's records to another topic, or a re-drive of a dead-letter topic, and run it with the preview's `planHash`; it removes nothing |
 | Tool | `describe_topology` | a cluster of any system as **Observe → Topology** shows it: groups, nodes with their state and load (a figure the broker does not report is null with a reason), edges, the health strip and what needs attention; needs `cluster:read` |
+| Tool | `prepare_cluster` | a link to **Register cluster** with the addresses and user names filled in; the person types the password there, checks and registers. A call with a secret in it is refused; needs `cluster:write` |
 | Tool | `kafka_list_groups`, `kafka_describe_group` | consumer groups with state, members and lag, and one group's partitions and members |
 | Tool | `kafka_preview_offset_reset`, `kafka_reset_offsets` | what a reset would move, and the reset itself, run against the preview |
 | Tool | `kafka_topic_config`, `kafka_set_topic_config` | a topic's settings and where each comes from, and changing them |

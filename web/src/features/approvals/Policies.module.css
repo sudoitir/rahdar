@@ -125,3 +125,93 @@
   display: block;
   min-block-size: 3rem;
 }
+
+/* A section of Administration answers to the room beside the list, not to the window's. */
+.contained {
+  container: page / inline-size;
+  margin-block-start: calc(var(--as-space-group) - var(--as-space-title));
+}
+
+/* Two short things in the panel: under each other beside the page, next to each other when it stands below. */
+.sides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: var(--as-space-group);
+}
+
+/* The parts of the form as bands across the page: what it is about at the start, its fields in the rest. */
+.bands {
+  display: flex;
+  flex-direction: column;
+}
+
+.bands > section {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
+  gap: var(--mantine-spacing-lg);
+  padding-block: var(--mantine-spacing-xl) var(--mantine-spacing-md);
+}
+
+.bands > section:first-child {
+  padding-block-start: 0;
+}
+
+.bands > section:not(:first-child) {
+  border-block-start: var(--as-border-w) solid var(--as-border);
+}
+
+.band {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-md);
+  min-inline-size: 0;
+}
+
+/* The place to type in a field of several values needs no more than this, so a value and it share a line. */
+.band :global(.mantine-PillsInputField-field) {
+  min-inline-size: 2rem;
+}
+
+.kindRow {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--mantine-spacing-lg);
+  padding-block: var(--mantine-spacing-sm);
+}
+
+.kindRow:not(:last-child) {
+  border-block-end: var(--as-border-w) solid var(--as-border);
+}
+
+.kindCount {
+  flex: none;
+  font-weight: var(--as-font-weight-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The one word for the numbers under it, on the line of the choice above. */
+.kindHead {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.kindHead > span,
+.kindCount span {
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+  font-weight: var(--as-font-weight-regular);
+}
+
+/* Where the panel with the whole answer is out of sight, its number stands beside the buttons. */
+.footTried {
+  display: none;
+  margin-inline-start: auto;
+  font-size: var(--mantine-font-size-sm);
+}
+
+@container with-side (max-width: 48rem) {
+  .footTried {
+    display: inline;
+  }
+}

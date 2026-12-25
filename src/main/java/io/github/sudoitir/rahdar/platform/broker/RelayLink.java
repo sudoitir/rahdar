@@ -6,6 +6,7 @@ import io.github.sudoitir.openbroker.messaging.Disposition;
 import io.github.sudoitir.openbroker.messaging.Message;
 import io.github.sudoitir.openbroker.messaging.Receiver;
 import io.github.sudoitir.openbroker.messaging.Sender;
+import io.github.sudoitir.rahdar.platform.broker.RelayFailedException.Side;
 import io.github.sudoitir.rahdar.platform.broker.RelayedMessages.Provenance;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -104,6 +105,8 @@ public final class RelayLink implements AutoCloseable {
     private final boolean targetDeduplicates;
     /** Whether both ends are one system, whose message ids the target accepts as they are. */
     private final boolean sameSystem;
+    /** The last failure that was the target's. */
+    private BrokerException targetFailure;
     /** Messages still to be relayed one per transaction after a duplicate refusal. */
     private int single;
 
@@ -159,10 +162,10 @@ public final class RelayLink implements AutoCloseable {
         try {
             for (Message m : messages) {
                 bytes += m.body().size();
-                target.send(RelayedMessages.of(m, route.provenance(), targetDeduplicates, sameSystem));
+                onTarget(() -> target.send(RelayedMessages.of(m, route.provenance(), targetDeduplicates, sameSystem)));
             }
             hooks.beforeTargetCommit(ids);
-            target.commit();
+            onTarget(target::commit);
         } catch (BrokerException e) {
             rollbackQuietly();
             if (duplicate(e)) {
@@ -193,13 +196,13 @@ public final class RelayLink implements AutoCloseable {
         for (Message m : messages) {
             String id = RelayedMessages.sourceId(m);
             try {
-                target.send(RelayedMessages.of(m, route.provenance(), targetDeduplicates, sameSystem));
+                onTarget(() -> target.send(RelayedMessages.of(m, route.provenance(), targetDeduplicates, sameSystem)));
                 hooks.beforeTargetCommit(List.of(id));
-                target.commit();
+                onTarget(target::commit);
                 delivered++;
                 bytes += m.body().size();
             } catch (BrokerException e) {
-                target.rollback();
+                onTarget(target::rollback);
                 if (full(e)) {
                     full = true;
                     break;
@@ -306,9 +309,22 @@ public final class RelayLink implements AutoCloseable {
         return ErrorReasons.DESTINATION_FULL.equals(e.reason());
     }
 
-    private static BrokerConnectionException failed(BrokerException e) {
-        return new BrokerConnectionException(
+    private BrokerConnectionException failed(BrokerException e) {
+        BrokerConnectionException failure = new BrokerConnectionException(
                 BrokerConnectionException.Kind.UNREACHABLE, "The relay failed: " + e.getMessage(), e);
+        return e == targetFailure
+                ? new RelayFailedException(Side.TARGET, failure)
+                : new RelayFailedException(Side.SOURCE, failure);
+    }
+
+    /** Asks the target, and remembers that a failure was its own: every other call of a batch is to the source. */
+    private void onTarget(Runnable call) {
+        try {
+            call.run();
+        } catch (BrokerException e) {
+            targetFailure = e;
+            throw e;
+        }
     }
 
     @Override

@@ -45,6 +45,19 @@
   font-family: var(--mantine-font-family-monospace);
 }
 
+/* Whole, however long: the end of a host is what says whose it is. */
+.linkHosts {
+  margin: var(--as-space-control) 0 0;
+  padding: 0;
+  font-family: var(--mantine-font-family-monospace);
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.linkHosts:empty {
+  display: none;
+}
+
 /* The parsed servers, under the field they are typed in. */
 .serverPills:empty {
   display: none;
