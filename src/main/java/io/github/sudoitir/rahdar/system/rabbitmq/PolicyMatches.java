@@ -123,6 +123,33 @@ final class PolicyMatches {
         }
     }
 
+    /**
+     * Which policy applies to one resource.
+     *
+     * @param winner the policy of highest priority that matches, the first by name among equals
+     * @param rivals the policies that may apply instead: of the same priority, which RabbitMQ does not order, or with a
+     *     pattern that cannot be evaluated here and a priority that is not lower
+     */
+    record Standing(Optional<Policy> winner, List<Policy> rivals) {}
+
+    static Standing standing(Candidate candidate, List<Policy> policies) {
+        Map<Policy, Optional<Pattern>> patterns = new HashMap<>();
+        policies.forEach(p -> patterns.put(p, lenient(p.pattern())));
+        List<Policy> matching = policies.stream()
+                .sorted(Comparator.comparingLong(Policy::priority).reversed().thenComparing(Policy::name))
+                .filter(p -> applies(p, patterns.get(p), candidate, patterns))
+                .toList();
+        Optional<Policy> winner = matching.stream().findFirst();
+        // Asked after the filter, which also empties the pattern of one that ran out of time.
+        List<Policy> rivals = policies.stream()
+                .filter(p -> winner.isEmpty() || p.priority() >= winner.get().priority())
+                .filter(p -> !p.equals(winner.orElse(null)))
+                .filter(p -> matching.contains(p)
+                        || patterns.get(p).isEmpty() && coversLeniently(p.applyTo(), candidate.kind()))
+                .toList();
+        return new Standing(winner, rivals);
+    }
+
     private static boolean found(Pattern pattern, String name, long deadline) {
         return pattern.matcher(new Bounded(name, deadline)).find();
     }

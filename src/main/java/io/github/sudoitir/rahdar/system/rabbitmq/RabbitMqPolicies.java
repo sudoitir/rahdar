@@ -114,7 +114,7 @@ public class RabbitMqPolicies {
                 matches);
     }
 
-    private static PolicyMatches.Policy matched(Resource resource) {
+    static PolicyMatches.Policy matched(Resource resource) {
         String applyTo = RabbitMqReads.text(resource, RabbitMqIds.APPLY_TO);
         return new PolicyMatches.Policy(
                 resource.id().name(),

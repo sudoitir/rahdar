@@ -1652,6 +1652,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/clusters/{clusterId}/rabbitmq/routing:preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["rabbitMqPreviewRouting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/clusters/{clusterId}/rabbitmq/queues": {
         parameters: {
             query?: never;
@@ -9713,6 +9729,46 @@ export interface components {
             defaultQueueType?: "classic" | "quorum" | "stream";
             /** @description The preview's etag; required on a real call. */
             etag?: string;
+        };
+        RoutingRequest: {
+            vhost: string;
+            /** @description The exchange it is published to; none or amq.default is the default exchange. */
+            exchange?: string;
+            /** @description The routing key; none is the empty key. */
+            routingKey?: string;
+            /** @description The message's headers, as text; a headers exchange routes by them. */
+            headers?: {
+                [key: string]: string;
+            };
+        };
+        RouteStep: {
+            exchange: string;
+            /** @description The key of the binding that matched; empty when it has none. */
+            bindingKey: string;
+            /** @description No binding matched, so the exchange hands the message to its alternate exchange. */
+            alternate: boolean;
+        };
+        RoutedQueue: {
+            /** @description The queue's resource id. */
+            id: string;
+            name: string;
+            /** @description The exchanges the message goes through, first to last. */
+            path: components["schemas"]["RouteStep"][];
+        };
+        RoutingDoubt: {
+            /** @enum {string} */
+            code: "EXCHANGE_TYPE" | "POLICIES_UNREAD" | "POLICY_UNCERTAIN";
+            /** @description The exchange whose choice is in doubt. */
+            exchange: string;
+            detail: string;
+        };
+        RoutingPreview: {
+            /** @description The queues that would get the message, once each. */
+            queues: components["schemas"]["RoutedQueue"][];
+            /** @description Why RabbitMQ refuses a message published to this exchange; null when it takes it. */
+            refused?: string | null;
+            /** @description Why the list may be wrong; empty when it is certain. */
+            unknown: components["schemas"]["RoutingDoubt"][];
         };
         QueueRequest: {
             vhost: string;
@@ -27730,6 +27786,70 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["RabbitMqChangePreview"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    rabbitMqPreviewRouting: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoutingRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RoutingPreview"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */

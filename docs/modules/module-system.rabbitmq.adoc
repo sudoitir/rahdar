@@ -12,6 +12,7 @@
 * `i.g.s.r.s.r.RabbitMqFederation`
 * `i.g.s.r.s.r.RabbitMqPolicies`
 * `i.g.s.r.s.r.RabbitMqQueues`
+* `i.g.s.r.s.r.RabbitMqRouting`
 * `i.g.s.r.s.r.RabbitMqShovels`
 * `i.g.s.r.s.r.RabbitMqVhosts`
 
