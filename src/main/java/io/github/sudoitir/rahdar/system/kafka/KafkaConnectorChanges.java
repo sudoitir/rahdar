@@ -9,6 +9,8 @@ import io.github.sudoitir.openbroker.operation.Precondition;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
+import io.github.sudoitir.rahdar.kernel.gate.ChangedRows;
+import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
 import io.github.sudoitir.rahdar.kernel.gate.Operation;
@@ -392,17 +394,29 @@ public class KafkaConnectorChanges {
         given.forEach((key, value) -> (masked.contains(key) ? secretSet : set).put(key, value));
     }
 
-    /** What the requester read for each setting a change touches; a secret has none. */
-    private static Map<String, String> shownBefore(ConnectorPreview preview) {
+    /** What the requester read for each setting a change touches; of a secret, only that there is one. */
+    static Map<String, String> shownBefore(ConnectorPreview preview) {
         Map<String, String> before = new TreeMap<>();
         for (ConfigChange change : preview.changes()) {
             if (change.before().orElse(null) instanceof ConfigValue.Plain plain) {
                 before.put(change.key(), plain.value());
             } else if (change.before().orElse(null) instanceof ConfigValue.Reference ref) {
                 before.put(change.key(), ref.text());
+            } else if (change.before().orElse(null) instanceof ConfigValue.Masked) {
+                before.put(change.key(), ChangedRows.SECRET);
             }
         }
         return before;
+    }
+
+    /**
+     * A setting as it may be kept and shown. A connector declares only some of its secrets as such, so what a name or
+     * a value gives away as one is masked too.
+     */
+    static String settingText(String key, String value) {
+        return value != null && SecretRedactor.isCredentialKey(key)
+                ? SecretRedactor.MASK
+                : SecretRedactor.redact(value);
     }
 
     /** The changes with a secret reading {@code set}, {@code changed}, {@code unchanged} or {@code removed}. */
@@ -422,8 +436,10 @@ public class KafkaConnectorChanges {
                             default -> "unchanged";
                         });
             } else {
-                entry.put("before", row.before());
-                entry.put("after", row.after());
+                DisplayRow said = ChangedRows.said(
+                        new DisplayRow(row.key(), row.before(), row.after()), value -> settingText(row.key(), value));
+                entry.put("before", said.from());
+                entry.put("after", said.to());
             }
             changes.add(entry);
         }

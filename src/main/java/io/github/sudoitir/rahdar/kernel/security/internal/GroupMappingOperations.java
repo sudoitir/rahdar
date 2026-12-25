@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.kernel.security.internal;
 
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.gate.ChangedRows;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
@@ -147,8 +148,11 @@ class GroupMappingOperations {
                 UUID now = states.currentDefault(p.providerId());
                 List<DisplayRow> rows = new ArrayList<>();
                 rows.add(DisplayRow.of(LABEL_PROVIDER, p.providerId()));
-                rows.add(new DisplayRow(
-                        "Default role", now == null ? null : role(now), p.roleId() == null ? null : role(p.roleId())));
+                ChangedRows.add(
+                        rows,
+                        "Default role",
+                        now == null ? null : role(now),
+                        p.roleId() == null ? null : role(p.roleId()));
                 rows.addAll(words.permissionRows(words.permissions(now), words.permissions(p.roleId())));
                 return rows;
             }

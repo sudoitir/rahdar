@@ -6,6 +6,7 @@ import io.github.sudoitir.openbroker.model.ResourceClass;
 import io.github.sudoitir.openbroker.model.ResourcePage;
 import io.github.sudoitir.openbroker.model.ResourceQuery;
 import io.github.sudoitir.openbroker.model.Scope;
+import io.github.sudoitir.rahdar.kernel.core.AddressSecrets;
 import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
 import io.github.sudoitir.rahdar.platform.broker.BrokerFailures;
@@ -652,7 +653,12 @@ public class ScrapeScheduler implements DisposableBean {
             Throwable root = NestedExceptionUtils.getMostSpecificCause(e);
             String why = root == e ? e.toString() : e + ", caused by " + root;
             if (!why.equals(lastFailures.put(key, why))) {
-                log.warn("The {} of {} ({}) failed: {}", jobName, node.getName(), node.getManagementUrl(), why);
+                log.warn(
+                        "The {} of {} ({}) failed: {}",
+                        jobName,
+                        node.getName(),
+                        AddressSecrets.withoutSecrets(node.getManagementUrl()),
+                        why);
             }
         }
     }

@@ -129,7 +129,8 @@ export function DecisionPanel({ detail, refresh }: Readonly<{ detail: HeldOperat
     setPending({ vote, reason: reason || null, paramsHash: detail.paramsHash, version: detail.version });
   };
 
-  const lacksFactor = Boolean(detail.policyRule?.mfaRequired) && !detail.mfaVerified;
+  const nobodyApproves = detail.approvers != null && !detail.approvers.more && detail.approvers.usernames.length === 0;
+  const lacksFactor = !nobodyApproves && Boolean(detail.policyRule?.mfaRequired) && !detail.mfaVerified;
   const approving = pending?.vote === 'APPROVE';
   const destructive = detail.traits.includes('DESTRUCTIVE');
   const refused = error !== null && !needsReauthentication(error);
@@ -150,7 +151,7 @@ export function DecisionPanel({ detail, refresh }: Readonly<{ detail: HeldOperat
       ) : null}
       <Textarea
         label="Reason"
-        description="Required to reject, optional to approve. The requester reads it, and it is kept in the audit log."
+        description={`Required to reject${nobodyApproves ? '' : ', optional to approve'}. The requester reads it, and it is kept in the audit log.`}
         autosize
         minRows={2}
         maxRows={6}
@@ -158,13 +159,16 @@ export function DecisionPanel({ detail, refresh }: Readonly<{ detail: HeldOperat
         {...form.getInputProps('reason')}
       />
       <Group gap="var(--as-space-control)">
-        <Button
-          disabled={lacksFactor}
-          aria-describedby={lacksFactor ? 'approve-needs-factor' : undefined}
-          onClick={() => open('APPROVE')}
-        >
-          Approve…
-        </Button>
+        {/* Who may approve is said beside it; the server refuses an approval that nobody may give. */}
+        {nobodyApproves ? null : (
+          <Button
+            disabled={lacksFactor}
+            aria-describedby={lacksFactor ? 'approve-needs-factor' : undefined}
+            onClick={() => open('APPROVE')}
+          >
+            Approve…
+          </Button>
+        )}
         <Button variant="default" onClick={() => open('REJECT')}>
           Reject…
         </Button>

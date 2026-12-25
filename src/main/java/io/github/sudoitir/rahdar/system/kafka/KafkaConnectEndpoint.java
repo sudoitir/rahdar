@@ -1,7 +1,7 @@
 package io.github.sudoitir.rahdar.system.kafka;
 
 import io.github.sudoitir.openbroker.kafka.KafkaOptions;
-import java.net.URI;
+import io.github.sudoitir.rahdar.kernel.core.AddressSecrets;
 import java.util.Map;
 
 /** The Kafka Connect fields of a Kafka connection, checked and, once the driver takes them, copied onto its options. */
@@ -17,7 +17,7 @@ final class KafkaConnectEndpoint {
         if (!isHttp(url)) {
             throw new IllegalArgumentException("connectUrl must be an http or https URL.");
         }
-        if (hasUserInfo(url)) {
+        if (AddressSecrets.hasAccount(url.strip())) {
             throw new IllegalArgumentException(
                     "connectUrl must not contain an account. Store the credential in the Connect credential field.");
         }
@@ -37,14 +37,5 @@ final class KafkaConnectEndpoint {
     private static boolean isHttp(String url) {
         String trimmed = url.strip();
         return trimmed.startsWith("https://") || trimmed.startsWith("http://");
-    }
-
-    /** An account in the URL would be sent in the clear and would bypass the sealed credential. */
-    private static boolean hasUserInfo(String url) {
-        try {
-            return URI.create(url.strip()).getUserInfo() != null;
-        } catch (IllegalArgumentException _) {
-            return url.contains("@");
-        }
     }
 }

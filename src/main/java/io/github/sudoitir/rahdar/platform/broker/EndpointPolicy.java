@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.platform.broker;
 
+import io.github.sudoitir.rahdar.kernel.core.AddressSecrets;
 import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
 import java.net.InetAddress;
 import java.net.URI;
@@ -243,11 +244,13 @@ public class EndpointPolicy {
                 host = plain.matches() ? plain.group(1) : null;
             }
             if (host == null || host.isBlank()) {
-                throw new IllegalArgumentException("'" + endpoint + "' has no host that can be read.");
+                throw new IllegalArgumentException(
+                        "'" + AddressSecrets.withoutSecrets(endpoint) + "' has no host that can be read.");
             }
             return host.startsWith("[") && host.endsWith("]") ? host.substring(1, host.length() - 1) : host;
         } catch (URISyntaxException e) {
-            throw new IllegalArgumentException("'" + endpoint + "' is not an address that can be read.", e);
+            throw new IllegalArgumentException(
+                    "'" + AddressSecrets.withoutSecrets(endpoint) + "' is not an address that can be read.", e);
         }
     }
 

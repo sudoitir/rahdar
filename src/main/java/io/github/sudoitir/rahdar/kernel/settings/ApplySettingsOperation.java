@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.kernel.settings;
 
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalUnavailableException;
+import io.github.sudoitir.rahdar.kernel.gate.ChangedRows;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.ExecutionMode;
@@ -116,14 +117,14 @@ class ApplySettingsOperation implements GatedOperation<SettingsChangeSet> {
 
     @Override
     public List<DisplayRow> display(SettingsChangeSet params) {
-        return params.changes().stream()
+        return ChangedRows.of(params.changes().stream()
                 .map(change -> {
                     SettingDef def = settings.definition(change.key());
                     String to =
                             change.isReset() ? "default (" + def.defaultValue().get() + ")" : change.value();
                     return new DisplayRow(def.label(), settings.value(change.key()), to);
                 })
-                .toList();
+                .toList());
     }
 
     @Override

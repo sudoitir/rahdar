@@ -5,12 +5,14 @@ import io.github.sudoitir.rahdar.kernel.audit.AuditScope;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.core.FailureText;
 import io.github.sudoitir.rahdar.kernel.core.Ids;
+import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry.AttachedProvider;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalUnavailableException;
 import io.github.sudoitir.rahdar.kernel.gate.AuthKind;
 import io.github.sudoitir.rahdar.kernel.gate.BuiltInApprovalProvider;
 import io.github.sudoitir.rahdar.kernel.gate.CanonicalJson;
+import io.github.sudoitir.rahdar.kernel.gate.ChangedRows;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.ExecutionMode;
@@ -94,9 +96,6 @@ class GateEngine implements OperationGate, PluginScopedBeans {
     static final String NO_APPROVER_EVERYWHERE =
             "This acts on more than one cluster, and no other user may approve requests on all of them, so it cannot be"
                     + " held. Grant the approver permission on each of these clusters to a second person.";
-    static final String NOBODY_NOW =
-            "Nobody else may approve this now, so it waits until it expires. Ask for a second person to be given the"
-                    + " approver permission on every cluster it acts on, or cancel it.";
 
     /** The keyed digest an audit row carries; rows of older releases hold the hash itself as "paramsHash". */
     private static final String REQUEST_DIGEST = "requestDigest";
@@ -175,14 +174,14 @@ class GateEngine implements OperationGate, PluginScopedBeans {
                     + "'. Call OperationGate.run outside any transaction: a hold commits on its own.");
         }
         if (EmergencyBrakes.covers(type)) {
-            return covered(type, params, null, action);
+            return covered(type, params, null, null, action);
         }
         if (breakGlass.active()) {
-            return bypasses() ? bypass(type, params, action) : covered(type, params, null, action);
+            return bypasses() ? bypass(type, params, action) : covered(type, params, null, null, action);
         }
         Optional<String> armed = providers.armedProviderId();
         if (armed.isEmpty()) {
-            return covered(type, params, null, action);
+            return covered(type, params, null, null, action);
         }
         AttachedProvider provider = attached(armed.get());
         Requester requester = currentRequester()
@@ -201,7 +200,7 @@ class GateEngine implements OperationGate, PluginScopedBeans {
         return switch (decision) {
             case GateDecision.Allow(var policy) -> {
                 endOpenDuplicate(built);
-                yield covered(type, params, approval(provider.id(), policy), action);
+                yield covered(type, params, built.effect(), approval(provider.id(), policy), action);
             }
             case GateDecision.Deny(var reason) -> throw deny(type, built, reason);
             case GateDecision.Hold hold -> throw hold(built, provider, hold);
@@ -295,11 +294,17 @@ class GateEngine implements OperationGate, PluginScopedBeans {
     /**
      * Runs the action as one recorded operation, whose items pass the gate without being asked about or recorded.
      *
+     * @param effect what it was estimated to do, or null when nobody had to decide
      * @param approval what let it through, or null while approvals are off
      */
     private <R> R covered(
-            GatedOperation<Record> type, Record params, Map<String, String> approval, Supplier<R> action) {
-        UUID operation = runs.start(type, params, currentRequester().orElse(null), currentTokenName(), approval);
+            GatedOperation<Record> type,
+            Record params,
+            Effect effect,
+            Map<String, String> approval,
+            Supplier<R> action) {
+        UUID operation =
+                runs.start(type, params, effect, currentRequester().orElse(null), currentTokenName(), approval);
         OperationHeader.set(operation);
         GateTicket ticket = tickets.covering(type.type(), operation);
         try {
@@ -346,7 +351,7 @@ class GateEngine implements OperationGate, PluginScopedBeans {
                 false);
         audit.succeed(event, 1);
         log.warn("approval-gate bypassed type={} reason=\"break-glass\"", type.type());
-        return covered(type, params, Map.of("bypass", "break-glass"), action);
+        return covered(type, params, null, Map.of("bypass", "break-glass"), action);
     }
 
     /** Break-glass is the way out, so it does not stop because this replica lacks the key a digest needs. */
@@ -439,10 +444,10 @@ class GateEngine implements OperationGate, PluginScopedBeans {
                 Set.copyOf(type.traits(params)),
                 scope,
                 places,
-                type.summary(params),
-                List.copyOf(type.display(params)),
-                effect,
-                seals.shown(requester.userId(), effect),
+                SecretRedactor.redact(type.summary(params)),
+                type.display(params).stream().map(GateEngine::readable).toList(),
+                readable(effect),
+                seals.shown(requester.userId(), readable(effect)),
                 requester);
     }
 
@@ -708,13 +713,23 @@ class GateEngine implements OperationGate, PluginScopedBeans {
         return auth != null && auth.getPrincipal() instanceof RahdarPrincipal principal ? principal.tokenName() : null;
     }
 
-    /** The canonical parameters with each of {@code paths} (JSON Pointers) replaced by {@value #REDACTED}. */
+    /** The row without the credentials its operation left in it. A secret that changes still reads as a change. */
+    static DisplayRow readable(DisplayRow row) {
+        return ChangedRows.said(row, SecretRedactor::redact);
+    }
+
+    /** The effect with its sentence free of credentials; the count and the key it is checked by stay. */
+    static Effect readable(Effect effect) {
+        return new Effect(effect.count(), effect.unit(), effect.etag(), SecretRedactor.redact(effect.detail()));
+    }
+
+    /**
+     * The canonical parameters as others may read them: each of {@code paths} (JSON Pointers) replaced by
+     * {@value #REDACTED}, and what looks like a credential masked in every other text. What runs is the sealed copy.
+     */
     static String redact(String canonical, Set<String> paths) {
-        if (paths == null || paths.isEmpty()) {
-            return canonical;
-        }
-        JsonNode tree = JSON.readTree(canonical);
-        for (String path : paths) {
+        JsonNode tree = withoutCredentials(JSON.readTree(canonical));
+        for (String path : paths == null ? Set.<String>of() : paths) {
             if (path == null || !path.startsWith("/")) {
                 continue;
             }
@@ -733,6 +748,19 @@ class GateEngine implements OperationGate, PluginScopedBeans {
             }
         }
         return CanonicalJson.writeAnySize(tree);
+    }
+
+    private static JsonNode withoutCredentials(JsonNode node) {
+        if (node instanceof ObjectNode object) {
+            object.propertyNames().forEach(name -> object.set(name, withoutCredentials(object.get(name))));
+        } else if (node instanceof ArrayNode array) {
+            for (int i = 0; i < array.size(); i++) {
+                array.set(i, withoutCredentials(array.get(i)));
+            }
+        } else if (node.isString()) {
+            return JSON.getNodeFactory().textNode(SecretRedactor.redact(node.stringValue()));
+        }
+        return node;
     }
 
     private static JsonNode child(JsonNode node, String token) {

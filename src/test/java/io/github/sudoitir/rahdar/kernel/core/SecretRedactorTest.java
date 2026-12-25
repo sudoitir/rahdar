@@ -40,6 +40,8 @@ class SecretRedactorTest {
                 Arguments.of("header Basic dXNlcjpwYXNz1", "header Basic [redacted]"),
                 Arguments.of("tcp://bob:pa55@broker:61616/x", "tcp://[redacted]@broker:61616/x"),
                 Arguments.of("https://bob@host/path", "https://[redacted]@host/path"),
+                Arguments.of("at http://bob:exa/mple@host:81/path now", "at http://[redacted]@host:81/path now"),
+                Arguments.of("see http://host:8081/teams/@ops now", "see http://host:8081/teams/@ops now"),
                 Arguments.of(
                         "key -----BEGIN RSA PRIVATE KEY-----\nMIIabc\n-----END RSA PRIVATE KEY----- after",
                         "key [redacted] after"),

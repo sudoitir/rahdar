@@ -74,6 +74,7 @@ public class PolicySwitch implements ApprovalSwitch {
     private final TransactionTemplate transactions;
     private final InboxService inbox;
     private final JdbcTemplate jdbc;
+    private final PolicyRows words;
 
     /** The plugins this instance has told about while their policies could not take over. */
     private final Set<String> toldNotYet = ConcurrentHashMap.newKeySet();
@@ -113,9 +114,7 @@ public class PolicySwitch implements ApprovalSwitch {
             return new Outlook(
                     plugin.id(),
                     holdsNow,
-                    now.afterwards().policies().stream()
-                            .map(PolicySwitch::takingOver)
-                            .toList(),
+                    now.afterwards().policies().stream().map(this::takingOver).toList(),
                     now.afterwards().notTaken(),
                     grants.described(now.given()),
                     now.change().give(),
@@ -376,9 +375,9 @@ public class PolicySwitch implements ApprovalSwitch {
                 "The policy \"" + policy.policy().name() + "\" cannot take over: " + why);
     }
 
-    private static TakingOver takingOver(PolicyVersion version) {
+    private TakingOver takingOver(PolicyVersion version) {
         return new TakingOver(
-                version.policyId(), version.policy().name(), version.version(), PolicyRows.sentence(version.policy()));
+                version.policyId(), version.policy().name(), version.version(), words.sentence(version.policy()));
     }
 
     // ---- the switch ------------------------------------------------------------------------------------

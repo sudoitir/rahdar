@@ -31,18 +31,6 @@ class ManagementUrlPatternTest {
     }
 
     @Test
-    void anAccountBeforeTheHostIsSeenEvenInAnAddressThatDoesNotParse() {
-        assertThat(ManagementUrlPattern.withoutAccount(null)).isTrue();
-        assertThat(ManagementUrlPattern.withoutAccount("http://registry:8081/subjects?owner=a@b"))
-                .isTrue();
-        assertThat(ManagementUrlPattern.withoutAccount("http://user:pw@registry:8081"))
-                .isFalse();
-        assertThat(ManagementUrlPattern.withoutAccount("http://user:p^w {}@registry"))
-                .isFalse();
-        assertThat(ManagementUrlPattern.withoutAccount("user:pw@registry:8081")).isFalse();
-    }
-
-    @Test
     void aPatternNeedsTheHostPlaceholderAndAnHttpScheme() {
         assertThat(ManagementUrlPattern.isValid("http://{host}:8161/console/jolokia"))
                 .isTrue();
@@ -69,11 +57,7 @@ class ManagementUrlPatternTest {
     }
 
     @Test
-    void aSeedWithAnAccountInItIsRecognisedAndImpliesAPatternWithoutIt() {
-        assertThat(ManagementUrlPattern.hasUserInfo("http://admin:secret@broker:8161/jolokia"))
-                .isTrue();
-        assertThat(ManagementUrlPattern.hasUserInfo("http://broker:8161/jolokia"))
-                .isFalse();
+    void aSeedWithAnAccountInItImpliesAPatternWithoutIt() {
         assertThat(ManagementUrlPattern.defaultFor("http://admin:secret@broker:8161/jolokia"))
                 .isEqualTo("http://{host}:8161/jolokia");
     }

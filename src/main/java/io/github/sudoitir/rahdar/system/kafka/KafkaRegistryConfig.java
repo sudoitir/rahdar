@@ -1,7 +1,7 @@
 package io.github.sudoitir.rahdar.system.kafka;
 
 import io.github.sudoitir.openbroker.kafka.KafkaOptions;
-import java.net.URI;
+import io.github.sudoitir.rahdar.kernel.core.AddressSecrets;
 import java.util.Map;
 import java.util.Set;
 
@@ -28,7 +28,7 @@ final class KafkaRegistryConfig {
         if (KafkaOptions.REGISTRY_CONFLUENT.equals(resolved) && !isHttp(url)) {
             throw new IllegalArgumentException("registryUrl must be an http or https URL.");
         }
-        if (KafkaOptions.REGISTRY_CONFLUENT.equals(resolved) && hasUserInfo(url)) {
+        if (KafkaOptions.REGISTRY_CONFLUENT.equals(resolved) && AddressSecrets.hasAccount(url.strip())) {
             throw new IllegalArgumentException(
                     "registryUrl must not contain an account. Store the credential in the registry credential field.");
         }
@@ -55,14 +55,5 @@ final class KafkaRegistryConfig {
     private static boolean isHttp(String url) {
         String trimmed = url.strip();
         return trimmed.startsWith("https://") || trimmed.startsWith("http://");
-    }
-
-    /** An account in the URL would be sent in the clear and would bypass the sealed credential. */
-    private static boolean hasUserInfo(String url) {
-        try {
-            return URI.create(url.strip()).getUserInfo() != null;
-        } catch (IllegalArgumentException _) {
-            return url.contains("@");
-        }
     }
 }

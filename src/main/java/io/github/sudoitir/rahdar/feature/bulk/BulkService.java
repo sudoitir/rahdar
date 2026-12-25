@@ -58,6 +58,7 @@ import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import tools.jackson.core.type.TypeReference;
@@ -378,6 +379,17 @@ public class BulkService {
                 run.isEstimateComplete(),
                 run.getPlanHash());
     }
+
+    /** The first queues of a preview, for whoever approves it: at most {@value #NAMED}. */
+    public List<String> queues(UUID clusterId, UUID runId) {
+        BulkRunEntity run = load(clusterId, runId);
+        requireOnRun(clusterId, run, run.getOperation().permission());
+        return items.findByRunIdOrderByOrdinal(runId, Limit.of(NAMED)).stream()
+                .map(item -> BulkItemIds.label(item.getSubscription()))
+                .toList();
+    }
+
+    private static final int NAMED = 20;
 
     /** A preview, as the gate reads it. */
     public record Reach(BulkOperation operation, long queues, long messages, boolean complete, String planHash) {}

@@ -5,6 +5,7 @@ import { pendingChange, plan, policy } from '../../features/approvals/fixtures.t
 import { accessFor } from '../accessSummary.ts';
 import { pluginsAnswer } from './plugins.ts';
 import { NEVER, Refusal } from './refusal.ts';
+import { operationIn, requestIn } from './requests.ts';
 import { CLUSTER_IDS, DECIDING_PLUGIN, POLICY, IMPORT_DELETES, WAITING_REQUEST } from './screens.ts';
 
 /**
@@ -94,8 +95,9 @@ const REQUEST = detail(
     mfaVerified: true,
     traits: ['DESTRUCTIVE'],
     display: [
-      { label: 'Queue', from: null, to: 'ledger.postings' },
-      { label: 'To', from: null, to: 'orders on us-east-kafka' },
+      { label: 'Mode', from: null, to: 'move' },
+      { label: 'From', from: null, to: 'ledger.postings on eu-west-artemis' },
+      { label: 'To', from: null, to: 'ledger.postings.replay on eu-west-artemis' },
     ],
     effect: { count: 61_218, unit: 'messages', detail: null },
     environmentId: policy().environmentIds[0],
@@ -109,8 +111,11 @@ const REQUEST = detail(
         { id: POLICIES[2].id, version: 2, name: POLICIES[2].name },
       ],
     },
-    alsoActsOn: [{ clusterId: CLUSTER_IDS['us-east-kafka'], name: 'us-east-kafka' }],
+    alsoActsOn: [],
     approverHint: 'Anyone who may approve on each of its clusters',
+    clusterName: 'eu-west-artemis',
+    environmentName: 'production',
+    approvers: { usernames: ['ines.moreau', 'nadia.rahimi'], more: false },
     events: [
       {
         seq: 1,
@@ -125,7 +130,8 @@ const REQUEST = detail(
   {
     id: WAITING_REQUEST,
     type: 'transfer.execute',
-    summary: 'Move 61,218 messages of ledger.postings to orders on us-east-kafka',
+    summary:
+      'Move messages from queue ledger.postings on eu-west-artemis to queue ledger.postings.replay on eu-west-artemis',
     requesterUsername: 'jonas.weber',
     clusterId: CLUSTER_IDS['eu-west-artemis'],
     requestedAt: '2026-12-18T13:58:00Z',
@@ -138,17 +144,19 @@ function request(state: string): S['HeldOperationDetailView'] {
     return {
       ...REQUEST,
       mine: true,
+      approvers: { usernames: [], more: false },
       canDecide: false,
       canCancel: true,
       decideRefusal: 'You made this request, so someone else must decide it.',
       noApprover:
-        'Nobody else may approve this now, so it waits until it expires. Ask for a second person to be given the' +
-        ' approver permission on every cluster it acts on, or cancel it.',
+        'Nobody else may approve this now, so it waits until it expires. Another administrator can give a' +
+        ' second person the approver permission on every cluster it acts on. If you do that yourself, nobody may' +
+        ' approve it any more.',
     };
   }
   if (state === 'factor') return { ...REQUEST, mfaVerified: false };
   // A plugin held it, so what it asks is not known here.
-  if (state === 'plugin') return { ...REQUEST, policyRule: null, alsoActsOn: [] };
+  if (state === 'plugin') return { ...REQUEST, policyRule: null, alsoActsOn: [], approvers: null };
   return REQUEST;
 }
 
@@ -319,9 +327,12 @@ export function approvalsAnswer(state: string, method: string, url: URL): unknow
         ]);
       return cursorPage(VERSIONS);
     case `/operations/${WAITING_REQUEST}`:
-      return operationDetail({ steps: [] }, { id: WAITING_REQUEST, held: true, state: 'HELD', endedAt: null });
+      return (
+        operationIn(state) ??
+        operationDetail({ steps: [] }, { id: WAITING_REQUEST, held: true, state: 'HELD', endedAt: null })
+      );
     case `/held-operations/${WAITING_REQUEST}`:
-      return request(state);
+      return requestIn(state) ?? request(state);
     default:
       // The plugin that decides has handed its policies over.
       return state === 'plugin' ? pluginsAnswer('takeover', method, url) : undefined;

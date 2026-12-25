@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.platform.clusters;
 
+import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
 import io.github.sudoitir.rahdar.kernel.jobs.ScheduledJob;
 import io.github.sudoitir.rahdar.kernel.security.OperatorHandoff;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterFile.Entry;
@@ -108,7 +109,7 @@ class DeclaredClusters {
                 log.info("Applied the cluster {} from the clusters file", entry.name());
                 return;
             } catch (RuntimeException e) {
-                problem = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+                problem = e.getMessage() == null ? e.getClass().getSimpleName() : SecretRedactor.redact(e.getMessage());
             }
         }
         Duration wait = same ? last.pause().multipliedBy(2) : INTERVAL;

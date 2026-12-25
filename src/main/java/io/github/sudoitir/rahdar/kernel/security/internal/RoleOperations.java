@@ -2,6 +2,8 @@ package io.github.sudoitir.rahdar.kernel.security.internal;
 
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
+import io.github.sudoitir.rahdar.kernel.core.Counts;
+import io.github.sudoitir.rahdar.kernel.gate.ChangedRows;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
@@ -73,8 +75,8 @@ class RoleOperations {
                 return List.of(
                         DisplayRow.of("Role", p.name()),
                         DisplayRow.of(LABEL_PERMISSIONS, join(p.permissions())),
-                        DisplayRow.of("Requires a second factor", String.valueOf(p.requiresMfa())),
-                        DisplayRow.of("Team role", String.valueOf(p.teamAssignable())));
+                        DisplayRow.of("Requires a second factor", yes(p.requiresMfa())),
+                        DisplayRow.of("Team role", yes(p.teamAssignable())));
             }
 
             @Override
@@ -107,18 +109,10 @@ class RoleOperations {
             public List<DisplayRow> display(UpdateRole p) {
                 RoleEntity now = words.role(p.roleId());
                 List<DisplayRow> rows = new ArrayList<>();
-                rows.add(new DisplayRow("Role", now.getName(), p.name()));
+                ChangedRows.add(rows, "Role", now.getName(), p.name());
                 rows.addAll(words.permissionRows(words.permissions(p.roleId()), p.permissions()));
-                if (now.isRequiresMfa() != p.requiresMfa()) {
-                    rows.add(new DisplayRow(
-                            "Requires a second factor",
-                            String.valueOf(now.isRequiresMfa()),
-                            String.valueOf(p.requiresMfa())));
-                }
-                if (now.isTeamAssignable() != p.teamAssignable()) {
-                    rows.add(new DisplayRow(
-                            "Team role", String.valueOf(now.isTeamAssignable()), String.valueOf(p.teamAssignable())));
-                }
+                ChangedRows.add(rows, "Requires a second factor", yes(now.isRequiresMfa()), yes(p.requiresMfa()));
+                ChangedRows.add(rows, "Team role", yes(now.isTeamAssignable()), yes(p.teamAssignable()));
                 return rows;
             }
 
@@ -129,7 +123,9 @@ class RoleOperations {
                         1,
                         "role",
                         states.role(p.roleId()),
-                        "It is granted " + userRoles.countByIdRoleId(p.roleId()) + " times outside teams."
+                        words.turn(words.permissions(p.roleId()), p.permissions()) + " It has "
+                                + Counts.of(userRoles.countByIdRoleId(p.roleId()), "grant", "grants")
+                                + " outside teams."
                                 + (now.isRequiresMfa() == p.requiresMfa()
                                         ? ""
                                         : " The sessions of everyone who holds it end."));
@@ -172,6 +168,10 @@ class RoleOperations {
                 service.replay(p);
             }
         };
+    }
+
+    private static String yes(boolean value) {
+        return value ? "yes" : "no";
     }
 
     record RoleCreateInput(

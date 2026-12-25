@@ -61,7 +61,7 @@ public final class AuditChainFixture implements AutoCloseable {
         // Before their places in the trail: the job of a cached context would give them new ones.
         jdbc.execute("TRUNCATE audit_destination");
         // With a hold there, the database refuses a change of what retention has removed.
-        jdbc.execute("TRUNCATE audit_legal_hold_release, audit_legal_hold");
+        jdbc.execute("TRUNCATE audit_legal_hold, audit_legal_hold_release");
         jdbc.execute("TRUNCATE audit_chain_entry, audit_chain_incoming, audit_chain, audit_chain_verification,"
                 + " audit_hand_over");
         jdbc.execute("INSERT INTO audit_chain DEFAULT VALUES");

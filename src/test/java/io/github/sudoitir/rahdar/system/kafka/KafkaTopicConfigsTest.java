@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.system.kafka;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
@@ -19,6 +20,8 @@ import io.github.sudoitir.openbroker.model.ResourceQuery;
 import io.github.sudoitir.openbroker.model.Resources;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.gate.ChangedRows;
+import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.gate.WayBack;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
@@ -109,7 +112,10 @@ class KafkaTopicConfigsTest {
                     .doesNotContain(NEW)
                     .doesNotContain(DEFAULT);
         }
-        assertThat(set.changes().getFirst().after()).isEqualTo(KafkaTopicConfigs.MASKED);
+        assertThat(set.changes()).singleElement().satisfies(row -> {
+            assertThat(row.before()).isEqualTo(KafkaTopicConfigs.MASKED);
+            assertThat(row.after()).as("it reads as a change").isEqualTo("a new value, not shown");
+        });
         assertThat(set.valid()).isFalse();
     }
 
@@ -147,7 +153,10 @@ class KafkaTopicConfigsTest {
         ConfigChangeParams params = new ConfigChangeParams(
                 CLUSTER, "orders", Map.of("ssl.key.password", NEW, "retention.ms", "5"), null, null);
 
-        assertThat(changes.shown(params)).doesNotContain(NEW).contains("retention.ms=5");
+        assertThat(changes.rows(params))
+                .extracting(DisplayRow::label, DisplayRow::to)
+                .containsExactlyInAnyOrder(
+                        tuple("ssl.key.password", ChangedRows.NOT_SHOWN), tuple("retention.ms", "5"));
 
         // The preview's etag is what a real run must carry; the audit row records the masked changes.
         ConfigPreview preview = configs.preview(CLUSTER, "orders", new ConfigChangeRequest(params.set(), null, null));

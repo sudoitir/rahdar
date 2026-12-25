@@ -423,9 +423,12 @@ class SettingsAndTokenGatingIntegrationTest extends PostgresIntegrationTest {
                 .extracting(PendingChange::heldId)
                 .doesNotContain(id);
         assertThat(jdbc.queryForObject(
-                        "SELECT count(*) FROM audit_event WHERE action = 'UPDATE_SETTING' AND target_name = ?",
+                        "SELECT count(*) FROM audit_event WHERE action = 'UPDATE_SETTING' AND target_name = ?"
+                                + " AND username = ?",
                         Long.class,
-                        BrokerSettings.BULK_CAP))
+                        BrokerSettings.BULK_CAP,
+                        alice.username()))
+                .as("the changes of other tests in this database are not hers")
                 .isEqualTo(1);
     }
 

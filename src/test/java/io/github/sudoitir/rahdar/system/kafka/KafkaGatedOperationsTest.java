@@ -6,6 +6,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.github.sudoitir.rahdar.kernel.gate.ChangedRows;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
 import io.github.sudoitir.rahdar.kernel.gate.Trait;
@@ -160,10 +161,69 @@ class KafkaGatedOperationsTest {
                         tuple("flush.size", "100", null),
                         tuple("password", null, "a secret, not shown"));
         assertThat(connector.display(update).toString()).doesNotContain("hunter2");
-        assertThat(connector.redactedPaths()).containsExactly("/secretSet");
+        assertThat(connector.redactedPaths()).containsExactlyInAnyOrder("/set", "/secretSet", "/before");
         assertThat(connector.traits(update)).containsExactly(Trait.DESTRUCTIVE);
         assertThat(connector.traits(create)).isEmpty();
         verify(connectorChanges).replay(update);
+    }
+
+    @Test
+    void aConnectorSettingIsShownWithoutTheAccountOrPasswordInIt() {
+        KafkaConnectorChanges connectorChanges = mock(KafkaConnectorChanges.class);
+        ConnectorChangeParams update = new ConnectorChangeParams(
+                CLUSTER,
+                "update",
+                "db",
+                Map.of(
+                        "connection.url", "jdbc:postgresql://db/a?user=ops&password=after-example",
+                        "connection.uri", "mongodb://ops:after-example@m:27017",
+                        "database.password", "after-example",
+                        "topics", "orders"),
+                Map.of(),
+                List.of("old.uri"),
+                Map.of(
+                        "connection.url", "jdbc:postgresql://db/a?user=ops&password=before-example",
+                        "connection.uri", "mongodb://ops:before-example@m:27017",
+                        "database.password", "before-example",
+                        "old.uri", "amqp://ops:before-example@r:5672",
+                        "topics", "orders"),
+                "e");
+
+        List<DisplayRow> rows =
+                beans.connectorChange(connectorChanges, clusters).display(update);
+
+        assertThat(rows.toString()).doesNotContain("before-example").doesNotContain("after-example");
+        assertThat(rows)
+                .extracting(DisplayRow::label, DisplayRow::from, DisplayRow::to)
+                .contains(
+                        tuple(
+                                "connection.url",
+                                "jdbc:postgresql://db/a?user=ops&password=[redacted]",
+                                ChangedRows.NOT_SHOWN),
+                        tuple("connection.uri", "mongodb://[redacted]@m:27017", ChangedRows.NOT_SHOWN),
+                        tuple("database.password", "[redacted]", ChangedRows.NOT_SHOWN),
+                        tuple("old.uri", "amqp://[redacted]@r:5672", null));
+        assertThat(rows).extracting(DisplayRow::label).doesNotContain("topics");
+    }
+
+    @Test
+    void aConnectorSecretThatGoesReadsAsRemovedAndOneThatIsReplacedAsNew() {
+        ConnectorChangeParams update = new ConnectorChangeParams(
+                CLUSTER,
+                "update",
+                "db",
+                Map.of(),
+                Map.of("sasl.password", "example"),
+                List.of("database.password"),
+                Map.of("sasl.password", "a secret, not shown", "database.password", "a secret, not shown"),
+                "e");
+
+        assertThat(beans.connectorChange(mock(KafkaConnectorChanges.class), clusters)
+                        .display(update))
+                .extracting(DisplayRow::label, DisplayRow::from, DisplayRow::to)
+                .contains(
+                        tuple("database.password", "a secret, not shown", null),
+                        tuple("sasl.password", "a secret, not shown", ChangedRows.NOT_SHOWN));
     }
 
     @Test
@@ -183,24 +243,22 @@ class KafkaGatedOperationsTest {
     }
 
     @Test
-    void anApproverReadsATopicSettingChangeWithItsValuesMasked() {
+    void anApproverReadsATopicSettingWithItsValueNowAndAfter() {
         KafkaTopicConfigChanges configChanges = mock(KafkaTopicConfigChanges.class);
         ConfigChangeParams change =
                 new ConfigChangeParams(CLUSTER, "orders", Map.of("retention.ms", "60000"), List.of("segment.ms"), "e");
-        ConfigChangeParams setOnly = new ConfigChangeParams(CLUSTER, "orders", Map.of(), List.of(), "e");
-        when(configChanges.shown(change)).thenReturn("{retention.ms=60000}");
+        when(configChanges.rows(change))
+                .thenReturn(List.of(new DisplayRow("retention.ms", "604800000 (7 days)", "60000 (1 minute)")));
 
         GatedOperation<ConfigChangeParams> config = beans.topicConfigChange(configChanges, clusters);
         config.replay(change);
 
         assertThat(config.summary(change)).isEqualTo("Change settings of topic orders on prod-eu");
         assertThat(config.display(change))
-                .extracting(DisplayRow::label, DisplayRow::to)
-                .contains(
-                        tuple("Topic", "orders"),
-                        tuple("Set", "{retention.ms=60000}"),
-                        tuple("Remove overrides", "[segment.ms]"));
-        assertThat(config.display(setOnly)).extracting(DisplayRow::to).contains("none");
+                .containsExactly(
+                        DisplayRow.of("Cluster", "prod-eu"),
+                        DisplayRow.of("Topic", "orders"),
+                        new DisplayRow("retention.ms", "604800000 (7 days)", "60000 (1 minute)"));
         verify(configChanges).replay(change);
     }
 

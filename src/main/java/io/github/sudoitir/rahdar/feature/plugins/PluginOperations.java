@@ -8,6 +8,7 @@ import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalSwitch;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalSwitch.Outlook;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalUnavailableException;
+import io.github.sudoitir.rahdar.kernel.gate.ChangedRows;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
@@ -15,6 +16,7 @@ import io.github.sudoitir.rahdar.kernel.gate.Trait;
 import io.github.sudoitir.rahdar.kernel.plugin.internal.host.PluginHost;
 import io.github.sudoitir.rahdar.kernel.plugin.internal.host.PluginSummary;
 import io.github.sudoitir.rahdar.kernel.security.AccessOperation;
+import io.github.sudoitir.rahdar.kernel.security.UserAccounts;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.EnumSet;
@@ -180,7 +182,7 @@ class PluginOperations {
 
             @Override
             public List<DisplayRow> display(EnablePlugin p) {
-                return List.of(
+                return ChangedRows.of(
                         DisplayRow.of(LABEL_PLUGIN, p.id()), new DisplayRow(LABEL_STATUS, statusOf(p.id()), "enabled"));
             }
 
@@ -243,7 +245,7 @@ class PluginOperations {
 
             @Override
             public List<DisplayRow> display(DisablePlugin p) {
-                List<DisplayRow> rows = new ArrayList<>(List.of(
+                List<DisplayRow> rows = new ArrayList<>(ChangedRows.of(
                         DisplayRow.of(LABEL_PLUGIN, p.id()),
                         new DisplayRow(LABEL_STATUS, statusOf(p.id()), "disabled"),
                         DisplayRow.of("Also its dependents", String.valueOf(p.cascade()))));
@@ -433,7 +435,8 @@ class PluginOperations {
     }
 
     @Bean
-    GatedOperation<RevokeInstaller> pluginInstallerRemoveOperation(ObjectProvider<PluginAdministration> service) {
+    GatedOperation<RevokeInstaller> pluginInstallerRemoveOperation(
+            ObjectProvider<PluginAdministration> service, UserAccounts accounts) {
         return new AccessOperation<>("plugin.installer.remove", RevokeInstaller.class) {
             @Override
             public Set<Trait> traits(RevokeInstaller p) {
@@ -442,12 +445,18 @@ class PluginOperations {
 
             @Override
             public String summary(RevokeInstaller p) {
-                return "Stop letting a user install plugins";
+                return "Stop letting " + username(p) + " install plugins";
             }
 
             @Override
             public List<DisplayRow> display(RevokeInstaller p) {
-                return List.of(DisplayRow.of("User", p.userId().toString()));
+                return List.of(DisplayRow.of("User", username(p)));
+            }
+
+            private String username(RevokeInstaller p) {
+                return accounts.byId(p.userId())
+                        .map(UserAccounts.Account::username)
+                        .orElseGet(() -> p.userId().toString());
             }
 
             @Override

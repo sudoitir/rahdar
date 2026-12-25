@@ -2,7 +2,9 @@ package io.github.sudoitir.rahdar.platform.clusters;
 
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
+import io.github.sudoitir.rahdar.kernel.core.AddressSecrets;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.gate.ChangedRows;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.ExecutionMode;
@@ -106,13 +108,13 @@ class ClusterGatedOperations {
 
             @Override
             public String summary(EnvironmentUpdateParams p) {
-                return "Edit environment " + environments.labelOf(p.environmentId()) + " (now " + p.name() + ")";
+                return "Edit environment " + environments.labelOf(p.environmentId());
             }
 
             @Override
             public List<DisplayRow> display(EnvironmentUpdateParams p) {
                 EnvironmentView now = environments.view(p.environmentId());
-                return List.of(
+                return ChangedRows.of(
                         new DisplayRow("Name", now.name(), p.name()),
                         new DisplayRow("Colour", now.colour(), p.colour()),
                         new DisplayRow("Order", String.valueOf(now.sortOrder()), String.valueOf(p.sortOrder())));
@@ -191,7 +193,7 @@ class ClusterGatedOperations {
 
             @Override
             public List<DisplayRow> display(ClusterAssignParams p) {
-                return List.of(
+                return ChangedRows.of(
                         DisplayRow.of(LABEL_CLUSTER, clusters.labelOf(p.clusterId())),
                         new DisplayRow(
                                 LABEL_ENVIRONMENT,
@@ -229,7 +231,8 @@ class ClusterGatedOperations {
                 return "Register cluster "
                         + (p.name() != null
                                 ? p.name()
-                                : ClusterDisplays.targets(p).getFirst());
+                                : AddressSecrets.withoutSecrets(
+                                        ClusterDisplays.targets(p).getFirst()));
             }
 
             @Override
@@ -249,6 +252,7 @@ class ClusterGatedOperations {
                         "/connection/connectCredentials",
                         "/connection/seedUrls",
                         "/connection/managementUrlPattern",
+                        "/connection/bootstrapServers",
                         "/connection/registryUrl",
                         "/connection/connectUrl",
                         "/connection/managementUrls",
@@ -320,6 +324,7 @@ class ClusterGatedOperations {
                         "/managementUrlPattern",
                         "/connection/seedUrls",
                         "/connection/managementUrlPattern",
+                        "/connection/bootstrapServers",
                         "/connection/registryUrl",
                         "/connection/connectUrl",
                         "/connection/managementUrls",
@@ -366,7 +371,7 @@ class ClusterGatedOperations {
                 if (p.dataUrl() != null) {
                     rows.add(ClusterDisplays.address("Data URL", node.getDataUrl(), p.dataUrl()));
                 }
-                return rows;
+                return ChangedRows.of(rows);
             }
 
             @Override

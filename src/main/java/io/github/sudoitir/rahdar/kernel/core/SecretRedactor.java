@@ -50,6 +50,11 @@ public final class SecretRedactor {
     private static final Pattern URL_USER_INFO =
             Pattern.compile("(?i)((?<![a-z0-9+.-])[a-z][a-z0-9+.-]{0,31}+://)[^\\s/?#]{1,256}@");
 
+    /** An account whose password has a slash in it: what follows its colon is no port. Bounded like the one above. */
+    private static final Pattern URL_USER_INFO_WITH_SLASH =
+            Pattern.compile("(?i)((?<![a-z0-9+.-])[a-z][a-z0-9+.-]{0,31}+://)[^\\s/?#:@\\[]{1,128}+:"
+                    + "(?!\\d{0,5}+(?:[^\\w]|$))[^\\s\"'<>@]{1,256}@");
+
     private static final Pattern PEM_PRIVATE_KEY = Pattern.compile(
             // Possessive body up to the END marker (or the end of the text), so repeated BEGIN markers stay linear.
             "-----BEGIN [A-Z ]{0,32}PRIVATE KEY-----(?:[^-]++|-(?!----END ))*+"
@@ -66,6 +71,7 @@ public final class SecretRedactor {
         out = BEARER.matcher(out).replaceAll("$1 " + MASK);
         out = BASIC.matcher(out).replaceAll("$1 " + MASK);
         out = URL_USER_INFO.matcher(out).replaceAll("$1" + Matcher.quoteReplacement(MASK) + "@");
+        out = URL_USER_INFO_WITH_SLASH.matcher(out).replaceAll("$1" + Matcher.quoteReplacement(MASK) + "@");
         out = PEM_PRIVATE_KEY.matcher(out).replaceAll(Matcher.quoteReplacement(MASK));
         return API_TOKEN.matcher(out).replaceAll(Matcher.quoteReplacement(MASK));
     }

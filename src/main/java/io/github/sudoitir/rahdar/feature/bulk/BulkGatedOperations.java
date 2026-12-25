@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.feature.bulk;
 import io.github.sudoitir.rahdar.feature.bulk.BulkService.BulkExecuteParams;
 import io.github.sudoitir.rahdar.feature.bulk.BulkService.Reach;
 import io.github.sudoitir.rahdar.feature.bulk.web.BulkViews.BulkExecuteRequest;
+import io.github.sudoitir.rahdar.kernel.core.Counts;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.ExecutionMode;
@@ -12,7 +13,6 @@ import io.github.sudoitir.rahdar.kernel.gate.Trait;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterEnvironmentIndex;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -68,9 +68,15 @@ class BulkGatedOperations {
             public List<DisplayRow> display(BulkExecuteParams p) {
                 return List.of(
                         DisplayRow.of("Cluster", clusters.labelOf(p.clusterId())),
-                        DisplayRow.of("Operation", p.operation().name().toLowerCase(Locale.ROOT)),
-                        DisplayRow.of("Queues", String.valueOf(p.queues())),
+                        DisplayRow.of("Queues", queues(p)),
                         DisplayRow.of("Continue after a failure", p.continueOnFailure() ? "yes" : "no"));
+            }
+
+            /** The first of them by name, and how many more there are. */
+            private String queues(BulkExecuteParams p) {
+                List<String> named = bulk.queues(p.clusterId(), p.runId());
+                String names = String.join(", ", named);
+                return named.size() < p.queues() ? names + " and " + (p.queues() - named.size()) + " more" : names;
             }
 
             @Override
@@ -83,8 +89,9 @@ class BulkGatedOperations {
                 Reach reach = bulk.reach(p.clusterId(), p.runId());
                 String detail = null;
                 if (reach.operation().destructive()) {
-                    String ending = reach.complete() ? "." : ", some unknown.";
-                    detail = "About " + reach.messages() + " messages" + ending;
+                    detail = (reach.complete() ? "About " : "At least ") + Counts.messages(reach.messages())
+                            + " will be deleted for good."
+                            + (reach.complete() ? "" : " How many some of the queues hold is not known.");
                 }
                 return new Effect(reach.queues(), "queues", reach.planHash(), detail);
             }

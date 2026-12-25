@@ -517,6 +517,22 @@ class ScrapeSchedulerTest {
         assertThat(warnings().get(1)).contains("does not resolve");
     }
 
+    @Test
+    void aFailingNodeIsLoggedWithoutTheAccountInItsAddress() {
+        ClusterEntity cluster = cluster("c");
+        BrokerNodeEntity n = node(cluster.getId(), "n", "http://ops:example@bad:8161/jolokia");
+        when(clusters.owned()).thenReturn(List.of(cluster));
+        when(clusters.nodes(cluster.getId())).thenReturn(List.of(n));
+        when(nodes.describe(scope(n))).thenThrow(unreachable("Nothing is listening at bad:8161."));
+
+        scheduler.tierA();
+
+        assertThat(warnings())
+                .singleElement()
+                .satisfies(line ->
+                        assertThat(line).contains("http://bad:8161/jolokia").doesNotContain("example"));
+    }
+
     private List<String> warnings() {
         return logs.list.stream()
                 .filter(e -> e.getLevel() == Level.WARN)

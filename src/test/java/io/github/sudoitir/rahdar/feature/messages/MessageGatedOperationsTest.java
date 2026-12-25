@@ -67,7 +67,7 @@ class MessageGatedOperationsTest {
         assertThat(purge.mode()).isEqualTo(ExecutionMode.ON_APPROVAL);
         assertThat(purge.scope(params)).isEqualTo(OperationScope.cluster(CLUSTER, ENVIRONMENT));
         assertThat(purge.summary(params)).isEqualTo("Purge queue orders.dlq on prod-eu");
-        assertThat(purge.display(params)).extracting("label").containsExactly("Cluster", "Queue", "Removes");
+        assertThat(purge.display(params)).extracting("label").containsExactly("Cluster", "Queue");
     }
 
     @Test
@@ -78,7 +78,12 @@ class MessageGatedOperationsTest {
                 .queuePurgeOperation(messages, clusters, ids)
                 .estimate(new QueuePurgeParams(CLUSTER, "orders", null, NODE, false));
 
-        assertThat(effect).isEqualTo(new Effect(12, "messages", "orders.addr|ANYCAST", null));
+        assertThat(effect)
+                .isEqualTo(new Effect(
+                        12,
+                        "messages",
+                        "orders.addr|ANYCAST",
+                        "12 messages in orders on prod-eu will be deleted for good."));
     }
 
     @Test
@@ -129,7 +134,12 @@ class MessageGatedOperationsTest {
                 .messageDeleteOperation(messages, clusters)
                 .estimate(new MessageDeleteParams(CLUSTER, "orders", null, request, false));
 
-        assertThat(effect).isEqualTo(new Effect(40, "messages", "orders.addr|ANYCAST|priority > 3", null));
+        assertThat(effect)
+                .isEqualTo(new Effect(
+                        40,
+                        "messages",
+                        "orders.addr|ANYCAST|priority > 3",
+                        "40 messages in orders on prod-eu will be deleted for good."));
     }
 
     @Test
@@ -194,7 +204,8 @@ class MessageGatedOperationsTest {
         purge.replay(params);
 
         assertThat(purge.version()).isEqualTo(2);
-        assertThat(effect.detail()).isEqualTo("same configuration");
+        assertThat(effect.detail())
+                .isEqualTo("40 messages in orders on prod-eu will be deleted for good. same configuration");
         assertThat(effect.count()).isEqualTo(40);
         verify(messages).purge(CLUSTER, id, false, false);
     }

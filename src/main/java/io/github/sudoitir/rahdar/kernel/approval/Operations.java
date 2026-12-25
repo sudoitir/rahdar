@@ -8,7 +8,6 @@ import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.kernel.security.RahdarPrincipal;
-import io.github.sudoitir.rahdar.kernel.security.TokenPrincipal;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
@@ -33,11 +32,13 @@ public class Operations {
     private final OperationStore store;
     private final Approvals approvals;
     private final PermissionResolver permissions;
+    private final OperationReaders readers;
 
-    Operations(OperationStore store, Approvals approvals, PermissionResolver permissions) {
+    Operations(OperationStore store, Approvals approvals, PermissionResolver permissions, OperationReaders readers) {
         this.store = store;
         this.approvals = approvals;
         this.permissions = permissions;
+        this.readers = readers;
     }
 
     /** Whose operations a list shows. */
@@ -94,10 +95,10 @@ public class Operations {
             Scope scope, UUID clusterId, String type, Collection<OperationState> states, UUID before, int limit) {
         RahdarPrincipal me = principal();
         Readable readable = scope == Scope.MINE
-                ? new Readable(me.userId(), tokenOf(me), true, List.of(), false)
+                ? new Readable(me.userId(), OperationReaders.tokenOf(me), true, List.of(), false)
                 : new Readable(
                         me.userId(),
-                        tokenOf(me),
+                        OperationReaders.tokenOf(me),
                         false,
                         store.clusters().stream()
                                 .filter(id -> permissions.can(me, id, Permissions.CLUSTER_READ))
@@ -114,9 +115,7 @@ public class Operations {
     public Detail get(UUID id) {
         RahdarPrincipal me = principal();
         Row row = store.get(id).orElseThrow(() -> new NotFoundException("Operation", id));
-        // An API token may be narrower than its owner, so it owns only what was done with it.
-        boolean mine = me.userId().equals(row.userId())
-                && (tokenOf(me) == null || tokenOf(me).equals(row.tokenId()));
+        boolean mine = OperationReaders.owns(me, row.userId(), row.tokenId());
         if (!mine) {
             requireReadable(me, row);
         }
@@ -137,14 +136,10 @@ public class Operations {
     }
 
     private void requireReadable(RahdarPrincipal me, Row row) {
-        boolean installation = row.clusterId() == null || !store.clusters().contains(row.clusterId());
-        boolean readable = installation
-                ? permissions.can(me, null, Permissions.USER_ADMIN)
-                : permissions.can(me, row.clusterId(), Permissions.CLUSTER_READ);
-        if (readable) {
+        if (readers.mayRead(me, row.clusterId())) {
             return;
         }
-        if (row.held() && tokenOf(me) == null) {
+        if (row.held() && OperationReaders.tokenOf(me) == null) {
             // An approver reads what they decide, wherever it acts; only a person approves.
             approvals.requireVisible(me, row.id());
             return;
@@ -171,11 +166,6 @@ public class Operations {
                 row.affected(),
                 row.error(),
                 row.held());
-    }
-
-    /** The API token the caller came in with, or null for a session. */
-    private static UUID tokenOf(RahdarPrincipal me) {
-        return me instanceof TokenPrincipal token ? token.tokenId() : null;
     }
 
     private static RahdarPrincipal principal() {

@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.platform.governance;
 
+import io.github.sudoitir.rahdar.kernel.gate.ChangedRows;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
@@ -166,7 +167,7 @@ class MaskingGatedOperations {
         return exposure.any() ? exposed(exposure) : "No value that is masked today is shown by this.";
     }
 
-    /** The rule before and after, one row for each thing it says; a deleted rule has no value after. */
+    /** What changes of the rule, one row for each thing it says; a deleted rule has no value after. */
     private static List<DisplayRow> rows(RuleFacts before, RuleFacts after, MaskingExposure exposure) {
         List<DisplayRow> rows = new ArrayList<>();
         rows.add(new DisplayRow("Destinations", destinations(before), destinations(after)));
@@ -175,7 +176,7 @@ class MaskingGatedOperations {
         rows.add(new DisplayRow("Values", values(before), values(after)));
         rows.add(new DisplayRow("Rule", state(before), state(after)));
         addExposure(rows, exposure);
-        return rows;
+        return ChangedRows.of(rows);
     }
 
     private static void addExposure(List<DisplayRow> rows, MaskingExposure exposure) {

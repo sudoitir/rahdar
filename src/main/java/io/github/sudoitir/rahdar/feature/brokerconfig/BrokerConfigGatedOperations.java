@@ -8,6 +8,7 @@ import io.github.sudoitir.rahdar.feature.brokerconfig.BrokerConfigService.Config
 import io.github.sudoitir.rahdar.feature.brokerconfig.BrokerConfigService.Management;
 import io.github.sudoitir.rahdar.feature.brokerconfig.BrokerConfigService.Source;
 import io.github.sudoitir.rahdar.feature.brokerconfig.internal.persistence.BrokerConfigDeclarationEntity.ApplyMode;
+import io.github.sudoitir.rahdar.kernel.gate.ChangedRows;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.ExecutionMode;
@@ -168,16 +169,10 @@ class BrokerConfigGatedOperations {
         Management from = p.before();
         Management to = p.after();
         List<DisplayRow> rows = new ArrayList<>();
-        changed(rows, "Applied by", owner(from), owner(to));
-        changed(rows, "Undeclared items", reported(from), reported(to));
-        changed(rows, "Not reported", list(from.exclusions()), list(to.exclusions()));
+        ChangedRows.add(rows, "Applied by", owner(from), owner(to));
+        ChangedRows.add(rows, "Undeclared items", reported(from), reported(to));
+        ChangedRows.add(rows, "Not reported", list(from.exclusions()), list(to.exclusions()));
         return rows;
-    }
-
-    private static void changed(List<DisplayRow> rows, String label, String from, String to) {
-        if (!Objects.equals(from, to)) {
-            rows.add(new DisplayRow(label, from, to));
-        }
     }
 
     private static String owner(Management m) {
@@ -249,7 +244,7 @@ class BrokerConfigGatedOperations {
                 BridgeCredentialSetParams::clusterId,
                 _ -> Set.of(Trait.SETTINGS),
                 p -> (p.replaces() ? "Replace" : "Store") + " the bridge sign-in " + p.ref(),
-                p -> List.of(
+                p -> ChangedRows.of(
                         DisplayRow.of(STORED_AS, p.ref()),
                         new DisplayRow(
                                 USER,

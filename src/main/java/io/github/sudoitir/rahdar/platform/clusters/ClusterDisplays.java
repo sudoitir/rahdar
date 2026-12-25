@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.platform.clusters;
 
-import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
+import io.github.sudoitir.rahdar.kernel.core.AddressSecrets;
+import io.github.sudoitir.rahdar.kernel.gate.ChangedRows;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.AccountUpdate;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.ActiveMqNode;
@@ -23,13 +24,10 @@ import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.KafkaConnect
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.RabbitMqConnectionDetail;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -47,10 +45,6 @@ final class ClusterDisplays {
     private static final String LABEL_MANAGEMENT_ACCOUNT = "Management account";
     private static final String LABEL_TLS_BUNDLE = "Certificate";
     private static final String SEPARATOR = ", ";
-    // Every run is possessive and stops where the next one can start, so a long address is read once.
-    private static final Pattern USER_INFO = Pattern.compile("//[^/@,\\s]*+@");
-    private static final Pattern PARAMETER = Pattern.compile("([?&][^=&,?]*+=)[^&,]*+");
-    private static final List<String> SECRET_NAMES = List.of("password", "secret", "token", "key");
 
     private ClusterDisplays() {}
 
@@ -70,8 +64,7 @@ final class ClusterDisplays {
         List<DisplayRow> rows = new ArrayList<>();
         rows.add(DisplayRow.of("Name", p.name()));
         rows.add(DisplayRow.of("System", p.system()));
-        rows.add(
-                DisplayRow.of(registerTargetLabel(p.connection()), withoutSecrets(String.join(SEPARATOR, targets(p)))));
+        rows.add(DisplayRow.of(registerTargetLabel(p.connection()), shown(targets(p))));
         rows.add(DisplayRow.of(LABEL_ENVIRONMENT, environments.labelOf(p.environmentId())));
         switch (p.connection()) {
             case ArtemisConnection a -> artemisRows(rows, a, p.adopts());
@@ -119,7 +112,7 @@ final class ClusterDisplays {
         if (k.credentials() != null && k.credentials().oauth() != null) {
             KafkaOAuth oauth = k.credentials().oauth();
             rows.add(DisplayRow.of(LABEL_ACCOUNT, oauth.clientId()));
-            rows.add(DisplayRow.of("OAuth token endpoint", withoutSecrets(oauth.tokenUrl())));
+            rows.add(DisplayRow.of("OAuth token endpoint", AddressSecrets.withoutSecrets(oauth.tokenUrl())));
             if (oauth.scope() != null) {
                 rows.add(DisplayRow.of("OAuth scope", oauth.scope()));
             }
@@ -131,7 +124,7 @@ final class ClusterDisplays {
 
     private static void rabbitMqRows(List<DisplayRow> rows, RabbitMqConnection r) {
         if (r.amqpEndpoints() != null && !r.amqpEndpoints().isEmpty()) {
-            rows.add(DisplayRow.of("AMQP endpoints", String.join(SEPARATOR, r.amqpEndpoints())));
+            rows.add(DisplayRow.of("AMQP endpoints", shown(r.amqpEndpoints())));
         }
         if (r.credentials() != null && r.credentials().username() != null) {
             rows.add(DisplayRow.of(LABEL_ACCOUNT, r.credentials().username()));
@@ -141,8 +134,7 @@ final class ClusterDisplays {
     private static void activeMqRows(List<DisplayRow> rows, ActiveMqConnection a) {
         rows.add(DisplayRow.of(
                 "OpenWire URLs",
-                withoutSecrets(
-                        a.nodes().stream().map(ActiveMqNode::openwireUrl).collect(Collectors.joining(SEPARATOR)))));
+                shown(a.nodes().stream().map(ActiveMqNode::openwireUrl).toList())));
         if (a.credentials() != null && a.credentials().username() != null) {
             rows.add(DisplayRow.of(LABEL_ACCOUNT, a.credentials().username()));
         }
@@ -192,30 +184,17 @@ final class ClusterDisplays {
         } else {
             account(rows, LABEL_CORE_ACCOUNT, now.coreUsername(), p.core());
         }
-        return rows;
+        // An address that changed only in what is left out of it says so, and is kept.
+        return ChangedRows.of(rows);
     }
 
     /** An address before and after, without an account or secret that is written into it. */
     static DisplayRow address(String label, String before, String after) {
-        String from = withoutSecrets(before);
-        String to = withoutSecrets(after);
-        boolean hidden = from != null && from.equals(to) && !before.equals(after);
-        return new DisplayRow(label, from, hidden ? to + " (changed in a part that is not shown)" : to);
+        return ChangedRows.said(new DisplayRow(label, before, after), AddressSecrets::withoutSecrets);
     }
 
-    private static String withoutSecrets(String url) {
-        if (url == null) {
-            return null;
-        }
-        return PARAMETER
-                .matcher(USER_INFO.matcher(url).replaceAll("//"))
-                .replaceAll(parameter -> Matcher.quoteReplacement(
-                        isSecret(parameter.group(1)) ? parameter.group(1) + SecretRedactor.MASK : parameter.group()));
-    }
-
-    private static boolean isSecret(String name) {
-        String lower = name.toLowerCase(Locale.ROOT);
-        return SECRET_NAMES.stream().anyMatch(lower::contains);
+    private static String shown(List<String> addresses) {
+        return addresses.stream().map(AddressSecrets::withoutSecrets).collect(Collectors.joining(SEPARATOR));
     }
 
     private static void addAddresses(List<DisplayRow> rows, String label, List<String> before, List<String> after) {
@@ -259,7 +238,7 @@ final class ClusterDisplays {
 
     private static void connectRows(List<DisplayRow> rows, String url, boolean credential) {
         if (url != null && !url.isBlank()) {
-            rows.add(DisplayRow.of("Kafka Connect URL", url));
+            rows.add(DisplayRow.of("Kafka Connect URL", AddressSecrets.withoutSecrets(url)));
             if (credential) {
                 rows.add(DisplayRow.of("Kafka Connect credential", REDACTED_PASSWORD));
             }
@@ -270,7 +249,7 @@ final class ClusterDisplays {
         if (kind != null && !"none".equals(kind)) {
             rows.add(DisplayRow.of("Schema registry", kind));
             if (url != null) {
-                rows.add(DisplayRow.of("Schema registry URL", url));
+                rows.add(DisplayRow.of("Schema registry URL", AddressSecrets.withoutSecrets(url)));
             }
             if (credential) {
                 rows.add(DisplayRow.of("Schema registry credential", REDACTED_PASSWORD));

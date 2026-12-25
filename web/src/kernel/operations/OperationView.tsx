@@ -11,7 +11,6 @@ import { PageHeader } from '../../ui/PageHeader.tsx';
 import { Section } from '../../ui/Section.tsx';
 import { Stat } from '../../ui/Stat.tsx';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
-import classes from '../approvals/Approvals.module.css';
 import { ApprovalRequest } from '../approvals/ApprovalView.tsx';
 import { ChangeRows } from '../approvals/ChangeRows.tsx';
 import { ClusterName } from '../approvals/ClusterName.tsx';
@@ -67,9 +66,7 @@ export function OperationView() {
 
   return (
     <div className={views.page}>
-      <div className={classes.column}>
-        <Page>{body}</Page>
-      </div>
+      <Page>{body}</Page>
     </div>
   );
 }
