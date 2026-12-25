@@ -50,15 +50,17 @@ export function announceResult(
     }
     const past = VERBS[kind].past.toLowerCase();
     const left = result.notDone.length > 0 ? ` Not ${past}: ${result.notDone.join(', ')}.` : '';
-    const unconfirmed =
-      result.unconfirmed.length > 0
-        ? ` Not confirmed, so check them before trying again: ${result.unconfirmed.join(', ')}.`
-        : ' Select them again to retry.';
+    let next = '';
+    if (result.unconfirmed.length > 0) {
+      next = ` Not confirmed, so check them before trying again: ${result.unconfirmed.join(', ')}.`;
+    } else if (result.notDone.length > 0) {
+      next = ' Select them again to retry.';
+    }
     notify.partial({
       action: VERBS[kind],
       subject: `${formatNumber(result.affectedCount)} of ${messageCount(requested)}`,
       reached: `subscription "${subscriptionName}"`,
-      next: `${result.error}${left}${unconfirmed}`,
+      next: `${result.error}${left}${next}`,
     });
     return;
   }

@@ -222,6 +222,31 @@ describe('MessageActions', () => {
     expect(alert).toHaveTextContent('It may have happened. Messages: 1, 2.');
   });
 
+  it('does not ask to select messages again when none is named as left', async () => {
+    signedInWith(['*']);
+    server.use(
+      http.post('*/api/v1/clusters/c1/resources/artemis.queue/ORDERS/messages:delete', () =>
+        HttpResponse.json({
+          affectedCount: 1,
+          notDone: [],
+          unconfirmed: [],
+          error: 'More messages may remain.',
+          partial: true,
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(withToasts(selectTwo()));
+
+    await user.click(await screen.findByRole('button', { name: 'Delete' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Delete 2 messages' });
+    await holdButton(within(dialog).getByRole('button', { name: 'Delete 2 messages' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('More messages may remain.');
+    expect(alert).not.toHaveTextContent('Select them again');
+  });
+
   it('reports a by-id operation that stopped part-way, naming the ids left undone', async () => {
     signedInWith(['*']);
     server.use(

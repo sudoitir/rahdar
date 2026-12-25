@@ -87,6 +87,8 @@ import io.github.sudoitir.rahdar.platform.broker.SendInDoubtException;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.broker.WholeClusterOperations;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterEnvironmentIndex;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
 import io.github.sudoitir.rahdar.platform.governance.ClearViewAudit;
 import io.github.sudoitir.rahdar.platform.governance.ContentPolicy;
@@ -175,7 +177,7 @@ class MessageServiceTest {
                 new WholeClusterPurge(wholeCluster),
                 mock(LogFilterScan.class),
                 new MessageProperties(5000, java.time.Duration.ofSeconds(1)),
-                mock(io.github.sudoitir.rahdar.platform.clusters.ClusterKinds.class),
+                mock(ClusterKinds.class),
                 deadLetterQueues);
         when(locator.locate(CLUSTER, "target"))
                 .thenReturn(List.of(new QueueLocation(NODE_A, "target", "target", "ANYCAST", 1L)));
@@ -1326,6 +1328,83 @@ class MessageServiceTest {
         assertThat(partial.unconfirmed()).isEmpty();
         assertThat(partial.error()).contains("the rest was not started");
         verify(messages, Mockito.times(1)).byIds(any(), any(), any(), any(), any());
+    }
+
+    /** What an approved retry of everything ends with: a replay that returns is recorded as succeeded. */
+    private void replayRetryAll() {
+        new MessageGatedOperations()
+                .messageRetryOperation(service, mock(ClusterEnvironmentIndex.class))
+                .replay(new MessageActionParams.MessageRetryParams(
+                        CLUSTER, "orders", null, MessageRequestFixtures.of(null, null, null), false));
+    }
+
+    @Test
+    void anApprovedRetryOfEverythingThatLeavesMessagesBehindDoesNotEndAsDone() {
+        origins("a");
+        counts(null, 60L);
+        deadLetters("a", 1, 60);
+        when(messages.byIds(any(), any(), any(), any(), any())).thenReturn(leftOut(49, "3", "gone"), done(10));
+
+        assertThatThrownBy(this::replayRetryAll)
+                .isInstanceOf(MessagesPartlyDoneException.class)
+                .hasMessage("59 of 60 done, 1 not done: gone");
+    }
+
+    @Test
+    void anApprovedActionThatRanOutOfTimeDoesNotEndAsDone() {
+        origins("a");
+        counts(null, 60L);
+        deadLetters("a", 1, 60);
+        when(messages.byIds(any(), any(), any(), any(), any())).thenReturn(done(50));
+        service.idsWithin = Duration.ZERO;
+
+        assertThatThrownBy(this::replayRetryAll)
+                .isInstanceOf(MessagesPartlyDoneException.class)
+                .hasMessageStartingWith("50 of 60 done, 10 not done: This took longer than");
+    }
+
+    @Test
+    void aRetryOfEverythingThatListedFewerMessagesThanWereCountedSaysThatMoreMayRemain() {
+        when(messages.countBy(CLUSTER, NODE_B, "orders", MessageField.header("origin")))
+                .thenReturn(Map.of("a", 3L));
+        counts(null, 3L);
+        deadLetters("a", 1, 2);
+        when(messages.byIds(any(), any(), any(), any(), any())).thenReturn(done(2));
+
+        Outcome.Partial partial = partial(retryAll());
+
+        assertThat(partial.count()).isEqualTo(2);
+        assertThat(partial.notDone()).isEmpty();
+        assertThat(partial.error()).contains("more messages may remain");
+        verify(audit).failPartial(eq(event), eq(2L), contains("2 done: the queue changed"));
+        assertThatThrownBy(this::replayRetryAll).isInstanceOf(MessagesPartlyDoneException.class);
+    }
+
+    @Test
+    void whatARetryReadsBeforeItsFirstRequestDoesNotUseUpItsTime() {
+        when(settings.intValue(BrokerSettings.BULK_CAP)).thenReturn(500);
+        origins("a");
+        counts(null, 100L);
+        service.idsWithin = Duration.ofSeconds(1);
+        Set<String> ids = Set.copyOf(numbers(1, 100));
+        when(messages.ids(CLUSTER, NODE_B, "orders", fromOrigin("a"))).thenAnswer(_ -> {
+            Thread.sleep(1_100);
+            return ids;
+        });
+        when(messages.byIds(any(), any(), any(), any(), any())).thenReturn(done(50));
+
+        assertThat(retryAll()).isEqualTo(new Attempt.Ok<Outcome>(new Outcome.Affected(100, NODE_B)));
+    }
+
+    @Test
+    void anIdNamedTwiceWithNoOriginalAddressIsNamedOnce() {
+        when(access.holds(CLUSTER, MessagePermissions.MESSAGE_SEND)).thenReturn(true);
+        origins();
+
+        Outcome.Partial partial =
+                partial(service.execute(CLUSTER, "orders", null, MessageAction.RETRY, ids(7L, 7L), false, false));
+
+        assertThat(partial.notDone()).containsExactly("7");
     }
 
     @Test

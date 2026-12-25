@@ -11,6 +11,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.github.sudoitir.openbroker.messaging.BulkOutcome;
 import io.github.sudoitir.openbroker.messaging.OutboundMessage;
 import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.rahdar.feature.brokerconfig.BrokerConfigDocument;
@@ -21,8 +22,10 @@ import io.github.sudoitir.rahdar.feature.brokerconfig.BrokerConfigService;
 import io.github.sudoitir.rahdar.feature.brokerconfig.BrokerConfigService.Source;
 import io.github.sudoitir.rahdar.feature.brokerconfig.PermissionType;
 import io.github.sudoitir.rahdar.feature.brokerconfig.internal.persistence.BrokerConfigDeclarationEntity.ApplyMode;
+import io.github.sudoitir.rahdar.feature.messages.MessageAction;
 import io.github.sudoitir.rahdar.feature.messages.MessageService;
 import io.github.sudoitir.rahdar.feature.messages.ProduceService;
+import io.github.sudoitir.rahdar.feature.messages.web.MessageRequests.MessageActionRequest;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageRequests.SendMessageRequest;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.ProduceRequest;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.ProduceSide;
@@ -45,6 +48,7 @@ import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterE
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterRepository;
 import io.github.sudoitir.rahdar.platform.scrape.QueueLocator;
 import io.github.sudoitir.rahdar.platform.scrape.QueueLocator.QueueLocation;
+import io.github.sudoitir.rahdar.support.Unanswered;
 import io.github.sudoitir.rahdar.system.artemis.ArtemisModule;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -52,6 +56,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -62,7 +67,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The declared configuration, a bridge's sign-in and a sent message behind the real gate: held they change nothing,
+ * The declared configuration, a bridge's sign-in, a sent message and an action on messages behind the real gate: held they change nothing,
  * approved they run once as they were asked for, they are refused when what they act on moved, and neither a password
  * nor a message can be read in anything that is kept of them.
  */
@@ -449,6 +454,81 @@ class ConfigAndSendGatingIntegrationTest extends GatedAccessTestBase {
         assertThat(sent.getValue().properties()).hasSize(2);
         assertThat(runs()).containsExactly("message.send SUCCEEDED");
         assertNothingOfTheMessageIsKept();
+    }
+
+    // ---- an action on messages that does not reach them all --------------------------
+
+    private static final BrokerConnectionException DOWN =
+            new BrokerConnectionException(BrokerConnectionException.Kind.UNREACHABLE, "The broker is down.");
+
+    private UUID heldAction(MessageAction action, List<String> ids) {
+        when(broker.identity(any(), any(UUID.class), any())).thenReturn("orders@a");
+        arm();
+        return hold(
+                requester,
+                () -> messages.execute(
+                        clusterId, "orders", null, action, new MessageActionRequest(ids, null, null), false, false));
+    }
+
+    private Map<String, Object> outcomeOf(UUID held) {
+        return jdbc.queryForMap(
+                "SELECT h.outcome_detail, r.state, r.affected_count FROM held_operation h"
+                        + " JOIN operation_run r ON r.id = h.id WHERE h.id = ?",
+                held);
+    }
+
+    private static List<String> firstIds(int count) {
+        return IntStream.rangeClosed(1, count).mapToObj(String::valueOf).toList();
+    }
+
+    @Test
+    void anApprovedRetryThatReachedNoMessageHasFailedAlsoWhenOneOfThemWasLeftOutFirst() {
+        when(broker.countBy(any(), any(), any(), any())).thenReturn(Map.of("orders.in", 1L));
+        when(broker.ids(any(), any(), any(), any())).thenReturn(Set.of("1"));
+        when(broker.byIds(any(), any(), any(), any(), any())).thenThrow(DOWN);
+        UUID held = heldAction(MessageAction.RETRY, List.of("1", "2"));
+
+        approve(approver, held);
+        awaitState(held, HeldState.FAILED);
+
+        assertThat(outcomeOf(held))
+                .containsEntry("state", "FAILED")
+                .extractingByKey("outcome_detail")
+                .asString()
+                .startsWith("0 of 2 done, 2 not done: The broker is down.");
+    }
+
+    @Test
+    void anApprovedDeleteThatStoppedPartWayHasNotSucceededAndItsRunIsPartial() {
+        when(broker.byIds(any(), any(), any(), any(), any()))
+                .thenReturn(BulkOutcome.of(50))
+                .thenThrow(DOWN);
+        UUID held = heldAction(MessageAction.DELETE, firstIds(60));
+
+        approve(approver, held);
+        awaitState(held, HeldState.FAILED);
+
+        assertThat(outcomeOf(held))
+                .containsEntry("state", "PARTIAL")
+                .containsEntry("affected_count", 50L)
+                .containsEntry("outcome_detail", "50 of 60 done, 10 not done: The broker is down.");
+    }
+
+    @Test
+    void anApprovedDeleteThatWasNotAllConfirmedEndsAsUnknown() {
+        when(broker.byIds(any(), any(), any(), any(), any()))
+                .thenReturn(BulkOutcome.of(50))
+                .thenThrow(Unanswered.change());
+        UUID held = heldAction(MessageAction.DELETE, firstIds(120));
+
+        approve(approver, held);
+        awaitState(held, HeldState.OUTCOME_UNKNOWN);
+
+        assertThat(outcomeOf(held))
+                .containsEntry("state", "OUTCOME_UNKNOWN")
+                .extractingByKey("outcome_detail")
+                .asString()
+                .startsWith("50 of 120 done, 50 not confirmed, 20 not done");
     }
 
     @Test

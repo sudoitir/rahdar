@@ -805,6 +805,12 @@
     "statuses" : [ 403 ],
     "title" : "The query filters on a masked field"
   }, {
+    "description" : "An action on messages that was run by its operation type did not reach them all. What was done stays done, and nothing is in doubt. The detail says how many were done and why the others were not. Look at the queue, then run it again for what is left.",
+    "module" : "feature.messages",
+    "slug" : "messages-partly-done",
+    "statuses" : [ 502 ],
+    "title" : "Not every message was reached"
+  }, {
     "description" : "The endpoint does not serve this HTTP method. The Allow header lists the ones it does.",
     "module" : "kernel.core",
     "slug" : "method-not-allowed",

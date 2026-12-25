@@ -102,6 +102,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.function.Function;
@@ -203,6 +204,20 @@ public class MessageService {
 
             public Partial(long count, List<String> notDone, String error, UUID node) {
                 this(count, notDone, List.of(), error, node);
+            }
+
+            /** How many were done, not confirmed and not done, and why, for the audit and for an approved request. */
+            public String summary() {
+                if (notDone.isEmpty() && unconfirmed.isEmpty()) {
+                    return "%d done: %s".formatted(count, error);
+                }
+                return "%d of %d done%s, %d not done: %s"
+                        .formatted(
+                                count,
+                                count + unconfirmed.size() + notDone.size(),
+                                unconfirmed.isEmpty() ? "" : ", " + unconfirmed.size() + " not confirmed",
+                                notDone.size(),
+                                error);
             }
         }
 
@@ -1615,22 +1630,14 @@ public class MessageService {
             return new Attempt.Ok<>(new Outcome.Affected(done, node));
         }
         // Reported as partial, never as a plain failure: some messages may already be changed.
-        int notDone = result.notDone().size();
-        int unconfirmed = result.unconfirmed().size();
-        String summary = "%d of %d done%s, %d not done: %s"
-                .formatted(
-                        done,
-                        done + unconfirmed + notDone,
-                        unconfirmed == 0 ? "" : ", " + unconfirmed + " not confirmed",
-                        notDone,
-                        result.error());
-        if (unconfirmed == 0) {
-            audit.failPartial(event, done, summary);
+        Outcome.Partial partial =
+                new Outcome.Partial(done, result.notDone(), result.unconfirmed(), result.error(), node);
+        if (partial.unconfirmed().isEmpty()) {
+            audit.failPartial(event, done, partial.summary());
         } else {
-            audit.inDoubt(event, done, summary, null);
+            audit.inDoubt(event, done, partial.summary(), null);
         }
-        return new Attempt.Ok<>(
-                new Outcome.Partial(done, result.notDone(), result.unconfirmed(), result.error(), node));
+        return new Attempt.Ok<>(partial);
     }
 
     // ---- purge (Slice 7) ---------------------------------------------
@@ -1863,16 +1870,18 @@ public class MessageService {
         if (clusterAccess.holds(clusterId, MessagePermissions.MESSAGE_SEND)) {
             return RetryScope.UNRESTRICTED;
         }
-        Set<String> origins = new TreeSet<>(
-                messages.countBy(clusterId, resolved.node().getId(), queueName, MessageField.header("origin"))
-                        .keySet());
-        origins.removeIf(o -> o.isBlank() || "null".equals(o));
+        Map<String, Long> origins = new TreeMap<>(
+                messages.countBy(clusterId, resolved.node().getId(), queueName, MessageField.header("origin")));
+        origins.keySet().removeIf(o -> o.isBlank() || "null".equals(o));
         clusterAccess.requireAll(
                 clusterId,
-                origins.stream()
+                origins.keySet().stream()
                         .map(a -> new Requirement(ResourceRef.destination(a), MessagePermissions.MESSAGE_SEND))
                         .toList());
-        return new RetryScope(true, origins);
+        return new RetryScope(
+                true,
+                origins.keySet(),
+                origins.values().stream().mapToLong(Long::longValue).sum());
     }
 
     private static String permissionFor(MessageAction action) {
@@ -1939,15 +1948,23 @@ public class MessageService {
      * A retry sends each message back to the address it came from, which the caller was checked against
      * a moment ago. Retrying the whole queue would also retry what arrived since, so the messages to
      * retry are the ones from the checked addresses: a message from another address is not among them. They are
-     * listed first and retried by id, so that the ids of a request the broker did not confirm can be named.
+     * listed first and retried by id, so that the ids of a request the broker did not confirm can be named. A page
+     * read while messages leave the queue can pass over some, so fewer listed than were counted is said.
      */
     private BulkResult retryFromCheckedOrigins(QueueAction call) {
-        long started = System.nanoTime();
         Set<String> ids = new LinkedHashSet<>();
         for (String origin : call.scope().addresses()) {
             ids.addAll(idsFrom(call, origin));
         }
-        return performIds(call, List.copyOf(ids), List.of(), started);
+        BulkResult result = performIds(call, List.copyOf(ids), List.of());
+        if (ids.size() >= call.scope().messages()) {
+            return result;
+        }
+        return new BulkResult(
+                result.affected(),
+                result.notDone(),
+                result.unconfirmed(),
+                result.partial() ? result.error() + "; " + MORE_MAY_REMAIN : MORE_MAY_REMAIN);
     }
 
     private Set<String> idsFrom(QueueAction call, String origin) {
@@ -1972,16 +1989,18 @@ public class MessageService {
     }
 
     private BulkResult performByIds(QueueAction call) {
-        long started = System.nanoTime();
         MessageActionRequest req = call.req();
         List<String> ids = req.ids();
         List<String> skipped = List.of();
         if (call.action() == MessageAction.RETRY) {
             ids = fromOrigins(call, retryOrigins(call), req.ids());
             Set<String> retriable = new HashSet<>(ids);
-            skipped = req.ids().stream().filter(id -> !retriable.contains(id)).toList();
+            skipped = req.ids().stream()
+                    .filter(id -> !retriable.contains(id))
+                    .distinct()
+                    .toList();
         }
-        return performIds(call, ids, skipped, started);
+        return performIds(call, ids, skipped);
     }
 
     /** The addresses a retry's messages may come from: the ones the caller was checked against, or all the queue has. */
@@ -2003,8 +2022,8 @@ public class MessageService {
     private static final int REASONS_TOLD = 3;
 
     /**
-     * How long an action by ids goes on starting requests. Each request has the connection's own time limit, so
-     * without this many slow ones would add up.
+     * How long an action by ids goes on starting requests, from its first one: what a retry reads before does not
+     * count. Each request has the connection's own time limit, so without this many slow ones would add up.
      */
     Duration idsWithin = Duration.ofSeconds(30);
 
@@ -2017,9 +2036,9 @@ public class MessageService {
      * A failure before anything was done or left out is thrown.
      *
      * @param skipped the ids left out before the first request, because they do not say where they came from
-     * @param started when the action began, as {@link System#nanoTime}
      */
-    private BulkResult performIds(QueueAction call, List<String> chosen, List<String> skipped, long started) {
+    private BulkResult performIds(QueueAction call, List<String> chosen, List<String> skipped) {
+        long started = System.nanoTime();
         List<String> ids = inOrder(chosen);
         long affected = 0;
         List<String> notDone = new ArrayList<>(skipped);
@@ -2076,8 +2095,9 @@ public class MessageService {
     }
 
     /**
-     * Each id once, numbers ascending, which is the order their messages were sent in: a selection moved in more than
-     * one request keeps that order. An id that is not a number goes first and otherwise stays where it was, so a
+     * Each id once, numbers ascending. Artemis numbers its messages as they are sent, and its driver sorts the ids of a
+     * request the same way, so there a selection moved in more than one request keeps its order. No other system
+     * promises an order: the SDK takes the ids of a request as a set. An id that is not a number goes first and otherwise stays where it was, so a
      * system that numbers its messages refuses it before anything is done.
      */
     private static List<String> inOrder(List<String> ids) {
@@ -2115,9 +2135,14 @@ public class MessageService {
     private static final String NO_ORIGIN_REASON =
             "this message does not say where it came from, so it cannot be retried; move it instead";
 
-    /** A retry's reach: the addresses it was checked against, or none when {@code message:send} is cluster-wide. */
-    private record RetryScope(boolean restricted, Set<String> addresses) {
-        static final RetryScope UNRESTRICTED = new RetryScope(false, Set.of());
+    private static final String MORE_MAY_REMAIN = "the queue changed while it was read, so more messages may remain";
+
+    /**
+     * A retry's reach: the addresses it was checked against and how many messages were counted from them, or none when
+     * {@code message:send} is cluster-wide.
+     */
+    private record RetryScope(boolean restricted, Set<String> addresses, long messages) {
+        static final RetryScope UNRESTRICTED = new RetryScope(false, Set.of(), 0);
     }
 
     /** One message action, ready to run against a resolved queue. */
