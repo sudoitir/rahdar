@@ -18,7 +18,7 @@ import io.github.sudoitir.rahdar.feature.resources.ResourcePermissions;
 import io.github.sudoitir.rahdar.feature.sets.Declared;
 import io.github.sudoitir.rahdar.feature.sets.Planned;
 import io.github.sudoitir.rahdar.feature.sets.Planned.Change;
-import io.github.sudoitir.rahdar.feature.sets.Planned.State;
+import io.github.sudoitir.rahdar.feature.sets.Planned.SetState;
 import io.github.sudoitir.rahdar.feature.sets.SetPlace;
 import io.github.sudoitir.rahdar.feature.sets.SetPlan;
 import io.github.sudoitir.rahdar.feature.sets.SetPlanner.Limits;
@@ -256,7 +256,7 @@ class KafkaSetKindsTest {
         List<Planned> planned = planTopics(CreationRulesFixture.none(), entries.toArray(TopicEntry[]::new));
 
         assertThat(planned.stream().collect(Collectors.groupingBy(Planned::state, Collectors.counting())))
-                .isEqualTo(Map.of(State.CREATE, 500L, State.CHANGE, 1_500L));
+                .isEqualTo(Map.of(SetState.CREATE, 500L, SetState.CHANGE, 1_500L));
         // Names 4, settings 2, creations 1, partitions 2, setting changes 2.
         assertThat(adminCalls()).isEqualTo(11);
     }
@@ -265,7 +265,7 @@ class KafkaSetKindsTest {
     void aMissingTopicWouldBeCreatedAsDeclared() {
         Planned planned = planTopic(topic("orders", 6, 2, Map.of("retention.ms", "1000")));
 
-        assertThat(planned.state()).isEqualTo(State.CREATE);
+        assertThat(planned.state()).isEqualTo(SetState.CREATE);
         assertThat(planned.operations()).containsExactly("destination.create");
         assertThat(planned.changes())
                 .containsExactly(
@@ -283,18 +283,18 @@ class KafkaSetKindsTest {
         setting("retention.bytes", "-1", ConfigEntry.ConfigSource.DEFAULT_CONFIG, "-1");
 
         Planned same = planTopic(topic("orders", null, 2, Map.of("cleanup.policy", "delete, compact")));
-        assertThat(same.state()).isEqualTo(State.UNCHANGED);
+        assertThat(same.state()).isEqualTo(SetState.UNCHANGED);
         assertThat(same.notes()).isEmpty();
 
         Planned inherited = planTopic(topic("orders", null, null, Map.of("retention.bytes", "-1")));
-        assertThat(inherited.state()).isEqualTo(State.UNCHANGED);
+        assertThat(inherited.state()).isEqualTo(SetState.UNCHANGED);
         assertThat(inherited.notes()).containsExactly(KafkaTopicSetKind.inherited(List.of("retention.bytes")));
 
         Map<String, String> declared = new HashMap<>();
         declared.put("retention.ms", null);
         declared.put("retention.bytes", null);
         Planned planned = planTopic(topic("orders", 6, null, declared));
-        assertThat(planned.state()).isEqualTo(State.CHANGE);
+        assertThat(planned.state()).isEqualTo(SetState.CHANGE);
         assertThat(planned.changes())
                 .containsExactly(
                         new Change("partitions", "3", "6"), new Change("settings.retention.ms", "1000", "604800000"));
@@ -309,7 +309,7 @@ class KafkaSetKindsTest {
         topics.put("__internal", 1);
 
         assertThat(planTopic(topic("orders", 3, null, null))).satisfies(planned -> {
-            assertThat(planned.state()).isEqualTo(State.BLOCKED);
+            assertThat(planned.state()).isEqualTo(SetState.BLOCKED);
             assertThat(planned.reason()).contains("cannot be lowered").contains("leave the field out");
         });
         assertThat(planTopic(topic("orders", null, 3, null)).reason()).contains("replication factor");
@@ -329,7 +329,7 @@ class KafkaSetKindsTest {
                 topic("large", 6, null, null),
                 topic("small", 6, null, null));
 
-        assertThat(planned).extracting(Planned::state).containsOnly(State.BLOCKED);
+        assertThat(planned).extracting(Planned::state).containsOnly(SetState.BLOCKED);
         assertThat(planned.getFirst().reason()).contains("names start with a team");
         assertThat(planned.get(1).reason()).contains("4");
         assertThat(planned.getLast().reason()).contains("4");
@@ -352,7 +352,7 @@ class KafkaSetKindsTest {
                 .thenAnswer(call -> call.<List<ClusterAccessGuard.Requirement>>getArgument(1).stream()
                         .noneMatch(needed -> needed.resource().name().contains("_")));
         Planned hidden = planTopic(topic("orders.eu", 3, null, null));
-        assertThat(hidden.state()).isEqualTo(State.BLOCKED);
+        assertThat(hidden.state()).isEqualTo(SetState.BLOCKED);
         assertThat(hidden.reason()).contains("dots and underscores").doesNotContain("orders_eu", "orders.eu_");
     }
 
@@ -366,7 +366,7 @@ class KafkaSetKindsTest {
                 CreationRulesFixture.none(), topic("orders.eu", 3, null, null), topic("free", 3, null, null));
 
         assertThat(planned.getFirst()).isEqualTo(planned.getLast());
-        assertThat(planned.getFirst().state()).isEqualTo(State.CREATE);
+        assertThat(planned.getFirst().state()).isEqualTo(SetState.CREATE);
         assertThat(planned.getFirst().checked()).isFalse();
         assertThat(planned.getFirst().notes()).contains(KafkaTopicSetKind.NOT_YOURS_TO_CHECK);
         assertThat(validated).isEmpty();
@@ -378,7 +378,7 @@ class KafkaSetKindsTest {
 
         assertThat(planTopics(CreationRulesFixture.none(), topic("odd", 3, null, null), topic("free", 3, null, null)))
                 .extracting(Planned::state)
-                .containsExactly(State.BLOCKED, State.CREATE);
+                .containsExactly(SetState.BLOCKED, SetState.CREATE);
 
         refused.put("odd", new TimeoutException("no broker"));
         assertThatThrownBy(() -> planTopic(topic("odd", 3, null, null))).isInstanceOf(BrokerConnectionException.class);
@@ -412,7 +412,9 @@ class KafkaSetKindsTest {
         assertThat(plan.items())
                 .extracting(SetPlan.Item::name, item -> item.planned().state())
                 .containsExactly(
-                        tuple("odd", State.BLOCKED), tuple("free", State.CREATE), tuple("user app", State.CREATE));
+                        tuple("odd", SetState.BLOCKED),
+                        tuple("free", SetState.CREATE),
+                        tuple("user app", SetState.CREATE));
     }
 
     @Test
@@ -427,7 +429,7 @@ class KafkaSetKindsTest {
                         planRules(rule("User:app", null, "read")).getFirst(),
                         planQuotas(quota("app", "producer_byte_rate", 1.0)).getFirst()))
                 .allSatisfy(planned -> {
-                    assertThat(planned.state()).isEqualTo(State.BLOCKED);
+                    assertThat(planned.state()).isEqualTo(SetState.BLOCKED);
                     assertThat(planned.allowed()).isFalse();
                     assertThat(planned.missing()).contains(":write");
                 });
@@ -442,7 +444,7 @@ class KafkaSetKindsTest {
                 planTopics(CreationRulesFixture.none(), topic("there", 3, null, null), topic("missing", 3, null, null));
 
         assertThat(planned.getFirst()).isEqualTo(planned.getLast());
-        assertThat(planned.getFirst().state()).isEqualTo(State.UNKNOWN);
+        assertThat(planned.getFirst().state()).isEqualTo(SetState.UNKNOWN);
         assertThat(planned.getFirst().changes()).isEmpty();
         assertThat(planned.getFirst().missing()).contains(Permissions.DESTINATION_READ);
         assertThat(adminCalls()).isZero();
@@ -462,7 +464,9 @@ class KafkaSetKindsTest {
 
         List<Planned> planned = planTopics(CreationRulesFixture.none(), entries);
 
-        assertThat(planned).extracting(Planned::state).containsExactly(State.BLOCKED, State.CREATE, State.BLOCKED);
+        assertThat(planned)
+                .extracting(Planned::state)
+                .containsExactly(SetState.BLOCKED, SetState.CREATE, SetState.BLOCKED);
         assertThat(planned).extracting(Planned::allowed).containsOnly(false);
         assertThat(planned.getFirst().missing()).contains(ResourcePermissions.DESTINATION_UPDATE);
         assertThat(planned.get(1).missing()).contains(ResourcePermissions.DESTINATION_CREATE);
@@ -485,7 +489,7 @@ class KafkaSetKindsTest {
 
         Planned planned = planTopic(topic("secret", 3, null, null));
 
-        assertThat(planned.state()).isEqualTo(State.UNKNOWN);
+        assertThat(planned.state()).isEqualTo(SetState.UNKNOWN);
         assertThat(planned.reason()).contains("Describe");
     }
 
@@ -540,7 +544,9 @@ class KafkaSetKindsTest {
                 rule("User:app", "allow", "read", "write", "describe"),
                 rule("User:app", "deny", "delete"));
 
-        assertThat(planned).extracting(Planned::state).containsExactly(State.UNCHANGED, State.CHANGE, State.CREATE);
+        assertThat(planned)
+                .extracting(Planned::state)
+                .containsExactly(SetState.UNCHANGED, SetState.CHANGE, SetState.CREATE);
         assertThat(planned.getFirst().notes()).singleElement().asString().contains("also has write");
         assertThat(planned.get(1).changes())
                 .containsExactly(new Change("operations", "read, write", "describe, read, write"));
@@ -551,13 +557,13 @@ class KafkaSetKindsTest {
     @Test
     void anAccessRuleThatCouldNotBeReadIsUnknownAndNotMissing() {
         when(acls.held(eq(CLUSTER), any())).thenReturn(new KafkaAcls.Held(List.of(), true));
-        assertThat(planRules(rule("User:app", null, "read")).getFirst().state()).isEqualTo(State.UNKNOWN);
+        assertThat(planRules(rule("User:app", null, "read")).getFirst().state()).isEqualTo(SetState.UNKNOWN);
 
         when(acls.held(eq(CLUSTER), any()))
                 .thenThrow(new BrokerConnectionException(BrokerConnectionException.Kind.NOT_AUTHORIZED, "no"));
         assertThat(planRules(rule("User:app", null, "read")).getFirst())
                 .extracting(Planned::state, Planned::reason)
-                .containsExactly(State.UNKNOWN, KafkaAcls.ACL_REFUSED);
+                .containsExactly(SetState.UNKNOWN, KafkaAcls.ACL_REFUSED);
     }
 
     @Test
@@ -565,7 +571,7 @@ class KafkaSetKindsTest {
         when(acls.held(eq(CLUSTER), any())).thenReturn(new KafkaAcls.Held(List.of(), false));
         denied.add(ResourcePermissions.ACCESS_RULE_WRITE);
         assertThat(planRules(rule("User:app", null, "read")).getFirst()).satisfies(planned -> {
-            assertThat(planned.state()).isEqualTo(State.CREATE);
+            assertThat(planned.state()).isEqualTo(SetState.CREATE);
             assertThat(planned.missing()).contains(ResourcePermissions.ACCESS_RULE_WRITE);
             assertThat(planned.changes()).hasSize(1);
         });
@@ -627,7 +633,12 @@ class KafkaSetKindsTest {
         assertThat(planned)
                 .extracting(Planned::state)
                 .containsExactly(
-                        State.UNCHANGED, State.CHANGE, State.UNCHANGED, State.CREATE, State.CHANGE, State.BLOCKED);
+                        SetState.UNCHANGED,
+                        SetState.CHANGE,
+                        SetState.UNCHANGED,
+                        SetState.CREATE,
+                        SetState.CHANGE,
+                        SetState.BLOCKED);
         assertThat(planned.get(1).changes()).containsExactly(new Change("limits.producer_byte_rate", "1048576", null));
         assertThat(planned.get(3).changes()).containsExactly(new Change("limits.producer_byte_rate", null, "2.5"));
         assertThat(planned.get(4).notes()).containsExactly(KafkaQuotas.DEFAULT_NOTE);
@@ -645,7 +656,7 @@ class KafkaSetKindsTest {
 
         assertThat(planQuotas(entry).getFirst())
                 .extracting(Planned::state, Planned::reason)
-                .containsExactly(State.BLOCKED, "This cluster is too old.");
+                .containsExactly(SetState.BLOCKED, "This cluster is too old.");
         denied.add(KafkaModule.QUOTA_WRITE);
         assertThat(planQuotas(entry).getFirst()).satisfies(planned -> {
             assertThat(planned.reason()).isEqualTo("This cluster is too old.");
@@ -654,7 +665,7 @@ class KafkaSetKindsTest {
         denied.add(KafkaModule.QUOTA_READ);
         assertThat(planQuotas(entry).getFirst())
                 .extracting(Planned::state, planned -> planned.changes().size())
-                .containsExactly(State.UNKNOWN, 0);
+                .containsExactly(SetState.UNKNOWN, 0);
         assertThat(validated).isEmpty();
     }
 

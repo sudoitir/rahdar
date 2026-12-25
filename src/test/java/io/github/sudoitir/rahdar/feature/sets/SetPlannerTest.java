@@ -8,7 +8,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.rahdar.feature.sets.Planned.Change;
-import io.github.sudoitir.rahdar.feature.sets.Planned.State;
+import io.github.sudoitir.rahdar.feature.sets.Planned.SetState;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.OperatorHandoff;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
@@ -494,10 +494,10 @@ class SetPlannerTest {
                         i -> i.planned().state(),
                         i -> i.planned().reason())
                 .containsExactlyInAnyOrder(
-                        tuple("things", "main", State.UNKNOWN, "It is away."),
-                        tuple("things", "second", State.UNCHANGED, null),
-                        tuple("othersToo", "main", State.UNKNOWN, "It is away."),
-                        tuple("keptByUsAll", "main", State.CREATE, null));
+                        tuple("things", "main", SetState.UNKNOWN, "It is away."),
+                        tuple("things", "second", SetState.UNCHANGED, null),
+                        tuple("othersToo", "main", SetState.UNKNOWN, "It is away."),
+                        tuple("keptByUsAll", "main", SetState.CREATE, null));
         assertThat(plan.ready()).isFalse();
         assertThat(others.asked).isEmpty();
     }
@@ -526,7 +526,7 @@ class SetPlannerTest {
 
         assertThat(plan.items())
                 .singleElement()
-                .satisfies(item -> assertThat(item.planned().state()).isEqualTo(State.UNKNOWN));
+                .satisfies(item -> assertThat(item.planned().state()).isEqualTo(SetState.UNKNOWN));
     }
 
     @Test
@@ -551,7 +551,7 @@ class SetPlannerTest {
 
         assertThat(plan.items())
                 .extracting(SetPlan.Item::section, item -> item.planned().state())
-                .containsExactlyInAnyOrder(tuple("things", State.UNKNOWN), tuple("othersToo", State.CREATE));
+                .containsExactlyInAnyOrder(tuple("things", SetState.UNKNOWN), tuple("othersToo", SetState.CREATE));
         assertThat(plan.toString() + output).doesNotContain("hidden-example");
         assertThat(output).contains("BrokerConnectionException, caused by IllegalStateException");
     }
@@ -581,11 +581,11 @@ class SetPlannerTest {
         assertThat(plan.items())
                 .extracting(SetPlan.Item::name, item -> item.planned().state())
                 .containsExactly(
-                        tuple("a", State.UNCHANGED),
-                        tuple("b", State.UNCHANGED),
-                        tuple("c", State.UNKNOWN),
-                        tuple("d", State.UNKNOWN),
-                        tuple("e", State.UNKNOWN));
+                        tuple("a", SetState.UNCHANGED),
+                        tuple("b", SetState.UNCHANGED),
+                        tuple("c", SetState.UNKNOWN),
+                        tuple("d", SetState.UNKNOWN),
+                        tuple("e", SetState.UNKNOWN));
         assertThat(things.asked).hasSize(2);
     }
 
@@ -627,7 +627,7 @@ class SetPlannerTest {
                 .filteredOn(
                         item -> item.section().equals("own") || item.section().equals("keptByUsAll"))
                 .hasSize(21)
-                .allMatch(item -> item.planned().state() == State.CREATE);
+                .allMatch(item -> item.planned().state() == SetState.CREATE);
         Map<Boolean, List<SetPlan.Item>> asked = plan.items().stream()
                 .filter(item -> item.section().equals("things"))
                 .collect(Collectors.partitioningBy(
@@ -639,7 +639,7 @@ class SetPlannerTest {
         // What a cluster answered before it hung is kept.
         assertThat(plan.items())
                 .filteredOn(item -> item.section().equals("othe"))
-                .filteredOn(item -> item.planned().state() == State.CREATE)
+                .filteredOn(item -> item.planned().state() == SetState.CREATE)
                 .hasSize(16);
     }
 
@@ -677,7 +677,7 @@ class SetPlannerTest {
 
         SetPlan plan = plan("format: 1\nset: orders\nown:\n  - { name: a }\n", null);
 
-        assertThat(plan.items().getFirst().planned().state()).isEqualTo(State.UNKNOWN);
+        assertThat(plan.items().getFirst().planned().state()).isEqualTo(SetState.UNKNOWN);
         assertThat(plan.items().getFirst().planned().reason()).doesNotContain("example");
     }
 

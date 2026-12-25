@@ -24,7 +24,7 @@ import io.github.sudoitir.rahdar.feature.alerting.web.AlertViews.NotificationCha
 import io.github.sudoitir.rahdar.feature.sets.Declared;
 import io.github.sudoitir.rahdar.feature.sets.Planned;
 import io.github.sudoitir.rahdar.feature.sets.Planned.Change;
-import io.github.sudoitir.rahdar.feature.sets.Planned.State;
+import io.github.sudoitir.rahdar.feature.sets.Planned.SetState;
 import io.github.sudoitir.rahdar.feature.sets.SetPlace;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
@@ -134,7 +134,7 @@ class AlertingSetKindsIntegrationTest extends PostgresIntegrationTest {
     void aNewChannelShowsTheHostAndThatASecretWillBeSet() {
         Planned planned = plan(channelKind, webhook("new-" + run, "token-example", "alerts/pager"));
 
-        assertThat(planned.state()).as(planned.reason()).isEqualTo(State.CREATE);
+        assertThat(planned.state()).as(planned.reason()).isEqualTo(SetState.CREATE);
         assertThat(planned.changes())
                 .containsExactly(
                         new Change("kind", null, "WEBHOOK"),
@@ -146,14 +146,14 @@ class AlertingSetKindsIntegrationTest extends PostgresIntegrationTest {
 
     @Test
     void aStoredChannelIsComparedByWhatIsDeclared() {
-        assertThat(plan(channelKind, webhook(pager, "one", null)).state()).isEqualTo(State.UNCHANGED);
+        assertThat(plan(channelKind, webhook(pager, "one", null)).state()).isEqualTo(SetState.UNCHANGED);
 
         Planned secret = plan(channelKind, webhook(pager, null, "alerts/pager"));
-        assertThat(secret.state()).isEqualTo(State.UNCHANGED);
+        assertThat(secret.state()).isEqualTo(SetState.UNCHANGED);
         assertThat(secret.notes()).containsExactly(ChannelSetKind.SECRET_STORED);
 
         Planned moved = plan(channelKind, webhook(pager, "two", null));
-        assertThat(moved.state()).as(moved.reason()).isEqualTo(State.CHANGE);
+        assertThat(moved.state()).as(moved.reason()).isEqualTo(SetState.CHANGE);
         assertThat(moved.changes())
                 .containsExactly(new Change("config.url", "93.184.216.34", "93.184.216.34 (another path)"));
         assertThat(moved.observed()).contains("one");
@@ -164,7 +164,7 @@ class AlertingSetKindsIntegrationTest extends PostgresIntegrationTest {
         assertThat(plan(channelKind, webhook("new-" + run, "x", null)))
                 .extracting(Planned::state, Planned::reason)
                 .satisfies(found -> {
-                    assertThat(found.getFirst()).isEqualTo(State.BLOCKED);
+                    assertThat(found.getFirst()).isEqualTo(SetState.BLOCKED);
                     assertThat(found.getLast().toString()).contains("signing secret is required");
                 });
         ChannelEntry other = new ChannelEntry(pager, Kind.SLACK, null, null, null);
@@ -200,14 +200,14 @@ class AlertingSetKindsIntegrationTest extends PostgresIntegrationTest {
     void channelsNeedAnInstallationWidePermission() {
         PermissionResolver none = mock(PermissionResolver.class);
         Planned unread = plan(new ChannelSetKind(channels, destinations, none, json), webhook(pager, "two", null));
-        assertThat(unread.state()).isEqualTo(State.UNKNOWN);
+        assertThat(unread.state()).isEqualTo(SetState.UNKNOWN);
         assertThat(unread.allowed()).isFalse();
         assertThat(unread.changes()).isEmpty();
 
         PermissionResolver reader = mock(PermissionResolver.class);
         when(reader.can(AlertPermissions.ALERT_READ)).thenReturn(true);
         Planned read = plan(new ChannelSetKind(channels, destinations, reader, json), webhook(pager, "two", null));
-        assertThat(read.state()).isEqualTo(State.CHANGE);
+        assertThat(read.state()).isEqualTo(SetState.CHANGE);
         assertThat(read.changes()).hasSize(1);
         assertThat(read.missing()).contains(AlertPermissions.ALERT_WRITE);
     }
@@ -233,7 +233,7 @@ class AlertingSetKindsIntegrationTest extends PostgresIntegrationTest {
 
         Planned read = plan(new ChannelSetKind(channels, inside, reader, json), entry);
         assertThat(asked).isEmpty();
-        assertThat(read.state()).isEqualTo(State.CREATE);
+        assertThat(read.state()).isEqualTo(SetState.CREATE);
         assertThat(read.checked()).isFalse();
         assertThat(read.notes()).containsExactly(ChannelSetKind.NOT_YOURS_TO_CHECK);
         assertThat(read.missing()).contains(AlertPermissions.ALERT_WRITE);
@@ -241,7 +241,7 @@ class AlertingSetKindsIntegrationTest extends PostgresIntegrationTest {
         when(reader.can(AlertPermissions.ALERT_WRITE)).thenReturn(true);
         Planned written = plan(new ChannelSetKind(channels, inside, reader, json), entry);
         assertThat(asked).containsExactly("intranet.example");
-        assertThat(written.state()).isEqualTo(State.BLOCKED);
+        assertThat(written.state()).isEqualTo(SetState.BLOCKED);
         assertThat(written.checked()).isTrue();
     }
 
@@ -285,7 +285,7 @@ class AlertingSetKindsIntegrationTest extends PostgresIntegrationTest {
     void aNewRuleNotifiesChannelsOfTheInstallationOrOfTheSet() {
         Planned planned = plan(ruleKind, degraded("down", Severity.CRITICAL, List.of(pager, "declared")));
 
-        assertThat(planned.state()).as(planned.reason()).isEqualTo(State.CREATE);
+        assertThat(planned.state()).as(planned.reason()).isEqualTo(SetState.CREATE);
         assertThat(planned.operations()).containsExactly("alert-rule.create");
         assertThat(planned.changes())
                 .contains(new Change("severity", null, "CRITICAL"), new Change("channels", null, "declared, " + pager));
@@ -293,7 +293,7 @@ class AlertingSetKindsIntegrationTest extends PostgresIntegrationTest {
 
         assertThat(plan(ruleKind, degraded("down", Severity.CRITICAL, List.of("nobody"))))
                 .satisfies(missing -> {
-                    assertThat(missing.state()).isEqualTo(State.BLOCKED);
+                    assertThat(missing.state()).isEqualTo(SetState.BLOCKED);
                     assertThat(missing.reason()).contains("no channel named nobody");
                 });
     }
@@ -304,10 +304,10 @@ class AlertingSetKindsIntegrationTest extends PostgresIntegrationTest {
 
         assertThat(plan(ruleKind, degraded("down", Severity.WARNING, List.of(pager)))
                         .state())
-                .isEqualTo(State.UNCHANGED);
+                .isEqualTo(SetState.UNCHANGED);
 
         Planned planned = plan(ruleKind, degraded("down", Severity.CRITICAL, null), "runbookUrl");
-        assertThat(planned.state()).as(planned.reason()).isEqualTo(State.CHANGE);
+        assertThat(planned.state()).as(planned.reason()).isEqualTo(SetState.CHANGE);
         assertThat(planned.changes())
                 .containsExactly(
                         new Change("severity", "WARNING", "CRITICAL"),
@@ -320,7 +320,7 @@ class AlertingSetKindsIntegrationTest extends PostgresIntegrationTest {
         saveDegraded("down");
 
         assertThat(plan(ruleKind, degraded("down", Severity.WARNING, null))).satisfies(planned -> {
-            assertThat(planned.state()).isEqualTo(State.BLOCKED);
+            assertThat(planned.state()).isEqualTo(SetState.BLOCKED);
             assertThat(planned.reason()).contains("2 rules");
         });
     }
@@ -342,7 +342,7 @@ class AlertingSetKindsIntegrationTest extends PostgresIntegrationTest {
                 null);
 
         assertThat(plan(ruleKind, entry)).satisfies(planned -> {
-            assertThat(planned.state()).isEqualTo(State.BLOCKED);
+            assertThat(planned.state()).isEqualTo(SetState.BLOCKED);
             assertThat(planned.reason()).contains("CLUSTER_DEGRADED");
         });
     }
@@ -357,19 +357,19 @@ class AlertingSetKindsIntegrationTest extends PostgresIntegrationTest {
         AlertRuleSetKind kind = new AlertRuleSetKind(service, rules, ruleChannels, channels, reader, none, json);
 
         Planned named = plan(kind, degraded("down", Severity.WARNING, List.of("nobody")));
-        assertThat(named.state()).isEqualTo(State.UNKNOWN);
+        assertThat(named.state()).isEqualTo(SetState.UNKNOWN);
         assertThat(named.missing()).contains("on the whole installation");
         assertThat(named.toString()).doesNotContain(pager);
 
         Planned changed = plan(kind, degraded("down", Severity.CRITICAL, null));
-        assertThat(changed.state()).isEqualTo(State.CHANGE);
+        assertThat(changed.state()).isEqualTo(SetState.CHANGE);
         assertThat(changed.notes()).containsExactly(AlertRuleSetKind.NOT_COMPARED);
         assertThat(changed.changes()).containsExactly(new Change("severity", "WARNING", "CRITICAL"));
         assertThat(changed.missing()).contains(AlertPermissions.ALERT_WRITE);
 
         saveDegraded("down");
         Planned blocked = plan(kind, degraded("down", Severity.CRITICAL, null));
-        assertThat(blocked.state()).isEqualTo(State.BLOCKED);
+        assertThat(blocked.state()).isEqualTo(SetState.BLOCKED);
         assertThat(blocked.allowed()).isFalse();
     }
 
@@ -412,14 +412,14 @@ class AlertingSetKindsIntegrationTest extends PostgresIntegrationTest {
         AlertRuleEntry entry =
                 backlog(new RuleScope(null, "orders.*", null, null), List.of(pager), "  https://example.com/runbook  ");
         Planned first = plan(ruleKind, entry);
-        assertThat(first.state()).as(first.reason()).isEqualTo(State.CREATE);
+        assertThat(first.state()).as(first.reason()).isEqualTo(SetState.CREATE);
         assertThat(first.changes()).contains(new Change("runbookUrl", null, "https://example.com/runbook"));
 
         service.create(cluster, request(entry, "{\"subscriptionPattern\": \"orders.*\"}", entry.runbookUrl()));
 
         assertThat(plan(ruleKind, entry)).satisfies(second -> {
             assertThat(second.changes()).isEmpty();
-            assertThat(second.state()).isEqualTo(State.UNCHANGED);
+            assertThat(second.state()).isEqualTo(SetState.UNCHANGED);
         });
     }
 
@@ -430,7 +430,7 @@ class AlertingSetKindsIntegrationTest extends PostgresIntegrationTest {
         AlertRuleEntry entry = degraded("watch", Severity.WARNING, null);
 
         Planned first = plan(ruleKind, entry);
-        assertThat(first.state()).as(first.reason()).isEqualTo(State.CHANGE);
+        assertThat(first.state()).as(first.reason()).isEqualTo(SetState.CHANGE);
         assertThat(first.changes())
                 .contains(
                         new Change("kind", "METRIC_THRESHOLD", "STATE"),
@@ -467,7 +467,7 @@ class AlertingSetKindsIntegrationTest extends PostgresIntegrationTest {
     @Test
     void aSecondPlanOfAChannelIsEmpty() {
         ChannelEntry entry = webhook("new-" + run, "x", "alerts/pager");
-        assertThat(plan(channelKind, entry).state()).isEqualTo(State.CREATE);
+        assertThat(plan(channelKind, entry).state()).isEqualTo(SetState.CREATE);
 
         UUID made = channelService
                 .create(new NotificationChannelRequest(
@@ -479,7 +479,7 @@ class AlertingSetKindsIntegrationTest extends PostgresIntegrationTest {
                 .id();
         try {
             assertThat(plan(channelKind, entry)).satisfies(second -> {
-                assertThat(second.state()).isEqualTo(State.UNCHANGED);
+                assertThat(second.state()).isEqualTo(SetState.UNCHANGED);
                 assertThat(second.changes()).isEmpty();
             });
         } finally {

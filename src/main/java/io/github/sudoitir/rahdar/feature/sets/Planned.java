@@ -18,7 +18,7 @@ import java.util.List;
  * @param checked false when something that could still block it was not looked at; a note says what
  */
 public record Planned(
-        State state,
+        SetState state,
         List<Change> changes,
         String reason,
         List<String> notes,
@@ -27,7 +27,7 @@ public record Planned(
         String missing,
         boolean checked) {
 
-    public enum State {
+    public enum SetState {
         /** It does not exist and would be made. */
         CREATE,
         /** It exists and would be changed. */
@@ -49,23 +49,23 @@ public record Planned(
     public record Change(String field, String before, String after) {}
 
     public static Planned create(List<Change> changes, List<String> notes, String operation) {
-        return new Planned(State.CREATE, changes, null, notes, List.of(operation), null, null, true);
+        return new Planned(SetState.CREATE, changes, null, notes, List.of(operation), null, null, true);
     }
 
     public static Planned change(List<Change> changes, List<String> notes, List<String> operations) {
-        return new Planned(State.CHANGE, changes, null, notes, operations, null, null, true);
+        return new Planned(SetState.CHANGE, changes, null, notes, operations, null, null, true);
     }
 
     public static Planned unchanged(List<String> notes) {
-        return new Planned(State.UNCHANGED, List.of(), null, notes, List.of(), null, null, true);
+        return new Planned(SetState.UNCHANGED, List.of(), null, notes, List.of(), null, null, true);
     }
 
     public static Planned blocked(List<Change> changes, String reason) {
-        return new Planned(State.BLOCKED, changes, reason, List.of(), List.of(), null, null, true);
+        return new Planned(SetState.BLOCKED, changes, reason, List.of(), List.of(), null, null, true);
     }
 
     public static Planned unknown(String reason) {
-        return new Planned(State.UNKNOWN, List.of(), reason, List.of(), List.of(), null, null, true);
+        return new Planned(SetState.UNKNOWN, List.of(), reason, List.of(), List.of(), null, null, true);
     }
 
     /** What the caller may not read: the same for what exists and what does not. */
@@ -81,7 +81,7 @@ public record Planned(
         if (missing != null) {
             return false;
         }
-        return state == State.UNKNOWN ? null : Boolean.TRUE;
+        return state == SetState.UNKNOWN ? null : Boolean.TRUE;
     }
 
     public Planned observing(String found) {
@@ -94,7 +94,7 @@ public record Planned(
 
     /** With the permission that applying it needs, unless the caller holds it, nothing would be done or that is unknown. */
     public Planned needing(boolean held, String permission) {
-        return held || missing != null || state == State.UNCHANGED || state == State.UNKNOWN
+        return held || missing != null || state == SetState.UNCHANGED || state == SetState.UNKNOWN
                 ? this
                 : lacking(permission);
     }

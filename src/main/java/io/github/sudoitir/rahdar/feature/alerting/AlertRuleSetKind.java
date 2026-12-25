@@ -11,7 +11,7 @@ import io.github.sudoitir.rahdar.feature.alerting.web.AlertViews.AlertRuleReques
 import io.github.sudoitir.rahdar.feature.sets.Declared;
 import io.github.sudoitir.rahdar.feature.sets.Planned;
 import io.github.sudoitir.rahdar.feature.sets.Planned.Change;
-import io.github.sudoitir.rahdar.feature.sets.Planned.State;
+import io.github.sudoitir.rahdar.feature.sets.Planned.SetState;
 import io.github.sudoitir.rahdar.feature.sets.SetKind;
 import io.github.sudoitir.rahdar.feature.sets.SetPlace;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
@@ -205,7 +205,7 @@ class AlertRuleSetKind implements SetKind<AlertRuleEntry> {
         List<Change> changes = changes(entry, rule, Facts.of(checked, wanted.enabled(), json), notified, stored);
         Planned planned = compared(place, entry, rule == null, changes, stored).observing(observed);
         // Without the right to write, that is what is missing.
-        if (planned.missing() != null || planned.state() == State.UNCHANGED || !mayWrite) {
+        if (planned.missing() != null || planned.state() == SetState.UNCHANGED || !mayWrite) {
             return planned;
         }
         return service.seen(place.clusterId(), checked)
@@ -217,7 +217,7 @@ class AlertRuleSetKind implements SetKind<AlertRuleEntry> {
             SetPlace place, AlertRuleEntry entry, boolean fresh, List<Change> changes, Stored stored) {
         if (entry.channels() != null && stored.channelNames() == null) {
             return new Planned(
-                    State.UNKNOWN,
+                    SetState.UNKNOWN,
                     changes,
                     "You may not read notification channels, so it is not known which ones the rule has. Leave channels"
                             + " out to plan the rest.",

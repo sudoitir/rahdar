@@ -3,7 +3,7 @@ package io.github.sudoitir.rahdar.feature.sets.web;
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
 import io.github.sudoitir.rahdar.feature.sets.Planned;
-import io.github.sudoitir.rahdar.feature.sets.Planned.State;
+import io.github.sudoitir.rahdar.feature.sets.Planned.SetState;
 import io.github.sudoitir.rahdar.feature.sets.SetPlan;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
@@ -116,7 +116,7 @@ public final class SetViews {
             List<SetItemView> items) {
 
         static SetPlanView of(SetPlan plan) {
-            Map<State, Integer> counts = new EnumMap<>(State.class);
+            Map<SetState, Integer> counts = new EnumMap<>(SetState.class);
             plan.items().forEach(item -> counts.merge(item.planned().state(), 1, Integer::sum));
             return new SetPlanView(
                     plan.set(),
@@ -151,13 +151,13 @@ public final class SetViews {
                     example = "0")
             int unknown) {
 
-        static SetCountsView of(Map<State, Integer> counts) {
+        static SetCountsView of(Map<SetState, Integer> counts) {
             return new SetCountsView(
-                    counts.getOrDefault(State.CREATE, 0),
-                    counts.getOrDefault(State.CHANGE, 0),
-                    counts.getOrDefault(State.UNCHANGED, 0),
-                    counts.getOrDefault(State.BLOCKED, 0),
-                    counts.getOrDefault(State.UNKNOWN, 0));
+                    counts.getOrDefault(SetState.CREATE, 0),
+                    counts.getOrDefault(SetState.CHANGE, 0),
+                    counts.getOrDefault(SetState.UNCHANGED, 0),
+                    counts.getOrDefault(SetState.BLOCKED, 0),
+                    counts.getOrDefault(SetState.UNKNOWN, 0));
         }
     }
 
@@ -201,7 +201,7 @@ public final class SetViews {
                             + " stand in the way whoever applies it, and reason says why. More states may be added: treat"
                             + " one you do not know as standing in the way.",
                     example = "CHANGE")
-            State state,
+            SetState state,
 
             @Schema(
                     nullable = true,
