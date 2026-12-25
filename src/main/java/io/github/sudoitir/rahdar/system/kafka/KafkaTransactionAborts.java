@@ -42,6 +42,13 @@ public class KafkaTransactionAborts {
         return gated(new AbortParams(clusterId, id, etag));
     }
 
+    /** The parameters that abort it as it is now. */
+    AbortParams plan(UUID clusterId, String id) {
+        AbortPreview preview = transactions.abortPreview(clusterId, id);
+        refuseUnlessHanging(preview);
+        return new AbortParams(clusterId, id, preview.etag());
+    }
+
     public Effect estimate(AbortParams p) {
         AbortPreview preview = transactions.abortPreview(p.clusterId(), p.transactionalId());
         return new Effect(preview.released().size(), "partitions", preview.etag(), preview.effect());

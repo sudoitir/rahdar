@@ -45,6 +45,13 @@ public class KafkaHangingAborts {
         return gated(new HangingAbortParams(clusterId, topic, partition, producerId, etag));
     }
 
+    /** The parameters that abort it as it is now. */
+    HangingAbortParams plan(UUID clusterId, String topic, int partition, long producerId) {
+        String etag =
+                hanging.abortPreview(clusterId, topic, partition, producerId).etag();
+        return new HangingAbortParams(clusterId, topic, partition, producerId, etag);
+    }
+
     public Effect estimate(HangingAbortParams p) {
         HangingAbortPreview preview = hanging.abortPreview(p.clusterId(), p.topic(), p.partition(), p.producerId());
         return new Effect(preview.recordsHeldBack(), "records", preview.etag(), preview.effect());

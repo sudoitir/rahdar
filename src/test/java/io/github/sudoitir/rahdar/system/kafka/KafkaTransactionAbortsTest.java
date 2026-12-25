@@ -72,6 +72,7 @@ class KafkaTransactionAbortsTest {
                 .hasMessageContaining("still working");
         AbortParams params = new AbortParams(CLUSTER, "tx", "etag");
         assertThatThrownBy(() -> aborts.replay(params)).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> aborts.plan(CLUSTER, "tx")).isInstanceOf(ConflictException.class);
 
         verify(audit, never())
                 .begin(any(), any(), any(), any(), any(), any(), any(), org.mockito.ArgumentMatchers.anyBoolean());
