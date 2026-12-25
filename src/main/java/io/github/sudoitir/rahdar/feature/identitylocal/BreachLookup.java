@@ -34,7 +34,7 @@ public class BreachLookup {
         this(
                 settings,
                 RestClient.builder()
-                        .requestFactory(ClientHttpRequestFactoryBuilder.detect()
+                        .requestFactory(ClientHttpRequestFactoryBuilder.jdk()
                                 .build(HttpClientSettings.defaults()
                                         .withConnectTimeout(TIMEOUT)
                                         .withReadTimeout(TIMEOUT)))
