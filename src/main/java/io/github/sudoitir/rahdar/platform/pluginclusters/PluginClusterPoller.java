@@ -4,14 +4,12 @@ import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
 import io.github.sudoitir.rahdar.kernel.core.ShutdownPhases;
 import io.github.sudoitir.rahdar.platform.outbound.OutboundClients;
 import io.github.sudoitir.rahdar.platform.pluginclusters.ClientPool.StillRunningException;
-import io.github.sudoitir.rahdar.platform.pluginclusters.ClusterStatus.Fact;
 import io.github.sudoitir.rahdar.platform.pluginclusters.PluginClusterStore.Registration;
 import io.github.sudoitir.rahdar.platform.pluginclusters.ServedKinds.Served;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -46,8 +44,6 @@ class PluginClusterPoller implements SmartLifecycle {
 
     private static final Duration SWEEP_EVERY = Duration.ofSeconds(30);
     private static final Duration IDLE = Duration.ofMinutes(10);
-    private static final int MAX_FACTS = 50;
-    private static final int MAX_TEXT = 500;
 
     private final PluginClusterOwnership ownership;
     private final PluginClusterStore store;
@@ -176,7 +172,7 @@ class PluginClusterPoller implements SmartLifecycle {
                 return every; // says something about the plugin that runs, and nothing about the cluster
             }
             revision = cluster.revision();
-            status = clip(ask(served, cluster, watch));
+            status = ask(served, cluster, watch);
             watch.failures = 0;
         } catch (DataAccessException e) {
             throw e; // Rahdar's own database
@@ -188,7 +184,7 @@ class PluginClusterPoller implements SmartLifecycle {
             if (watch.failures == 1) {
                 log.warn("Plugin cluster {} does not answer: {}", id, SecretRedactor.redact(e.toString()));
             }
-            status = ClusterStatus.unreachable(clip(Failures.shown(e)));
+            status = ClusterStatus.unreachable(Look.clip(Failures.shown(e)));
             next = afterFailure(every, watch.failures, Failures.rejected(e));
         }
         if (ownership.owns(id)) {
@@ -204,19 +200,13 @@ class PluginClusterPoller implements SmartLifecycle {
         }
         try {
             return served.pool()
-                    .use(served, cluster, statusLimit, (client, access) -> status(served.code(), client, access));
+                    .use(served, cluster, statusLimit, (client, access) -> Look.at(served.code(), client, access));
         } catch (StillRunningException e) {
             watch.hanging = e;
             throw e;
         } catch (DataAccessException e) {
             throw new IllegalStateException("The plugin's own database failed.", e);
         }
-    }
-
-    @SuppressWarnings("unchecked") // the client is what this code's own open returned
-    private static <C> ClusterStatus status(PluginClusterKind<C> code, Object client, ClusterAccess access)
-            throws Exception {
-        return Objects.requireNonNull(code.status((C) client, access), "The plugin gave no status.");
     }
 
     static Duration afterFailure(Duration every, int failures, boolean rejected) {
@@ -243,26 +233,6 @@ class PluginClusterPoller implements SmartLifecycle {
             watch.writtenAt = System.nanoTime();
         }
         events.publishEvent(new PluginClusterObserved(id, kind, status.health(), millis, at));
-    }
-
-    /** A service can say anything about itself, at any length. */
-    private static ClusterStatus clip(ClusterStatus status) {
-        return new ClusterStatus(
-                Objects.requireNonNull(status.health(), "The plugin gave no health."),
-                clip(status.cause()),
-                clip(status.version()),
-                status.facts().stream()
-                        .limit(MAX_FACTS)
-                        .map(f -> new Fact(clip(f.label()), clip(f.value())))
-                        .toList());
-    }
-
-    private static String clip(String text) {
-        if (text == null) {
-            return null;
-        }
-        String clean = text.replace('\0', ' '); // which PostgreSQL does not store
-        return clean.length() <= MAX_TEXT ? clean : clean.substring(0, MAX_TEXT) + "…";
     }
 
     @Override

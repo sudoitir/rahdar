@@ -1,0 +1,99 @@
+package io.github.sudoitir.rahdar.platform.pluginclusters;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * How often a connection may be checked, on all replicas together. A refused sign-in counts far more than another check, so
+ * that nobody guesses a service's password through Rahdar. An attempt is counted before it is made: many at once are no way
+ * around it.
+ */
+@Component
+class CheckLimits {
+
+    static final Duration WINDOW = Duration.ofMinutes(15);
+    static final int CHECKS = 60;
+    static final int REFUSED_BY_USER = 5;
+    static final int REFUSED_BY_ANYONE = 20;
+
+    private static final String TAKE = """
+            INSERT INTO plugin_cluster_check_window AS w (ends_at, count, key)
+            VALUES (now() + make_interval(secs => ?), 1, ?)
+            ON CONFLICT (key) DO UPDATE SET
+                count = CASE WHEN w.ends_at <= now() THEN 1 ELSE w.count + 1 END,
+                ends_at = CASE WHEN w.ends_at <= now() THEN EXCLUDED.ends_at ELSE w.ends_at END
+            WHERE w.ends_at <= now() OR w.count < ?
+            """;
+
+    private final JdbcTemplate jdbc;
+    /** Commits on its own: a check that fails still counts. */
+    private final TransactionTemplate ownTransaction;
+
+    CheckLimits(JdbcTemplate jdbc, PlatformTransactionManager transactions) {
+        this.jdbc = jdbc;
+        this.ownTransaction = new TransactionTemplate(transactions);
+        this.ownTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+    }
+
+    /** One counted check. */
+    final class Attempt {
+        private final List<String> signIns;
+
+        private Attempt(List<String> signIns) {
+            this.signIns = signIns;
+        }
+
+        /** The service did not refuse the sign-in, so this was no guess that failed. */
+        void notRefused() {
+            giveBack(signIns);
+        }
+    }
+
+    /**
+     * @param servers whom the sign-in is shown to
+     * @throws TooManyChecksException when there were too many lately
+     */
+    Attempt begin(UUID user, String kind, List<String> servers) {
+        take("checks|" + user, CHECKS);
+        List<String> taken = new ArrayList<>();
+        for (String server : servers.isEmpty() ? List.of("") : servers) {
+            String target = kind + "|" + server;
+            if (!tryTake("refused|" + user + "|" + target, REFUSED_BY_USER)) {
+                giveBack(taken);
+                throw new TooManyChecksException(WINDOW);
+            }
+            taken.add("refused|" + user + "|" + target);
+            if (!tryTake("refused|" + target, REFUSED_BY_ANYONE)) {
+                giveBack(taken);
+                throw new TooManyChecksException(WINDOW);
+            }
+            taken.add("refused|" + target);
+        }
+        return new Attempt(taken);
+    }
+
+    private void take(String key, int most) {
+        if (!tryTake(key, most)) {
+            throw new TooManyChecksException(WINDOW);
+        }
+    }
+
+    private boolean tryTake(String key, int most) {
+        return Boolean.TRUE.equals(ownTransaction.execute(_ -> {
+            jdbc.update("DELETE FROM plugin_cluster_check_window WHERE ends_at < now() - interval '1 hour'");
+            return jdbc.update(TAKE, (double) WINDOW.toSeconds(), key, most) > 0;
+        }));
+    }
+
+    private void giveBack(List<String> keys) {
+        ownTransaction.executeWithoutResult(_ -> keys.forEach(key -> jdbc.update(
+                "UPDATE plugin_cluster_check_window SET count = count - 1 WHERE key = ? AND count > 0", key)));
+    }
+}
