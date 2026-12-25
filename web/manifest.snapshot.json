@@ -144,6 +144,10 @@
     "kind" : "KERNEL",
     "required" : true
   }, {
+    "id" : "sets",
+    "kind" : "FEATURE",
+    "required" : false
+  }, {
     "id" : "settings",
     "kind" : "KERNEL",
     "required" : true

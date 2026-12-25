@@ -11218,6 +11218,107 @@
         }
       }
     },
+    "/api/v1/sets/plan" : {
+      "post" : {
+        "tags" : [ "Set" ],
+        "summary" : "Compare a set with its clusters",
+        "description" : "Says what applying the set would create or change now, field by field, what stands in the way and whether you may do it. Nothing is stored and nothing is changed. Entries the set leaves out are not mentioned, and fields an entry leaves out are left as they are. When the documents have mistakes the answer is a 422 problem of the type set-invalid, whose property problems lists all of them, each with its document, line, entry, field and message.",
+        "operationId" : "setPlanSet",
+        "parameters" : [ {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PlanSetRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SetPlan"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/service-accounts" : {
       "get" : {
         "tags" : [ "Service accounts" ],
@@ -56403,6 +56504,228 @@
         },
         "required" : [ "fieldErrors" ]
       },
+      "PlanSetRequest" : {
+        "type" : "object",
+        "properties" : {
+          "document" : {
+            "type" : "string",
+            "description" : "The set, as YAML text: the format, a name, the names of its clusters, and a list for each kind of entry. Anchors, aliases, tags and duplicate fields are refused. ${name} as a whole value is replaced from the values document. Write null where that takes away what is there; a blank value is a mistake.",
+            "example" : "format: 1\nset: orders\nclusters: [main]\ntopics:\n  - cluster: main\n    name: orders.created\n    partitions: ${partitions}\n    replicationFactor: 3\n    settings:\n      retention.ms: \"604800000\"\nquotas:\n  - cluster: main\n    entity: { user: orders-app }\n    limits: { producer_byte_rate: 1048576 }\naccessRules:\n  - cluster: main\n    principal: User:orders-app\n    resourceType: topic\n    name: orders.\n    pattern: prefixed\n    operations: [read, write]",
+            "maxLength" : 1048576,
+            "minLength" : 1
+          },
+          "values" : {
+            "type" : [ "string", "null" ],
+            "description" : "What differs between environments, as YAML text: which registered cluster each name of the set is, and the values it refers to. A cluster is found by its name and environment; environment: null finds the one without. Left out for a set that needs neither.",
+            "example" : "format: 1\nclusters:\n  main: { environment: production, name: eu-west-kafka }\nvalues:\n  partitions: 12",
+            "maxLength" : 1048576
+          }
+        },
+        "required" : [ "document" ]
+      },
+      "SetChange" : {
+        "type" : "object",
+        "properties" : {
+          "field" : {
+            "type" : "string",
+            "description" : "The field.",
+            "example" : "settings.retention.ms"
+          },
+          "before" : {
+            "type" : [ "string", "null" ],
+            "description" : "What it is now; null when it is not set or does not exist yet.",
+            "example" : "86400000"
+          },
+          "after" : {
+            "type" : [ "string", "null" ],
+            "description" : "What it would be; null when it would not be set. For a secret only that it will be set, and for an address only its host.",
+            "example" : "604800000"
+          }
+        },
+        "required" : [ "field" ]
+      },
+      "SetCluster" : {
+        "type" : "object",
+        "properties" : {
+          "alias" : {
+            "type" : "string",
+            "description" : "What the set calls it.",
+            "example" : "main"
+          },
+          "clusterId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "The id of the cluster."
+          },
+          "name" : {
+            "type" : "string",
+            "description" : "Its registered name.",
+            "example" : "eu-west-kafka"
+          },
+          "environment" : {
+            "type" : [ "string", "null" ],
+            "description" : "The name of its environment; null when it has none.",
+            "example" : "production"
+          }
+        },
+        "required" : [ "alias", "clusterId", "name" ]
+      },
+      "SetCounts" : {
+        "type" : "object",
+        "properties" : {
+          "create" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "They do not exist and would be made.",
+            "example" : 3
+          },
+          "change" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "They exist and would be changed.",
+            "example" : 1
+          },
+          "unchanged" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "They are as declared.",
+            "example" : 12
+          },
+          "blocked" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "The cluster or a rule does not allow them.",
+            "example" : 0
+          },
+          "unknown" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "What is there could not be read, or you may not read it.",
+            "example" : 0
+          }
+        },
+        "required" : [ "blocked", "change", "create", "unchanged", "unknown" ]
+      },
+      "SetItem" : {
+        "type" : "object",
+        "properties" : {
+          "section" : {
+            "type" : "string",
+            "description" : "The section it is in.",
+            "example" : "topics"
+          },
+          "cluster" : {
+            "type" : [ "string", "null" ],
+            "description" : "What the set calls its cluster; null for what is on no cluster.",
+            "example" : "main"
+          },
+          "name" : {
+            "type" : "string",
+            "description" : "What it is called there.",
+            "example" : "orders.created"
+          },
+          "line" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Its line in the set, counted from 1.",
+            "example" : 5
+          },
+          "state" : {
+            "type" : "string",
+            "description" : "CREATE and CHANGE would be applied, UNCHANGED is as declared. BLOCKED and UNKNOWN stand in the way whoever applies it, and reason says why. More states may be added: treat one you do not know as standing in the way.",
+            "enum" : [ "CREATE", "CHANGE", "UNCHANGED", "BLOCKED", "UNKNOWN" ],
+            "example" : "CHANGE"
+          },
+          "allowed" : {
+            "type" : [ "boolean", "null" ],
+            "description" : "Whether you may apply this entry; null when that is not known, as what is there is not. An unchanged entry needs no permission.",
+            "example" : false
+          },
+          "missing" : {
+            "type" : [ "string", "null" ],
+            "description" : "The permission you lack; null when none was found missing.",
+            "example" : "You need destination:update on this topic."
+          },
+          "checked" : {
+            "type" : "boolean",
+            "description" : "False when something that could still block the entry was not looked at; notes say what. The host of a channel's address is looked up only for somebody who may change channels, and a cluster is asked whether it would create a topic only for somebody who may create it.",
+            "example" : true
+          },
+          "operations" : {
+            "type" : "array",
+            "description" : "The types of the operations that would make the change, in order.",
+            "example" : [ "destination.update-config" ],
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "changes" : {
+            "type" : "array",
+            "description" : "Each declared field that differs. A field the entry leaves out is not compared.",
+            "items" : {
+              "$ref" : "#/components/schemas/SetChange"
+            }
+          },
+          "reason" : {
+            "type" : [ "string", "null" ],
+            "description" : "Why nobody can apply it as it is, and what to do; null when it can be applied. A permission you lack is in missing.",
+            "example" : "The topic has 12 partitions, and their number cannot be lowered."
+          },
+          "notes" : {
+            "type" : "array",
+            "description" : "What to know before it is applied.",
+            "example" : [ "Records with the same key may then go to another partition." ],
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [ "changes", "checked", "line", "name", "notes", "operations", "section", "state" ]
+      },
+      "SetPlan" : {
+        "type" : "object",
+        "properties" : {
+          "set" : {
+            "type" : "string",
+            "description" : "The name of the set.",
+            "example" : "orders"
+          },
+          "etag" : {
+            "type" : "string",
+            "description" : "Names this plan: both documents as they were sent, what was found on the clusters and what would change. Permissions are not part of it, so two callers who may see the same get the same.",
+            "example" : "3b5d5c3712955042212316173ccf37be800a1e3b2a4f6a4c4c1b9ffb9b6b3a55"
+          },
+          "ready" : {
+            "type" : "boolean",
+            "description" : "Whether the set could be applied by somebody who may: no entry is blocked or unknown, and checked is true for every entry. Whether you may is in allowed.",
+            "example" : true
+          },
+          "allowed" : {
+            "type" : "boolean",
+            "description" : "Whether you may apply all of it: allowed is true for every entry.",
+            "example" : false
+          },
+          "counts" : {
+            "$ref" : "#/components/schemas/SetCounts",
+            "description" : "How many entries are in each state. More states may be added."
+          },
+          "clusters" : {
+            "type" : "array",
+            "description" : "The registered clusters the set's names stand for.",
+            "items" : {
+              "$ref" : "#/components/schemas/SetCluster"
+            }
+          },
+          "items" : {
+            "type" : "array",
+            "description" : "Every entry of the set, by kind in the order they would be applied, then as written.",
+            "items" : {
+              "$ref" : "#/components/schemas/SetItem"
+            }
+          }
+        },
+        "required" : [ "allowed", "clusters", "counts", "etag", "items", "ready", "set" ]
+      },
       "CreateServiceAccountRequest" : {
         "type" : "object",
         "properties" : {
@@ -66837,6 +67160,46 @@
             "description" : "That cluster's nodes the request names.",
             "items" : {
               "type" : "string"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "How many mistakes a set has, which can be more than problems lists."
+          },
+          "problems" : {
+            "type" : "array",
+            "description" : "The mistakes of a set, in the order of its lines.",
+            "items" : {
+              "type" : "object",
+              "properties" : {
+                "document" : {
+                  "type" : "string",
+                  "description" : "Where it is: set or values.",
+                  "example" : "set"
+                },
+                "line" : {
+                  "type" : [ "integer", "null" ],
+                  "format" : "int32",
+                  "description" : "Its line, counted from 1; null for the whole document.",
+                  "example" : 7
+                },
+                "entry" : {
+                  "type" : [ "string", "null" ],
+                  "description" : "The entry it is about; null for none.",
+                  "example" : "topic orders.created"
+                },
+                "field" : {
+                  "type" : [ "string", "null" ],
+                  "description" : "The field it is about; null for none.",
+                  "example" : "partitions"
+                },
+                "message" : {
+                  "type" : "string",
+                  "description" : "What is wrong and what to do. It may repeat the name of a cluster, an entry or a field, and no other value.",
+                  "example" : "It must be a whole number."
+                }
+              }
             }
           }
         }

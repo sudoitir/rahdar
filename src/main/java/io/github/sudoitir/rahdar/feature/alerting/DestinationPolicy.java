@@ -57,7 +57,7 @@ public class DestinationPolicy {
     }
 
     /** Every address the name answers with; none when it does not resolve, so the connection decides. */
-    private static InetAddress[] resolve(String host) {
+    InetAddress[] resolve(String host) {
         try {
             return InetAddress.getAllByName(host);
         } catch (UnknownHostException _) {
