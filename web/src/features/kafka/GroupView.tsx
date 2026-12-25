@@ -139,9 +139,8 @@ export function GroupView() {
               <Section key={topic.topic} headingLevel={3} title={topic.topic}>
                 {topic.deleted ? (
                   <Notice tone="warning" title="This topic was deleted">
-                    Kafka deletes the group's committed offsets for {topic.topic} with the topic. These rows are what
-                    the group last committed, until every broker has the change. If the topic is created again, the
-                    group starts from its reset policy.
+                    Kafka deletes the group's committed offsets with it. These rows show the last ones until every
+                    broker has the change. If the topic is created again, the group starts from its reset policy.
                   </Notice>
                 ) : null}
                 <DataTable

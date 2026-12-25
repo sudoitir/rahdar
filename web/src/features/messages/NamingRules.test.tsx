@@ -185,7 +185,7 @@ describe('the naming rules table', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Remove rule {origin}.failed?' });
     expect(
       within(dialog).getByText(
-        /The 1 topics it matches stop being listed unless the broker, another rule or a mapping names them/,
+        /The 1 topics it matches stop being listed, unless the broker, another rule or a mapping names them/,
       ),
     ).toBeInTheDocument();
     expect(deletes).toEqual([]);

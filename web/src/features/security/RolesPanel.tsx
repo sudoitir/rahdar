@@ -93,7 +93,7 @@ export function RolesPanel() {
           <EmptyState
             kind="empty"
             title="No roles"
-            description="A role is a named set of permissions that is granted to users. Create one to give a group of users the same access."
+            description="Create a role to give several users the same permissions."
           />
         }
       />
@@ -216,7 +216,7 @@ function RoleEditor({
         {edited?.builtin ? null : (
           <Switch
             label="Team role"
-            description="Lets the role be given to a team's members or in a share. A team role holds only permissions that act on a subscription or destination, and team:admin."
+            description="For team members and shares. Holds only permissions that act on a subscription or destination, and team:admin."
             {...form.getInputProps('teamAssignable', { type: 'checkbox' })}
           />
         )}

@@ -184,7 +184,7 @@ describe('the Routing screen’s Builder tab', () => {
     await waitFor(() => expect(to).toHaveFocus());
     expect(to).toHaveValue('orders.spool');
     expect(within(drawer).getByRole('status')).toHaveTextContent(
-      'Queue orders.spool added to the declaration — apply to create it on the brokers.',
+      'Queue orders.spool added to the declaration. Apply to create it on the brokers.',
     );
     expect(await within(drawer).findByRole('button', { name: 'Save as revision 5' })).toBeInTheDocument();
 
@@ -209,7 +209,7 @@ describe('the Routing screen’s Builder tab', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('The configuration store is not answering.');
-    expect(screen.getByText(/has nothing to draw until the declaration can be read/)).toBeInTheDocument();
+    expect(screen.getByText(/Nothing can be drawn until the declaration can be read/)).toBeInTheDocument();
 
     await user.click(within(alert).getByRole('button', { name: 'Retry' }));
     expect(

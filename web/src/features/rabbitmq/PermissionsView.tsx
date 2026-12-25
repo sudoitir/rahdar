@@ -137,8 +137,7 @@ function PermissionDialog({
       consequence={
         <Stack gap="sm">
           <Text size="sm">
-            Each field is a regular expression over the names the user may configure, write to or read from. An empty
-            expression allows none.
+            Regular expressions over the names the user may configure, write to or read from. An empty one allows none.
           </Text>
           <TextInput
             label="Virtual host"

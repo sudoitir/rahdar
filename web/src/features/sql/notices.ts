@@ -31,7 +31,7 @@ const FIXED: Record<string, string> = {
   CAPTURE_NODE_GAP:
     'Capture is not running on every node this search read, so some nodes are complete and some sampled.',
   LOG_COLUMN_ABSENT:
-    "This cluster's messages lack a key, partition or offset the query names, so it is NULL here. A condition that needs one cannot match, so those queues were not read; IS NULL keeps the row.",
+    'A key, partition or offset in the query is NULL on this cluster. Queues where a condition needs one were not read. IS NULL keeps the row.',
   MASKED_AT_REST: 'The query compares a field the index stores masked, so it cannot find an original value.',
 };
 

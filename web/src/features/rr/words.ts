@@ -2,7 +2,7 @@ import { elapsedLabel } from '../../kernel/time/time.ts';
 import type { ExpectationDiagnosticsView, ExpectationView } from './api.ts';
 
 export function resolutionWords(capped: boolean, resolved: number): string {
-  if (capped) return `too broad — only the first ${resolved} destinations are traced`;
+  if (capped) return `too broad: only the first ${resolved} destinations are traced`;
   return resolved === 0 ? 'no matching subscription yet' : `${resolved} matching now`;
 }
 

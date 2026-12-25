@@ -206,10 +206,9 @@ function ReturnDialog({
       title="Return the held messages to the source?"
       consequence={
         <>
-          Every message held in staging, {plural(run.held, 'message')} now, goes back on{' '}
-          {nameOf(run.source.subscription)} on {run.source.nodeName}, and the staging subscription is removed. Messages
-          already delivered to {nameOf(run.target.subscription)} stay there. The run ends as returned and cannot be
-          resumed.
+          Returns every held message, {plural(run.held, 'message')} now, to {nameOf(run.source.subscription)} on{' '}
+          {run.source.nodeName}, and removes the staging subscription. Messages already delivered to{' '}
+          {nameOf(run.target.subscription)} stay there. The run cannot be resumed.
         </>
       }
       confirmLabel={`Return ${plural(run.held, 'message')}`}

@@ -177,10 +177,10 @@ describe('RoutesView', () => {
     const user = userEvent.setup();
     renderWithProviders(<RoutesView />);
 
-    await user.click(await screen.findByRole('button', { name: 'Rahdar — not in broker.xml' }));
+    await user.click(await screen.findByRole('button', { name: 'Rahdar, not in broker.xml' }));
 
     const dialog = await screen.findByRole('dialog', { name: '"by-operator" is not in broker.xml' });
-    expect(within(dialog).getByText(/will not appear in the broker\.xml/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/broker\.xml disagree until you add it there/)).toBeInTheDocument();
     expect(within(dialog).getByText('<divert name="by-operator"/>')).toBeInTheDocument();
   });
 
@@ -189,10 +189,10 @@ describe('RoutesView', () => {
     const user = userEvent.setup();
     renderWithProviders(<RoutesView />);
 
-    await user.click(await screen.findByRole('button', { name: 'Rahdar — not in broker.xml' }));
+    await user.click(await screen.findByRole('button', { name: 'Rahdar, not in broker.xml' }));
 
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText(/will not appear in the broker\.xml/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/broker\.xml disagree until you add it there/)).toBeInTheDocument();
     expect(within(dialog).queryByText(/Add this to broker.xml/)).not.toBeInTheDocument();
   });
 
@@ -216,13 +216,13 @@ describe('RoutesView', () => {
     expect(within(grid).getAllByText('3').length).toBeGreaterThan(0);
   });
 
-  it('teaches what a route is when there are none, pointing to the Builder tab for a bridge', async () => {
+  it('says where a route comes from when there are none, pointing to the Builder tab for a bridge', async () => {
     serve();
     renderWithProviders(<RoutesView />);
 
     expect(await screen.findByText('No routes yet')).toBeInTheDocument();
-    expect(screen.getByText(/A route copies, takes or carries the messages/)).toBeInTheDocument();
-    expect(screen.getByText(/declare a bridge on the Builder tab and apply it/)).toBeInTheDocument();
+    expect(screen.getByText(/Applying a bridge changes how this cluster reaches other brokers/)).toBeInTheDocument();
+    expect(screen.getByText(/declare a bridge under Builder/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
   });
 
@@ -231,7 +231,7 @@ describe('RoutesView', () => {
     serve();
     renderWithProviders(<RoutesView />);
 
-    expect(await screen.findByText(/which is not enabled on this Rahdar/)).toBeInTheDocument();
+    expect(await screen.findByText(/which is not enabled here/)).toBeInTheDocument();
   });
 
   it('says a filter emptied the list and clears it from the empty state', async () => {

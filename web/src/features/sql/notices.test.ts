@@ -22,7 +22,7 @@ describe('noticeLine', () => {
   it('shows why a cluster was not read for a column it lacks', () => {
     const message = "This cluster's messages have no key; the query needs one.";
     expect(noticeLine({ code: 'LOG_COLUMN_ABSENT', message })).toBe(message);
-    expect(noticeLine({ code: 'LOG_COLUMN_ABSENT', message: '' })).toMatch(/cannot match/);
+    expect(noticeLine({ code: 'LOG_COLUMN_ABSENT', message: '' })).toMatch(/were not read/);
   });
 
   it('names an unknown code and never prints the object', () => {

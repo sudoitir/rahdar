@@ -37,7 +37,7 @@ export const CHANNEL_KINDS: Record<ChannelKind, KindInfo> = {
     description:
       'PagerDuty Events API v2, or any compatible receiver. Each firing subject opens an incident that resolves with the alert.',
     secretLabel: 'Routing key',
-    secretDescription: 'The integration key of an Events API v2 integration on the service — 32 characters.',
+    secretDescription: 'The 32-character integration key of an Events API v2 integration on the service.',
     secretOptional: false,
   },
   EMAIL: {

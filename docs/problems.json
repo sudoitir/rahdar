@@ -175,6 +175,24 @@
     "statuses" : [ 400, 401, 402, 403, 404, 405, 406, 407, 408, 409, 410, 411, 412, 413, 413, 414, 415, 416, 417, 418, 421, 422, 422, 423, 424, 425, 426, 428, 429, 431, 451 ],
     "title" : "Bad request"
   }, {
+    "description" : "The board is no longer the one the change was made to, so nothing was saved. Read it again and repeat the change.",
+    "module" : "feature.boards",
+    "slug" : "board-changed",
+    "statuses" : [ 409 ],
+    "title" : "The board was changed meanwhile"
+  }, {
+    "description" : "The caller keeps as many boards as one user may. Delete one first.",
+    "module" : "feature.boards",
+    "slug" : "board-limit",
+    "statuses" : [ 409 ],
+    "title" : "Too many boards"
+  }, {
+    "description" : "The caller already has a board of this name. Choose another name, or change that board.",
+    "module" : "feature.boards",
+    "slug" : "board-name-taken",
+    "statuses" : [ 409 ],
+    "title" : "Board name already used"
+  }, {
     "description" : "The broker answered with something Rahdar could not read or does not expect. Check that the endpoint is the right system and version.",
     "module" : "platform.broker",
     "slug" : "broker-bad-response",
@@ -306,6 +324,12 @@
     "slug" : "cluster-already-registered",
     "statuses" : [ 409 ],
     "title" : "These brokers are already registered"
+  }, {
+    "description" : "The server's clusters file declares this cluster, so its connection is not changed and it is not removed here. Change the file, or take the cluster out of it first.",
+    "module" : "platform.clusters",
+    "slug" : "cluster-declared",
+    "statuses" : [ 409 ],
+    "title" : "The cluster is declared in a file"
   }, {
     "description" : "The brokers did not report an identity for the cluster, so Rahdar cannot tell whether it is already registered. Check the connection and the brokers' health, then retry.",
     "module" : "platform.clusters",

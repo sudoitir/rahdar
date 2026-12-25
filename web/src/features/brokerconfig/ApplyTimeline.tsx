@@ -30,7 +30,7 @@ export function ApplyTimeline({ progress }: Readonly<{ progress: ApplyProgress[]
   if (progress.length === 0) {
     return (
       <Text size="sm" role="status">
-        Applying — waiting for the first node to report…
+        Applying. Waiting for the first node to report…
       </Text>
     );
   }

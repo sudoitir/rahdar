@@ -43,13 +43,13 @@ function blastRadius(operation: BulkOperation, preview: BulkRunDetailView, moves
     const to = `${plural(acting.length, 'group')} to the end of the log`;
     const known = acting.filter((i) => i.skipped != null);
     if (known.length === 0) {
-      return `Moves ${to}, skipping a number of records that is unavailable. No record is deleted; the groups will not read the records they skip. The hold stays disarmed until every group in the run has a count.`;
+      return `Moves ${to}, skipping an unknown number of records the groups will not read. No record is deleted. You can confirm once every group in the run has a count.`;
     }
     const records = plural(
       known.reduce((sum, i) => sum + (i.skipped ?? 0), 0),
       'record',
     );
-    return `Moves ${to}, skipping ${known.length === acting.length ? '' : 'at least '}${records}. No record is deleted; the groups will not read the records they skip. Records an open transaction still holds stay.`;
+    return `Moves ${to}, skipping ${known.length === acting.length ? '' : 'at least '}${records} the groups will not read. No record is deleted. Records held by an open transaction stay.`;
   }
   if (run.estimate == null || (acting.length > 0 && acting.every((i) => i.affected == null))) {
     return `${scope}. How many messages that destroys is unavailable. This cannot be undone.`;
@@ -376,8 +376,8 @@ export function BulkPreviewDialog({
               <Text size="sm">
                 This run would {moves ? 'skip' : 'destroy'}{' '}
                 {data.run.estimate == null ? '' : formatNumber(data.run.estimate)} {moves ? 'records' : 'messages'},
-                over the cap of {formatNumber(data.run.cap)}. It can run only with the cap overridden for this run, and
-                the override is recorded in the audit log.
+                over the cap of {formatNumber(data.run.cap)}. To run it, override the cap. The audit log records the
+                override.
               </Text>
               <Checkbox
                 label="Override the safety cap for this run"

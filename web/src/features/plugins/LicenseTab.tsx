@@ -131,8 +131,8 @@ export function LicenseTab({
           <Text size="sm">
             Stores <b className={styles.num}>{file?.name}</b> ({file ? Math.ceil(file.size / 1024) : 0} KB) as the
             license of {info.title}
-            {missing ? '.' : ', replacing the current one.'} A license file is at most 64 KB. {info.title} decides
-            whether it accepts the file; Rahdar does not read it.
+            {missing ? '.' : ', replacing the current one.'} The limit is 64 KB. The plugin decides whether it accepts
+            the file.
           </Text>
         </Stack>
       </ConfirmAction>
@@ -148,8 +148,8 @@ export function LicenseTab({
         onConfirm={() => remove.mutate(plugin.id, { onSuccess: () => setRemoving(false) })}
       >
         <Text size="sm">
-          Deletes the stored file. {info.title} is told at once and then has no license; what it does without one is its
-          own rule. Upload the file again, or a new one, to restore it.
+          Deletes the stored file and leaves {info.title} without a license at once. What happens then depends on the
+          plugin. To restore it, upload a license again.
         </Text>
       </ConfirmAction>
     </Stack>

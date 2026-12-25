@@ -72,8 +72,7 @@ export function RecoveryCodesDialog({
       {codes ? (
         <Stack gap="md">
           <Text size="sm">
-            If you lose your authenticator app or passkey, each of these codes signs you in once. They are shown only
-            now, and cannot be shown again.
+            Each code signs you in once if you lose your authenticator app or passkey. They cannot be shown again.
           </Text>
 
           <ul className={classes.codes} aria-label="Recovery codes">
@@ -119,8 +118,7 @@ export function RecoveryCodesDialog({
           <VisuallyHidden aria-live="polite">{downloaded ? `Saved as ${filename()}.` : ''}</VisuallyHidden>
 
           <Text size="xs" c="dimmed">
-            This window stays open until you confirm below. Escape does not close it, so the codes are not lost by a
-            stray key press.
+            This window stays open until you confirm below.
           </Text>
 
           <Checkbox

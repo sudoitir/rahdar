@@ -12,6 +12,7 @@ import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertFiri
 import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertRuleEntity;
 import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertRuleRepository;
 import io.github.sudoitir.rahdar.feature.alerting.web.AlertViews.AlertFiringView;
+import io.github.sudoitir.rahdar.feature.alerting.web.AlertViews.AlertStartView;
 import io.github.sudoitir.rahdar.feature.alerting.web.AlertViews.ClusterFiringCountView;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.security.Grant;
@@ -204,6 +205,55 @@ class FiringAcrossClustersIntegrationTest extends PostgresIntegrationTest {
         UUID nobodys = UUID.randomUUID();
         assertThatThrownBy(() -> alertService.firingAcrossClusters(us)).isInstanceOf(NotFoundException.class);
         assertThatThrownBy(() -> alertService.firingAcrossClusters(nobodys)).isInstanceOf(NotFoundException.class);
+    }
+
+    private List<String> started(Set<UUID> of, String subscription) {
+        Instant now = Instant.now();
+        Set<UUID> mine = Set.of(eu, us);
+        return alertService.started(of, new FiringTime(now.minusSeconds(35), now), subscription).alerts().stream()
+                .filter(a -> a.clusterId() == null ? a.ruleName().equals("store quota") : mine.contains(a.clusterId()))
+                .map(AlertStartView::ruleName)
+                .toList();
+    }
+
+    @Test
+    void theStartsAreThoseOfTheTimeNewestFirstAndNarrowedByCluster() {
+        assertThat(started(Set.of(), null)).containsExactly("store quota", "us down", "eu deep");
+        assertThat(started(Set.of(us), null)).containsExactly("us down");
+    }
+
+    @Test
+    void theStartsLeaveOutWhatTheCallerMayNotSee() {
+        signInWith(Set.of(alertRead(us)));
+
+        assertThat(started(Set.of(), null)).containsExactly("us down");
+        assertThat(started(Set.of(eu), null)).isEmpty();
+    }
+
+    @Test
+    void theStartsLeaveOutARuleTheCallerMayNotSee() {
+        signInWith(Set.of(alertRead(eu)));
+
+        assertThat(started(Set.of(), null)).isEmpty();
+    }
+
+    @Test
+    void theStartsAreNoneForACallerWhoReadsAlertsNowhere() {
+        signInWith(Set.of());
+
+        assertThat(started(Set.of(), null)).isEmpty();
+        assertThatThrownBy(() -> alertService.week()).isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    void theStartsOfOneSubscriptionCountEveryNodesAndNoNameLikeIt() {
+        long now = Instant.now().getEpochSecond();
+        fire(eu, euThreshold, "subscription:orders/eu", now - 5);
+        fire(eu, euThreshold, "node:" + UUID.randomUUID() + "/subscription:orders/eu", now - 4);
+        fire(eu, euThreshold, "subscription:eu", now - 3);
+
+        assertThat(started(Set.of(eu), "orders/eu")).hasSize(2);
+        assertThat(started(Set.of(eu), "eu")).hasSize(1);
     }
 
     @Test

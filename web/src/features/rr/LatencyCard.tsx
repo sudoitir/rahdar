@@ -12,7 +12,7 @@ import { Section } from '../../ui/Section.tsx';
 export function LatencyCard({ clusterId }: Readonly<{ clusterId: string }>) {
   const tracing = useClusterFeature(clusterId, FEATURE.requestReply);
   return (
-    <Section variant="card" title="Request-reply latency" description="milliseconds — current live window only">
+    <Section variant="card" title="Request-reply latency" description="Milliseconds, current live window only">
       {tracing.refusal ? <FeatureRefusedNotice status={tracing} /> : <LatencyPanel clusterId={clusterId} />}
     </Section>
   );

@@ -79,6 +79,7 @@ class StoreCoverageTest extends PostgresIntegrationTest {
             Map.entry(
                     "activemq_health",
                     "current state: one row per ActiveMQ Classic cluster, rewritten in place and removed with the cluster"),
+            Map.entry("declared_cluster", "configuration: one row per cluster the clusters file declares"),
             Map.entry("tls_certificate", "configuration: one row per certificate an operator uploaded"),
             Map.entry("kafka_connection", "configuration: one row per Kafka cluster, removed with its cluster"),
             Map.entry(
@@ -100,6 +101,7 @@ class StoreCoverageTest extends PostgresIntegrationTest {
             Map.entry("user_preference", "configuration: capped at 500 keys a person, and removed with its user"),
             Map.entry("user_group", "configuration: replaced at every sign-in, removed with its user"),
             Map.entry("team", "configuration"),
+            Map.entry("board", "configuration: capped at 100 a person, and removed with its owner"),
             Map.entry("saved_view", "configuration: capped at 200 a person, and removed with its owner"),
             Map.entry("team_pattern", "configuration: removed with its team or its cluster"),
             Map.entry("team_member", "configuration: removed with its team or its user"),

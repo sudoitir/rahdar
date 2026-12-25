@@ -22,6 +22,7 @@ import {
   type Trouble,
 } from '../../kernel/lanes/trouble.ts';
 import { formatCount } from '../../kernel/metrics/axis.ts';
+import { useChartMoments } from '../../kernel/metrics/useChartMoments.ts';
 import { TimeChart } from '../../kernel/metrics/TimeChart.tsx';
 import { useTitleParts } from '../../kernel/shell/pageTitle.ts';
 import { clockLabel } from '../../kernel/time/time.ts';
@@ -106,6 +107,14 @@ function LastHour({
     ? figures.rate.points.length > 0
     : figures.shared.some((f) => f.key === 'backlog' && f.value != null);
   const at = silent?.since ? Date.parse(silent.since) : null;
+  const [first, last] = [data?.times[0], data?.times.at(-1)];
+  const moments = useChartMoments({
+    clusters: [clusterId],
+    from: new Date(first ?? 0).toISOString(),
+    to: new Date(last ?? 0).toISOString(),
+    live: true,
+    enabled: first !== undefined && last !== undefined,
+  });
   let body;
   if (refused) body = <p className={classes.dim}>{reason}</p>;
   else if (data) {
@@ -119,6 +128,7 @@ function LastHour({
         format={rates ? rate : formatCount}
         fromZero
         between={rates}
+        moments={moments}
         mark={
           at !== null && at >= data.times[0]
             ? { at, label: `${silent!.name} ${silenceBegan(silent!.sinceKind)}` }
@@ -236,7 +246,10 @@ function Loaded({ overview: read, name }: Readonly<{ overview: ClusterOverviewVi
   const judged = useLaneHealth(clusterId);
   const listing = useNodeBacklogs(clusterId);
   const alertsOff = figures.shared.some((f) => f.key === 'firing-alerts' && f.accuracy === 'NOT_REPORTED');
-  const firing = useClusterFiring(clusterId, !alertsOff);
+  // Refused to this account, which the page says as that and not as a failure. Asking anyway would only be refused, and
+  // each refusal is an entry in the audit log.
+  const alertsWithheld = attention.sources.some((s) => s.id === 'alerts' && s.state === 'WITHHELD');
+  const firing = useClusterFiring(clusterId, !alertsOff && !alertsWithheld);
   const alerts = firing.data?.data ?? [];
   const topology = useNodePairs(clusterId);
   const pairs = topology.data?.nodes ?? [];
@@ -255,8 +268,6 @@ function Loaded({ overview: read, name }: Readonly<{ overview: ClusterOverviewVi
   // Read from some nodes, or without a subscription whose backlog nobody knows, a total is a floor; otherwise the
   // system's own estimate.
   const floor = answered < total || candidates.some((c) => c.stand.waiting === null);
-  // Refused to this account, which the page says as that and not as a failure.
-  const alertsWithheld = attention.sources.some((s) => s.id === 'alerts' && s.state === 'WITHHELD');
   const incomplete = attention.state !== 'OK' || firing.isError;
   const unwell =
     unwellOf(cluster) ??
@@ -294,7 +305,7 @@ function Loaded({ overview: read, name }: Readonly<{ overview: ClusterOverviewVi
           said={gapsOf(overview, candidates, {
             listing: listing.isError,
             health: judged.isError,
-            alerts: firing.isError && !alertsWithheld,
+            alerts: firing.isError,
             pairs: topology.isError,
           })}
         >

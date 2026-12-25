@@ -168,8 +168,8 @@ function EmailFields({ form }: KindFieldsProps) {
       </div>
       {security === 'NONE' ? (
         <Text size="xs" className={classes.warning}>
-          Without TLS the password and the alert cross the network in clear. STARTTLS, when chosen, is required — a
-          server that does not offer it fails the delivery rather than receiving it unencrypted.
+          Without TLS the password and the alert cross the network in clear. With STARTTLS, delivery fails if the server
+          does not offer it.
         </Text>
       ) : null}
       <div className={classes.form}>
@@ -337,7 +337,7 @@ function ChannelForm({
             <Text span fw="strong">
               Kind:
             </Text>{' '}
-            {kindLabel(kind)} — a channel’s kind cannot change; add a new channel for another kind.
+            {kindLabel(kind)}. This cannot change. For another kind, add a new channel.
           </Text>
         ) : (
           <Select
@@ -382,7 +382,7 @@ function ChannelForm({
               ? `${info.secretDescription} A secret is stored; leave blank to keep it.`
               : info.secretDescription
           }
-          placeholder={editing && hasSecret ? '•••••••• (stored — unchanged)' : info.secretPlaceholder}
+          placeholder={editing && hasSecret ? '•••••••• (stored, unchanged)' : info.secretPlaceholder}
           {...form.getInputProps('secret')}
           autoComplete="new-password"
           required={!info.secretOptional && !(editing && hasSecret)}
@@ -402,7 +402,7 @@ function ChannelForm({
         {kind === 'PAGERDUTY' ? <PagerDutyFields form={form} /> : null}
 
         <Switch
-          label={enabled ? 'Enabled — bound rules deliver here' : 'Disabled — bound rules skip this channel'}
+          label={enabled ? 'Enabled: bound rules deliver here' : 'Disabled: bound rules skip this channel'}
           {...form.getInputProps('enabled', { type: 'checkbox' })}
         />
 
@@ -452,7 +452,7 @@ export function TestOutcome({ result, kind }: Readonly<{ result: ChannelTestResu
       <Text size="sm">
         {result.permanent
           ? 'Retrying will not help: fix the URL, key or credentials and test again.'
-          : 'This may be temporary — the receiver was unreachable or overloaded. Real deliveries are retried with backoff.'}
+          : 'The receiver was unreachable or overloaded, which may be temporary. Real deliveries are retried.'}
       </Text>
     </Stack>
   );

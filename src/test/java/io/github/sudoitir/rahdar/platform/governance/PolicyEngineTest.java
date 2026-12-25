@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.platform.governance;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import io.github.sudoitir.rahdar.kernel.core.DecodedRecordView;
 import io.github.sudoitir.rahdar.platform.governance.GovernedMessage.Redaction;
@@ -81,6 +82,9 @@ class PolicyEngineTest {
         GovernedMessage governed = engine(List.of(rule("orders", RuleTarget.BODY_PATH, "email", DataClass.EMAIL)), 1024)
                 .govern(masked("orders"), content, false);
 
+        assertThat(governed.redactions())
+                .extracting(Redaction::location, Redaction::path, Redaction::clear)
+                .containsExactly(tuple(Location.BODY, "email", false));
         assertThat(governed.decoded().serialized()).doesNotContain("ada@example.com");
         assertThat(String.valueOf(governed.decoded().record())).doesNotContain("ada@example.com");
     }
@@ -100,8 +104,36 @@ class PolicyEngineTest {
         GovernedMessage governed = engine(List.of(rule("orders", RuleTarget.BODY_PATH, "email", DataClass.EMAIL)), 1024)
                 .govern(masked("orders"), content, false);
 
+        // Filed under the key, so a reader is told that what it sees of the key is not the key.
+        assertThat(governed.redactions())
+                .extracting(Redaction::location, Redaction::path, Redaction::clear)
+                .containsExactly(tuple(Location.HEADER, "key", false));
         assertThat(governed.decodedKey().serialized()).doesNotContain("ada@example.com");
         assertThat(String.valueOf(governed.decodedKey().record())).doesNotContain("ada@example.com");
+    }
+
+    @Test
+    void aJsonBodyWithNothingToMaskIsReturnedAsItWasWritten() {
+        String body = "{ \"amount\": 10.00,\n  \"rate\": 0.12345678901234567890 }";
+
+        assertThat(engine(List.of(), 1024)
+                        .govern(masked("orders"), props(Map.of(), body), false)
+                        .body())
+                .isEqualTo(body);
+        assertThat(engine(List.of(), 1024)
+                        .govern(masked("orders"), props(Map.of(), "null"), false)
+                        .body())
+                .isEqualTo("null");
+    }
+
+    @Test
+    void aNameGivenTwiceNeverBringsBackTheValueThatWasNotChecked() {
+        String body = "{\"email\":\"ada@example.com\",\"email\":null}";
+
+        GovernedMessage governed = engine(List.of(rule("orders", RuleTarget.BODY_PATH, "email", DataClass.EMAIL)), 1024)
+                .govern(masked("orders"), props(Map.of(), body), false);
+
+        assertThat(governed.body()).doesNotContain("ada@example.com");
     }
 
     @Test

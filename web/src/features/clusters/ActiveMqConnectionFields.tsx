@@ -149,8 +149,7 @@ export function ActiveMqConnectionFields({
       </FieldRow>
       {sendsPlaintext(f) ? (
         <Notice title="The credentials travel unencrypted" tone="warning">
-          A tcp or http address sends the account in the clear. You can still register the cluster; use ssl and https if
-          the broker offers them.
+          A tcp or http address sends the account in the clear. Use ssl and https if the broker offers them.
         </Notice>
       ) : null}
 
@@ -158,8 +157,7 @@ export function ActiveMqConnectionFields({
         <>
           <CertificateField {...form.getInputProps('tlsBundle')} />
           <Text size="xs" c="dimmed">
-            Host name verification is always on: a node whose certificate does not name the address it is reached at is
-            refused.
+            A node is refused if its certificate does not name the address it is reached at.
           </Text>
         </>
       ) : null}

@@ -199,7 +199,7 @@ function DisableDialog({
       confirmLabel="Disable account"
       consequence={
         user
-          ? `${user.username} is signed out everywhere and cannot sign in, their API keys stop working and their trusted devices are forgotten. Enabling the account again restores sign-in.`
+          ? `${user.username} is signed out everywhere and cannot sign in. Their API keys stop working and their trusted devices are forgotten. Enabling the account restores sign-in.`
           : ''
       }
       onConfirm={() => user && onConfirm(user)}
@@ -262,7 +262,7 @@ function resetFailure(error: { type: string; message: string }): string {
     return 'You cannot reset your own two-step verification here. Sign in with one of your recovery codes instead.';
   }
   if (error.type.endsWith('/mfa-required')) {
-    return 'This user must hold a second factor, so your own session has to have verified one. Sign out, sign in with your second factor, then try again.';
+    return 'This user must hold a second factor, so your session needs one too. Sign out, sign in with yours, then try again.';
   }
   return 'Nothing was reset. Try again.';
 }

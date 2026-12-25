@@ -24,6 +24,10 @@ import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.KafkaConnect
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.RabbitMqConnectionDetail;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 /**
@@ -84,6 +88,19 @@ final class ClusterDisplays {
         rows.add(DisplayRow.of("Adopt the running configuration", adopts ? "yes" : "no"));
     }
 
+    /** One row each: a value may hold what would separate two of them. */
+    private static void extensionRows(List<DisplayRow> rows, Map<String, String> before, Map<String, String> after) {
+        Map<String, String> old = before == null ? Map.of() : before;
+        Map<String, String> now = after == null ? Map.of() : after;
+        Set<String> names = new TreeSet<>(old.keySet());
+        names.addAll(now.keySet());
+        for (String name : names) {
+            if (!Objects.equals(old.get(name), now.get(name))) {
+                rows.add(new DisplayRow("OAuth extension " + name, old.get(name), now.getOrDefault(name, "none")));
+            }
+        }
+    }
+
     private static void kafkaRows(List<DisplayRow> rows, KafkaConnection k) {
         rows.add(DisplayRow.of("Security protocol", k.securityProtocol()));
         if (k.saslMechanism() != null) {
@@ -99,6 +116,7 @@ final class ClusterDisplays {
             if (oauth.scope() != null) {
                 rows.add(DisplayRow.of("OAuth scope", oauth.scope()));
             }
+            extensionRows(rows, null, oauth.extensions());
         }
         registryRows(rows, k.registryKind(), k.registryUrl(), k.registryCredentials() != null);
         connectRows(rows, k.connectUrl(), k.connectCredentials() != null);
@@ -203,6 +221,7 @@ final class ClusterDisplays {
                 addIfSet(rows, LABEL_ACCOUNT, now.username(), oauth.clientId());
                 rows.add(address("OAuth token endpoint", now.oauthTokenUrl(), oauth.tokenUrl()));
                 addIfSet(rows, "OAuth scope", now.oauthScope(), oauth.scope());
+                extensionRows(rows, now.oauthExtensions(), oauth.extensions());
             }
             rows.add(DisplayRow.of(LABEL_ACCOUNT_SECRET, REDACTED_PASSWORD));
         }

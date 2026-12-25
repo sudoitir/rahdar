@@ -207,3 +207,38 @@ Postgres 保存配置、用户和审计日志。来自 Broker 的数据表（`su
 - 添加、替换和删除需要对所有集群拥有 `cluster:write`。
 
 Rahdar 自身配置中的 SSL bundle（`SPRING_SSL_BUNDLE_*`）也可以选择，但只能通过配置修改。请等所有副本都运行带有此页面的版本后，再上传第一个证书或轮换加密密钥：旧版本无法使用已上传的证书，回滚后使用它们的连接会一直失败，直到再次升级。
+
+## 在文件中声明集群 {#clusters-file}
+
+将 `RAHDAR_CLUSTERS_FILE` 设为一个 YAML 文件，Rahdar 就会注册其中列出的集群，并让它们始终与文件一致。每个条目就是
+[`POST /api/v1/clusters`](./api.md) 的请求体，但不含 `adopt`，环境用名称表示。直接写在文件中的密码请加引号：
+
+```yaml
+clusters:
+  - name: eu-west-kafka
+    system: kafka
+    environment: Production        # 不存在时会自动创建
+    connection:
+      bootstrapServers: ["kafka-1.example.com:9093"]
+      securityProtocol: SASL_SSL
+      saslMechanism: SCRAM-SHA-512
+      credentials:
+        username: rahdar
+        password: ${file:/etc/rahdar/secrets/eu-west-kafka}   # 从文件读取
+  - name: eu-west-artemis
+    system: artemis
+    connection:
+      seedUrls: ["https://artemis-1.example.com:8161/console/jolokia"]
+      credentials:
+        username: rahdar
+        password: ${env:EU_WEST_ARTEMIS_PASSWORD}
+```
+
+- **每分钟**由一个副本读取该文件及其引用的密钥，并应用变更。每个副本都需要同一份文件。
+- **名称和系统都相同的已注册集群**会由文件接管，其历史记录和授权保持不变。
+- **控制台会显示这些集群的连接，但不能修改**，也不能移除集群。单个 Artemis 节点的地址仍可在控制台中设置，文件不会改动它。
+- **从文件中删除条目不会移除集群。**之后可以重新在控制台中编辑或移除它。
+- **重命名集群**时，先从文件中删除条目，在控制台中改名，再以新名称加回文件。
+- **某个条目失败时**，其他条目不受影响。日志会说明原因，一分钟后重试，之后间隔逐渐延长，最长 30 分钟。修正后的条目会在下次读取文件时立即重试。
+
+这些变更在审计记录中的操作者为 `system`，且无需等待审批：能写入该文件的人即有权决定。

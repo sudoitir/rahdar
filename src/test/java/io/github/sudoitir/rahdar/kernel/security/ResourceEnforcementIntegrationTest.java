@@ -695,6 +695,67 @@ class ResourceEnforcementIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void aMetricQueryAddsUpOnlyWhatTheCallerMayReadAndSaysSo() throws Exception {
+        sampled("orders.in", 10);
+        sampled("billing.in", 700);
+        String query = "/api/v1/metrics/query?metric=openbroker.backlog&cluster=" + cluster + "&splitBy=";
+
+        JsonNode split = body(call(get(query + "SUBSCRIPTION"), ordersViewer));
+        assertThat(split.get("series")
+                        .valueStream()
+                        .map(s -> s.at("/subscription/name").asString()))
+                .containsExactly("orders.in");
+        assertThat(split.get("more").asInt()).isZero();
+
+        for (String by : List.of("CLUSTER", "TOTAL")) {
+            JsonNode own =
+                    body(call(get(query + by), ordersViewer)).get("series").get(0);
+            assertThat(own.get("partial").asBoolean()).isTrue();
+            assertThat(own.get("points").valueStream().map(p -> p.get("value").asDouble()))
+                    .isNotEmpty()
+                    .containsOnly(10.0);
+            JsonNode all =
+                    body(call(get(query + by), platformOperator)).get("series").get(0);
+            assertThat(all.get("partial").asBoolean()).isFalse();
+            assertThat(all.get("points").valueStream().map(p -> p.get("value").asDouble()))
+                    .contains(710.0);
+        }
+    }
+
+    @Test
+    void aMetricQueryCountsAClusterTheCallerCannotSeeAsOneThatDoesNotExist() throws Exception {
+        UUID hidden = clusters.save(new ClusterEntity(ArtemisModule.SYSTEM, "hidden-" + UUID.randomUUID(), null, null))
+                .getId();
+        try {
+            for (UUID other : List.of(hidden, UUID.randomUUID())) {
+                MockHttpServletResponse response = call(
+                        get("/api/v1/metrics/query?metric=openbroker.backlog&cluster=" + cluster + "&cluster=" + other),
+                        ordersViewer);
+                assertThat(body(response).get("unknownClusters").asInt()).isEqualTo(1);
+                assertThat(response.getContentAsString()).doesNotContain(other.toString(), "hidden-");
+            }
+            assertThat(call(get("/api/v1/metrics/query?metric=openbroker.backlog"), ordersViewer)
+                            .getContentAsString())
+                    .doesNotContain("hidden-");
+        } finally {
+            clusters.deleteById(hidden);
+        }
+    }
+
+    private void sampled(String subscription, double value) {
+        jdbc.update("""
+                INSERT INTO metric_series (subject_kind, subject_path, metric, cluster_id, node_id)
+                VALUES ('QUEUE', ?, 'openbroker.backlog', ?, ?)
+                """, subscription, cluster, cluster);
+        for (int minute = 10; minute > 0; minute--) {
+            jdbc.update("""
+                    INSERT INTO metric_sample (ts, value, subject_kind, subject_path, metric, cluster_id, node_id)
+                    VALUES (now() - make_interval(mins => ?), ?, 'QUEUE', ?, 'openbroker.backlog', ?, ?)
+                    """, minute, value, subscription, cluster, cluster);
+        }
+    }
+
+    @Test
     void theAuditTrailShowsOnlyEventsAboutWhatTheCallerMayRead() throws Exception {
         audited("SUBSCRIPTION", "orders.in");
         audited("SUBSCRIPTION", "billing.in");

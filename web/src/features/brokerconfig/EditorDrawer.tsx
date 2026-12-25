@@ -66,8 +66,7 @@ export function EditorDrawer({
               <ErrorState error={error} />
               {error.type.endsWith('stale-revision') ? (
                 <Text size="sm">
-                  Someone saved while this editor was open. Reload the declaration and make this edit again on top of
-                  the newer revision.
+                  Someone saved while this editor was open. Reload the declaration and make this edit again.
                 </Text>
               ) : null}
             </Stack>

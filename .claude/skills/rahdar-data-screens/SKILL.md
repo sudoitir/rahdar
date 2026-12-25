@@ -25,6 +25,11 @@ shown as 0, and a short list that looked complete. Paths are under `web/src/`.
 | Name from an id, address of a cluster page | `nameOf`, `subscriptionLabel` (`kernel/api/resourceId.ts`), `clusterHref` (`kernel/routing/href.ts`) |
 | Result per node | `NodeOutcomeSummary` |
 | Toast; error text; server errors onto fields | `notify`; `readError`; `serverFieldErrors`, `focusFirstInvalid` (`ui/formErrors.ts`) |
+| Undo instead of a question, for what can be undone | `notify.undoable` |
+| The page's time | `TimeControl`, `useTimeWindow` (`kernel/time/`); the route's search extends `TimeWindow` |
+| A filter, sort, time and columns under a name | saved views (`kernel/views/`); on pages with a `DataTable` they come with it |
+| Something of a person's that follows them to another browser | `kernel/preferences/` |
+| Something kept for its owner, a team or everyone | `Sharing` in the backend's `kernel/views`, as saved views and boards do |
 | Link from data (runbook, documentation) | `safeHref` |
 | Focus after a dialog opened from a row | `focusBack` (`kernel/actions/`) |
 | Tiles and states in a diagram | `ui/graph/` |

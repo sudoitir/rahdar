@@ -174,7 +174,7 @@ export function MintKeyForm({
           }}
           allowDeselect={false}
           data={[
-            { value: GLOBAL, label: 'Global — every cluster' },
+            { value: GLOBAL, label: 'Global (every cluster)' },
             ...(clusters.data ?? []).map((c) => ({ value: c.id, label: c.name })),
           ]}
         />
@@ -281,10 +281,10 @@ function createFailure(error: Error): string | undefined {
   // Held for approval: not a failure, and the notice says what comes next.
   if (!(error instanceof ApiError)) return undefined;
   if (error.type.endsWith('/session-required')) {
-    return 'A key can only be created from a signed-in console session, not with another key. Sign in to the console and create it there.';
+    return 'A key cannot create another key. Sign in to the console and create it there.';
   }
   if (error.type.endsWith('/mfa-required')) {
-    return 'The role requires two-step verification, and this session has not completed it. Sign out, sign in with your second factor, then create the key.';
+    return 'The role requires two-step verification, which this session has not completed. Sign out, then sign in with your second factor.';
   }
   return 'No key was created. Try again.';
 }

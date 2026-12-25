@@ -202,8 +202,8 @@ export function AddressEditor({
           </FieldRow>
         ))}
         <Text size="sm" c="dimmed">
-          A declared queue is created where missing. One that exists with a different configuration is reported, never
-          changed — edit it from the Queues view. Nothing here deletes a queue.
+          Applying creates missing queues and never deletes one. An existing queue with a different configuration is
+          only reported. Edit it in the Queues view.
         </Text>
       </Section>
     </EditorDrawer>

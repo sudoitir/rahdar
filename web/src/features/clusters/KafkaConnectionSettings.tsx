@@ -50,6 +50,7 @@ function connectionFacts(cluster: ClusterDetail, stored: KafkaConnection): Descr
   if (f.oauthTokenUrl) {
     items.push({ term: 'Token endpoint', value: f.oauthTokenUrl }, { term: 'OAuth client id', value: f.oauthClientId });
     if (f.oauthScope) items.push({ term: 'Scope', value: f.oauthScope });
+    if (f.oauthExtensions) items.push({ term: 'Extensions', value: f.oauthExtensions.replaceAll('\n', ', ') });
   }
   items.push({ term: 'Certificate', value: f.tlsBundle || 'The system default' });
   if (f.clientId) items.push({ term: 'Client id', value: f.clientId });
@@ -209,8 +210,8 @@ export function KafkaConnectionForm({
         consequence={
           <Stack gap="xs">
             <Text size="sm">
-              This changes where or as whom Rahdar connects to <strong>{cluster.name}</strong>. The brokers accepted it
-              in the check; if they stop accepting it later, the cluster reads as unreachable until it is corrected.
+              Changes the address or account used for <strong>{cluster.name}</strong>. The brokers accepted it in the
+              check. If they later refuse it, the cluster shows as unreachable until you correct it.
             </Text>
             {update.isError ? <ErrorState variant="inline" error={update.error} /> : null}
           </Stack>

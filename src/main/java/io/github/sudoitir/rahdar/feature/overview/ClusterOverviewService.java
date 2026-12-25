@@ -685,7 +685,7 @@ public class ClusterOverviewService {
                                     null,
                                     "subscriptions"));
             shared.add(rateFigure(row.rate(), noCache ? unreadable : null));
-            shared.add(deadLetters(clusterId, f, systemName, noCache ? unreadable : null));
+            shared.add(deadLetters(clusterId, f, noCache ? unreadable : null));
             Long expired = row.deadLetters().expired();
             if (expired != null && expired > 0) {
                 shared.add(figure(
@@ -963,7 +963,7 @@ public class ClusterOverviewService {
         };
     }
 
-    private OverviewFigure deadLetters(UUID clusterId, ClusterFigures f, String systemName, String override) {
+    private OverviewFigure deadLetters(UUID clusterId, ClusterFigures f, String override) {
         String path = pathFor(clusterId, "dead-letters", "dead-letters");
         var d = f.row().deadLetters();
         if (d.state() == DeadLetterState.OK && d.count() != null) {
@@ -989,7 +989,7 @@ public class ClusterOverviewService {
                         OverviewAccuracy.NOT_REPORTED,
                         false,
                         OverviewTone.OK,
-                        systemName + " has no dead-letter destinations to count.",
+                        d.reason(),
                         path);
             default ->
                 figure(

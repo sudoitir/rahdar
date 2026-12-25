@@ -18,6 +18,7 @@ import jakarta.validation.constraints.Size;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import tools.jackson.core.JsonParser;
 import tools.jackson.databind.DeserializationContext;
@@ -540,12 +541,24 @@ public final class ClusterRequests {
             String clientSecret,
 
             @Schema(nullable = true, description = "Omitted lets the endpoint decide.")
-            String scope) {
+            String scope,
+
+            @Schema(
+                    nullable = true,
+                    description =
+                            "SASL extensions the brokers are sent beside the token, by name, such as the logical cluster of a hosted service. Not secret.")
+            Map<String, String> extensions) {
+
+        /** A client whose brokers need nothing beside the token. */
+        public KafkaOAuth(String tokenUrl, String clientId, String clientSecret, String scope) {
+            this(tokenUrl, clientId, clientSecret, scope, null);
+        }
 
         @Override
         public String toString() {
             return "KafkaOAuth[tokenUrl=" + tokenUrl + ", clientId=" + clientId + ", clientSecret="
-                    + (clientSecret == null ? "none" : SecretRedactor.MASK) + ", scope=" + scope + "]";
+                    + (clientSecret == null ? "none" : SecretRedactor.MASK) + ", scope=" + scope
+                    + ", extensions=" + extensions + "]";
         }
     }
 

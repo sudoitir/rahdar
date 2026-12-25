@@ -183,7 +183,9 @@ describe('LogCopyDialog destination', () => {
     mockWorld();
     open('REDRIVE');
 
-    expect(await screen.findByText(/Each record goes back to the topic it came from/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Each record goes back, on this cluster, to the topic its origin header names/),
+    ).toBeInTheDocument();
     expect(screen.queryByLabelText(/Target topic/)).not.toBeInTheDocument();
   });
 
@@ -377,7 +379,7 @@ describe('LogCopyDialog preview and confirmation', () => {
     const user = userEvent.setup();
     open('REDRIVE');
     const d = await screen.findByRole('dialog', { name: /Re-drive records from orders/ });
-    expect(within(d).getByText(/else, once you acknowledge it, the one the topic's name gives/)).toBeInTheDocument();
+    expect(within(d).getByText(/An origin taken from the topic's name needs your acknowledgement/)).toBeInTheDocument();
     await user.click(within(d).getByRole('button', { name: 'Preview' }));
 
     // One topic, two bases: the basis is in each term, and the guessed one is marked in words.

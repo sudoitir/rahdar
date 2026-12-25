@@ -43,8 +43,8 @@ export function BrokerNodeNotices({ nodes }: Readonly<{ nodes: FlowBrokerNodeVie
         <Section key={node.nodeId} variant="card" title={`${node.name ?? 'A node'} was partly sampled`}>
           <Text size="sm">
             Read {formatNumber(node.producersSeen)} of {formatNumber(node.producersTotal)} producers and{' '}
-            {formatNumber(node.consumersSeen)} of {formatNumber(node.consumersTotal)} consumers. Rates cover the sampled
-            clients only. Raise “Rows read per node” in Settings to sample more of this node.
+            {formatNumber(node.consumersSeen)} of {formatNumber(node.consumersTotal)} consumers. Rates cover only these.
+            Raise “Rows read per node” in Settings to sample more.
           </Text>
         </Section>
       ))}

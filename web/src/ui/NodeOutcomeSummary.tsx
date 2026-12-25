@@ -201,9 +201,9 @@ function statusWords(
     case 'ALREADY':
       return { text: alreadyLabel ?? 'already in this state' };
     case 'SKIPPED_NOT_LIVE':
-      return { text: 'skipped — not live', tone: 'warning' };
+      return { text: 'skipped, not live', tone: 'warning' };
     case 'UNSUPPORTED_VERSION':
-      return { text: 'skipped — broker release too old', tone: 'warning' };
+      return { text: 'skipped, broker release too old', tone: 'warning' };
     case 'FAILED':
       return { text: 'failed', tone: 'danger' };
     default:

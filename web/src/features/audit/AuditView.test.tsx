@@ -130,7 +130,7 @@ describe('AuditView', () => {
     expect(await screen.findByText('purge refused')).toBeInTheDocument();
   });
 
-  it('says an unknown event no longer exists', async () => {
+  it('says an unknown event was not found', async () => {
     search = { event: 404 };
     server.use(
       http.get('*/api/v1/clusters/c1/audit', () =>
@@ -145,7 +145,7 @@ describe('AuditView', () => {
     );
     renderWithProviders(<AuditView />);
 
-    expect(await screen.findByText('This audit event no longer exists')).toBeInTheDocument();
+    expect(await screen.findByText('Audit event not found')).toBeInTheDocument();
   });
 
   it('copies a link to the event from its row menu', async () => {
@@ -523,7 +523,7 @@ describe('AuditView event detail', () => {
     renderWithProviders(<AuditView />);
 
     const pane = await screen.findByRole('region', { name: 'The open audit event' });
-    expect(within(pane).queryByText(/no longer exists/)).not.toBeInTheDocument();
+    expect(within(pane).queryByText('Audit event not found')).not.toBeInTheDocument();
     expect(within(pane).queryByRole('alert')).not.toBeInTheDocument();
   });
 

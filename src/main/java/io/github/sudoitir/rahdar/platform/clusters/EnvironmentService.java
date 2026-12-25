@@ -41,6 +41,7 @@ public class EnvironmentService {
     private final ClusterRepository clusters;
     private final ScopedGrants grants;
     private final ClusterEnvironmentIndex environmentIndex;
+    private final DeclaredClusterStore declared;
     private final OperationGate gate;
     private final TransactionTemplate transactions;
     private final AdministrationAudit audit;
@@ -69,6 +70,18 @@ public class EnvironmentService {
     public EnvironmentView create(EnvironmentRequest request) {
         requireNameFree(request.name());
         return gatedCreate(new EnvironmentCreateParams(request.name(), request.colour(), request.sortOrder()));
+    }
+
+    /** The environment of this name, made when there is none: the clusters file names environments. */
+    UUID named(String name) {
+        return transactions.execute(status -> environments
+                .findByName(name)
+                .orElseGet(() -> {
+                    EnvironmentEntity created = environments.save(new EnvironmentEntity(name, null, 0));
+                    audit.changed("ENVIRONMENT_CREATE", AUDIT_TARGET, name, null);
+                    return created;
+                })
+                .getId());
     }
 
     @Gated("environment.create")
@@ -162,6 +175,7 @@ public class EnvironmentService {
 
     @Gated("cluster.assign-environment")
     private void gatedAssign(ClusterAssignParams p) {
+        declared.requireEnvironmentNotDeclared(p.clusterId());
         gate.run(Operation.of(p), () -> {
             transactions.executeWithoutResult(status -> {
                 clusters.lock(p.clusterId());

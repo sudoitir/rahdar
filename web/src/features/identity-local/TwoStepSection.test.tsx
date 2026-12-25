@@ -292,7 +292,7 @@ describe('TwoStepSection', () => {
     await user.click(await screen.findByRole('button', { name: 'Remove authenticator app' }));
     const dialog = await screen.findByRole('dialog', { name: 'Remove the authenticator app?' });
     expect(
-      within(dialog).getByText(/two-step verification turns off: your recovery codes are deleted/),
+      within(dialog).getByText(/two-step verification turns off\. Your recovery codes are deleted/),
     ).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Remove authenticator app' })).toBeEnabled();
     unmount();

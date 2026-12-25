@@ -199,8 +199,7 @@ function MissingVersions({ s }: Readonly<{ s: SecretsStatus }>) {
           return `Version ${v} still protects ${formatNumber(n)} stored ${secretNoun(n)}.`;
         })
         .join(' ')}{' '}
-      Those secrets cannot be read until the key is restored to the provider. Restore it, then rotate so nothing depends
-      on it.
+      Those secrets cannot be read until you restore the key to the provider. Then rotate so nothing depends on it.
     </Notice>
   );
 }
@@ -324,8 +323,8 @@ function RotationSummary({ rotation: r }: Readonly<{ rotation: RotationView }>) 
         </Text>
         {settling ? (
           <Text size="sm">
-            Every secret is re-wrapped. Rahdar is confirming that no replica still writes under the old key; this
-            finishes within a minute.
+            Every secret is re-wrapped. Checking that no replica still writes under the old key. This finishes within a
+            minute.
           </Text>
         ) : null}
         {r.status === 'RUNNING' ? <Text size="sm">Running for {elapsed(r.startedAt, now)}.</Text> : null}

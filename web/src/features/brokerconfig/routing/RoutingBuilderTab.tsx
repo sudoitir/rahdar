@@ -39,8 +39,7 @@ export function RoutingBuilderTab({ clusterId }: Readonly<{ clusterId: string }>
       <Stack gap="sm">
         <ErrorState error={declaration.error} onRetry={() => void declaration.refetch()} />
         <Text size="sm" c="dimmed">
-          The builder draws the declaration, so it has nothing to draw until the declaration can be read. The Diverts
-          and Bridges tabs read the brokers directly.
+          Nothing can be drawn until the declaration can be read. The Routes tab reads the brokers directly.
         </Text>
       </Stack>
     );

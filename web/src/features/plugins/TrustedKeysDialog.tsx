@@ -80,8 +80,8 @@ export function TrustedKeysDialog({ opened, onClose }: Readonly<{ opened: boolea
     >
       <Stack gap="var(--as-space-card)">
         <Text size="sm" c="dimmed">
-          A plugin is verified when it is signed by one of these keys. Removing a key marks every plugin it signed as
-          unverified at once, and blocks their updates unless a trusted key signs them.
+          Plugins signed by these keys are verified. Removing a key makes its plugins unverified at once and blocks
+          their updates unless a trusted key signs them.
         </Text>
         <StepUp returnTo={`${globalThis.location.pathname}?tab=plugins`} />
         <DataTable
@@ -100,7 +100,7 @@ export function TrustedKeysDialog({ opened, onClose }: Readonly<{ opened: boolea
             <EmptyState
               kind="empty"
               title="No key is trusted yet"
-              description="Only unverified plugins can be installed, and only while they are allowed below. Trust a publisher's key from a plugin's review, or paste one here."
+              description="Only unverified plugins can be installed, if allowed below. Trust a key from a plugin's review, or paste one here."
             />
           }
         />
@@ -142,9 +142,8 @@ export function TrustedKeysDialog({ opened, onClose }: Readonly<{ opened: boolea
               }
             />
             <Text size="sm" className={styles.danger}>
-              Danger: an unverified plugin runs code inside Rahdar with its access to your brokers and database, and
-              nobody you trust vouches for it. Each such install is audited and shown with an Unverified badge. Leave
-              this off unless you build the plugins yourself.
+              Danger: an unverified plugin runs code with access to your brokers and database, and nobody you trust
+              vouches for it. Leave this off unless you build the plugins yourself.
             </Text>
           </Stack>
         ) : null}
@@ -170,8 +169,8 @@ export function TrustedKeysDialog({ opened, onClose }: Readonly<{ opened: boolea
       >
         <Stack gap="xs">
           <Text size="sm">
-            Plugins signed by this key stop being verified as soon as you confirm, and their next update is refused
-            unless a trusted key signs it.
+            Its plugins become unverified as soon as you confirm. Their next update is refused unless a trusted key
+            signs it.
           </Text>
           <Text size="sm">
             {becomingUnverified.length > 0

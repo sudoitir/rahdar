@@ -55,7 +55,7 @@ export function ReplyDestinationsInput({
 
 /** What the patterns resolve to right now, or that they match nothing yet. */
 function resolvedWords(count: number, preview: string, overflow: number): string {
-  if (count === 0) return 'Matches nothing on this cluster yet — tracing begins when a matching subscription appears.';
+  if (count === 0) return 'Matches nothing on this cluster yet. Tracing begins when a matching subscription appears.';
   const more = overflow > 0 ? ` and ${overflow} more` : '';
   return `Resolves to ${formatNumber(count)} destination${count === 1 ? '' : 's'}: ${preview}${more}`;
 }
@@ -72,15 +72,13 @@ export function ReplyDestinationsHelp({ clusterId, value }: Readonly<{ clusterId
       <Text id="reply-destinations-help" size="xs" c="dimmed">
         {value.length === 0 ? (
           <>
-            Empty means replies arrive on a <strong>temporary subscription</strong> named by each request&rsquo;s{' '}
-            <Code>replyTo</Code>. If your responders answer on a shared subscription instead, name it here — otherwise
-            no reply can be joined to its request.
+            Leave empty for <strong>temporary subscriptions</strong> named by <Code>replyTo</Code>. Name a shared reply
+            subscription here, or its replies cannot be joined to requests.
           </>
         ) : (
           <>
-            <Code>*</Code> matches any run of characters, so <Code>orders.reply.*</Code> covers one reply subscription
-            per responder, including ones that do not exist yet. Matching is anchored, and Artemis&rsquo;s{' '}
-            <Code>#</Code> is not a wildcard here.
+            <Code>*</Code> matches any characters, so <Code>orders.reply.*</Code> also covers future subscriptions.
+            Patterns match the whole name. <Code>#</Code> is not a wildcard here.
           </>
         )}
       </Text>
@@ -100,8 +98,8 @@ export function ReplyDestinationsHelp({ clusterId, value }: Readonly<{ clusterId
       ) : null}
       {isError ? (
         <Text size="xs" c="dimmed">
-          Could not read this cluster&rsquo;s destinations, so matches are not shown here. Patterns are still saved, and
-          the server resolves them.{' '}
+          This cluster&rsquo;s destinations could not be read, so matches are not shown. Patterns are still saved and
+          used.{' '}
           <Button variant="subtle" size="compact-xs" onClick={retry}>
             Retry
           </Button>

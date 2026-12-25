@@ -427,11 +427,8 @@ describe('ApiKeysPanel', () => {
   });
 
   it.each([
-    [
-      'session-required',
-      /only be created from a signed-in console session.*Sign in to the console and create it there/,
-    ],
-    ['mfa-required', /has not completed it\. Sign out, sign in with your second factor, then create the key/],
+    ['session-required', /A key cannot create another key.*Sign in to the console and create it there/],
+    ['mfa-required', /has not completed\. Sign out, then sign in with your second factor/],
   ])('says why a key was refused (%s) and what to do', async (slug, advice) => {
     mockBaseApis([{ scopeType: 'GLOBAL', scopeId: null, permissions: ['cluster:read'] }]);
     server.use(

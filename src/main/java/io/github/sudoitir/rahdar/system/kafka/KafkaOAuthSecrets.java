@@ -45,7 +45,8 @@ class KafkaOAuthSecrets {
                         connection.getOauthTokenUrl(),
                         connection.getOauthClientId(),
                         vault.open(SecretVault.aad(clusterId, AAD_KIND), connection.getOauthSecret()),
-                        connection.getOauthScope()))
+                        connection.getOauthScope(),
+                        connection.getOauthExtensions()))
                 : Optional.empty();
     }
 }

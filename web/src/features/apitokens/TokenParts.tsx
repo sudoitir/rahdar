@@ -23,7 +23,7 @@ export function OneTimeSecret({ value, note, onDone }: Readonly<{ value: string;
     <Stack gap="sm">
       <div>
         <StatusBadge tone="warning">Shown once</StatusBadge>
-        <Text size="sm">This value is shown once. Copy it now — it cannot be retrieved again.</Text>
+        <Text size="sm">Copy this value now. It is shown once and cannot be retrieved again.</Text>
       </div>
       {note ? <Text size="sm">{note}</Text> : null}
       <FieldRow>
@@ -44,7 +44,7 @@ export function OneTimeSecret({ value, note, onDone }: Readonly<{ value: string;
         </CopyButton>
       </FieldRow>
       <Text size="xs" c="dimmed">
-        This window stays open until you confirm below, so the key is not lost by a stray click or key press.
+        This window stays open until you confirm below.
       </Text>
       <DialogActions>
         <Button onClick={onDone}>I&apos;ve copied the key</Button>

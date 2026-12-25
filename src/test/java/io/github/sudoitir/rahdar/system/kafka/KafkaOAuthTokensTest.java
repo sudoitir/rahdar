@@ -19,6 +19,7 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -100,6 +101,17 @@ class KafkaOAuthTokensTest {
         String account = new String(
                 Base64.getDecoder().decode(accounts.getFirst().substring("Basic ".length())), StandardCharsets.UTF_8);
         assertThat(account).startsWith("rah+dar:").endsWith("%2B%2F+%25");
+    }
+
+    @Test
+    void whatTheClientNamesGoesBesideItsToken() {
+        Client plain = client();
+        Client hosted = new Client(
+                plain.tokenUrl(), plain.clientId(), secret, plain.scope(), Map.of("logicalCluster", "lkc-1"));
+        KafkaOAuthTokens tokens = tokens(List.of());
+
+        assertThat(tokens.token(hosted).extensions()).containsExactly(Map.entry("logicalCluster", "lkc-1"));
+        assertThat(tokens.token(plain).extensions()).isEmpty();
     }
 
     @Test

@@ -62,7 +62,7 @@ describe('state words', () => {
     expect(nodeStateWords('IN_SYNC')).toEqual({ text: 'in sync' });
     expect(nodeStateWords('DRIFTED')).toEqual({ text: 'drifted', tone: 'warning' });
     expect(nodeStateWords('NOT_EVALUATED')).toEqual({ text: 'not evaluated' });
-    expect(nodeStateWords('UNREACHABLE')).toEqual({ text: 'unreachable — not evaluated', tone: 'warning' });
+    expect(nodeStateWords('UNREACHABLE')).toEqual({ text: 'unreachable, not evaluated', tone: 'warning' });
     expect(nodeStateWords('MYSTERY' as ConfigNodeStateView['state'])).toEqual({ text: 'MYSTERY' });
   });
 
@@ -74,7 +74,7 @@ describe('state words', () => {
     expect(findingKindWords('DIVERGENT_ADDRESS')).toMatch(/^Address keeps a routing type/);
     expect(findingKindWords('NOT_EVALUATED')).toBe('Not evaluated');
     expect(findingKindWords('UNVERIFIABLE')).toBe('Cannot be verified');
-    expect(findingKindWords('NOT_CONNECTED')).toMatch(/a fault, not drift$/);
+    expect(findingKindWords('NOT_CONNECTED')).toMatch(/a fault, not drift\)$/);
     expect(findingKindWords('SOME_NEW_KIND')).toBe('some new kind');
   });
 
@@ -94,12 +94,12 @@ describe('state words', () => {
     const step = (status: string, verified = 'NOT_VERIFIED') => stepStatusWords({ status, verified } as never);
     expect(step('WOULD_APPLY')).toEqual({ text: 'would apply' });
     expect(step('APPLIED', 'VERIFIED')).toEqual({ text: 'applied and verified' });
-    expect(step('APPLIED', 'MISMATCH')).toEqual({ text: 'applied — read back differs', tone: 'danger' });
-    expect(step('APPLIED', 'UNVERIFIABLE')).toEqual({ text: 'applied — cannot be verified' });
+    expect(step('APPLIED', 'MISMATCH')).toEqual({ text: 'applied, read back differs', tone: 'danger' });
+    expect(step('APPLIED', 'UNVERIFIABLE')).toEqual({ text: 'applied, cannot be verified' });
     expect(step('ALREADY')).toEqual({ text: 'already as declared' });
     expect(step('FAILED')).toEqual({ text: 'failed', tone: 'danger' });
     expect(step('NOT_ATTEMPTED')).toEqual({ text: 'not attempted', tone: 'warning' });
-    expect(step('SKIPPED_NOT_LIVE')).toEqual({ text: 'skipped — not live', tone: 'warning' });
+    expect(step('SKIPPED_NOT_LIVE')).toEqual({ text: 'skipped, not live', tone: 'warning' });
     expect(step('NEW')).toEqual({ text: 'NEW' });
   });
 });
@@ -213,7 +213,7 @@ describe('appliedWords', () => {
 
   it('warns when no node is live', () => {
     expect(appliedWords(declaration([node({ live: false })]))).toEqual({
-      text: 'Revision 3 — no node is live, so nothing could be applied or compared',
+      text: 'Revision 3: no node is live, so nothing could be applied or compared',
       tone: 'warning',
     });
   });
@@ -222,9 +222,9 @@ describe('appliedWords', () => {
     const part = appliedWords(
       declaration([node({ verifiedRevision: 3 }), node({ nodeName: 'n2', verifiedRevision: 2 })]),
     );
-    expect(part).toEqual({ text: 'Revision 3 — applied to 1 of 2 live nodes', tone: 'warning' });
+    expect(part).toEqual({ text: 'Revision 3: applied to 1 of 2 live nodes', tone: 'warning' });
     const all = appliedWords(declaration([node({ verifiedRevision: 3 })]));
-    expect(all).toEqual({ text: 'Revision 3 — applied to 1 of 1 live node', tone: undefined });
+    expect(all).toEqual({ text: 'Revision 3: applied to 1 of 1 live node', tone: undefined });
   });
 });
 

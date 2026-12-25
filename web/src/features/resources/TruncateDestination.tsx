@@ -160,8 +160,7 @@ export function TruncateDestinationDialog({
           ) : null}
           {stale ? (
             <Notice tone="warning" title="The log changed since the preview">
-              Records were added or removed after the preview, so what it showed is out of date. Preview the cut again
-              before confirming.
+              Records were added or removed since. Preview the cut again before confirming.
             </Notice>
           ) : null}
           {truncate.isError && !truncate.variables?.dryRun && !refusal && !stale ? (

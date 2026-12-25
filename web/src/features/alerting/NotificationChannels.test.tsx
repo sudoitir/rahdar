@@ -321,7 +321,7 @@ describe('NotificationChannels: the list and its row actions', () => {
     reply = { delivered: false, permanent: false, durationMs: 3 };
     await user.click(send);
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('The receiver gave no reason.'));
-    expect(screen.getByRole('status')).toHaveTextContent('This may be temporary');
+    expect(screen.getByRole('status')).toHaveTextContent('which may be temporary');
   });
 
   it('announces a test that could not be sent at all', async () => {

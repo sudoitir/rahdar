@@ -281,7 +281,7 @@ describe('ExpectationsView', () => {
     await user.click(remove);
 
     const dialog = await screen.findByRole('dialog', { name: 'Stop tracing this destination' });
-    expect(within(dialog).getByText(/Flows already recorded stay/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/are deleted and cannot be restored\. Recorded flows stay/)).toBeInTheDocument();
     const confirm = within(dialog).getByRole('button', { name: 'Stop tracing' });
     expect(deleted).toBe(0);
 

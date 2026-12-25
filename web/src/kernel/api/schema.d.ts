@@ -484,6 +484,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/boards/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["boardGet"];
+        put: operations["boardUpdate"];
+        post?: never;
+        delete: operations["boardDelete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/audit-destinations/{id}": {
         parameters: {
             query?: never;
@@ -2740,6 +2756,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/boards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["boardList"];
+        put?: never;
+        post: operations["boardCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/second-factor": {
         parameters: {
             query?: never;
@@ -3884,6 +3916,23 @@ export interface paths {
             cookie?: never;
         };
         get: operations["operationTypes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/metrics/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One metric over chosen clusters and subscriptions, split, ranked and compared */
+        get: operations["seriesQueryQuery"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5764,6 +5813,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/alerts/started": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["alertSummaryStarted"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/alerts/firing": {
         parameters: {
             query?: never;
@@ -7145,6 +7210,87 @@ export interface components {
             /** @description The clusters whose connection uses it. */
             clusters: string[];
         };
+        BoardRequest: {
+            /** @description 1 to 80 characters, one of its kind per owner. */
+            name: string;
+            range: string;
+            panels: components["schemas"]["Panel"][];
+            /**
+             * @description PRIVATE when left out.
+             * @enum {string}
+             */
+            audience?: "PRIVATE" | "TEAM" | "EVERYONE";
+            /**
+             * Format: uuid
+             * @description The team to share with; only with TEAM, and only one the caller belongs to.
+             */
+            teamId?: string;
+            /**
+             * Format: date-time
+             * @description On a change: the updatedAt of the board that was read. The change is refused when the board has been changed since. Left out, it is written over whatever is there.
+             */
+            updatedAt?: string | null;
+        };
+        Panel: {
+            /** @description Unique on its board. */
+            id: string;
+            /** @enum {string} */
+            kind: "CHART" | "FIGURE" | "TOP" | "ALERTS" | "UNKNOWN";
+            /** @description Its title; one is made from what it asks for when left out. */
+            title?: string | null;
+            /**
+             * Format: int32
+             * @description Quarters of the board's width.
+             */
+            width: number;
+            /** @description The metric; null only for alerts. */
+            metric?: string | null;
+            /** @description The clusters it reads; empty for every cluster the reader sees. */
+            clusters?: string[];
+            /** @description A part of a subscription's name, a pattern when it holds a *, or one whole name in double quotes. */
+            name?: string | null;
+            /**
+             * @description What gets a line or a row of its own.
+             * @enum {string|null}
+             */
+            splitBy?: "TOTAL" | "CLUSTER" | "SUBSCRIPTION" | null;
+            /** Format: int32 */
+            top?: number | null;
+            /** @description Whether the window before is drawn beside it; false when left out. */
+            compare?: boolean;
+            /**
+             * Format: double
+             * @description The value it warns from.
+             */
+            warnAt?: number | null;
+            /**
+             * Format: double
+             * @description The value that is critical.
+             */
+            criticalAt?: number | null;
+        };
+        BoardView: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description The time it opens with, such as 24h. */
+            range: string;
+            /** @description In the order they are drawn. */
+            panels: components["schemas"]["Panel"][];
+            /**
+             * @description Who sees it besides its owner.
+             * @enum {string}
+             */
+            audience: "PRIVATE" | "TEAM" | "EVERYONE";
+            /** @description TEAM only: the team. */
+            team?: components["schemas"]["TeamRef"] | null;
+            /** @description The username of its owner. */
+            owner: string;
+            /** @description Whether the caller owns it, and so may change it. */
+            mine: boolean;
+            /** Format: date-time */
+            updatedAt: string;
+        };
         AuditDestinationRequest: {
             name: string;
             /**
@@ -8466,6 +8612,10 @@ export interface components {
             clientSecret?: string | null;
             /** @description Omitted lets the endpoint decide. */
             scope?: string | null;
+            /** @description SASL extensions the brokers are sent beside the token, by name, such as the logical cluster of a hosted service. Not secret. */
+            extensions?: {
+                [key: string]: string;
+            } | null;
         };
         RabbitMqConnection: {
             /**
@@ -8707,6 +8857,8 @@ export interface components {
             rabbitmq?: components["schemas"]["RabbitMqConnectionDetail"] | null;
             /** @description An ActiveMQ Classic cluster's connection; null for other systems. */
             activemq?: components["schemas"]["ActiveMqConnectionDetail"] | null;
+            /** @description Whether the server's clusters file declares the cluster, so that it is changed there. */
+            declared: boolean;
         };
         ClusterDetail: {
             /** Format: uuid */
@@ -8782,6 +8934,10 @@ export interface components {
             /** @description Where the account signs in, when it is an OAuth client. */
             oauthTokenUrl?: string | null;
             oauthScope?: string | null;
+            /** @description What the brokers are sent beside an OAuth client's token, by name. */
+            oauthExtensions?: {
+                [key: string]: string;
+            } | null;
         };
         KindName: {
             /** @description The name of one, such as Queue. */
@@ -12534,6 +12690,68 @@ export interface components {
             /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
             gaps?: components["schemas"]["ListGap"][];
         };
+        MetricPoint: {
+            /** Format: date-time */
+            ts: string;
+            /** Format: double */
+            value: number;
+            /** Format: double */
+            peak?: number | null;
+        };
+        QueriedSeries: {
+            /** @description Null for all clusters together. */
+            cluster?: components["schemas"]["SeriesCluster"] | null;
+            /** @description The subscription, when the split is by subscription. */
+            subscription?: components["schemas"]["SeriesSubscription"] | null;
+            /** @description True when the caller may read only some of the subscriptions behind it. */
+            partial: boolean;
+            points: components["schemas"]["MetricPoint"][];
+            /** @description The window before, at this window's times; null when it was not asked for. */
+            before?: components["schemas"]["MetricPoint"][] | null;
+        };
+        SeriesCluster: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description The name of the system the cluster runs. */
+            system: string;
+        };
+        SeriesQueryResponse: {
+            metric: string;
+            /** @enum {string} */
+            kind: "GAUGE" | "RATE";
+            unit: string;
+            /** @enum {string} */
+            splitBy: "TOTAL" | "CLUSTER" | "SUBSCRIPTION";
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            step: string;
+            /** @description True when the window or the step is not what was asked for. */
+            truncated: boolean;
+            /** @description The largest first, by their mean. */
+            series: components["schemas"]["QueriedSeries"][];
+            /**
+             * Format: int32
+             * @description How many more matched than the list holds.
+             */
+            more: number;
+            /** @description Clusters whose system does not report the metric. */
+            notReported: components["schemas"]["SeriesCluster"][];
+            /**
+             * Format: int32
+             * @description How many of the clusters asked for do not exist, or not for the caller.
+             */
+            unknownClusters: number;
+        };
+        SeriesSubscription: {
+            name: string;
+            /** @description The topic a consumer group reads, or the namespace a queue is in, such as a virtual host; null on a system that has neither. */
+            within?: string | null;
+            /** @description Its resource id; null when the subscription is gone. */
+            id?: string | null;
+        };
         PreferencesView: {
             /**
              * Format: uuid
@@ -14456,6 +14674,8 @@ export interface components {
             groupId?: string | null;
             correlationId?: string | null;
             userId?: string | null;
+            /** @description Where the sender asked for replies; null when it did not. */
+            replyTo?: string | null;
             body?: string | null;
             bodyEncoding: string;
             /** @description How a text body was compressed on the broker (gzip or deflate); null when it was not. */
@@ -14484,6 +14704,8 @@ export interface components {
             booleanProperties: {
                 [key: string]: boolean;
             };
+            /** @description The names of the string properties whose value is raw bytes, shown as base64. */
+            binaryProperties: string[];
             redactions: components["schemas"]["RedactionView"][];
             withheld: components["schemas"]["WithheldView"][];
             tombstone: boolean;
@@ -14922,14 +15144,6 @@ export interface components {
             nodeName: string;
             sampled: boolean;
             series: components["schemas"]["MetricSeries"][];
-        };
-        MetricPoint: {
-            /** Format: date-time */
-            ts: string;
-            /** Format: double */
-            value: number;
-            /** Format: double */
-            peak?: number | null;
         };
         MetricSeries: {
             metric: string;
@@ -16360,6 +16574,21 @@ export interface components {
             /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
             gaps?: components["schemas"]["ListGap"][];
         };
+        PagedViewBoardView: {
+            data: components["schemas"]["BoardView"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /**
+             * Format: int64
+             * @description The total across all pages; null when it is not known.
+             */
+            count?: number | null;
+            hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
+        };
         IdentityProviderView: {
             id: string;
             /**
@@ -16593,6 +16822,24 @@ export interface components {
             comparable: boolean;
             more: boolean;
             rows: components["schemas"]["AlertWeekRow"][];
+        };
+        AlertStartView: {
+            /** Format: int64 */
+            seq: number;
+            /**
+             * Format: uuid
+             * @description Null for an installation-scoped rule
+             */
+            clusterId?: string | null;
+            ruleName: string;
+            subscription?: string | null;
+            severity: string;
+            /** Format: date-time */
+            startedAt: string;
+        };
+        AlertStartsView: {
+            more: boolean;
+            alerts: components["schemas"]["AlertStartView"][];
         };
         ClusterFiringCountView: {
             /**
@@ -20736,6 +20983,185 @@ export interface operations {
                     "application/json": components["schemas"]["HeldOutcome"];
                 };
             };
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    boardGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BoardView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    boardUpdate: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BoardRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BoardView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    boardDelete: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
             /** @description No Content */
             204: {
                 headers: {
@@ -32596,6 +33022,126 @@ export interface operations {
             };
         };
     };
+    boardList: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PagedViewBoardView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    boardCreate: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BoardRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BoardView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     authSessionSecondFactor: {
         parameters: {
             query?: never;
@@ -38187,6 +38733,74 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PagedViewOperationTypeView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    seriesQueryQuery: {
+        parameters: {
+            query: {
+                metric: string;
+                /** @description Every cluster the caller sees when left out. */
+                cluster?: string[];
+                /** @description A part of a subscription's name, a pattern when it holds a *, or one whole name in double quotes. */
+                name?: string;
+                splitBy?: "TOTAL" | "CLUSTER" | "SUBSCRIPTION";
+                top?: number;
+                from?: string;
+                to?: string;
+                step?: string;
+                /** @description Adds the window before to every series. */
+                compare?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SeriesQueryResponse"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -45207,6 +45821,66 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["AlertWeekView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    alertSummaryStarted: {
+        parameters: {
+            query: {
+                cluster?: string[];
+                subscription?: string;
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AlertStartsView"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
