@@ -50,9 +50,9 @@ public class OutboundClients implements PluginScopedBeans, PluginBridge {
                 : null;
     }
 
-    public void requireAllowed(String field, String address) {
+    public void requireAllowed(String field, String endpoint) {
         try {
-            policy.requireAtConnect(field, address);
+            policy.requireAtConnect(field, endpoint);
         } catch (EndpointRefusedException e) {
             throw new OutboundException(Reason.REFUSED_ADDRESS, e.getMessage(), e);
         }
