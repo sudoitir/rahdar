@@ -196,7 +196,7 @@ class MessageGatedOperationsTest {
     void aPurgeOfAClusterReadAsOneIsPinnedByIdAndCarriesTheIdentityNote() {
         ResourceId id = ResourceId.parse("rabbitmq.classic-queue/orders");
         QueuePurgeParams params = new QueuePurgeParams(CLUSTER, "orders", id.format(), null, false);
-        when(messages.reachOfPurge(CLUSTER, id)).thenReturn(new Reach(40, "etag-1", "same configuration"));
+        when(messages.reachOfPurge(CLUSTER, id)).thenReturn(new Reach(40, "etag-1", "same configuration", false));
         when(messages.purge(CLUSTER, id, false, false)).thenReturn(new Attempt.Ok<>(new Outcome.Affected(40, null)));
         var purge = operations.queuePurgeOperation(messages, clusters, ids);
 

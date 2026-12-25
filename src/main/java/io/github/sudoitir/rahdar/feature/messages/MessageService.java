@@ -162,9 +162,9 @@ public class MessageService {
     record ResolvedQueue(ClusterNode node, String address, String routingType) {}
 
     /** What an operation would touch: how many messages, and the queue's identity for the gate's state key. */
-    public record Reach(long count, String identity, String detail) {
+    public record Reach(long count, String identity, String detail, boolean countUnknown) {
         public Reach(long count, String identity) {
-            this(count, identity, null);
+            this(count, identity, null, false);
         }
     }
 
@@ -1414,11 +1414,19 @@ public class MessageService {
         requireOffered(clusterId, action);
         requireAllowed(clusterId, queueName, action, req);
         if (action == MessageAction.RETRY) {
+            requireOneSelection(req);
             requireDeadLetterQueue(clusterId, queueName);
-            if (req.byFilter()) {
-                // The broker retries messages by id or all of them. Ignoring the filter would send all of them.
-                throw new IllegalArgumentException("Retry takes the ids of the messages, not a filter.");
-            }
+        }
+    }
+
+    /** No selection retries the whole queue, so one that was meant and came out empty or doubled must not read as none. */
+    private static void requireOneSelection(MessageActionRequest req) {
+        if (req.filter() != null && req.filter().isBlank()) {
+            throw new IllegalArgumentException(
+                    "The filter is empty. Send one the messages must match, or leave it out to retry every message.");
+        }
+        if (req.byFilter() && !req.ids().isEmpty()) {
+            throw new IllegalArgumentException("Send the messages' ids in positions, or a filter, and not both.");
         }
     }
 
@@ -1523,8 +1531,7 @@ public class MessageService {
         AuditEvent event = begin(action.auditName(), queueName, clusterId, node, auditParams(req), dryRun);
 
         requireMoveTarget(event, action, req);
-        // RETRY is by explicit id, or "retry all" (the DLQ replay); a filter was refused before.
-        boolean retryAll = action == MessageAction.RETRY && req.ids().isEmpty();
+        boolean retryAll = retriesAll(action, req);
 
         long cap = settings.intValue(BrokerSettings.BULK_CAP);
 
@@ -1552,6 +1559,9 @@ public class MessageService {
             if (idBased) {
                 return executeByIds(event, call, clusterId, queueName, node);
             }
+            if (action == MessageAction.RETRY && req.byFilter()) {
+                return executeByIds(event, matched(call, estimate), clusterId, queueName, node);
+            }
             long affected = perform(call);
             audit.succeed(event, affected);
             publishQueuesAfterCommit(clusterId, queueName);
@@ -1573,6 +1583,26 @@ public class MessageService {
             audit.fail(event, e.getMessage());
             throw e;
         }
+    }
+
+    /** No selection at all, which for a retry alone means every message of the queue. */
+    private static boolean retriesAll(MessageAction action, MessageActionRequest req) {
+        return action == MessageAction.RETRY && !req.byFilter() && req.ids().isEmpty();
+    }
+
+    /**
+     * A retry by filter as a retry of the messages that match now, because each is checked for where it came from. It
+     * takes no more than were counted against the cap, whatever has arrived since.
+     */
+    private QueueAction matched(QueueAction call, long counted) {
+        Set<String> ids = messages.idsMatching(
+                call.clusterId(),
+                call.resolved().node().getId(),
+                call.queue(),
+                call.req().filter(),
+                Math.clamp(counted, 0, Integer.MAX_VALUE));
+        MessageActionRequest chosen = new MessageActionRequest(List.copyOf(ids), null, null);
+        return new QueueAction(call.clusterId(), call.resolved(), call.queue(), call.action(), chosen, call.scope());
     }
 
     private void requireMoveTarget(AuditEvent event, MessageAction action, MessageActionRequest req) {
@@ -1645,7 +1675,7 @@ public class MessageService {
         try {
             WholeClusterPurge.Estimate estimate = wholeClusterPurge.estimate(clusterId, id);
             return new Reach(
-                    estimate.messages(), estimate.etag(), estimate.basis().note());
+                    estimate.messages(), estimate.etag(), estimate.basis().note(), estimate.unknown());
         } catch (BrokerException e) {
             throw BrokerFailures.translate(e);
         }
@@ -1861,7 +1891,7 @@ public class MessageService {
     private long estimate(
             UUID clusterId, ResolvedQueue resolved, String queueName, MessageAction action, MessageActionRequest req) {
         UUID node = resolved.node().getId();
-        if (action == MessageAction.RETRY && req.ids().isEmpty()) {
+        if (retriesAll(action, req)) {
             return messages.count(clusterId, node, queueName, null);
         }
         if (req.byFilter()) {
@@ -1874,7 +1904,7 @@ public class MessageService {
     private long perform(QueueAction call) {
         MessageActionRequest req = call.req();
         UUID node = call.resolved().node().getId();
-        if (call.action() == MessageAction.RETRY && req.ids().isEmpty()) {
+        if (retriesAll(call.action(), req)) {
             return call.scope().restricted()
                     ? retryFromCheckedOrigins(call)
                     : messages.byFilter(call.clusterId(), node, call.queue(), null, Optional.empty(), new Retry())
@@ -1956,6 +1986,9 @@ public class MessageService {
         List<String> ids = req.ids();
         List<String> skipped = List.of();
         if (call.action() == MessageAction.RETRY) {
+            if (ids.isEmpty()) {
+                return new BulkResult(0, List.of(), null);
+            }
             ids = fromOrigins(call, retryOrigins(call), req.ids());
             Set<String> retriable = new HashSet<>(ids);
             skipped = req.ids().stream().filter(id -> !retriable.contains(id)).toList();

@@ -6,6 +6,7 @@ import io.github.sudoitir.openbroker.operation.OperationResult;
 import io.github.sudoitir.openbroker.operation.Preview;
 import io.github.sudoitir.rahdar.platform.broker.IdentityBasis;
 import io.github.sudoitir.rahdar.platform.broker.WholeClusterOperations;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
@@ -25,12 +26,12 @@ public class WholeClusterPurge {
     }
 
     /** What a purge would remove now, the etag that holds that reading, and what the etag tracks. */
-    record Estimate(long messages, String etag, IdentityBasis basis) {}
+    record Estimate(long messages, boolean unknown, String etag, IdentityBasis basis) {}
 
     Estimate estimate(UUID clusterId, ResourceId id) {
         Preview preview = operations.preview(clusterId, id, PURGE);
-        return new Estimate(
-                WholeClusterOperations.messages(preview).orElse(0L), preview.etag(), operations.basis(preview));
+        Optional<Long> messages = WholeClusterOperations.messages(preview);
+        return new Estimate(messages.orElse(0L), messages.isEmpty(), preview.etag(), operations.basis(preview));
     }
 
     /** Runs the purge the estimate previewed: what the broker removed, or the estimate when it does not say. */

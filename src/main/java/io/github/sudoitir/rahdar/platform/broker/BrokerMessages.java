@@ -236,6 +236,11 @@ public class BrokerMessages {
         return ids(clusterId, nodeId, queue, Optional.of(filter), Integer.MAX_VALUE);
     }
 
+    /** The ids of the first {@code max} messages that match a filter in the system's own dialect. */
+    public Set<String> idsMatching(UUID clusterId, UUID nodeId, String queue, String filter, int max) {
+        return ids(clusterId, nodeId, queue, translated(() -> filter(gateway.cluster(clusterId), filter)), max);
+    }
+
     /**
      * The ids of the first {@code max} messages of the queue on the node, or of those that match a filter when one is
      * given, read a page at a time without their bodies.
@@ -247,15 +252,19 @@ public class BrokerMessages {
             ResourceId id = queueId(c, queue);
             Set<String> found = new LinkedHashSet<>();
             long offset = 0;
+            // One size for every page: a driver may refuse an offset that is not a multiple of it.
+            int size = Math.min(PAGE_CAP, max);
             while (found.size() < max) {
-                int size = (int) Math.min(PAGE_CAP, (long) max - found.size());
                 var page = c.messages()
                         .browse(
                                 id,
                                 Scope.node(node),
                                 new BrowseRequest(
                                         new Position.AtOffsets(Map.of(Shard.node(node), offset)), size, filter, 0));
-                page.messages().forEach(m -> found.add(m.ref().position()));
+                page.messages().stream()
+                        .map(m -> m.ref().position())
+                        .takeWhile(_ -> found.size() < max)
+                        .forEach(found::add);
                 if (page.messages().size() < size) {
                     break;
                 }
