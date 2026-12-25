@@ -1459,9 +1459,6 @@ platform.outbound.OutboundHttp	public abstract interface platform.outbound.Outbo
 platform.outbound.OutboundHttp	public platform.outbound.OutboundHttp$Response platform.outbound.OutboundHttp.send(platform.outbound.OutboundHttp$Request)
 platform.outbound.OutboundHttp	public void platform.outbound.OutboundHttp.close()
 platform.outbound.OutboundHttp$Request	is a java.lang.Record
-platform.outbound.OutboundHttp$Request	public byte[] platform.outbound.OutboundHttp$Request.body()
-platform.outbound.OutboundHttp$Request	public final boolean platform.outbound.OutboundHttp$Request.equals(java.lang.Object)
-platform.outbound.OutboundHttp$Request	public final int platform.outbound.OutboundHttp$Request.hashCode()
 platform.outbound.OutboundHttp$Request	public boolean platform.outbound.OutboundHttp$Request.equals(java.lang.Object)
 platform.outbound.OutboundHttp$Request	public byte[] platform.outbound.OutboundHttp$Request.body()
 platform.outbound.OutboundHttp$Request	public int platform.outbound.OutboundHttp$Request.hashCode()
@@ -1479,10 +1476,6 @@ platform.outbound.OutboundHttp$Request	public static final record platform.outbo
 platform.outbound.OutboundHttp$Request	public static platform.outbound.OutboundHttp$Request platform.outbound.OutboundHttp$Request.get(java.lang.String)
 platform.outbound.OutboundHttp$Request	public static platform.outbound.OutboundHttp$Request platform.outbound.OutboundHttp$Request.of(java.lang.String,java.lang.String)
 platform.outbound.OutboundHttp$Response	is a java.lang.Record
-platform.outbound.OutboundHttp$Response	public boolean platform.outbound.OutboundHttp$Response.successful()
-platform.outbound.OutboundHttp$Response	public byte[] platform.outbound.OutboundHttp$Response.body()
-platform.outbound.OutboundHttp$Response	public final boolean platform.outbound.OutboundHttp$Response.equals(java.lang.Object)
-platform.outbound.OutboundHttp$Response	public final int platform.outbound.OutboundHttp$Response.hashCode()
 platform.outbound.OutboundHttp$Response	public boolean platform.outbound.OutboundHttp$Response.equals(java.lang.Object)
 platform.outbound.OutboundHttp$Response	public boolean platform.outbound.OutboundHttp$Response.successful()
 platform.outbound.OutboundHttp$Response	public byte[] platform.outbound.OutboundHttp$Response.body()
