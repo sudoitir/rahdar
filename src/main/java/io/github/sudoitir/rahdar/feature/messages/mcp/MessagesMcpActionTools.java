@@ -130,6 +130,9 @@ public class MessagesMcpActionTools {
             Attempt<Outcome> attempt;
             if (kind == SubscriptionActionKind.PURGE && log) {
                 attempt = messages.purgeLog(id, found.id(), dry);
+            } else if (kind == SubscriptionActionKind.PURGE && kinds.readAsOne(id)) {
+                // A cluster that answers as one files its queues under no node, so a queue is found by its id only.
+                attempt = messages.purge(id, found.id(), dry, over);
             } else if (kind == SubscriptionActionKind.PURGE) {
                 attempt = messages.purge(id, q, null, dry, over);
             } else {
