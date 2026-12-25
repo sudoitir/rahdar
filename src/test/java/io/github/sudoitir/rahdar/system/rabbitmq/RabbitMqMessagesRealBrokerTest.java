@@ -7,10 +7,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup;
 
 import com.jayway.jsonpath.JsonPath;
+import io.github.sudoitir.rahdar.feature.messages.mcp.MessagesMcpActionTools;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterRepository;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshotUpsert;
 import io.github.sudoitir.rahdar.support.AdminAuthenticationExtension;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
+import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 import java.net.URI;
 import java.util.List;
 import java.util.UUID;
@@ -43,6 +45,9 @@ class RabbitMqMessagesRealBrokerTest extends PostgresIntegrationTest {
 
     @Autowired
     ClusterRepository clusters;
+
+    @Autowired
+    MessagesMcpActionTools agentTools;
 
     @Autowired
     RabbitMqScrape scrape;
@@ -159,6 +164,31 @@ class RabbitMqMessagesRealBrokerTest extends PostgresIntegrationTest {
                 .singleElement()
                 .asString()
                 .isNotBlank();
+    }
+
+    @Test
+    void anAgentPurgesAClassicAndAQuorumQueueAfterAPreviewThatChangesNothing() throws Exception {
+        for (String id :
+                List.of(CLASSIC + "/" + vhost + "/" + classic, "rabbitmq.quorum-queue/" + vhost + "/" + quorum)) {
+            String queue = id.substring(id.lastIndexOf('/') + 1);
+            int before = rabbit.messageCount(vhost, queue);
+
+            CallToolResult preview = purge(id, true, null);
+            assertThat(preview.isError()).as(preview.toString()).isNotEqualTo(true);
+            assertThat(rabbit.messageCount(vhost, queue)).isEqualTo(before).isPositive();
+
+            CallToolResult purged = purge(id, false, queue);
+            assertThat(purged.isError()).as(purged.toString()).isNotEqualTo(true);
+            assertThat(rabbit.messageCount(vhost, queue)).isZero();
+        }
+        assertThat(rabbit.call("GET", "/api/queues/" + RabbitMqBrokers.encode(vhost) + "/" + stream, null)
+                        .body())
+                .contains("\"messages\":5");
+    }
+
+    private CallToolResult purge(String subscription, boolean dryRun, String confirm) {
+        return agentTools.messageAction(
+                cluster.toString(), subscription, "purge", null, null, null, dryRun, confirm, null);
     }
 
     private static <T> List<T> all(String json, String path) {
