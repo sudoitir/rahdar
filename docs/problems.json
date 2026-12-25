@@ -1237,7 +1237,7 @@
     "statuses" : [ 422 ],
     "title" : "The set cannot be read"
   }, {
-    "description" : "The request body is over 4194304 bytes, so it was not read. A set and its values may have 1048576 characters each. Split the set into several.",
+    "description" : "The request body is over 8388608 bytes, so it was not read. A set and its values may have 1048576 characters each. Split the set into several.",
     "module" : "feature.sets",
     "slug" : "set-too-large",
     "statuses" : [ 413 ],
