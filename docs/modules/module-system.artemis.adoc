@@ -7,6 +7,7 @@
 * `i.g.s.r.s.a.ArtemisExpiry`
 * `i.g.s.r.s.a.ArtemisNodes`
 * `i.g.s.r.s.a.ArtemisTopologyGraph`
+* `i.g.s.r.s.a.ArtemisWholeQueueReads`
 * `i.g.s.r.s.a.BridgeOperations`
 * `i.g.s.r.s.a.BrokerAccountRoles`
 * `i.g.s.r.s.a.BrokerConnectors`
