@@ -4,11 +4,14 @@
 @ApplicationModule(
         displayName = "Plugin clusters",
         allowedDependencies = {
+            "kernel.audit",
             "kernel.core",
+            "kernel.gate",
             "kernel.plugin",
             "kernel.plugin :: descriptor",
             "kernel.replica",
             "kernel.security",
+            "platform.broker",
             "platform.clusters",
             "platform.outbound"
         })

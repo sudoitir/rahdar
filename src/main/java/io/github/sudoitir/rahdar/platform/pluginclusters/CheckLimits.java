@@ -19,6 +19,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 class CheckLimits {
 
     static final Duration WINDOW = Duration.ofMinutes(15);
+    static final Duration BETWEEN_LOOKS = Duration.ofSeconds(10);
     static final int CHECKS = 60;
     static final int REFUSED_BY_USER = 5;
     static final int REFUSED_BY_ANYONE = 20;
@@ -79,6 +80,11 @@ class CheckLimits {
         return new Attempt(taken);
     }
 
+    /** Whether this cluster was not looked at on request a moment ago. */
+    boolean mayLook(UUID cluster) {
+        return tryTake("look|" + cluster, 1, BETWEEN_LOOKS);
+    }
+
     private void take(String key, int most) {
         if (!tryTake(key, most)) {
             throw new TooManyChecksException(WINDOW);
@@ -86,9 +92,13 @@ class CheckLimits {
     }
 
     private boolean tryTake(String key, int most) {
+        return tryTake(key, most, WINDOW);
+    }
+
+    private boolean tryTake(String key, int most, Duration window) {
         return Boolean.TRUE.equals(ownTransaction.execute(_ -> {
             jdbc.update("DELETE FROM plugin_cluster_check_window WHERE ends_at < now() - interval '1 hour'");
-            return jdbc.update(TAKE, (double) WINDOW.toSeconds(), key, most) > 0;
+            return jdbc.update(TAKE, (double) window.toSeconds(), key, most) > 0;
         }));
     }
 

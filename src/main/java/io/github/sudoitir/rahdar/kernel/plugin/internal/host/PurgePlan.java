@@ -8,7 +8,12 @@ import java.util.List;
  * {@code pg_total_relation_size} rather than {@code count(*)}, so the dry run stays cheap).
  */
 public record PurgePlan(
-        String schema, List<TableEstimate> tables, long grantsCount, long settingsCount, long artifactsCount) {
+        String schema,
+        List<TableEstimate> tables,
+        long grantsCount,
+        long settingsCount,
+        long artifactsCount,
+        long clustersCount) {
 
     public PurgePlan {
         tables = List.copyOf(tables);

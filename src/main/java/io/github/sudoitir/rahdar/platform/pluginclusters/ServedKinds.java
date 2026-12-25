@@ -59,6 +59,10 @@ class ServedKinds implements PluginBridge {
         return Optional.ofNullable(served.get(kind)).map(List::getLast);
     }
 
+    List<Served> all() {
+        return served.values().stream().map(List::getLast).toList();
+    }
+
     Collection<ClientPool> pools() {
         return pools.values();
     }

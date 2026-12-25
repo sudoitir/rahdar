@@ -1587,7 +1587,14 @@ public class PluginHost implements SmartLifecycle {
                 .filter(Objects::nonNull)
                 .distinct()
                 .count();
-        return new PurgePlan(schema, tables, grants == null ? 0 : grants, settings == null ? 0 : settings, artifacts);
+        Long clusters = jdbc.queryForObject("SELECT count(*) FROM plugin_cluster WHERE plugin_id = ?", Long.class, id);
+        return new PurgePlan(
+                schema,
+                tables,
+                grants == null ? 0 : grants,
+                settings == null ? 0 : settings,
+                artifacts,
+                clusters == null ? 0 : clusters);
     }
 
     /**
@@ -1615,8 +1622,9 @@ public class PluginHost implements SmartLifecycle {
         String sha256 = before.getSha256();
         transactions.executeWithoutResult(status -> {
             jdbc.execute("DROP SCHEMA IF EXISTS " + quoteIdent(schema) + " CASCADE");
-            jdbc.update("DELETE FROM role_permission WHERE action LIKE ?", id + ":%");
+            // First, as a listener that takes grants away waits for whoever changes access before it writes.
             events.publishEvent(new PluginPurged(id));
+            jdbc.update("DELETE FROM role_permission WHERE action LIKE ?", id + ":%");
             jdbc.update("DELETE FROM rahdar_setting WHERE key LIKE ?", id + ".%");
             installs.deleteById(id);
             bus.publish(new ReplicaSignal("plugins", id));

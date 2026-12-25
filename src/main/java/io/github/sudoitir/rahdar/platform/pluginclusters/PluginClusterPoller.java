@@ -145,6 +145,29 @@ class PluginClusterPoller implements SmartLifecycle {
         }
     }
 
+    /** Looks at the cluster now because somebody asked, on whichever replica that is. */
+    void lookNow(UUID id) {
+        Registration registration = store.registrations().get(id);
+        Served served =
+                registration == null ? null : kinds.current(registration.kind()).orElse(null);
+        StoredCluster cluster = served == null ? null : store.find(id).orElse(null);
+        if (cluster == null || cluster.configVersion() > served.kind().configVersion()) {
+            return;
+        }
+        long started = System.nanoTime();
+        ClusterStatus status;
+        try {
+            status = served.pool()
+                    .use(served, cluster, statusLimit, (client, access) -> Look.at(served.code(), client, access));
+        } catch (StillRunningException e) {
+            e.endClient();
+            status = ClusterStatus.unreachable(Look.clip(Failures.shown(e)));
+        } catch (Exception e) {
+            status = ClusterStatus.unreachable(Look.clip(Failures.shown(e)));
+        }
+        store.saveState(id, cluster.revision(), status, (System.nanoTime() - started) / 1e6, clock.instant());
+    }
+
     /** Looks at the cluster now, and says when to look again. */
     private Duration lookOnce(UUID id, Watch watch) {
         Registration registration = store.registrations().get(id);
