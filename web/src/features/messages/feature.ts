@@ -10,6 +10,7 @@ import {
   BrowseSubscriptionMessages,
   CopyMessage,
   DeleteMessage,
+  EditAndSendAgain,
   MoveMessage,
   OpenMessage,
   RetryMessage,
@@ -123,6 +124,7 @@ export const messagesFeature = defineFeature({
     'message.actions': [
       { id: 'messages.open', order: 10, section: 'open', Component: OpenMessage },
       { id: 'messages.copy', order: 10, section: 'copy', Component: CopyMessage },
+      { id: 'messages.resend', order: 5, section: 'operate', Component: EditAndSendAgain },
       { id: 'messages.move', order: 10, section: 'operate', Component: MoveMessage },
       { id: 'messages.retry', order: 20, section: 'operate', Component: RetryMessage },
       { id: 'messages.delete', order: 10, section: 'destroy', Component: DeleteMessage },

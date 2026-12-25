@@ -153,7 +153,7 @@ describe('EventsView', () => {
     renderWithProviders(<EventsView />);
 
     expect(await screen.findByText('This event no longer exists')).toBeInTheDocument();
-    expect(screen.getByText(/retention may have removed it/)).toBeInTheDocument();
+    expect(screen.getByText(/Retention may have removed it/)).toBeInTheDocument();
   });
 
   it('copies a link to the event from its row menu', async () => {

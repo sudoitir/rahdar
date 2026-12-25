@@ -12,7 +12,7 @@ public class HeavyTimeoutException extends RuntimeException {
     private final String endpoint;
     private final Duration limit;
 
-    HeavyTimeoutException(String endpoint, Duration limit) {
+    public HeavyTimeoutException(String endpoint, Duration limit) {
         super("%s stopped at their time bound of %d seconds. Narrow the time range or the filters and try again."
                 .formatted(capitalised(endpoint), limit.toSeconds()));
         this.endpoint = endpoint;

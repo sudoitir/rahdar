@@ -100,8 +100,8 @@ export function LoginView() {
     >
       {sessionEnded ? (
         <Notice tone="info" title="You were signed out">
-          Your session ended after a period of inactivity, reached its maximum length, or was ended from another device
-          or by an administrator. Sign in again to continue.
+          Your session was inactive too long, reached its maximum length, or was ended from another device or by an
+          administrator.
         </Notice>
       ) : null}
 

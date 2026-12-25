@@ -71,7 +71,7 @@ export function RabbitMqConnectionFields({
 
       <Textarea
         label="AMQP endpoints"
-        description="Optional. amqp(s)://host:port, to read and send messages; without any, the cluster is managed only. The port defaults to 5672, or 5671 over amqps."
+        description="Optional, to read and send messages. Use amqp(s)://host:port. The port defaults to 5672, or 5671 over amqps."
         autosize
         minRows={2}
         autoComplete="off"
@@ -107,8 +107,7 @@ export function RabbitMqConnectionFields({
       )}
       {plaintext ? (
         <Notice title="The credentials travel unencrypted" tone="warning">
-          An http or amqp address sends the account in the clear. You can still register the cluster; use https and
-          amqps if the cluster offers them.
+          An http or amqp address sends the account in the clear. Use https and amqps if the cluster offers them.
         </Notice>
       ) : null}
 
@@ -116,8 +115,7 @@ export function RabbitMqConnectionFields({
         <>
           <CertificateField {...form.getInputProps('tlsBundle')} />
           <Text size="xs" c="dimmed">
-            Host name verification is always on: a node whose certificate does not name the address it is reached at is
-            refused.
+            A node is refused if its certificate does not name the address it is reached at.
           </Text>
         </>
       ) : null}

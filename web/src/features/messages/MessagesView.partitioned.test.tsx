@@ -44,7 +44,8 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
   };
 });
 
-const { MessagesView, isPartitionedLog } = await import('./MessagesView.tsx');
+const { MessagesView } = await import('./MessagesView.tsx');
+const { isPartitionedLog } = await import('./logShape.ts');
 
 function record(offset: number, extra: Record<string, unknown> = {}) {
   return {
@@ -976,7 +977,7 @@ describe('MessagesView on a partitioned log', () => {
     await user.click(await screen.findByRole('menuitem', { name: /^Purge subscription/ }));
 
     const dialog = await screen.findByRole('dialog', { name: 'Skip the records of orders' });
-    expect(await within(dialog).findByText(/moves the position of orders to the end of its log/)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/moves orders to the end of its log/)).toBeInTheDocument();
     expect(within(dialog).getByText(/No record is deleted/)).toBeInTheDocument();
     await holdButton(within(dialog).getByRole('button', { name: 'Skip 1,200 records' }));
 

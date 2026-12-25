@@ -66,8 +66,8 @@ export function TrustKeyDialog({
     >
       <Stack gap="sm">
         <Text size="sm">
-          Every plugin signed with this key will be treated as verified, including future versions, until you remove the
-          key under Trusted keys.
+          Every plugin signed with this key counts as verified, future versions included, until you remove it under
+          Trusted keys.
         </Text>
         <Stack gap="xs">
           <Text size="sm">Fingerprint</Text>

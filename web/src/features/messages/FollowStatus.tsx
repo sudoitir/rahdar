@@ -38,9 +38,9 @@ function FollowLine({ tail, estimatedEnd }: Readonly<{ tail: LogTail; estimatedE
         </Button>
       ) : null}
       <Text size="xs" c="dimmed">
-        From the end of the log, in the order the server read it. No consumer group joins and no offset is committed.
+        From the end of the log, in the order read. No consumer group joins and no offset is committed.
         {estimatedEnd
-          ? ' A stream with no committed offset has an end RabbitMQ can only estimate, so the first records may start a little before or after it.'
+          ? ' RabbitMQ can only estimate this end, so the first records may start a little before or after it.'
           : ''}
       </Text>
     </Group>

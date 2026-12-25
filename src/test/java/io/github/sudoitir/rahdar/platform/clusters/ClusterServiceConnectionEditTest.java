@@ -1,9 +1,11 @@
 package io.github.sudoitir.rahdar.platform.clusters;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
@@ -13,10 +15,12 @@ import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNo
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerTlsRepository;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterEntity;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterRepository;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.UpdateClusterRequest;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -58,8 +62,23 @@ class ClusterServiceConnectionEditTest {
     @Mock
     OperationGate gate;
 
+    @Mock
+    DeclaredClusterStore declared;
+
     @InjectMocks
     ClusterService service;
+
+    /** The job has no signed-in user, so nothing on the way may ask whether one can see the cluster. */
+    @Test
+    void registeringADeclaredClusterAsksForNoUser() {
+        RegisterClusterRequest request = new RegisterClusterRequest("kafka", "orders", null, null, false, null);
+        when(systemRegistration.handles("kafka")).thenReturn(true);
+        when(systemRegistration.register(request)).thenReturn(CLUSTER);
+
+        assertThat(service.registerDeclared(request)).isEqualTo(CLUSTER);
+
+        verifyNoInteractions(clusterAccess, gate);
+    }
 
     @ParameterizedTest
     @ValueSource(strings = {"activemq", "kafka", "rabbitmq"})

@@ -463,7 +463,7 @@ describe('BulkPreviewDialog', () => {
 
     expect(
       await within(dialog).findByText(
-        /Moves 1 group to the end of the log, skipping 1,200 records\. No record is deleted/,
+        /Moves 1 group to the end of the log, skipping 1,200 records the groups will not read\. No record is deleted/,
       ),
     ).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Skip 1,200 records for 1 group' })).toBeInTheDocument();
@@ -608,7 +608,7 @@ describe('BulkRunView', () => {
     await user.keyboard('{Enter}');
 
     const dialog = await screen.findByRole('dialog', { name: 'Stop this run?' });
-    expect(dialog).toHaveTextContent('every subscription after it is cancelled');
+    expect(dialog).toHaveTextContent('The rest are cancelled and left as they are.');
     expect(stopped).toBe(0);
 
     // Escape dismisses it, and focus returns to the control that opened it.

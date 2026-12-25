@@ -31,6 +31,7 @@ import io.github.sudoitir.rahdar.platform.clusters.ClusterService;
 import io.github.sudoitir.rahdar.platform.clusters.RegisteredCluster;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.SystemView;
 import io.github.sudoitir.rahdar.platform.scrape.DeadLetterCache;
+import io.github.sudoitir.rahdar.platform.scrape.DeadLetterCache.Kept;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -60,6 +61,8 @@ class EstateDeadLettersTest {
         reads(ResourceType.SUBSCRIPTION, "");
         reads(ResourceType.DESTINATION, "");
     }
+
+    private Kept kept = Kept.DESTINATIONS;
 
     /** The caller reads what starts with the prefix. */
     private void reads(ResourceType type, String prefix) {
@@ -128,7 +131,7 @@ class EstateDeadLettersTest {
                         true,
                         List.of(),
                         List.of(),
-                        new DeadLetterCache.Entry(declared, now, null, true),
+                        new DeadLetterCache.Entry(declared, now, null, kept),
                         true,
                         List.of(),
                         List.of()));
@@ -156,7 +159,31 @@ class EstateDeadLettersTest {
     }
 
     @Test
+    void aSubscriptionOfATopicBesideThemHidesNoDeadLetterQueue() {
+        kept = Kept.QUEUES;
+        Overview o = overview(
+                Map.of("ActiveMQ.DLQ", "dead-letter"),
+                row("ActiveMQ.DLQ", null, 7),
+                row("billing", "prices", 3),
+                row("ActiveMQ.DLQ", "prices", 3));
+
+        assertThat(of(o).count()).isEqualTo(7);
+    }
+
+    @Test
+    void aSystemThatKeepsThemInTopicsSaysThatNoneCanBeCountedAndNotZero() {
+        kept = Kept.TOPICS;
+        Overview o = overview(Map.of("orders.dlt", "dead-letter"), row("billing", null, 3));
+
+        assertThat(of(o).state()).isEqualTo(DeadLetterState.NOT_APPLICABLE);
+        assertThat(of(o).count()).isNull();
+        assertThat(of(o).reason()).contains("topics");
+        assertThat(o.totals().deadLetters().value()).isNull();
+    }
+
+    @Test
     void aDeadLetterQueueWithNoAddressIsCounted() {
+        kept = Kept.QUEUES;
         Overview o = overview(Map.of("ActiveMQ.DLQ", "dead-letter"), row("ActiveMQ.DLQ", null, 7), row("a", null, 5));
 
         assertThat(of(o).state()).isEqualTo(DeadLetterState.OK);
@@ -226,6 +253,7 @@ class EstateDeadLettersTest {
 
     @Test
     void aDeadLetterQueueWithNoAddressIsReadByThePermissionOnQueues() {
+        kept = Kept.QUEUES;
         reads(ResourceType.DESTINATION, "none");
         assertThat(of(overview(Map.of("ActiveMQ.DLQ", "dead-letter"), row("ActiveMQ.DLQ", null, 7)))
                         .count())

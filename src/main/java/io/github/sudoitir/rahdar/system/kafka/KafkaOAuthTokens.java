@@ -5,6 +5,7 @@ import io.github.sudoitir.openbroker.Credentials;
 import io.github.sudoitir.openbroker.Dispatch;
 import io.github.sudoitir.openbroker.ErrorInfo;
 import io.github.sudoitir.openbroker.ErrorReasons;
+import io.github.sudoitir.openbroker.Secret;
 import io.github.sudoitir.openbroker.Status;
 import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
 import io.github.sudoitir.rahdar.platform.broker.EndpointPolicy;
@@ -68,13 +69,21 @@ class KafkaOAuthTokens {
         this.clock = clock;
     }
 
-    /** Who signs in, and where. */
-    record Client(String tokenUrl, String clientId, String clientSecret, String scope) {
+    /** Who signs in, and where, and what the brokers are sent beside the token. */
+    record Client(String tokenUrl, String clientId, String clientSecret, String scope, Map<String, String> extensions) {
+
+        Client {
+            extensions = extensions == null ? Map.of() : Map.copyOf(extensions);
+        }
+
+        Client(String tokenUrl, String clientId, String clientSecret, String scope) {
+            this(tokenUrl, clientId, clientSecret, scope, null);
+        }
 
         @Override
         public String toString() {
             return "Client[tokenUrl=" + tokenUrl + ", clientId=" + clientId + ", clientSecret=" + SecretRedactor.MASK
-                    + ", scope=" + scope + "]";
+                    + ", scope=" + scope + ", extensions=" + extensions + "]";
         }
     }
 
@@ -177,7 +186,9 @@ class KafkaOAuthTokens {
         }
         long seconds = answer.path("expires_in").asLong(0);
         Duration life = seconds > 0 ? Duration.ofSeconds(Math.min(seconds, LONGEST_LIFE.toSeconds())) : UNSTATED_LIFE;
-        return new Held(Credentials.bearerToken(token, asked.plus(life)), asked.plus(reused(life)));
+        return new Held(
+                new Credentials.BearerToken(Secret.of(token), asked.plus(life), client.extensions()),
+                asked.plus(reused(life)));
     }
 
     /** Waits for the whole answer, body included, no longer than {@link #TIMEOUT}. */

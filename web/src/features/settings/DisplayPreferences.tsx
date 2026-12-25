@@ -31,8 +31,7 @@ function ZoneNote({ preference, resolved }: Readonly<{ preference: string; resol
   }
   return (
     <Text size="xs" c="dimmed">
-      Pinned to <strong>{resolved}</strong>, so it stays put wherever this browser is. Every timestamp names its offset,
-      so a screen can still be lined up against a UTC log.
+      Pinned to <strong>{resolved}</strong> wherever this browser is. Every timestamp names its offset.
     </Text>
   );
 }

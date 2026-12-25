@@ -118,7 +118,7 @@ describe('FlowMonitorPane with nothing selected', () => {
 
     expect(screen.getByText(/The selection is not in the shown paths any more\./)).toBeInTheDocument();
     expect(await screen.findByText('No broker node has reported')).toBeInTheDocument();
-    expect(screen.getByText(/until the first scrape of a node completes/)).toBeInTheDocument();
+    expect(screen.getByText(/listed after their first update/)).toBeInTheDocument();
   });
 });
 

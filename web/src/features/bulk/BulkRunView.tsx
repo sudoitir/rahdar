@@ -251,7 +251,7 @@ export function BulkRunView() {
         opened={stopOpen}
         onClose={() => setStopOpen(false)}
         title="Stop this run?"
-        consequence="The subscription being acted on now finishes; every subscription after it is cancelled and left as it is. What has already been done is not undone."
+        consequence="The subscription in progress finishes. The rest are cancelled and left as they are. What is already done is not undone."
         confirmLabel="Stop run"
         pending={stop.isPending}
         onConfirm={stopRun}

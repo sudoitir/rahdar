@@ -136,10 +136,12 @@ describe('IndexSubscriptions', () => {
     expect(screen.getByText(/ring-bounded, non-durable subscription/i)).toBeInTheDocument();
     expect(screen.getByText(/security setting/i)).toBeInTheDocument();
     // ADR-0065: nothing here is temporary, and the screen must not imply otherwise.
-    expect(screen.getByText(/None of those objects disappears when the broker restarts/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/stay until you remove this subscription, even across broker restarts/i),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/lost when the broker restarts/i)).not.toBeInTheDocument();
     // The configuration equivalent, for an estate that deploys from broker.xml.
-    expect(screen.getByText('rahdar.capture.<instance>.#')).toBeInTheDocument();
+    expect(screen.getByText(/use the configuration in the preview/)).toBeInTheDocument();
   });
 
   it('reports capture state per node, never as one rolled-up answer', async () => {
@@ -256,7 +258,7 @@ describe('IndexSubscriptions', () => {
     // What will be created, where, and how big, before anything can be armed.
     expect(await screen.findByText(/Installed on 1 live node: primary/i)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Objects and configuration' }));
-    expect(await screen.findByText(/64 MB, whichever is reached first/)).toBeInTheDocument();
+    expect(await screen.findByText(/64 MB\. Past either, the broker drops the oldest copy/)).toBeInTheDocument();
     expect(screen.getByLabelText('Subscription or pattern')).toHaveAttribute('readonly');
 
     const start = screen.getByRole('button', { name: /Start capturing/i });
@@ -380,7 +382,7 @@ describe('IndexSubscriptions rows', () => {
     renderWithProviders(<IndexSubscriptions />);
 
     expect(
-      await screen.findByText('a: capturing, losing messages · about 1,200 missed — ring full'),
+      await screen.findByText('a: capturing, losing messages · about 1,200 missed · ring full'),
     ).toBeInTheDocument();
     // A node with no name is named by its id, and a state the screen has no words for is "not reached yet".
     expect(screen.getByText('n2: not reached yet')).toBeInTheDocument();
@@ -419,11 +421,9 @@ describe('IndexSubscriptions rows', () => {
     renderWithProviders(<IndexSubscriptions />);
 
     expect(
-      await screen.findByText('Recording nothing — the subscription does not exist on any node.'),
+      await screen.findByText('Recording nothing: the subscription does not exist on any node.'),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText(/Still indexing the messages that were already on these subscriptions/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Still indexing the messages already on these subscriptions/)).toBeInTheDocument();
   });
 
   it('says one day, one message and a small payload in the singular and in bytes', async () => {
@@ -502,13 +502,13 @@ describe('IndexSubscriptions deleting', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Delete' }));
     expect(await screen.findByText(/1,284 captured messages/)).toBeInTheDocument();
-    expect(screen.queryByText(/removes the divert, the capture subscription/)).toBeNull();
+    expect(screen.queryByText(/also removes what capture added/)).toBeNull();
     await holdButton(screen.getByRole('button', { name: /Delete and destroy captured messages/ }));
 
     await waitFor(() =>
       expect(show).toHaveBeenCalledWith(
         expect.objectContaining({
-          message: 'Deleted index subscription ORDER.IN — 1,284 captured messages destroyed',
+          message: 'Deleted index subscription ORDER.IN, 1,284 captured messages destroyed',
         }),
       ),
     );
@@ -525,7 +525,7 @@ describe('IndexSubscriptions deleting', () => {
     await user.click(await screen.findByRole('button', { name: 'Delete' }));
     expect(await screen.findByText(/1 captured message it holds/)).toBeInTheDocument();
     expect(
-      screen.getByText(/removes the divert, the capture subscription, the address setting and the security setting/),
+      screen.getByText(/removes what capture added from every node that answers now\. An unreachable node is cleaned/),
     ).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -734,7 +734,9 @@ describe('IndexSubscriptions capture form', () => {
     expect(screen.getByText('Installed on 2 live nodes: primary, backup')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Objects and configuration' }));
     await waitFor(() =>
-      expect(screen.getByText(/at most 10,000 messages or 500 B, whichever is reached first/)).toBeVisible(),
+      expect(
+        screen.getByText(/at most 10,000 messages or 500 B\. Past either, the broker drops the oldest copy/),
+      ).toBeVisible(),
     );
     expect(screen.getByText('divert rahdar.capture.abc.ORDER.IN.s1')).toBeInTheDocument();
     expect(screen.getByText('<diverts/>')).toBeInTheDocument();
@@ -810,7 +812,7 @@ describe('IndexSubscriptions capture form', () => {
     renderWithProviders(<IndexSubscriptions />);
 
     await user.click(await screen.findByRole('radio', { name: /capture everything/i }));
-    expect(screen.getByText(/On each live node Rahdar will create a/)).toHaveTextContent('from these subscriptions');
+    expect(screen.getByText(/Each live node gets a/)).toHaveTextContent('from these subscriptions');
     expect(screen.getByText(/Capture records everything the destination routed, up to its bounds/)).toBeInTheDocument();
     expect(screen.getByText(/for 7 days or until the size bound/)).toBeInTheDocument();
 

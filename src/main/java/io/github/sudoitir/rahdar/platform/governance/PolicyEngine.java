@@ -9,7 +9,11 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.function.UnaryOperator;
 import tools.jackson.core.JacksonException;
+import tools.jackson.core.StreamReadFeature;
+import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -24,6 +28,9 @@ final class PolicyEngine {
     }
 
     static final String BINARY_WITHHELD = "Binary body cannot be classified, so it is withheld.";
+
+    /** The header a log record's key is governed as. */
+    private static final String KEY = "key";
 
     private final PolicySnapshot policy;
     private final int scanLimit;
@@ -118,6 +125,12 @@ final class PolicyEngine {
             Map<String, Object> properties = new LinkedHashMap<>();
             content.properties().forEach((name, value) -> properties.put(name, typed(Location.PROPERTY, name, value)));
             String body = body(content);
+            // Decoded before the lists are copied: what is masked inside a decoded record is a redaction like any
+            // other.
+            DecodedRecordView decoded = decodedAt(content.decoded(), r -> r);
+            DecodedRecordView decodedKey = decodedAt(
+                    content.decodedKey(),
+                    r -> new Redaction(Location.HEADER, KEY, r.dataClass(), r.action(), r.clear()));
             return new GovernedMessage(
                     Collections.unmodifiableMap(headers),
                     Collections.unmodifiableMap(properties),
@@ -126,8 +139,22 @@ final class PolicyEngine {
                     List.copyOf(withheld),
                     Map.of(),
                     policy.version(),
-                    decoded(content.decoded()),
-                    decoded(content.decodedKey()));
+                    decoded,
+                    decodedKey);
+        }
+
+        /** Decodes one side, and files what it masked as {@code filed} says, once where the raw side said it already. */
+        private DecodedRecordView decodedAt(DecodedRecordView view, UnaryOperator<Redaction> filed) {
+            List<Redaction> before = List.copyOf(redactions);
+            DecodedRecordView governed = decoded(view);
+            List<Redaction> masked = redactions.subList(before.size(), redactions.size()).stream()
+                    .map(filed)
+                    .filter(r -> !before.contains(r))
+                    .toList();
+            redactions.clear();
+            redactions.addAll(before);
+            redactions.addAll(masked);
+            return governed;
         }
 
         /** The decoded record, with each field masked by the body rule that names its path. */
@@ -250,7 +277,10 @@ final class PolicyEngine {
             return governed;
         }
 
-        /** Null when the text is not JSON after all, so it is governed as text instead. */
+        /**
+         * Null when the text is not JSON after all, so it is governed as text instead. A body with nothing to mask is
+         * returned as it was written: written anew, 10.00 would become 10.0.
+         */
         private String json(String text) {
             Object tree;
             try {
@@ -258,7 +288,23 @@ final class PolicyEngine {
             } catch (JacksonException _) {
                 return null;
             }
-            return mapper.writeValueAsString(walk(tree, ""));
+            Object governed = walk(tree, "");
+            return Objects.equals(governed, tree) && saysNoMoreThanItsTree(text)
+                    ? text
+                    : mapper.writeValueAsString(governed);
+        }
+
+        /** False when a name is given twice or text follows the value: the tree that was checked lacks what they hold. */
+        private boolean saysNoMoreThanItsTree(String text) {
+            try {
+                mapper.reader()
+                        .with(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
+                        .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                        .readTree(text);
+                return true;
+            } catch (JacksonException _) {
+                return false;
+            }
         }
 
         private Object walk(Object node, String path) {

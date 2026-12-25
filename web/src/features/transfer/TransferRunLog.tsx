@@ -168,7 +168,7 @@ function StopDialog({
       opened={opened}
       onClose={onClose}
       title="Stop this copy?"
-      consequence="The batch in flight finishes, then the run stops. Records already copied stay on the target, and the run can be resumed from the last batch the target acknowledged."
+      consequence="The batch in flight finishes, then the run stops. Copied records stay on the target. You can resume from the last batch the target acknowledged."
       confirmLabel="Stop"
       pending={pending}
       onConfirm={onStop}
@@ -302,8 +302,8 @@ export function TransferRunLog({ clusterId, run }: Readonly<{ clusterId: string;
         </div>
         {run.inDoubt > 0 ? (
           <Notice tone="warning" title="Possibly duplicated">
-            Up to {plural(run.inDoubt, 'record')} may be on the target twice: a batch was in flight when the run
-            stopped, and nobody can tell whether the target took it. Resuming sends that batch again.
+            Up to {plural(run.inDoubt, 'record')} may be on the target twice: whether it took the batch in flight at the
+            stop is unknown. Resuming sends that batch again.
           </Notice>
         ) : null}
         {run.lastError ? <Text size="sm">{run.lastError}</Text> : null}

@@ -3,10 +3,12 @@ package io.github.sudoitir.rahdar.platform.broker;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.openbroker.BrokerDrivers;
+import io.github.sudoitir.openbroker.BrokerException;
 import io.github.sudoitir.openbroker.BrokerSystem;
 import io.github.sudoitir.openbroker.ClusterConnection;
 import io.github.sudoitir.openbroker.ClusterSpec;
@@ -34,6 +36,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.ssl.SslBundles;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
@@ -59,6 +63,8 @@ class BrokerGatewayOptionsTest {
 
         private final List<ClusterSpec> connected = new ArrayList<>();
         private final List<ClusterSpec> reconfigured = new ArrayList<>();
+        private CredentialSource credentials;
+        private Runnable onReconfigure = () -> {};
 
         @Override
         public BrokerSystem system() {
@@ -83,9 +89,11 @@ class BrokerGatewayOptionsTest {
         @Override
         public ClusterConnection connect(ClusterSpec cluster, CredentialSource credentials, DriverContext context) {
             connected.add(cluster);
+            this.credentials = credentials;
             return mock(ClusterConnection.class, invocation -> {
                 if (invocation.getMethod().getName().equals("reconfigure")) {
                     reconfigured.add(invocation.getArgument(0));
+                    onReconfigure.run();
                     return null;
                 }
                 if (invocation.getMethod().getName().equals("transport")
@@ -196,6 +204,87 @@ class BrokerGatewayOptionsTest {
                 .cause()
                 .hasFieldOrPropertyWithValue("field", "registryUrl");
         assertThat(driver.connected).isEmpty();
+    }
+
+    /** Between an edit and the next call the connection is still at the old address, which must not get the new password. */
+    @Test
+    void theCredentialsOfAnEditedClusterWaitUntilTheConnectionFollowsTheEdit() {
+        RecordingDriver driver = new RecordingDriver();
+        ConnectionOptions options = sasl();
+        BrokerGateway gateway = gateway(driver, directory(List.of(broker("broker-1", "192.0.2.11:9093"))), options);
+        gateway.cluster(CLUSTER);
+        CredentialSource held = driver.credentials;
+        assertThat(held.forPlane(Plane.DATA)).isInstanceOf(Credentials.None.class);
+
+        doAnswer(call -> new ClusterSpec(
+                        call.getArgument(1), List.of(new Endpoint(Plane.DATA, "kafka", "other-1:9093")), SECURITY))
+                .when(options)
+                .spec(any(), any());
+        assertThatThrownBy(() -> held.forPlane(Plane.DATA))
+                .isInstanceOf(BrokerException.class)
+                .hasMessageContaining("was changed");
+
+        gateway.cluster(CLUSTER);
+        assertThat(driver.reconfigured).hasSize(1);
+        assertThat(held.forPlane(Plane.DATA)).isInstanceOf(Credentials.None.class);
+    }
+
+    /** A system without cluster endpoints is where its nodes are. */
+    @Test
+    void theCredentialsWaitWhenANodeMovedButNotWhenOneJoined() {
+        RecordingDriver driver = new RecordingDriver();
+        ConnectionOptions options = sasl();
+        doAnswer(call -> new ClusterSpec(call.getArgument(1), List.of(), SECURITY))
+                .when(options)
+                .spec(any(), any());
+        KnownNode one = broker("broker-1", "192.0.2.11:9093");
+        NodeDirectory directory = directory(List.of(one));
+        gateway(driver, directory, options).cluster(CLUSTER);
+        CredentialSource held = driver.credentials;
+
+        when(directory.nodes()).thenReturn(List.of(one, broker("broker-2", "192.0.2.12:9093")));
+        assertThat(held.forPlane(Plane.DATA)).isInstanceOf(Credentials.None.class);
+
+        when(directory.nodes())
+                .thenReturn(List.of(new KnownNode(
+                        one.id(), CLUSTER, "broker-1", List.of(new Endpoint(Plane.DATA, "kafka", "192.0.2.99:9093")))));
+        assertThatThrownBy(() -> held.forPlane(Plane.DATA)).isInstanceOf(BrokerException.class);
+    }
+
+    /** Every edit asks for both at once. Rereading at the old address after the move would undo the move. */
+    @Test
+    void rereadingWaitsForAMoveInProgress() throws Exception {
+        RecordingDriver driver = new RecordingDriver();
+        ConnectionOptions options = sasl();
+        BrokerGateway gateway = gateway(driver, directory(List.of(broker("broker-1", "192.0.2.11:9093"))), options);
+        gateway.cluster(CLUSTER);
+        doAnswer(call -> new ClusterSpec(
+                        call.getArgument(1), List.of(new Endpoint(Plane.DATA, "kafka", "other-1:9093")), SECURITY))
+                .when(options)
+                .spec(any(), any());
+        CountDownLatch moving = new CountDownLatch(1);
+        CountDownLatch go = new CountDownLatch(1);
+        driver.onReconfigure = () -> {
+            moving.countDown();
+            try {
+                go.await(10, TimeUnit.SECONDS);
+            } catch (InterruptedException _) {
+                Thread.currentThread().interrupt();
+            }
+        };
+        Thread move = Thread.ofVirtual().start(() -> gateway.cluster(CLUSTER));
+        assertThat(moving.await(10, TimeUnit.SECONDS)).isTrue();
+        Thread reread = Thread.ofVirtual().start(() -> gateway.rereadBrokers(CLUSTER));
+        assertThat(reread.join(Duration.ofMillis(300))).isFalse();
+        go.countDown();
+        move.join();
+        reread.join();
+
+        assertThat(driver.reconfigured)
+                .hasSize(2)
+                .allSatisfy(spec -> assertThat(spec.clusterEndpoints())
+                        .extracting(Endpoint::address)
+                        .containsExactly("other-1:9093"));
     }
 
     @Test

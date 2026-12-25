@@ -364,7 +364,7 @@ describe('TransferRunView', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Return to source…' }));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText(/900 messages now, goes back on orders/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/900 messages now, to orders/)).toBeInTheDocument();
 
     await holdButton(within(dialog).getByRole('button', { name: 'Return 900 messages' }));
     await waitFor(() => expect(returned).toBe(1));
@@ -411,7 +411,7 @@ describe('TransfersView', () => {
     ).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     // An unknown depth is stated, never shown as zero.
-    expect(screen.getByText(/rahdar\.transfer\.r9 on node-a — depth unknown/)).toBeInTheDocument();
+    expect(screen.getByText(/rahdar\.transfer\.r9 on node-a: depth unknown/)).toBeInTheDocument();
   });
 
   it('says it could not check for stranded staging, and offers to retry', async () => {
@@ -513,7 +513,7 @@ describe('TransfersView', () => {
     const user = userEvent.setup();
     renderWithProviders(<TransfersView />);
 
-    expect(await screen.findByText(/rahdar\.transfer\.r9 on node-a — 42 messages/)).toBeInTheDocument();
+    expect(await screen.findByText(/rahdar\.transfer\.r9 on node-a: 42 messages/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Return to…' }));
 
     const dialog = await screen.findByRole('dialog');

@@ -184,9 +184,7 @@ function SubscriptionsEmpty({
             ? `${unreachable[0]} could not be reached`
             : `${unreachable.length} nodes could not be reached`
         }
-        description={`${
-          unreachable.length === 1 ? 'This node' : 'These nodes'
-        } did not answer the last scrape, so ${many} may be missing here.`}
+        description="Some nodes didn't answer. Results may be missing."
         nodes={unreachable}
       />
     );
@@ -196,7 +194,7 @@ function SubscriptionsEmpty({
       <EmptyState
         kind="empty"
         title="You're not in any team on this cluster"
-        description={`${Many} here belong to teams, and you are in none that owns ${many} on this cluster. Ask a platform administrator to add you to a team.`}
+        description={`${Many} here belong to teams, and none of yours owns any. Ask a platform administrator to add you to a team.`}
       />
     );
   }
@@ -213,8 +211,8 @@ function SubscriptionsEmpty({
       description={
         kafka ? (
           <>
-            A group appears here only after a committed offset or a live assignment. Groups with neither stay on
-            Consumer groups. Topics are listed under{' '}
+            Groups are listed once they have a committed offset or a live assignment. Others are on Consumer groups, and
+            topics under{' '}
             <Link to={`/clusters/${clusterId}/destinations`} className={linkClasses.link}>
               Destinations
             </Link>

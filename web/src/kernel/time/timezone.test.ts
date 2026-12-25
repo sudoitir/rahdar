@@ -93,7 +93,7 @@ describe('display timezone', () => {
 
     const [common] = tz.zoneOptions();
     expect(common.group).toBe('Common');
-    expect(common.items[0]).toEqual({ value: 'auto', label: 'Automatic — Asia/Tehran' });
+    expect(common.items[0]).toEqual({ value: 'auto', label: 'Automatic (Asia/Tehran)' });
     expect(common.items[1].value).toBe('UTC');
   });
 });

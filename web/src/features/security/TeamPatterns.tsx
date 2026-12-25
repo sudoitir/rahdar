@@ -390,7 +390,7 @@ function RemovePattern({
       confirmLabel="Remove pattern"
       consequence={
         pattern
-          ? `${covers} Members of ${team.name} lose the access it gave them on their next request, unless a role grant, another pattern or a share still gives it. You can add it again.`
+          ? `${covers} Members of ${team.name} lose this access on their next request, unless a role, another pattern or a share still gives it.`
           : ''
       }
       onConfirm={() =>

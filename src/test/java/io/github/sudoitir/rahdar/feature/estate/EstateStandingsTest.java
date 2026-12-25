@@ -54,7 +54,7 @@ class EstateStandingsTest {
                 true,
                 added,
                 List.of(),
-                new DeadLetterCache.Entry(Map.of(), null, null, false),
+                new DeadLetterCache.Entry(Map.of(), null, null, DeadLetterCache.Kept.NOWHERE),
                 reported,
                 added,
                 List.of());

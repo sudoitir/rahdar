@@ -59,13 +59,20 @@ function folded(moments: readonly Moment[]): Moment[] {
   return out;
 }
 
+/** Whether an event is about the alert's subscription, or about no subscription at all, such as a node that stopped. */
+const concerns = (event: BrokerEventView, subscription: string | null | undefined) =>
+  !subscription ||
+  (!event.destination && !event.routingName) ||
+  event.destination === subscription ||
+  event.routingName === subscription;
+
 /** Everything around the alert, oldest first; two things of one moment keep the alert's own first. */
 export function timeline(
   detail: AlertDetailView,
   changes: readonly AuditEventView[],
   events: readonly BrokerEventView[],
 ): Moment[] {
-  const { alert, notes } = detail;
+  const { alert, notes, subject } = detail;
   const moments: Moment[] = [
     { key: 'started', at: alert.startedAt, kind: 'alert', what: 'Started firing' },
     ...notes.map((n): Moment => ({
@@ -87,13 +94,15 @@ export function timeline(
         who: c.username ?? undefined,
         failed: c.outcome === 'FAILURE' || c.outcome === 'REFUSED',
       })),
-    ...events.map((e): Moment => ({
-      key: `event-${e.seq}`,
-      at: e.occurredAt,
-      kind: 'event',
-      what: `${eventWords(e.type)}${named(e.destination ?? e.routingName ?? e.consumerName)}`,
-      who: e.username ?? undefined,
-    })),
+    ...events
+      .filter((e) => concerns(e, subject.subscription))
+      .map((e): Moment => ({
+        key: `event-${e.seq}`,
+        at: e.occurredAt,
+        kind: 'event',
+        what: `${eventWords(e.type)}${named(e.destination ?? e.routingName ?? e.consumerName)}`,
+        who: e.username ?? undefined,
+      })),
   ];
   if (alert.resolvedAt) {
     moments.push({ key: 'ended', at: alert.resolvedAt, kind: 'alert', what: endedWords(alert.closedBecause) });

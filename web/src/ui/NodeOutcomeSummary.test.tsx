@@ -72,7 +72,7 @@ describe('NodeOutcomeSummary', () => {
     );
     expect(screen.getByText('applied')).toBeInTheDocument();
     expect(screen.getByText('already in this state')).toBeInTheDocument();
-    expect(screen.getByText('skipped — not live')).toBeInTheDocument();
+    expect(screen.getByText('skipped, not live')).toBeInTheDocument();
   });
 
   it('reports a preview as a preview, naming the nodes that would be skipped', () => {

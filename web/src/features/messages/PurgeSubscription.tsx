@@ -54,8 +54,8 @@ function Consequence({
       <Stack gap="sm">
         <Text size="sm">
           {moves
-            ? `Rahdar could not take an estimate, so it cannot tell you how many records ${subscriptionName} would skip. No record is deleted; the group will not read the records it skips.`
-            : `Rahdar could not take an estimate, so it cannot tell you how many messages purging ${subscriptionName} would destroy. The purge can still proceed. This cannot be undone. The broker's bulk safety cap still applies: if the depth turns out to be over it, the purge is refused.`}
+            ? `How many records ${subscriptionName} would skip is unknown: no estimate could be taken. No record is deleted, but the group will not read the records it skips.`
+            : `How many messages purging ${subscriptionName} would destroy is unknown: no estimate could be taken. You can still purge. This cannot be undone. If the depth is over the broker's bulk safety cap, the purge is refused.`}
         </Text>
         <ErrorState variant="inline" error={failure} />
       </Stack>
@@ -66,21 +66,21 @@ function Consequence({
     <Stack gap="sm">
       {moves ? (
         <Text size="sm">
-          This moves the position of {subscriptionName} to the end of its log, skipping approximately{' '}
-          {records(preview.skippedCount)} (point-in-time estimate). No record is deleted: the group will not read those
-          records, and can be reset back. Records an open transaction still holds stay.
+          This moves {subscriptionName} to the end of its log, skipping approximately {records(preview.skippedCount)}{' '}
+          the group will not read. No record is deleted, and the position can be reset back. Records held by an open
+          transaction stay.
         </Text>
       ) : (
         <Text size="sm">
-          This will remove approximately {messageCount(preview.affectedCount)} from {subscriptionName} (point-in-time
-          estimate). This cannot be undone.
+          This will remove approximately {messageCount(preview.affectedCount)} from {subscriptionName}. This cannot be
+          undone.
         </Text>
       )}
       <IdentityBasisNote basis={preview.identityBasis} />
       {preview.overCap ? (
         <Notice tone="warning" title="Over the safety cap">
           This would remove {formatNumber(preview.affectedCount)} messages, over the cap of {formatNumber(preview.cap)}.
-          Confirming will override the cap for this operation, and the override is recorded in the audit log.
+          Confirming overrides the cap, and the audit log records it.
         </Notice>
       ) : null}
     </Stack>

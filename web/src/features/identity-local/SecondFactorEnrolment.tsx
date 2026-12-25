@@ -129,7 +129,7 @@ function AuthenticatorSetup({ onEnrolled }: Readonly<{ onEnrolled: (result: Enro
       onError: (error) => {
         if (error.status === 400) {
           form.setErrors({
-            code: 'That code is not right. Enter the code your app shows now; if it keeps failing, check the clock on your phone.',
+            code: 'That code is not right. Enter the one your app shows now. If it keeps failing, check the clock on your phone.',
           });
           form.getInputNode('code')?.focus();
         }
@@ -257,8 +257,8 @@ function PasskeySetup({ onEnrolled }: Readonly<{ onEnrolled: (result: Enrolled) 
   return (
     <Stack gap="md">
       <Text size="sm">
-        Your browser asks you to confirm with your fingerprint, face, screen lock or security key, then keeps a passkey
-        for this account.
+        Your browser asks for your fingerprint, face, screen lock or security key, then keeps a passkey for this
+        account.
       </Text>
       <StepUpPrompt error={failure} returnTo={returnTo()} />
       <form onSubmit={create} noValidate>

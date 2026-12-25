@@ -149,9 +149,7 @@ export function SearchView() {
         title="You cannot read messages on any cluster"
         description={
           <>
-            Searching needs the permission to read messages on at least one cluster, and your account has it on none of
-            the {clusters.data.length} {clusters.data.length === 1 ? 'cluster' : 'clusters'} here. An administrator
-            grants it in{' '}
+            You need permission to read messages on at least one cluster. An administrator grants it in{' '}
             <a
               href="/admin?tab=teams"
               className={linkClasses.link}
@@ -538,7 +536,7 @@ function Workspace({
     // Nothing examined is not "searched and found nothing": say whether the source was empty or never read.
     const cause =
       examined === 0
-        ? `No message was read from ${read} cluster${read === 1 ? '' : 's'}. What the query names may hold nothing in this window, or the broker returned nothing to read.`
+        ? `No message was read from ${read} cluster${read === 1 ? '' : 's'}. This window may hold nothing, or the broker returned nothing to read.`
         : `Searched ${formatNumber(examined)} messages in ${read} cluster${read === 1 ? '' : 's'}. Widen the time window or remove a filter.`;
     return (
       <EmptyState

@@ -196,8 +196,8 @@ export function EditSubscriptionForm({
             ]}
           />
           <Text size="xs" c="dimmed">
-            These are fixed for the life of the subscription — the broker refuses to change them on a subscription that
-            exists. To change one, delete this subscription and create a new one.
+            The broker refuses to change these on an existing subscription. To change one, delete this subscription and
+            create a new one.
           </Text>
 
           {configuration.isError ? (

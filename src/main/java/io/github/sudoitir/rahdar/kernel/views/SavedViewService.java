@@ -1,14 +1,7 @@
 package io.github.sudoitir.rahdar.kernel.views;
 
-import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
-import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
-import io.github.sudoitir.rahdar.kernel.core.ResourceForbiddenException;
-import io.github.sudoitir.rahdar.kernel.security.AccessLoader;
-import io.github.sudoitir.rahdar.kernel.security.Actor;
-import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
-import io.github.sudoitir.rahdar.kernel.security.SessionRequiredException;
 import io.github.sudoitir.rahdar.kernel.security.TeamRef;
 import io.github.sudoitir.rahdar.kernel.views.SavedView.Audience;
 import io.github.sudoitir.rahdar.kernel.views.SavedView.Draft;
@@ -39,7 +32,6 @@ public class SavedViewService {
 
     static final int MAX_PER_USER = 200;
     static final int MAX_LISTED = 1_000;
-    static final int MAX_NAME = 80;
     static final int MAX_JSON = 16_000;
     private static final Pattern PAGE = Pattern.compile("(cluster|estate)/[A-Za-z0-9._/-]{0,190}");
     private static final TypeReference<Map<String, Object>> VALUES = new TypeReference<>() {};
@@ -55,21 +47,19 @@ public class SavedViewService {
 
     private final JdbcClient jdbc;
     private final JsonMapper json;
-    private final ActorResolver actors;
-    private final AccessLoader access;
-    private final AuditService audit;
+    private final Sharing sharing;
 
     /** Every view the caller may open, their own first, then by name. */
     @Transactional(readOnly = true)
     public List<SavedView> list() {
-        UUID me = caller();
+        UUID me = sharing.caller("saved views");
         return jdbc.sql(SELECT + """
                  WHERE v.owner_id = :me OR v.everyone OR v.team_id = ANY(:teams)
                  ORDER BY v.owner_id <> :me, lower(v.name), v.id
                  LIMIT :limit
                 """)
                 .param("me", me)
-                .param("teams", teamsOf(me))
+                .param("teams", sharing.teamsOf(me))
                 .param("limit", MAX_LISTED)
                 .query((row, _) -> view(row, me))
                 .list();
@@ -77,7 +67,7 @@ public class SavedViewService {
 
     @Transactional
     public SavedView create(Draft draft) {
-        UUID me = caller();
+        UUID me = sharing.caller("saved views");
         Draft checked = validate(draft, me, null);
         long kept = jdbc.sql("SELECT count(*) FROM saved_view WHERE owner_id = :me")
                 .param("me", me)
@@ -99,7 +89,7 @@ public class SavedViewService {
 
     @Transactional
     public SavedView update(UUID id, Draft draft) {
-        UUID me = caller();
+        UUID me = sharing.caller("saved views");
         SavedView before = owned(id, me);
         Draft checked = validate(draft, me, before);
         return audited("view.update", checked, () -> {
@@ -116,7 +106,7 @@ public class SavedViewService {
 
     @Transactional
     public void delete(UUID id) {
-        UUID me = caller();
+        UUID me = sharing.caller("saved views");
         SavedView view = owned(id, me);
         Draft gone = new Draft(view.name(), view.page(), Map.of(), Map.of(), view.audience(), null);
         audited(
@@ -162,23 +152,12 @@ public class SavedViewService {
         if (view.mine()) {
             return view;
         }
-        boolean visible = view.audience() == Audience.EVERYONE
-                || (view.team() != null
-                        && access.of(me)
-                                .teamPermissions()
-                                .containsKey(view.team().id()));
-        if (!visible) {
-            throw new NotFoundException("saved view", id);
-        }
-        throw new ResourceForbiddenException(
-                "owner", "saved view", view.name(), "Only the owner of a saved view can change or delete it.");
+        UUID team = view.team() == null ? null : view.team().id();
+        throw sharing.notOwned("saved view", id, view.name(), sharing.opens(me, view.audience(), team));
     }
 
     private Draft validate(Draft draft, UUID me, SavedView before) {
-        String name = draft.name() == null ? "" : draft.name().strip();
-        if (name.isEmpty() || name.length() > MAX_NAME || name.indexOf('\0') >= 0) {
-            throw new IllegalArgumentException("A view's name is 1 to " + MAX_NAME + " characters.");
-        }
+        String name = Sharing.checkedName("view", draft.name());
         if (draft.page() == null || !PAGE.matcher(draft.page()).matches()) {
             throw new IllegalArgumentException("The page is 'cluster/' or 'estate/' and the path of a page.");
         }
@@ -186,17 +165,9 @@ public class SavedViewService {
         Map<String, Object> tables = draft.tables() == null ? Map.of() : draft.tables();
         checkSize(search);
         checkSize(tables);
-        Audience audience = draft.audience() == null ? Audience.PRIVATE : draft.audience();
-        if ((audience == Audience.TEAM) != (draft.teamId() != null)) {
-            throw new IllegalArgumentException("Name the team exactly when the view is shared with one.");
-        }
-        boolean already =
-                before != null && before.team() != null && before.team().id().equals(draft.teamId());
-        if (draft.teamId() != null
-                && !already
-                && !access.of(me).teamPermissions().containsKey(draft.teamId())) {
-            throw new IllegalArgumentException("You can share a view only with a team you belong to.");
-        }
+        UUID sharedWith =
+                before == null || before.team() == null ? null : before.team().id();
+        Audience audience = sharing.checkedAudience("view", me, draft.audience(), draft.teamId(), sharedWith);
         return new Draft(name, draft.page(), search, tables, audience, draft.teamId());
     }
 
@@ -208,36 +179,20 @@ public class SavedViewService {
         }
     }
 
-    /** Records a write before it is made and its outcome after (ADR-0078); a filter's text is not recorded. */
+    /** A filter's text is not recorded. */
     private <T> T audited(String action, Draft draft, Supplier<T> write) {
-        AuditEvent event = audit.begin(
-                actors.resolve(),
+        return sharing.audited(
                 action,
                 TARGET,
                 draft.name(),
-                null,
-                null,
                 Map.of("page", draft.page(), "audience", draft.audience().name()),
-                false);
-        try {
-            T result = write.get();
-            audit.succeed(event, 1);
-            return result;
-        } catch (RuntimeException e) {
-            audit.fail(event, e.getMessage());
-            throw e;
-        }
+                write);
     }
 
     private SavedView view(ResultSet row, UUID me) throws SQLException {
         UUID owner = row.getObject("owner_id", UUID.class);
         UUID team = row.getObject("team_id", UUID.class);
-        Audience audience = Audience.PRIVATE;
-        if (row.getBoolean("everyone")) {
-            audience = Audience.EVERYONE;
-        } else if (team != null) {
-            audience = Audience.TEAM;
-        }
+        Audience audience = Sharing.audienceOf(row.getBoolean("everyone"), team);
         return new SavedView(
                 row.getObject("id", UUID.class),
                 row.getString("name"),
@@ -250,18 +205,5 @@ public class SavedViewService {
                 row.getString("username"),
                 owner.equals(me),
                 row.getObject("updated_at", OffsetDateTime.class).toInstant());
-    }
-
-    private UUID[] teamsOf(UUID user) {
-        return access.of(user).teamPermissions().keySet().toArray(UUID[]::new);
-    }
-
-    private UUID caller() {
-        Actor actor = actors.resolve();
-        // A key does what its grants say, and none of them is its owner's views.
-        if (actor.userId() == null || actor.tokenName() != null) {
-            throw new SessionRequiredException("Sign in to use saved views.");
-        }
-        return actor.userId();
     }
 }

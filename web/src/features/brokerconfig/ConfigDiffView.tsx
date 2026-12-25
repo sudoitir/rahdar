@@ -49,7 +49,7 @@ function NoRows({
       <EmptyState
         kind="empty"
         title="Nothing drifts"
-        description="Every node has the same value for every configuration key. Expected differences, such as each broker's name and paths, are under Expected."
+        description="Every node has the same value for every key, except the differences under Expected."
       />
     );
   }

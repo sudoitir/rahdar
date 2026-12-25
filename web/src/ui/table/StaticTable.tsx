@@ -102,7 +102,8 @@ export function StaticTable<T>({ model, caption }: Readonly<{ model: TableModel<
         layout="fixed"
         tabularNums
         stickyHeader={model.stickyHeader}
-        stickyHeaderOffset={capped ? '0rem' : 'var(--app-shell-header-offset, 0rem)'}
+        // A frame that scrolls either way is what the header sticks to: the page header's height would push it over the rows.
+        stickyHeaderOffset={scrolls ? '0rem' : 'var(--app-shell-header-offset, 0rem)'}
         className={classes.staticTable}
         aria-label={caption ? undefined : model.label}
         aria-busy={model.loading || undefined}

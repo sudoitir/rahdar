@@ -36,7 +36,7 @@ const CHANGE: ActionVerb = { verb: 'Change', past: 'Changed', progressive: 'Chan
 const REMOVE: ActionVerb = { verb: 'Remove', past: 'Removed', progressive: 'Removing' };
 
 const GROUP_REASON =
-  'Adding, changing or removing a directory group needs the user:admin permission, because a group can admit users to Rahdar. Ask a user administrator.';
+  'Adding, changing or removing a directory group needs the user:admin permission. Ask a user administrator.';
 
 const rowKey = (m: MemberView) => m.id;
 

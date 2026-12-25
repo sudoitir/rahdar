@@ -26,8 +26,8 @@ function ProtocolNote({ protocol }: Readonly<{ protocol: SecurityProtocol }>) {
   if (protocol === 'SASL_PLAINTEXT') {
     return (
       <Notice title="The credentials travel unencrypted" tone="warning">
-        SASL over plaintext sends the username and password, or the token, in the clear. You can still register the
-        cluster; choose SASL over TLS if the brokers offer it.
+        SASL over plaintext sends the username and password, or the token, in the clear. Use SASL over TLS if the
+        brokers offer it.
       </Notice>
     );
   }
@@ -134,6 +134,7 @@ export function KafkaConnectionFields({
                 form.clearFieldError('oauthTokenUrl');
                 form.clearFieldError('oauthClientId');
                 form.clearFieldError('oauthClientSecret');
+                form.clearFieldError('oauthExtensions');
               }}
             />
           ) : null}
@@ -161,6 +162,15 @@ export function KafkaConnectionFields({
                 autoComplete="off"
                 spellCheck={false}
                 {...form.getInputProps('oauthScope')}
+              />
+              <Textarea
+                label="Extensions"
+                description="Optional, one name=value per line. Confluent Cloud takes logicalCluster and identityPoolId."
+                autosize
+                minRows={2}
+                autoComplete="off"
+                spellCheck={false}
+                {...form.getInputProps('oauthExtensions')}
               />
             </>
           ) : null}

@@ -21,9 +21,9 @@ Rahdar 描述 Kafka 的用词与其他系统一致：**topic** 是一个目的�
 | Aiven | SASL over TLS，使用 SASL 端口 | `SCRAM-SHA-256` | 一个服务用户，并配上信任该项目 CA 的证书 |
 | Azure Event Hubs | SASL over TLS，端口 9093 | `PLAIN` | 用户名填 `$ConnectionString`，密码填命名空间的连接字符串 |
 
-不支持 Amazon MSK 的 IAM 访问控制，也不支持 Confluent Cloud 的 OAuth。Event Hubs 只实现了 Kafka 管理 API 的一部分；缺少哪些功能，见集群的 Supported features。
+不支持 Amazon MSK 的 IAM 访问控制。Event Hubs 只实现了 Kafka 管理 API 的一部分；缺少哪些功能，见集群的 Supported features。
 
-**OAuth 客户端。**集群使用 `OAUTHBEARER` 时，填写 token 端点、客户端 id 和 secret，Rahdar 会自行登录并续期 token。直接粘贴的 token 只能用到过期为止，之后需要手动更换。
+**OAuth 客户端。**集群使用 `OAUTHBEARER` 时，填写 token 端点、客户端 id 和 secret，Rahdar 会自行登录并续期 token。broker 除 token 外还需要的内容填在 **Extensions** 中，每行一个 `name=value`：对 Confluent Cloud，`logicalCluster` 填集群 id（`lkc-…`），`identityPoolId` 填身份池 id（`pool-…`）；如果由 Confluent 自动匹配身份池，则不必填后者。直接粘贴的 token 只能用到过期为止，之后需要手动更换。
 
 ## 消费者组 {#consumer-groups}
 

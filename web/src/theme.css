@@ -24,6 +24,8 @@
 
   /* The one number a page leads with; the sizes under it are the theme's: 12, 13, 14, 16 and 22 px. */
   --as-font-size-figure: 2.75rem;
+  /* The same beside others, in a panel. */
+  --as-font-size-figure-panel: 2rem;
   /* The name of a resource: the body face with a zero that is never read as an O. */
   --as-font-name: 'Rahdar Name', var(--mantine-font-family);
 
@@ -265,6 +267,12 @@
   --as-chart-3: var(--mantine-color-orchid-4);
   --as-chart-4: var(--as-warning);
   --as-chart-threshold: var(--as-danger);
+  /* Lines that are equals, one for each cluster or subscription, always in this order (theme.ts). */
+  --as-line-1: var(--mantine-color-line-0);
+  --as-line-2: var(--mantine-color-line-1);
+  --as-line-3: var(--mantine-color-line-2);
+  --as-line-4: var(--mantine-color-line-3);
+  --as-line-5: var(--mantine-color-line-4);
 
   /* An ordered magnitude — p50 → p95 → p99 — is a sequential ramp, one hue
      light-to-dark, not three identities. It is orchid, not the accent, so a latency
@@ -318,6 +326,11 @@
   --as-flow-minimap-mask: rgba(255, 255, 255, 0.6);
   --as-canvas-grid: var(--mantine-color-gray-3);
   --as-chart-3: var(--mantine-color-orchid-6);
+  --as-line-1: var(--mantine-color-line-5);
+  --as-line-2: var(--mantine-color-line-6);
+  --as-line-3: var(--mantine-color-line-7);
+  --as-line-4: var(--mantine-color-line-8);
+  --as-line-5: var(--mantine-color-line-9);
   --as-series-1: var(--mantine-color-petrol-6);
   --as-series-2: var(--mantine-color-orchid-5);
   --as-series-3: var(--mantine-color-amber-6);

@@ -197,8 +197,8 @@ export function CloseDialog({
       consequence={
         <Stack gap="md">
           <Text size="sm">
-            This disconnects a running application from {nodeName}. It cannot be undone from here — a healthy client
-            will reconnect on its own, and a wedged one will not.
+            This disconnects a running application from {nodeName} and cannot be undone here. A healthy client
+            reconnects on its own. A wedged one will not.
           </Text>
           {/* The action depends on how current the row is, so the age is stated
               where the decision is made rather than only in the header. */}
@@ -228,12 +228,7 @@ function SettledOutcome({ settled, kind }: Readonly<{ settled: ConnectionCloseVi
   if (settled.alreadyGone) {
     // The sentence is the whole outcome. A per-node summary beside it would
     // add nothing and read as a second, different verdict.
-    return (
-      <Text size="sm">
-        Nothing to close — this {NOUN[kind]} had already gone. That is the state you asked for, so nothing was done and
-        nothing failed.
-      </Text>
-    );
+    return <Text size="sm">Nothing to close: this {NOUN[kind]} had already gone.</Text>;
   }
   return (
     <NodeOutcomeSummary
@@ -271,16 +266,14 @@ function TargetSummary({
       <Notice tone="info" title="Messages in flight return to their subscription">
         {target.messagesInTransit == null ? (
           <>
-            This broker did not report how many messages this client is holding. Any that are in flight return to their
-            subscription with an increased delivery count, which can push a message past its maximum delivery attempts
-            and into the dead letters.
+            How many messages this client holds is unknown. Any in flight return to their subscription with a higher
+            delivery count, which can move them to the dead letters.
           </>
         ) : (
           <>
             {formatNumber(target.messagesInTransit)} in-flight message
-            {target.messagesInTransit === 1 ? '' : 's'} will return to their subscription with an increased delivery
-            count. A message already near its maximum delivery attempts can be moved to the dead letters by that
-            increase.
+            {target.messagesInTransit === 1 ? '' : 's'} will return to their subscription with a higher delivery count.
+            A message near its maximum delivery attempts can move to the dead letters.
           </>
         )}
       </Notice>
@@ -316,7 +309,7 @@ export function CloseDestinationConsumersAction({
 }
 
 /**
- * Closing every consumer connection bound to an destination, across the cluster.
+ * Closing every consumer connection bound to a destination, across the cluster.
  *
  * <p>The one close with an unbounded blast radius, so it is previewed per node
  * and checked against the bulk cap before it can be armed — a disconnect is not
@@ -378,7 +371,7 @@ export function CloseDestinationConsumers({
   );
 }
 
-/** What closing every consumer on an destination does, as the confirmation states it: the count, the cap and any failure. */
+/** What closing every consumer on a destination does, as the confirmation states it: the count, the cap and any failure. */
 function DestinationConsequence({
   destination,
   pending,
@@ -395,8 +388,8 @@ function DestinationConsequence({
   return (
     <Stack gap="md">
       <Text size="sm">
-        This disconnects every application consuming from {destination}, on every live node. The messages those
-        consumers hold return to their subscriptions with an increased delivery count.
+        This disconnects every application consuming from {destination}, on every live node. The messages they hold
+        return to their subscriptions with a higher delivery count.
       </Text>
 
       <div aria-live="polite">
@@ -410,7 +403,7 @@ function DestinationConsequence({
           <ErrorState
             variant="inline"
             error={previewFailed}
-            next="The count could not be taken. The close can still proceed, but Rahdar cannot tell you how many consumers it would disconnect."
+            next="How many consumers this would disconnect is unknown: the count could not be taken. The close can still proceed."
           />
         ) : null}
 
@@ -429,8 +422,7 @@ function DestinationConsequence({
       {preview?.outcome.overCap ? (
         <Notice tone="warning" title="Over the safety cap">
           This would disconnect {formatNumber(preview.outcome.totalAffected)} consumers, over the cap of{' '}
-          {formatNumber(preview.outcome.cap)}. Confirming will override the cap for this operation, and the override is
-          recorded in the audit log.
+          {formatNumber(preview.outcome.cap)}. Confirming overrides the cap, and the audit log records it.
         </Notice>
       ) : null}
 

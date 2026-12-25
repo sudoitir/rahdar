@@ -26,9 +26,9 @@ const INTERNAL = [
   /^--as-(grid|table)-/, // the one DataTable's own colours
   /^--as-series-/, // Message search charts
   /^--as-(nav|z)-/, // shell geometry and stacking
-  /^--as-lane-/, // the lane's own colours
+  /^--as-(lane|line)-/, // the lane's own colours, and the lines of a chart, which a plugin gets through its part
   /^--as-(gutter|list-row-h|space-.*)$/, // the page frame and its rhythm, which a plugin gets through its parts
-  /^--as-(row-h|cell-pad|control-h|select-w|field-message)/, // sizes the parts own
+  /^--as-(font-size-figure-panel|row-h|cell-pad|control-h|select-w|field-message)/, // sizes the parts own
 ];
 
 describe('the public tokens', () => {

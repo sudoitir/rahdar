@@ -115,7 +115,8 @@ class DeadLetterConventionsTest {
         });
         when(permissions.filter(cluster, ResourceType.DESTINATION)).thenReturn(readable);
         when(readable.readable(any())).thenReturn(true);
-        when(deadLetters.of(cluster)).thenReturn(new DeadLetterCache.Entry(Map.of(), null, null, true));
+        when(deadLetters.of(cluster))
+                .thenReturn(new DeadLetterCache.Entry(Map.of(), null, null, DeadLetterCache.Kept.DESTINATIONS));
         when(names.status(cluster)).thenReturn(new DestinationNames.Status(Instant.now(), null));
     }
 
@@ -510,7 +511,8 @@ class DeadLetterConventionsTest {
         when(mappings.findByClusterIdOrderByDeadLetterAsc(cluster))
                 .thenReturn(List.of(new DeadLetterMappingEntity(cluster, "kafka.topic/mine.failed", List.of(), "bob")));
         when(deadLetters.of(cluster))
-                .thenReturn(new DeadLetterCache.Entry(Map.of("x.failed", "dead-letter"), null, null, true));
+                .thenReturn(new DeadLetterCache.Entry(
+                        Map.of("x.failed", "dead-letter"), null, null, DeadLetterCache.Kept.DESTINATIONS));
 
         DeadLetterRulePreview preview = conventions.preview(cluster, "{origin}.failed");
 

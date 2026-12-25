@@ -293,3 +293,42 @@ authorities to trust, a client certificate with its private key, or both. To tur
 An SSL bundle from Rahdar's own configuration (`SPRING_SSL_BUNDLE_*`) can be chosen too; only the configuration changes it.
 Upload the first certificate, and rotate encryption keys, only once every replica runs a release with this page: an older
 one cannot use uploaded certificates, and after a rollback the connections that use one fail until you upgrade again.
+
+## Clusters in a file {#clusters-file}
+
+Set `RAHDAR_CLUSTERS_FILE` to a YAML file, and Rahdar registers the clusters it lists and keeps them that way. Each entry
+is the body of [`POST /api/v1/clusters`](./api.md) without `adopt`, and with its environment by name. Put a password written in
+the file itself in quotes:
+
+```yaml
+clusters:
+  - name: eu-west-kafka
+    system: kafka
+    environment: Production        # made when it does not exist
+    connection:
+      bootstrapServers: ["kafka-1.example.com:9093"]
+      securityProtocol: SASL_SSL
+      saslMechanism: SCRAM-SHA-512
+      credentials:
+        username: rahdar
+        password: ${file:/etc/rahdar/secrets/eu-west-kafka}   # read from the file
+  - name: eu-west-artemis
+    system: artemis
+    connection:
+      seedUrls: ["https://artemis-1.example.com:8161/console/jolokia"]
+      credentials:
+        username: rahdar
+        password: ${env:EU_WEST_ARTEMIS_PASSWORD}
+```
+
+- **Every minute** one replica reads the file and the secrets it names, and applies what changed. Every replica needs the same
+  file.
+- **A cluster with that name and system** that is already registered is taken over. It keeps its history and its grants.
+- **The console shows a declared cluster's connection but does not change it**, nor remove the cluster. The address of a single
+  Artemis node can still be set there, and the file leaves it alone.
+- **Taking an entry out of the file does not remove the cluster.** It can be edited and removed in the console again.
+- **To rename a cluster**, take its entry out, rename it in the console, and put it back under the new name.
+- **An entry that fails** leaves the others alone. The log says why, and it is tried again after a minute, then less and less
+  often, up to 30 minutes. A corrected entry is tried the next time the file is read.
+
+The changes are in the audit trail as made by `system`. They do not wait for approval: whoever can write the file decides.

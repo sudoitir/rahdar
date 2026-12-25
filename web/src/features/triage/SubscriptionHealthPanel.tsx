@@ -44,7 +44,7 @@ export function SubscriptionHealthPanel({
         variant="card"
         headingLevel={3}
         title="Consumer health"
-        description="Consumer health is unavailable: the verdict for this subscription could not be read, so nothing here says whether its consumers are keeping up."
+        description="The verdict could not be read, so whether this subscription's consumers keep up is unknown."
       >
         <ErrorState error={query.error} onRetry={() => void query.refetch()} />
       </Section>

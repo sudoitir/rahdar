@@ -70,9 +70,7 @@ function HealthEmpty({
             ? `${unreachable[0]} could not be reached`
             : `${unreachable.length} nodes could not be reached`
         }
-        description={`There may be subscriptions here that Rahdar cannot currently see. ${
-          unreachable.length === 1 ? 'This node' : 'These nodes'
-        } did not answer the last scrape, so this view is incomplete.`}
+        description="Some nodes didn't answer. Results may be missing."
         nodes={unreachable}
       />
     );

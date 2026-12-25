@@ -344,7 +344,7 @@ function EmptyFlow({ unreachable }: Readonly<{ unreachable: string[] }>) {
       <EmptyState
         kind="unreachable"
         title="No flow to show, and some nodes did not answer"
-        description="These nodes did not answer the last sweep, so flow may be missing here."
+        description="Some nodes didn't answer. Results may be missing."
         nodes={unreachable}
       />
     );
@@ -411,7 +411,7 @@ function FlowViews({
               limit={30}
               data={findGroups(data.nodes ?? [])}
               value={null}
-              nothingFoundMessage="Not in the shown paths — raise the limit to reach more"
+              nothingFoundMessage="Not in the shown paths. Raise the limit to reach more."
               onChange={(value) => {
                 if (value) onFocusOn(value);
               }}

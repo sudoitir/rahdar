@@ -138,7 +138,7 @@ describe('RulesPanel', () => {
     const trigger = await screen.findByRole('button', { name: 'Delete the rule for customerEmail' });
     await user.click(trigger);
     const dialog = await screen.findByRole('dialog', { name: 'Delete the rule for customerEmail' });
-    expect(dialog).toHaveTextContent('Values this rule masks become visible');
+    expect(dialog).toHaveTextContent('will see the values this rule masks');
 
     expect(screen.getByRole('button', { name: 'Delete rule' })).toBeEnabled();
 

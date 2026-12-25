@@ -92,8 +92,8 @@ function Form({
           {finding.title}
         </Text>
         <Text size="sm">
-          The finding stays on this screen, marked accepted. A setup-risk alert for it resolves and does not fire again
-          until the acceptance expires or is revoked. Who accepted it, and why, is recorded in the audit trail.
+          The finding stays, but its alert resolves and is silent until the acceptance expires or is revoked. The audit
+          log keeps your name and reason.
         </Text>
         <Textarea
           label="Reason"

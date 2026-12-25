@@ -77,7 +77,7 @@ describe('the license tab', () => {
   it('says a stored file is waiting for the plugin to check it', async () => {
     setup(licensed({ state: 'UNCHECKED', reportedAt: null }));
 
-    expect(await screen.findByText(/has not said what it makes of it yet/)).toBeVisible();
+    expect(await screen.findByText(/has not checked it yet/)).toBeVisible();
     expect(screen.getByText(LICENSE_LABEL.UNCHECKED)).toBeVisible();
     expect(screen.getByRole('button', { name: 'Replace license…' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Remove license…' })).toBeEnabled();

@@ -60,6 +60,9 @@ class AuditCoverageTest {
             Map.entry(
                     "feature.sql.MessageIndexRemasker",
                     "re-masks stored messages under a policy whose rule change was already audited"),
+            Map.entry(
+                    "feature.boards.BoardService",
+                    "audits every create, update and delete through Sharing.audited, as saved views do"),
             Map.entry("feature.sql.CaptureLoss", "measures capture loss for the index view"),
             Map.entry(
                     "feature.sql.internal.persistence.MessageIndexSubscriptionRepository",

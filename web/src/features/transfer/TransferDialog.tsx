@@ -200,7 +200,7 @@ function DestinationForm({
           <EmptyState
             kind="empty"
             title="No source node to read from"
-            description="No node of this cluster is live and managed by Rahdar now, so there is nothing to transfer from. Wait for a node to come back, then open this again."
+            description="No node of this cluster is live and managed now. Open this again when a node is back."
           />
         ) : null}
         {redistribute ? (
@@ -283,8 +283,8 @@ function DestinationForm({
         )}
         {uncertain && !blocked ? (
           <Text size="sm">
-            Whether these brokers allow Rahdar&rsquo;s management operations has not been established yet. The preview
-            is offered anyway, and states what it could not check.
+            Whether these brokers allow management operations is not known yet. The preview states what it could not
+            check.
           </Text>
         ) : null}
         <Group justify="flex-end">

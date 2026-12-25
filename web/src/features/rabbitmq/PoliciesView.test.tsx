@@ -104,7 +104,7 @@ describe('the policies', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Clear policy limit' });
     expect(await within(dialog).findByText('orders.in')).toBeInTheDocument();
     expect(within(dialog).getByText('Won by stricter')).toBeInTheDocument();
-    expect(within(dialog).getByText(/as Rahdar matches names/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/The broker's own matching can differ in edge cases/)).toBeInTheDocument();
     expect(within(dialog).getByText('1 won by a policy of higher priority')).toBeInTheDocument();
     await holdButton(within(dialog).getByRole('button', { name: 'Clear 1 policy' }));
     await waitFor(() => expect(calls).toEqual(['preview', 'clear p-etag']));

@@ -162,7 +162,7 @@ function NoPaths({
       <EmptyState
         kind="unreachable"
         title="No paths to list, and some nodes did not answer"
-        description="These nodes did not answer the last sweep, so paths may be missing here."
+        description="Some nodes didn't answer. Results may be missing."
         nodes={unreachable}
       />
     );
