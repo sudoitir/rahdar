@@ -188,6 +188,20 @@ class PolicyApprovalProviderTest {
                 .contains("113 messages", "112");
     }
 
+    /** Not known is not zero: it could be far more than what was approved. */
+    @Test
+    void aRunWhoseSizeCannotBeReadAnyMoreIsRefused() {
+        PolicyVersion policy = version(withRule(draft("p", "x"), 0, 3600, 10, false));
+        inForce(policy);
+        PolicyRef covered = PolicyRefs.encode(List.of(policy), false);
+        Effect unknown = new Effect(0, "messages", "etag", null, true);
+
+        assertThat(provider.checkRun(held(covered, 50), unknown).reason()).contains("cannot be read", "50");
+        assertThat(provider.checkRun(held(covered, 0), unknown).allowed())
+                .as("an unknown size that was approved as one, which an earlier release stored as 0")
+                .isTrue();
+    }
+
     @Test
     void aRequestWhosePolicyIsNotThereIsNeitherApprovedNorRun() {
         inForce();

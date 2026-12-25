@@ -224,7 +224,12 @@ public class KafkaTopicLifecycle {
         if (gaps.any(p.clusterId(), ListVisibility.READERS)) {
             note = (note.isEmpty() ? "" : note + " ") + ListGaps.READERS_NOTE;
         }
-        return new Effect(preview.estimate() == null ? 0 : preview.estimate(), "records", preview.etag(), note);
+        return new Effect(
+                preview.estimate() == null ? 0 : preview.estimate(),
+                "records",
+                preview.etag(),
+                note,
+                preview.estimate() == null);
     }
 
     public Effect estimatePartitions(PartitionsParams p) {

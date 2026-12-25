@@ -1423,7 +1423,10 @@ public class MessageService {
     private static void requireOneSelection(MessageActionRequest req) {
         if (req.filter() != null && req.filter().isBlank()) {
             throw new IllegalArgumentException(
-                    "The filter is empty. Send one the messages must match, or leave it out to retry every message.");
+                    req.ids().isEmpty()
+                            ? "The filter is empty. Send one the messages must match, or leave it out to retry every"
+                                    + " message."
+                            : "The filter is empty. Leave it out to retry the messages in positions.");
         }
         if (req.byFilter() && !req.ids().isEmpty()) {
             throw new IllegalArgumentException("Send the messages' ids in positions, or a filter, and not both.");

@@ -1145,7 +1145,8 @@ public class TransferService {
                 now.messages() == null ? 0 : now.messages(),
                 "messages",
                 now.address() + "|" + now.messages(),
-                now.messages() == null ? "How many messages it holds is not known." : null);
+                now.messages() == null ? "How many messages it holds is not known." : null,
+                now.messages() == null);
     }
 
     /** Runs an approved return as its requester. One that left messages behind is a failure of the request. */
