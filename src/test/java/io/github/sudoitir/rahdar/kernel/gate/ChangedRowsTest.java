@@ -27,12 +27,13 @@ class ChangedRowsTest {
 
     @Test
     void aHiddenPartThatChangesBesideAVisibleOneIsSaid() {
-        assertThat(said("//a/db?password=one&x=1", "//b/db?password=two&x=1"))
+        assertThat(said("//a/db?password=example&x=1", "//b/db?password=other-example&x=1"))
                 .isEqualTo("//b/db?password=[redacted]&x=1 (a hidden part changed too)");
-        assertThat(said("//a/db?password=one", "//b/db?password=one")).isEqualTo("//b/db?password=[redacted]");
-        assertThat(said("//a/db?password=one", "//a/db?password=two")).isEqualTo(ChangedRows.NOT_SHOWN);
-        assertThat(said("//a/db", "//b/db?password=two")).isEqualTo("//b/db?password=[redacted]");
-        assertThat(said("//a/db?password=one", "//b/db")).isEqualTo("//b/db");
+        assertThat(said("//a/db?password=example", "//b/db?password=example")).isEqualTo("//b/db?password=[redacted]");
+        assertThat(said("//a/db?password=example", "//a/db?password=other-example"))
+                .isEqualTo(ChangedRows.NOT_SHOWN);
+        assertThat(said("//a/db", "//b/db?password=other-example")).isEqualTo("//b/db?password=[redacted]");
+        assertThat(said("//a/db?password=example", "//b/db")).isEqualTo("//b/db");
         // A row that is stored masked is cleaned again when it is read, and reads the same.
         assertThat(said("//a/db?password=[redacted]", "//b/db?password=[redacted] (a hidden part changed too)"))
                 .isEqualTo("//b/db?password=[redacted] (a hidden part changed too)");
