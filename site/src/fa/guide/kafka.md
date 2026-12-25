@@ -188,6 +188,18 @@ Rahdar این را با پرسیدن درباره‌ی یک نام تصادفی 
 
 Rahdar دو چیز را نمی‌تواند تشخیص دهد: قاعده‌ای که بعضی topicها را پنهان می‌کند وقتی حساب اجازه‌ی خواندن ACLها را ندارد، و نام‌هایی که یک authorizer سفارشی بدون قاعده پنهان می‌کند.
 
+## تغییر با اسکریپت {#changes-from-a-script}
+
+این تغییرها را می‌توان از راه API، به شکل [عملیات](/fa/guide/api#operations)، پیش‌نمایش و اجرا کرد. مجوز، تأیید و ثبت در audit همان است که در صفحه خودشان دارند.
+
+| تغییر | عملیات |
+| --- | --- |
+| تنظیمات بروکر | `broker.update-config` |
+| انتخاب leader و جابه‌جایی replicaها | `kafka.partition.elect`, `kafka.partition.reassign`, `kafka.partition.cancel-reassignment` |
+| تراکنش‌های باز و معلق | `transaction.abort`, `transaction.abort-hanging` |
+| Connectorها | `kafka.connector.change`, `kafka.connector.control` |
+| Schemaها و روش رمزگشایی topic | `schema.write`, `schema.binding` |
+
 ## مجوزها {#permissions}
 
 | مجوز | اجازه می‌دهد |

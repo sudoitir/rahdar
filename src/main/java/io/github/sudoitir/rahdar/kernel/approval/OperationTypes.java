@@ -2,7 +2,9 @@ package io.github.sudoitir.rahdar.kernel.approval;
 
 import io.github.sudoitir.rahdar.kernel.approval.policy.ApprovalPolicies.PolicyDeleteParams;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
 import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalUnavailableException;
 import io.github.sudoitir.rahdar.kernel.gate.CanonicalJson;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
@@ -20,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 /**
@@ -28,6 +31,7 @@ import org.springframework.stereotype.Service;
  * one key; running does both again and refuses a key that no longer matches. It then passes the gate like any other
  * request, and is held, recorded and audited the same.
  */
+@Slf4j
 @Service
 public class OperationTypes {
 
@@ -62,18 +66,21 @@ public class OperationTypes {
     private final OperationGate gate;
     private final Operations records;
     private final HeldMaintenance requests;
+    private final Seals seals;
 
     OperationTypes(
             PublishedOperationRegistry published,
             GatedOperationRegistry operations,
             OperationGate gate,
             Operations records,
-            HeldMaintenance requests) {
+            HeldMaintenance requests,
+            Seals seals) {
         this.published = published;
         this.operations = operations;
         this.gate = gate;
         this.records = records;
         this.requests = requests;
+        this.seals = seals;
     }
 
     public List<Published> list() {
@@ -93,10 +100,10 @@ public class OperationTypes {
         return new Plan(
                 operation.type(),
                 operation.version(),
-                operation.summary(params),
-                List.copyOf(operation.display(params)),
+                SecretRedactor.redact(operation.summary(params)),
+                operation.display(params).stream().map(GateEngine::readable).toList(),
                 Set.copyOf(operation.traits(params)),
-                resolved.effect(),
+                seals.shown(GateEngine.currentUserId(), GateEngine.readable(resolved.effect())),
                 publishedAs(type).reversible(),
                 gate.preview(Operation.of(params)),
                 resolved.etag(),
@@ -136,9 +143,20 @@ public class OperationTypes {
                 published.forType(type).orElseThrow(() -> new NotFoundException("Operation type", type));
     }
 
-    /** Over the parameters too: they carry what the feature worked out, such as the groups that read a topic. */
-    private static String etag(GatedOperation<Record> operation, Record params, Effect effect) {
+    /**
+     * Over the parameters too: they carry what the feature worked out, such as the groups that read a topic. Some of
+     * that is a hash over a stored password, so the key that leaves is a keyed digest, which nobody can try guesses
+     * against, and one user's does not run another's request.
+     */
+    private String etag(GatedOperation<Record> operation, Record params, Effect effect) {
         String pinned = CanonicalJson.writeAnySize(params) + '\n' + effect.etag();
-        return HexFormat.of().formatHex(CanonicalJson.hash(operation.type(), operation.version(), pinned), 0, 16);
+        String hash = HexFormat.of().formatHex(CanonicalJson.hash(operation.type(), operation.version(), pinned));
+        try {
+            return seals.shownHash(GateEngine.currentUserId(), hash);
+        } catch (IllegalStateException e) {
+            log.warn("operation type={} not previewed or run: {}", operation.type(), e.getMessage());
+            throw new ApprovalUnavailableException("This Rahdar instance cannot use its encryption key, so it cannot"
+                    + " check a preview and nothing was run. Its log says why.");
+        }
     }
 }

@@ -1,3 +1,9 @@
+/* In a row of controls the group stands on the row's end, like a switch: a browser that finds no text line in the
+   group would line the field up on its label, half a row too low. */
+:is(:global([data-as-controls]), :global([data-as-toolbar])) .control {
+  align-self: flex-end;
+}
+
 .step {
   padding-inline: var(--as-space-control);
 }

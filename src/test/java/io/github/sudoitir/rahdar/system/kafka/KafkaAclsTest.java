@@ -29,6 +29,7 @@ import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.Acl;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.AclChangeRequest;
 import java.time.Instant;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -307,5 +308,15 @@ class KafkaAclsTest {
         assertThatThrownBy(() -> acls.preview(CLUSTER, both))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("both added and removed");
+    }
+
+    @Test
+    void anEmptyEntryInAListIsRefusedAndNoListIsAnEmptyOne() {
+        List<Acl> withNull = Collections.singletonList(null);
+
+        assertThatThrownBy(() -> KafkaAcls.normalised(withNull))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("empty");
+        assertThat(KafkaAcls.normalised(null)).isEmpty();
     }
 }

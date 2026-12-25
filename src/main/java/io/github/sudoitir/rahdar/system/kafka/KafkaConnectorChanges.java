@@ -164,11 +164,16 @@ public class KafkaConnectorChanges {
         requireWrite(clusterId);
         Previewed previewed = createPreview(clusterId, request);
         requireShown(request.etag(), previewed);
+        return changed(createParams(clusterId, request, previewed));
+    }
+
+    private static ConnectorChangeParams createParams(
+            UUID clusterId, ConnectorCreateRequest request, Previewed previewed) {
         Map<String, String> set = new TreeMap<>();
         Map<String, String> secretSet = new TreeMap<>();
         split(request.config(), previewed.driver(), set, secretSet);
-        return changed(new ConnectorChangeParams(
-                clusterId, CREATE, request.name(), set, secretSet, List.of(), Map.of(), previewed.etag()));
+        return new ConnectorChangeParams(
+                clusterId, CREATE, request.name(), set, secretSet, List.of(), Map.of(), previewed.etag());
     }
 
     public ConnectorDetail applyUpdate(UUID clusterId, String name, ConnectorConfigRequest given) {
@@ -176,10 +181,15 @@ public class KafkaConnectorChanges {
         ConnectorConfigRequest request = withoutKept(clusterId, name, given);
         Previewed previewed = updatePreview(clusterId, name, request);
         requireShown(request.etag(), previewed);
+        return changed(updateParams(clusterId, name, request, previewed));
+    }
+
+    private static ConnectorChangeParams updateParams(
+            UUID clusterId, String name, ConnectorConfigRequest request, Previewed previewed) {
         Map<String, String> set = new TreeMap<>();
         Map<String, String> secretSet = new TreeMap<>();
         split(request.set(), previewed.driver(), set, secretSet);
-        return changed(new ConnectorChangeParams(
+        return new ConnectorChangeParams(
                 clusterId,
                 UPDATE,
                 name,
@@ -187,7 +197,30 @@ public class KafkaConnectorChanges {
                 secretSet,
                 request.remove() == null ? List.of() : request.remove(),
                 shownBefore(previewed.driver()),
-                previewed.etag()));
+                previewed.etag());
+    }
+
+    private static ConnectorChangeParams deleteParams(UUID clusterId, String name, Previewed previewed) {
+        return new ConnectorChangeParams(
+                clusterId,
+                DELETE,
+                name,
+                Map.of(),
+                Map.of(),
+                List.of(),
+                shownBefore(previewed.driver()),
+                previewed.etag());
+    }
+
+    private static ConnectorControlParams controlParams(
+            UUID clusterId, String name, String action, ConnectorActionRequest request, Previewed previewed) {
+        return new ConnectorControlParams(
+                clusterId,
+                name,
+                action,
+                Boolean.TRUE.equals(request.includeTasks()),
+                Boolean.TRUE.equals(request.onlyFailed()),
+                previewed.etag());
     }
 
     /** A delete, a pause, a resume or a restart. The connector comes back, but for a delete. */
@@ -197,26 +230,47 @@ public class KafkaConnectorChanges {
         Previewed previewed = actionPreview(clusterId, name, request);
         requireShown(request.etag(), previewed);
         if (DELETE.equals(action)) {
-            changed(new ConnectorChangeParams(
-                    clusterId,
-                    DELETE,
-                    name,
-                    Map.of(),
-                    Map.of(),
-                    List.of(),
-                    shownBefore(previewed.driver()),
-                    previewed.etag()));
+            changed(deleteParams(clusterId, name, previewed));
             return new ConnectorActionResult(action, name, null, APPLIED, List.of());
         }
-        ConnectorDetail detail = controlled(new ConnectorControlParams(
-                clusterId,
-                name,
-                action,
-                Boolean.TRUE.equals(request.includeTasks()),
-                Boolean.TRUE.equals(request.onlyFailed()),
-                previewed.etag()));
+        ConnectorDetail detail = controlled(controlParams(clusterId, name, action, request, previewed));
         List<String> notes = unsettled(action, detail);
         return new ConnectorActionResult(action, name, detail, outcomeOf(action, detail, notes), notes);
+    }
+
+    // ---- the parameters, for a connector as it is now ---------------------------------------------------------------
+
+    ConnectorChangeParams planCreate(UUID clusterId, String name, Map<String, String> config) {
+        requireWrite(clusterId);
+        ConnectorCreateRequest request = new ConnectorCreateRequest(name, config, null);
+        Previewed previewed = createPreview(clusterId, request);
+        requireValid(previewed);
+        return createParams(clusterId, request, previewed);
+    }
+
+    ConnectorChangeParams planUpdate(UUID clusterId, String name, Map<String, String> set, List<String> remove) {
+        requireWrite(clusterId);
+        ConnectorConfigRequest request = withoutKept(clusterId, name, new ConnectorConfigRequest(set, remove, null));
+        Previewed previewed = updatePreview(clusterId, name, request);
+        requireValid(previewed);
+        return updateParams(clusterId, name, request, previewed);
+    }
+
+    ConnectorChangeParams planDelete(UUID clusterId, String name) {
+        requireWrite(clusterId);
+        Previewed previewed = actionPreview(clusterId, name, new ConnectorActionRequest(DELETE, null, null, null));
+        requireValid(previewed);
+        return deleteParams(clusterId, name, previewed);
+    }
+
+    ConnectorControlParams planControl(
+            UUID clusterId, String name, String action, Boolean includeTasks, Boolean onlyFailed) {
+        requireWrite(clusterId);
+        String what = action(action);
+        ConnectorActionRequest request = new ConnectorActionRequest(what, includeTasks, onlyFailed, null);
+        Previewed previewed = actionPreview(clusterId, name, request);
+        requireValid(previewed);
+        return controlParams(clusterId, name, what, request, previewed);
     }
 
     // ---- the gated operations -----------------------------------------------------------------------------------
@@ -629,7 +683,10 @@ public class KafkaConnectorChanges {
         return switch (action) {
             case PAUSE -> new ConnectorControl.Pause();
             case RESUME -> new ConnectorControl.Resume();
-            default -> new ConnectorControl.Restart(Boolean.TRUE.equals(includeTasks), Boolean.TRUE.equals(onlyFailed));
+            case RESTART ->
+                new ConnectorControl.Restart(Boolean.TRUE.equals(includeTasks), Boolean.TRUE.equals(onlyFailed));
+            // Never a restart by default: it would interrupt a connector nobody asked to touch.
+            default -> throw new IllegalArgumentException("A connector is paused, resumed or restarted.");
         };
     }
 

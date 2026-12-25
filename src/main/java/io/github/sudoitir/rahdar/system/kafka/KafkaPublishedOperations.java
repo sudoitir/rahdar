@@ -25,9 +25,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
-import java.util.function.Function;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -39,10 +37,6 @@ import org.springframework.context.annotation.Configuration;
 class KafkaPublishedOperations {
 
     private static final String CLUSTER = "The id of the cluster.";
-
-    /** These offer a way back when they run ({@link io.github.sudoitir.rahdar.kernel.gate.WayBack}). */
-    private static final Set<Class<?>> REVERSIBLE =
-            Set.of(OffsetResetInput.class, TopicConfigInput.class, QuotaInput.class);
 
     record TopicCreateInput(
             @Schema(requiredMode = REQUIRED, description = CLUSTER)
@@ -139,34 +133,10 @@ class KafkaPublishedOperations {
             @Schema(description = "ACLs to delete, each named in full. One that does not exist is left out.")
             List<Acl> remove) {}
 
-    private record Published<I extends Record, P extends Record>(
-            Class<P> paramsType,
-            Class<I> inputType,
-            Function<I, UUID> cluster,
-            ClusterFeatureGuard guard,
-            Optional<String> feature,
-            String description,
-            Function<I, P> resolver)
-            implements PublishedOperation<I, P> {
-
-        @Override
-        public boolean reversible() {
-            return REVERSIBLE.contains(inputType);
-        }
-
-        @Override
-        public P resolve(I input) {
-            UUID id = cluster.apply(input);
-            guard.requireSystem(id, KafkaModule.SYSTEM);
-            feature.ifPresent(needed -> guard.require(id, needed));
-            return resolver.apply(input);
-        }
-    }
-
     @Bean
     PublishedOperation<TopicCreateInput, CreateParams> publishedTopicCreate(
             KafkaTopicLifecycle topics, ClusterFeatureGuard guard) {
-        return new Published<>(
+        return new KafkaPublished<>(
                 CreateParams.class,
                 TopicCreateInput.class,
                 TopicCreateInput::clusterId,
@@ -190,7 +160,7 @@ class KafkaPublishedOperations {
     @Bean
     PublishedOperation<TopicDeleteInput, DeleteParams> publishedTopicDelete(
             KafkaTopicLifecycle topics, ClusterFeatureGuard guard) {
-        return new Published<>(
+        return new KafkaPublished<>(
                 DeleteParams.class,
                 TopicDeleteInput.class,
                 TopicDeleteInput::clusterId,
@@ -211,7 +181,7 @@ class KafkaPublishedOperations {
     @Bean
     PublishedOperation<PartitionsInput, PartitionsParams> publishedPartitions(
             KafkaTopicLifecycle topics, ClusterFeatureGuard guard) {
-        return new Published<>(
+        return new KafkaPublished<>(
                 PartitionsParams.class,
                 PartitionsInput.class,
                 PartitionsInput::clusterId,
@@ -230,7 +200,7 @@ class KafkaPublishedOperations {
     @Bean
     PublishedOperation<GroupDeleteInput, GroupDeleteParams> publishedGroupDelete(
             KafkaTopicLifecycle topics, ClusterFeatureGuard guard) {
-        return new Published<>(
+        return new KafkaPublished<>(
                 GroupDeleteParams.class,
                 GroupDeleteInput.class,
                 GroupDeleteInput::clusterId,
@@ -246,7 +216,7 @@ class KafkaPublishedOperations {
     @Bean
     PublishedOperation<TopicConfigInput, ConfigChangeParams> publishedTopicConfig(
             KafkaTopicConfigs configs, ClusterFeatureGuard guard) {
-        return new Published<>(
+        return new KafkaPublished<>(
                 ConfigChangeParams.class,
                 TopicConfigInput.class,
                 TopicConfigInput::clusterId,
@@ -264,7 +234,7 @@ class KafkaPublishedOperations {
     @Bean
     PublishedOperation<OffsetResetInput, OffsetResetParams> publishedOffsetReset(
             KafkaOffsets offsets, ClusterFeatureGuard guard) {
-        return new Published<>(
+        return new KafkaPublished<>(
                 OffsetResetParams.class,
                 OffsetResetInput.class,
                 OffsetResetInput::clusterId,
@@ -292,7 +262,7 @@ class KafkaPublishedOperations {
     @Bean
     PublishedOperation<QuotaInput, QuotaChangeParams> publishedQuota(
             KafkaQuotaChanges quotas, ClusterFeatureGuard guard) {
-        return new Published<>(
+        return new KafkaPublished<>(
                 QuotaChangeParams.class,
                 QuotaInput.class,
                 QuotaInput::clusterId,
@@ -305,7 +275,7 @@ class KafkaPublishedOperations {
     @Bean
     PublishedOperation<AclChangeInput, AclChangeParams> publishedAclChange(
             KafkaAclChanges acls, ClusterFeatureGuard guard) {
-        return new Published<>(
+        return new KafkaPublished<>(
                 AclChangeParams.class,
                 AclChangeInput.class,
                 AclChangeInput::clusterId,

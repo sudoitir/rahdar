@@ -24,6 +24,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
@@ -214,6 +215,9 @@ public class KafkaAcls {
     }
 
     static List<Acl> normalised(List<Acl> acls) {
+        if (acls != null && acls.stream().anyMatch(Objects::isNull)) {
+            throw new IllegalArgumentException("An ACL in the list is empty.");
+        }
         return acls == null
                 ? List.of()
                 : acls.stream().map(KafkaAclAccess::normalised).distinct().toList();
