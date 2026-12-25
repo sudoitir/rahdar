@@ -20,6 +20,7 @@ import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -355,7 +356,46 @@ class OpenApiConfig {
         problem.addProperty(
                 "overlappingNodes",
                 new ArraySchema().items(new StringSchema()).description("That cluster's nodes the request names."));
+        problem.addProperty(
+                "total",
+                new IntegerSchema()
+                        .format("int32")
+                        .description("How many mistakes a set has, which can be more than problems lists."));
+        problem.addProperty(
+                "problems",
+                new ArraySchema().items(setMistake()).description("The mistakes of a set, in the order of its lines."));
         return problem;
+    }
+
+    private static Schema<?> setMistake() {
+        ObjectSchema mistake = new ObjectSchema();
+        mistake.addProperty(
+                "document",
+                new StringSchema().description("Where it is: set or values.").example("set"));
+        mistake.addProperty(
+                "line",
+                nullable("integer", "Its line, counted from 1; null for the whole document.")
+                        .format("int32")
+                        .example(7));
+        mistake.addProperty(
+                "entry",
+                nullable("string", "The entry it is about; null for none.").example("topic orders.created"));
+        mistake.addProperty(
+                "field",
+                nullable("string", "The field it is about; null for none.").example("partitions"));
+        mistake.addProperty(
+                "message",
+                new StringSchema()
+                        .description("What is wrong and what to do. It never repeats a value.")
+                        .example("It must be a whole number."));
+        return mistake;
+    }
+
+    private static Schema<Object> nullable(String type, String description) {
+        Schema<Object> schema = new Schema<>();
+        schema.setTypes(new LinkedHashSet<>(List.of(type, "null")));
+        schema.setDescription(description);
+        return schema;
     }
 
     /**

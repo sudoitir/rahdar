@@ -339,6 +339,17 @@ public class AlertRuleService {
 
     // ---- helpers ------------------------------------------------------------
 
+    /**
+     * The rule a request asks for on a cluster, refused as a save would refuse it. It checks the rule and not the
+     * caller.
+     */
+    AlertRuleEntity checked(UUID clusterId, AlertRuleRequest request) {
+        AlertRuleEntity rule = validated(request, false);
+        rule.setClusterId(clusterId);
+        SystemRules.requireOn(clusterKinds.systemId(clusterId), rule);
+        return rule;
+    }
+
     private AlertRuleEntity validated(AlertRuleRequest r, boolean installation) {
         AlertRuleEntity rule = validatedCondition(r, installation);
         rule.setRunbookUrl(validatedRunbook(r.runbookUrl()));

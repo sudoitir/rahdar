@@ -1,0 +1,21 @@
+package io.github.sudoitir.rahdar.feature.sets.web;
+
+import io.github.sudoitir.rahdar.feature.sets.SetInvalidException;
+import io.github.sudoitir.rahdar.feature.sets.SetsProblems;
+import io.github.sudoitir.rahdar.kernel.core.Problems;
+import org.springframework.http.ProblemDetail;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+/** A set with mistakes: all of them, so that they are corrected in one go. */
+@RestControllerAdvice
+class SetProblemAdvice {
+
+    @ExceptionHandler(SetInvalidException.class)
+    ProblemDetail onInvalid(SetInvalidException e) {
+        ProblemDetail problem = Problems.of(SetsProblems.SET_INVALID, e.getMessage());
+        problem.setProperty("total", e.total());
+        problem.setProperty("problems", e.problems());
+        return problem;
+    }
+}

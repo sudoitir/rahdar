@@ -41,6 +41,7 @@ _Others_
 * `i.g.s.r.k.a.AuditService` (in Audit log)
 * `i.g.s.r.k.s.ActorResolver` (in Security)
 * `i.g.s.r.k.s.ClusterAccessGuard` (in Security)
+* `i.g.s.r.p.c.ClusterFeatureGuard` (in Clusters)
 * `i.g.s.r.k.s.SecretVault` (in Security)
 * `i.g.s.r.p.b.ConnectionSettingsSource` (in Broker connectivity)
 * `i.g.s.r.p.b.EndpointPolicy` (in Broker connectivity)

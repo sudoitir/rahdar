@@ -1231,6 +1231,12 @@
     "statuses" : [ 403 ],
     "title" : "Sign in to do this"
   }, {
+    "description" : "The set or its values have mistakes, so nothing was planned. The property problems lists them, each with its document, line, entry, field and what to do. Correct them and send the set again.",
+    "module" : "feature.sets",
+    "slug" : "set-invalid",
+    "statuses" : [ 422 ],
+    "title" : "The set cannot be read"
+  }, {
     "description" : "The pattern to share lies outside the patterns the owning team has on the cluster. Share a pattern inside one of them.",
     "module" : "kernel.security",
     "slug" : "share-outside-owner",
