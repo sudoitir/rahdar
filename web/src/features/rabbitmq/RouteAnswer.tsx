@@ -2,6 +2,7 @@ import { Fragment } from 'react';
 import { Code, Stack, Text } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 
+import { useCan } from '../../kernel/auth/useCan.ts';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { formatNumber } from '../../ui/number.ts';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
@@ -29,13 +30,18 @@ export function RouteAnswer({ clusterId, message }: Readonly<{ clusterId: string
   // Typing settles first: each answer reads the virtual host's bindings from the broker.
   const [settled] = useDebouncedValue(JSON.stringify(message), 500);
   const asked = JSON.parse(settled) as RoutingRequest;
-  const routing = useRouting(clusterId, asked);
+  // Through a team's share of one exchange the bindings of the cluster stay closed.
+  const read = useCan().reach('destination:read', clusterId);
+  const readable = read === 'grant' || read === 'unknown';
+  const routing = useRouting(clusterId, asked, readable);
   const elsewhere = asked.vhost !== message.vhost || asked.exchange !== message.exchange;
   const outdated = settled !== JSON.stringify(message) || routing.isPlaceholderData;
   const { queues = [], unknown = [], refused } = routing.data ?? {};
 
   let answer;
-  if (elsewhere || (!routing.data && !routing.isError)) {
+  if (!readable) {
+    answer = <Text size="sm">You may not read this cluster's bindings, so the queues are not known.</Text>;
+  } else if (elsewhere || (!routing.data && !routing.isError)) {
     answer = <LoadingState variant="inline" label="Finding the queues" />;
   } else if (routing.isError) {
     answer = <Text size="sm">{`Could not tell which queues get it: ${routing.error.message}`}</Text>;
@@ -65,7 +71,7 @@ export function RouteAnswer({ clusterId, message }: Readonly<{ clusterId: string
     );
   }
   let heading = queues.length > 1 ? `Goes to ${formatNumber(queues.length)} queues` : 'Goes to';
-  if (outdated) heading = 'Checking…';
+  if (readable && outdated) heading = 'Checking…';
   return (
     <output className={classes.answer} aria-busy={outdated || routing.isFetching} data-outdated={outdated || undefined}>
       <Text size="xs" c="dimmed">

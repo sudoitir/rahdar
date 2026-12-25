@@ -196,11 +196,11 @@ export type RoutingRequest = Schemas['RoutingRequest'];
 export type RoutedQueue = Schemas['RoutedQueue'];
 
 /** Which queues the message would reach. A POST because a message is asked about; it changes nothing. */
-export function useRouting(clusterId: string, message: RoutingRequest) {
+export function useRouting(clusterId: string, message: RoutingRequest, readable: boolean) {
   return useQuery<Schemas['RoutingPreview'], ApiError>({
     queryKey: keys.list(clusterId, 'routing', message),
     queryFn: () => request(`${base(clusterId)}/routing:preview`, { method: 'POST', body: JSON.stringify(message) }),
-    enabled: Boolean(message.vhost),
+    enabled: readable && Boolean(message.vhost),
     // Another key of the same exchange keeps the last answer in place; another exchange has nothing to do with it.
     placeholderData: (last, query) => {
       const asked = query?.queryKey.at(-1) as RoutingRequest | undefined;

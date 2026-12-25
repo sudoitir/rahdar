@@ -12,9 +12,12 @@ const { PublishDialog } = await import('./PublishToExchange.tsx');
 
 const PREVIEW = '*/api/v1/clusters/r1/rabbitmq/routing\\:preview';
 
-function answers(answer: (asked: { routingKey: string; headers: Record<string, string> }) => object) {
+function answers(
+  answer: (asked: { routingKey: string; headers: Record<string, string> }) => object,
+  permissions?: string[],
+) {
   const asked: unknown[] = [];
-  mockRabbitMqCluster();
+  mockRabbitMqCluster(permissions);
   server.use(
     http.post(PREVIEW, async ({ request }) => {
       const body = (await request.json()) as never;
@@ -87,6 +90,13 @@ describe('testing a routing key', () => {
     await user.type(screen.getByRole('textbox', { name: 'Routing key' }), 'a');
     expect(screen.getByText('Checking…')).toBeInTheDocument();
     expect(await screen.findByText('Goes to')).toBeInTheDocument();
+  });
+
+  it('tells someone who may not read the bindings so', async () => {
+    answers(() => ({ queues: [], unknown: [] }), ['cluster:read', 'message:send']);
+    show();
+    expect(await screen.findByText(/You may not read this cluster's bindings/)).toBeInTheDocument();
+    expect(screen.queryByText('No queue would get it')).not.toBeInTheDocument();
   });
 
   it('says why when the broker could not be asked', async () => {
