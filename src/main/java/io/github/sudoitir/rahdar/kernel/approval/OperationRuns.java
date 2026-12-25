@@ -305,16 +305,9 @@ class OperationRuns {
 
     /** The row as it may be kept. A value that changes still reads as a change when both sides are masked. */
     private DisplayRow kept(DisplayRow row) {
-        boolean credential = SecretRedactor.isCredentialKey(row.label());
-        String from = credential ? masked(row.from()) : readable(row.from());
-        String to = credential ? masked(row.to()) : readable(row.to());
-        return Objects.equals(row.from(), row.to())
-                ? new DisplayRow(row.label(), from, to)
-                : ChangedRows.differing(row.label(), from, to);
-    }
-
-    private static String masked(String value) {
-        return value == null ? null : SecretRedactor.MASK;
+        return SecretRedactor.isCredentialKey(row.label())
+                ? ChangedRows.said(row, value -> SecretRedactor.MASK)
+                : ChangedRows.said(row, this::readable);
     }
 
     /** The text as it may be kept: under the content policy the audit trail follows, and without credentials. */

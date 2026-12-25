@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.kernel.approval;
 
+import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
 import io.github.sudoitir.rahdar.kernel.gate.AuthKind;
 import io.github.sudoitir.rahdar.kernel.gate.CanonicalJson;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
@@ -384,14 +385,14 @@ class HeldStore {
                 rs.getString("token_name"),
                 rs.getObject("approver_id", UUID.class),
                 rs.getString("approver_username"),
-                rs.getString("summary"),
+                SecretRedactor.redact(rs.getString("summary")),
                 rs.getString("approver_hint"),
                 rs.getString("decision_reason"),
                 rs.getString("outcome_detail"),
                 traits(rs.getArray("traits")),
                 readable(rs.getString("type"), rs.getString("params")),
-                JSON.readValue(rs.getString("display"), DISPLAY),
-                JSON.readValue(rs.getString("effect"), Effect.class),
+                rows(rs.getString("display")),
+                GateEngine.readable(JSON.readValue(rs.getString("effect"), Effect.class)),
                 JSON.readValue(rs.getString("policy"), PolicyRef.class),
                 rs.getBytes("params_hash"),
                 rs.getBytes("sealed_payload"),
@@ -408,6 +409,13 @@ class HeldStore {
                 instant(rs, "finished_at"),
                 rs.getLong("request_audit_id"),
                 rs.getInt("version"));
+    }
+
+    /** Cleaned when they are read too: an earlier release may have stored a credential in them. */
+    private static List<DisplayRow> rows(String display) {
+        return JSON.readValue(display, DISPLAY).stream()
+                .map(GateEngine::readable)
+                .toList();
     }
 
     /**

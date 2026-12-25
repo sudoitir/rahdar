@@ -629,6 +629,50 @@ class ApprovalGateIntegrationTest extends PostgresIntegrationTest {
         assertThat(service.purged).containsExactly("orders");
     }
 
+    /** Whatever an operation says of itself, what is held, told and audited has no credential in it, and it still runs. */
+    @Test
+    void anAddressWithAnAccountIsHeldToldAndAuditedWithoutItAndRunsAsItWasAsked() {
+        Person alice = requester();
+        Person bob = approver();
+        approversAre(bob);
+        String queue = "amqp://ops:example@broker:5672";
+        UUID id = hold(alice, queue);
+
+        Map<String, Object> held = jdbc.queryForMap(
+                "SELECT summary, display::text AS display, params::text AS params, request_audit_id"
+                        + " FROM held_operation WHERE id = ?",
+                id);
+        assertThat(held.toString()).contains("broker:5672").doesNotContain("example");
+        assertThat(jdbc.queryForObject(
+                        "SELECT target_name FROM audit_event WHERE id = ?", String.class, held.get("request_audit_id")))
+                .contains("broker:5672")
+                .doesNotContain("example");
+
+        decide(bob, id, Vote.APPROVE, "ok");
+        awaitState(id, HeldState.SUCCEEDED);
+        assertThat(service.purged).containsExactly(queue);
+    }
+
+    /** What an earlier release held is cleaned when it is read. */
+    @Test
+    void aRowHeldBeforeIsReadWithoutTheAccountInIt() {
+        Person alice = requester();
+        Person bob = approver();
+        approversAre(bob);
+        UUID id = hold(alice, "orders");
+        tamper("""
+                UPDATE held_operation SET summary = 'Register cluster http://ops:example@a_1:8161',
+                    display = '[{"label": "Registry", "from": null, "to": "http://ops:example@r:8081"}]',
+                    params = '{"queue": "http://ops:example@r:8081"}' WHERE id = ?""", id);
+
+        signIn(bob);
+        assertThat(approvals.get(id).view().toString()).contains("r:8081").doesNotContain("example");
+
+        decide(bob, id, Vote.APPROVE, "ok");
+        awaitState(id, HeldState.SUCCEEDED);
+        assertThat(service.purged).containsExactly("orders");
+    }
+
     private String paramsOf(UUID id) {
         return jdbc.queryForObject("SELECT params::text FROM held_operation WHERE id = ?", String.class, id);
     }

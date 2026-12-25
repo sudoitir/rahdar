@@ -38,28 +38,6 @@ public final class ManagementUrlPattern {
         return pattern.toString();
     }
 
-    /** Whether a seed URL carries an account (`user:password@host`), which belongs in the account fields instead. */
-    public static boolean hasUserInfo(String url) {
-        try {
-            return URI.create(url).getRawUserInfo() != null;
-        } catch (IllegalArgumentException _) {
-            return false;
-        }
-    }
-
-    /**
-     * Whether no account stands before the host. It reads the text, not a parsed URL, so an address that does not parse
-     * is caught too: it would otherwise be stored, and shown to whoever approves the request, before anything reads it.
-     */
-    public static boolean withoutAccount(String url) {
-        if (url == null) {
-            return true;
-        }
-        int authority = url.indexOf("//");
-        String rest = authority < 0 ? url : url.substring(authority + 2);
-        return rest.split("[/?#]", 2)[0].indexOf('@') < 0;
-    }
-
     /** The URL of the node whose connector is on {@code host}. */
     public static String derive(String pattern, String host) {
         return pattern.replace(HOST, host.contains(":") && !host.startsWith("[") ? "[" + host + "]" : host);

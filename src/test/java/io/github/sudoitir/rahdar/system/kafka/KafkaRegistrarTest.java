@@ -107,6 +107,9 @@ class KafkaRegistrarTest {
                 .hasMessageContaining("without a scheme or an account");
         assertThatThrownBy(() -> KafkaRegistrar.parse(List.of("user:pw@k1:9092")))
                 .hasMessageContaining("without a scheme or an account");
+        assertThatThrownBy(() -> KafkaRegistrar.parse(List.of("ops:example@k1:9092")))
+                .hasMessageContaining("k1:9092")
+                .hasMessageNotContaining("example");
         assertThatThrownBy(() -> KafkaRegistrar.parse(List.of("k1:notaport"))).hasMessageContaining("port");
     }
 
