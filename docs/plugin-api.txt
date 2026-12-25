@@ -1371,6 +1371,128 @@ platform.clusters.RahdarInfo	public java.util.Map<java.util.UUID, java.lang.Stri
 platform.clusters.RahdarInfo	public java.util.Map<java.util.UUID, java.lang.String> platform.clusters.RahdarInfo.clustersHolding(java.lang.String)
 platform.clusters.RahdarInfo	public java.util.Optional<java.lang.String> platform.clusters.RahdarInfo.clusterName(java.util.UUID)
 platform.clusters.RahdarInfo	public java.util.Optional<java.lang.String> platform.clusters.RahdarInfo.version()
+platform.outbound.HttpSpec	is a java.lang.Record
+platform.outbound.HttpSpec	public final boolean platform.outbound.HttpSpec.equals(java.lang.Object)
+platform.outbound.HttpSpec	public final int platform.outbound.HttpSpec.hashCode()
+platform.outbound.HttpSpec	public final java.lang.String platform.outbound.HttpSpec.toString()
+platform.outbound.HttpSpec	public final record platform.outbound.HttpSpec
+platform.outbound.HttpSpec	public int platform.outbound.HttpSpec.concurrency()
+platform.outbound.HttpSpec	public int platform.outbound.HttpSpec.maxBytes()
+platform.outbound.HttpSpec	public java.lang.String platform.outbound.HttpSpec.baseUrl()
+platform.outbound.HttpSpec	public java.lang.String platform.outbound.HttpSpec.certificate()
+platform.outbound.HttpSpec	public java.time.Duration platform.outbound.HttpSpec.timeout()
+platform.outbound.HttpSpec	public platform.outbound.HttpSpec platform.outbound.HttpSpec.withAuth(platform.outbound.OutboundAuth)
+platform.outbound.HttpSpec	public platform.outbound.HttpSpec platform.outbound.HttpSpec.withCertificate(java.lang.String)
+platform.outbound.HttpSpec	public platform.outbound.HttpSpec platform.outbound.HttpSpec.withConcurrency(int)
+platform.outbound.HttpSpec	public platform.outbound.HttpSpec platform.outbound.HttpSpec.withMaxBytes(int)
+platform.outbound.HttpSpec	public platform.outbound.HttpSpec platform.outbound.HttpSpec.withTimeout(java.time.Duration)
+platform.outbound.HttpSpec	public platform.outbound.HttpSpec(java.lang.String,platform.outbound.OutboundAuth,java.lang.String,java.time.Duration,int,int)
+platform.outbound.HttpSpec	public platform.outbound.OutboundAuth platform.outbound.HttpSpec.auth()
+platform.outbound.HttpSpec	public static platform.outbound.HttpSpec platform.outbound.HttpSpec.to(java.lang.String)
+platform.outbound.OutboundAuth	public abstract sealed interface platform.outbound.OutboundAuth
+platform.outbound.OutboundAuth$ApiKey	is a java.lang.Record
+platform.outbound.OutboundAuth$ApiKey	is a platform.outbound.OutboundAuth
+platform.outbound.OutboundAuth$ApiKey	public final boolean platform.outbound.OutboundAuth$ApiKey.equals(java.lang.Object)
+platform.outbound.OutboundAuth$ApiKey	public final int platform.outbound.OutboundAuth$ApiKey.hashCode()
+platform.outbound.OutboundAuth$ApiKey	public java.lang.String platform.outbound.OutboundAuth$ApiKey.header()
+platform.outbound.OutboundAuth$ApiKey	public java.lang.String platform.outbound.OutboundAuth$ApiKey.toString()
+platform.outbound.OutboundAuth$ApiKey	public java.lang.String platform.outbound.OutboundAuth$ApiKey.value()
+platform.outbound.OutboundAuth$ApiKey	public platform.outbound.OutboundAuth$ApiKey(java.lang.String,java.lang.String)
+platform.outbound.OutboundAuth$ApiKey	public static final record platform.outbound.OutboundAuth$ApiKey
+platform.outbound.OutboundAuth$Basic	is a java.lang.Record
+platform.outbound.OutboundAuth$Basic	is a platform.outbound.OutboundAuth
+platform.outbound.OutboundAuth$Basic	public final boolean platform.outbound.OutboundAuth$Basic.equals(java.lang.Object)
+platform.outbound.OutboundAuth$Basic	public final int platform.outbound.OutboundAuth$Basic.hashCode()
+platform.outbound.OutboundAuth$Basic	public java.lang.String platform.outbound.OutboundAuth$Basic.password()
+platform.outbound.OutboundAuth$Basic	public java.lang.String platform.outbound.OutboundAuth$Basic.toString()
+platform.outbound.OutboundAuth$Basic	public java.lang.String platform.outbound.OutboundAuth$Basic.username()
+platform.outbound.OutboundAuth$Basic	public platform.outbound.OutboundAuth$Basic(java.lang.String,java.lang.String)
+platform.outbound.OutboundAuth$Basic	public static final record platform.outbound.OutboundAuth$Basic
+platform.outbound.OutboundAuth$Bearer	is a java.lang.Record
+platform.outbound.OutboundAuth$Bearer	is a platform.outbound.OutboundAuth
+platform.outbound.OutboundAuth$Bearer	public final boolean platform.outbound.OutboundAuth$Bearer.equals(java.lang.Object)
+platform.outbound.OutboundAuth$Bearer	public final int platform.outbound.OutboundAuth$Bearer.hashCode()
+platform.outbound.OutboundAuth$Bearer	public java.lang.String platform.outbound.OutboundAuth$Bearer.toString()
+platform.outbound.OutboundAuth$Bearer	public java.lang.String platform.outbound.OutboundAuth$Bearer.token()
+platform.outbound.OutboundAuth$Bearer	public platform.outbound.OutboundAuth$Bearer(java.lang.String)
+platform.outbound.OutboundAuth$Bearer	public static final record platform.outbound.OutboundAuth$Bearer
+platform.outbound.OutboundAuth$ClientCredentials	is a java.lang.Record
+platform.outbound.OutboundAuth$ClientCredentials	is a platform.outbound.OutboundAuth
+platform.outbound.OutboundAuth$ClientCredentials	public final boolean platform.outbound.OutboundAuth$ClientCredentials.equals(java.lang.Object)
+platform.outbound.OutboundAuth$ClientCredentials	public final int platform.outbound.OutboundAuth$ClientCredentials.hashCode()
+platform.outbound.OutboundAuth$ClientCredentials	public java.lang.String platform.outbound.OutboundAuth$ClientCredentials.certificate()
+platform.outbound.OutboundAuth$ClientCredentials	public java.lang.String platform.outbound.OutboundAuth$ClientCredentials.clientId()
+platform.outbound.OutboundAuth$ClientCredentials	public java.lang.String platform.outbound.OutboundAuth$ClientCredentials.clientSecret()
+platform.outbound.OutboundAuth$ClientCredentials	public java.lang.String platform.outbound.OutboundAuth$ClientCredentials.scope()
+platform.outbound.OutboundAuth$ClientCredentials	public java.lang.String platform.outbound.OutboundAuth$ClientCredentials.toString()
+platform.outbound.OutboundAuth$ClientCredentials	public java.lang.String platform.outbound.OutboundAuth$ClientCredentials.tokenUrl()
+platform.outbound.OutboundAuth$ClientCredentials	public platform.outbound.OutboundAuth$ClientCredentials(java.lang.String,java.lang.String,java.lang.String,java.lang.String,java.lang.String)
+platform.outbound.OutboundAuth$ClientCredentials	public static final record platform.outbound.OutboundAuth$ClientCredentials
+platform.outbound.OutboundAuth$None	is a java.lang.Record
+platform.outbound.OutboundAuth$None	is a platform.outbound.OutboundAuth
+platform.outbound.OutboundAuth$None	public final boolean platform.outbound.OutboundAuth$None.equals(java.lang.Object)
+platform.outbound.OutboundAuth$None	public final int platform.outbound.OutboundAuth$None.hashCode()
+platform.outbound.OutboundAuth$None	public final java.lang.String platform.outbound.OutboundAuth$None.toString()
+platform.outbound.OutboundAuth$None	public platform.outbound.OutboundAuth$None()
+platform.outbound.OutboundAuth$None	public static final record platform.outbound.OutboundAuth$None
+platform.outbound.OutboundException	is a java.lang.RuntimeException
+platform.outbound.OutboundException	public class platform.outbound.OutboundException
+platform.outbound.OutboundException	public platform.outbound.OutboundException$Reason platform.outbound.OutboundException.reason()
+platform.outbound.OutboundException	public platform.outbound.OutboundException(platform.outbound.OutboundException$Reason,java.lang.String,java.lang.Throwable)
+platform.outbound.OutboundException$Reason	is a java.lang.Enum<platform.outbound.OutboundException$Reason>
+platform.outbound.OutboundException$Reason	public static final enum platform.outbound.OutboundException$Reason
+platform.outbound.OutboundException$Reason	public static final platform.outbound.OutboundException$Reason platform.outbound.OutboundException$Reason.CLOSED
+platform.outbound.OutboundException$Reason	public static final platform.outbound.OutboundException$Reason platform.outbound.OutboundException$Reason.CREDENTIALS_REJECTED
+platform.outbound.OutboundException$Reason	public static final platform.outbound.OutboundException$Reason platform.outbound.OutboundException$Reason.INTERRUPTED
+platform.outbound.OutboundException$Reason	public static final platform.outbound.OutboundException$Reason platform.outbound.OutboundException$Reason.REFUSED_ADDRESS
+platform.outbound.OutboundException$Reason	public static final platform.outbound.OutboundException$Reason platform.outbound.OutboundException$Reason.TIMEOUT
+platform.outbound.OutboundException$Reason	public static final platform.outbound.OutboundException$Reason platform.outbound.OutboundException$Reason.TLS
+platform.outbound.OutboundException$Reason	public static final platform.outbound.OutboundException$Reason platform.outbound.OutboundException$Reason.TOO_LARGE
+platform.outbound.OutboundException$Reason	public static final platform.outbound.OutboundException$Reason platform.outbound.OutboundException$Reason.UNREACHABLE
+platform.outbound.OutboundException$Reason	public static platform.outbound.OutboundException$Reason platform.outbound.OutboundException$Reason.valueOf(java.lang.String)
+platform.outbound.OutboundException$Reason	public static platform.outbound.OutboundException$Reason[] platform.outbound.OutboundException$Reason.values()
+platform.outbound.OutboundHttp	is a java.lang.AutoCloseable
+platform.outbound.OutboundHttp	must implement public platform.outbound.OutboundHttp$Response platform.outbound.OutboundHttp.send(platform.outbound.OutboundHttp$Request)
+platform.outbound.OutboundHttp	must implement public void platform.outbound.OutboundHttp.close()
+platform.outbound.OutboundHttp	public abstract interface platform.outbound.OutboundHttp
+platform.outbound.OutboundHttp	public platform.outbound.OutboundHttp$Response platform.outbound.OutboundHttp.send(platform.outbound.OutboundHttp$Request)
+platform.outbound.OutboundHttp	public void platform.outbound.OutboundHttp.close()
+platform.outbound.OutboundHttp$Request	is a java.lang.Record
+platform.outbound.OutboundHttp$Request	public boolean platform.outbound.OutboundHttp$Request.equals(java.lang.Object)
+platform.outbound.OutboundHttp$Request	public byte[] platform.outbound.OutboundHttp$Request.body()
+platform.outbound.OutboundHttp$Request	public int platform.outbound.OutboundHttp$Request.hashCode()
+platform.outbound.OutboundHttp$Request	public java.lang.String platform.outbound.OutboundHttp$Request.method()
+platform.outbound.OutboundHttp$Request	public java.lang.String platform.outbound.OutboundHttp$Request.target()
+platform.outbound.OutboundHttp$Request	public java.lang.String platform.outbound.OutboundHttp$Request.toString()
+platform.outbound.OutboundHttp$Request	public java.time.Duration platform.outbound.OutboundHttp$Request.timeout()
+platform.outbound.OutboundHttp$Request	public java.util.Map<java.lang.String, java.lang.String> platform.outbound.OutboundHttp$Request.headers()
+platform.outbound.OutboundHttp$Request	public platform.outbound.OutboundHttp$Request platform.outbound.OutboundHttp$Request.withBody(java.lang.String,byte[])
+platform.outbound.OutboundHttp$Request	public platform.outbound.OutboundHttp$Request platform.outbound.OutboundHttp$Request.withHeader(java.lang.String,java.lang.String)
+platform.outbound.OutboundHttp$Request	public platform.outbound.OutboundHttp$Request platform.outbound.OutboundHttp$Request.withJson(java.lang.String)
+platform.outbound.OutboundHttp$Request	public platform.outbound.OutboundHttp$Request platform.outbound.OutboundHttp$Request.withTimeout(java.time.Duration)
+platform.outbound.OutboundHttp$Request	public platform.outbound.OutboundHttp$Request(java.lang.String,java.lang.String,java.util.Map<java.lang.String, java.lang.String>,byte[],java.time.Duration)
+platform.outbound.OutboundHttp$Request	public static final record platform.outbound.OutboundHttp$Request
+platform.outbound.OutboundHttp$Request	public static platform.outbound.OutboundHttp$Request platform.outbound.OutboundHttp$Request.get(java.lang.String)
+platform.outbound.OutboundHttp$Request	public static platform.outbound.OutboundHttp$Request platform.outbound.OutboundHttp$Request.of(java.lang.String,java.lang.String)
+platform.outbound.OutboundHttp$Response	is a java.lang.Record
+platform.outbound.OutboundHttp$Response	public boolean platform.outbound.OutboundHttp$Response.equals(java.lang.Object)
+platform.outbound.OutboundHttp$Response	public boolean platform.outbound.OutboundHttp$Response.successful()
+platform.outbound.OutboundHttp$Response	public byte[] platform.outbound.OutboundHttp$Response.body()
+platform.outbound.OutboundHttp$Response	public int platform.outbound.OutboundHttp$Response.hashCode()
+platform.outbound.OutboundHttp$Response	public int platform.outbound.OutboundHttp$Response.status()
+platform.outbound.OutboundHttp$Response	public java.lang.String platform.outbound.OutboundHttp$Response.text()
+platform.outbound.OutboundHttp$Response	public java.lang.String platform.outbound.OutboundHttp$Response.toString()
+platform.outbound.OutboundHttp$Response	public java.util.Map<java.lang.String, java.util.List<java.lang.String>> platform.outbound.OutboundHttp$Response.headers()
+platform.outbound.OutboundHttp$Response	public java.util.Optional<java.lang.String> platform.outbound.OutboundHttp$Response.header(java.lang.String)
+platform.outbound.OutboundHttp$Response	public platform.outbound.OutboundHttp$Response(int,java.util.Map<java.lang.String, java.util.List<java.lang.String>>,byte[])
+platform.outbound.OutboundHttp$Response	public static final record platform.outbound.OutboundHttp$Response
+platform.outbound.PluginOutbound	is a org.springframework.beans.factory.DisposableBean
+platform.outbound.PluginOutbound	public final class platform.outbound.PluginOutbound
+platform.outbound.PluginOutbound	public java.util.List<java.lang.String> platform.outbound.PluginOutbound.certificates()
+platform.outbound.PluginOutbound	public java.util.Optional<javax.net.ssl.SSLContext> platform.outbound.PluginOutbound.tls(java.lang.String)
+platform.outbound.PluginOutbound	public platform.outbound.OutboundHttp platform.outbound.PluginOutbound.http(platform.outbound.HttpSpec)
+platform.outbound.PluginOutbound	public void platform.outbound.PluginOutbound.destroy()
+platform.outbound.PluginOutbound	public void platform.outbound.PluginOutbound.requireAllowed(java.lang.String,java.lang.String)
 platform.scrape.MetricTarget	public abstract sealed interface platform.scrape.MetricTarget
 platform.scrape.MetricTarget$Broker	is a java.lang.Record
 platform.scrape.MetricTarget$Broker	is a platform.scrape.MetricTarget

@@ -24,8 +24,9 @@ import org.springframework.stereotype.Component;
  * unless an allowed range covers it, or lies in a denied range, or when the host matches a denied pattern. Private
  * ranges stay allowed: that is where most brokers live. The three lists are installation settings.
  *
- * <p>The address is resolved on every check, never cached here. The driver resolves again when it connects, so a
- * name that rebinds narrows the window rather than closing it.
+ * <p>The address is resolved on every check, never cached here. A broker driver resolves again when it connects, so
+ * for one of those a name that rebinds narrows the window rather than closing it. A client that takes its addresses from
+ * {@link #addressesToDial} has no such window.
  */
 @Component
 public class EndpointPolicy {
@@ -91,6 +92,11 @@ public class EndpointPolicy {
         this.resolver = resolver;
     }
 
+    /** The lists as they are now, to compare with those a connection was made under. */
+    public Rules rules() {
+        return rules.get();
+    }
+
     /** Refuses an endpoint: an exception naming the field and the rule, or nothing when it is allowed. */
     public void require(String field, String endpoint) {
         inspect(endpoint).ifPresent(refusal -> {
@@ -143,19 +149,32 @@ public class EndpointPolicy {
         return Optional.empty();
     }
 
-    private Optional<Refusal> inspectHost(String host, Rules current, boolean refuseUnresolvable) {
-        for (String pattern : current.denyHosts()) {
-            if (globMatches(pattern, host)) {
-                return Optional.of(new Refusal(
-                        RULE_DENIED_HOST,
-                        host,
-                        null,
-                        "The host " + host + " matches the denied pattern " + pattern + "."));
-            }
+    /**
+     * The addresses of a host, resolved once and all of them allowed, for a client that dials exactly these.
+     *
+     * @throws EndpointRefusedException when the policy refuses the host or any of its addresses
+     */
+    public List<InetAddress> addressesToDial(String field, String host) throws UnknownHostException {
+        Rules current = rules.get();
+        Optional<Refusal> denied = deniedHost(host, current);
+        if (denied.isPresent()) {
+            throw new EndpointRefusedException(field, denied.get());
         }
-        List<InetAddress> addresses;
+        List<InetAddress> addresses = resolver.resolve(host);
+        Optional<Refusal> refused = refusedAddress(host, addresses, current);
+        if (refused.isPresent()) {
+            throw new EndpointRefusedException(field, refused.get());
+        }
+        return addresses;
+    }
+
+    private Optional<Refusal> inspectHost(String host, Rules current, boolean refuseUnresolvable) {
+        Optional<Refusal> denied = deniedHost(host, current);
+        if (denied.isPresent()) {
+            return denied;
+        }
         try {
-            addresses = resolver.resolve(host);
+            return refusedAddress(host, resolver.resolve(host), current);
         } catch (UnknownHostException e) {
             if (!refuseUnresolvable) {
                 return Optional.empty();
@@ -166,6 +185,22 @@ public class EndpointPolicy {
                     null,
                     "The host " + host + " does not resolve, so Rahdar cannot tell where it would connect."));
         }
+    }
+
+    private static Optional<Refusal> deniedHost(String host, Rules current) {
+        for (String pattern : current.denyHosts()) {
+            if (globMatches(pattern, host)) {
+                return Optional.of(new Refusal(
+                        RULE_DENIED_HOST,
+                        host,
+                        null,
+                        "The host " + host + " matches the denied pattern " + pattern + "."));
+            }
+        }
+        return Optional.empty();
+    }
+
+    private static Optional<Refusal> refusedAddress(String host, List<InetAddress> addresses, Rules current) {
         for (InetAddress address : addresses) {
             byte[] bytes = normalised(address);
             String shown = address.getHostAddress();

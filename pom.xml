@@ -236,6 +236,13 @@
                  ClientHttpRequestFactoryBuilder and the RestClient.Builder bean. -->
         </dependency>
         <dependency>
+            <groupId>org.apache.httpcomponents.client5</groupId>
+            <artifactId>httpclient5</artifactId>
+            <!-- platform.outbound only: unlike the JDK's client it lets the caller say which addresses a name has, so a
+                 connection goes where the endpoint policy looked. Spring would now pick it for every RestClient, so
+                 application.yml and OidcIdentity name the JDK's. -->
+        </dependency>
+        <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-validation</artifactId>
         </dependency>
