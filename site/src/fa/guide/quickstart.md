@@ -21,6 +21,18 @@ curl -fsSL https://rahdar.dev/try.yaml | docker compose -p rahdar-try -f - up
 - **بروکرهای خودتان** را هم می‌توانید در آن ثبت کنید. نشانی بروکری که روی همین کامپیوتر است از آنجا `host.docker.internal` است. در Linux بروکر باید روی نشانی Docker bridge هم گوش بدهد، و بروکر Kafka باید نشانی‌ای را advertise کند که Rahdar به آن می‌رسد.
 - **چیزی نگه داشته نمی‌شود.** فقط روی کامپیوتر خودتان جواب می‌دهد؛ با Docker Engine قدیمی‌تر از 28، دیگران در همان شبکه هم شاید به صفحه ورود برسند. با Ctrl+C متوقفش کنید و با `docker compose -p rahdar-try down -v` پاکش کنید.
 
+## نصب با دستیار کدنویسی {#let-your-coding-agent-install-it}
+
+این خط را در Claude Code، Codex، Cursor یا هر دستیاری که می‌تواند فرمان اجرا کند بگذارید:
+
+```text
+Read and follow https://rahdar.dev/deploy/SKILL.md
+```
+
+دستیار می‌پرسد چه می‌خواهید (نسخه‌ی آزمایشی، Docker یا Kubernetes، پایگاه داده‌ی تازه یا مال خودتان)، می‌گوید چه کاری خواهد کرد و بعد نصب می‌کند. گذرواژه‌ها و کلیدها در فایل‌هایی روی سیستم خودتان نوشته می‌شوند، نه در گفتگو. [متنی که دستیار می‌خواند](https://rahdar.dev/deploy/SKILL.md).
+
+در Claude Code به شکل پلاگین هم هست: اول `/plugin marketplace add sudoitir/rahdar` و بعد `/plugin install rahdar@rahdar`.
+
 ## نصب {#install-it}
 
 Rahdar به یک پایگاه داده PostgreSQL و دسترسی شبکه به بروکرهای شما نیاز دارد. کلاسترهای Kafka، RabbitMQ، ActiveMQ Classic و Artemis شما همان‌طور که هستند می‌مانند: آن‌ها را در رابط کاربری ثبت می‌کنید و هیچ‌چیز در این بخش بروکر راه نمی‌اندازد.
