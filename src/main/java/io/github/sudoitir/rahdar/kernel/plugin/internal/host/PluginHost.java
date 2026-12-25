@@ -56,6 +56,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
@@ -250,6 +251,7 @@ public class PluginHost implements SmartLifecycle {
         failStaleActivatingRows();
         checkCompatibility();
         startActiveRowsAtBoot();
+        settleLater();
     }
 
     /** design.md §4: an {@code activating} row survives only if something else still holds its
@@ -291,11 +293,19 @@ public class PluginHost implements SmartLifecycle {
         }
     }
 
+    /** Why this replica does not run a plugin whose row says {@code active}, by its id. */
+    private final Map<String, String> refusedHere = new ConcurrentHashMap<>();
+
+    private static final String UNREADABLE = "Stored descriptor unreadable: ";
+    private static final Duration SETTLE_AGAIN = Duration.ofMinutes(1);
+
     /**
-     * Marks every row that would start at boot but whose {@code since..until} no longer covers the
-     * running Rahdar {@code incompatible}, and puts an {@code incompatible} row whose range covers it
-     * again (Rahdar was moved back, or the range was always open-ended) back to {@code active}, so
-     * it starts below instead of staying down for good.
+     * Decides for every row that would start whether this release can run it, and puts a row that was only down for
+     * another release back: an {@code incompatible} one whose {@code since..until} covers this Rahdar, and one that
+     * failed because an older release could not read its manifest.
+     *
+     * <p>While a replica of another release runs, a refusal stays in this replica's memory. The row is shared, and the
+     * others stop a plugin whose row says {@code incompatible} although it still works for them.
      */
     private void checkCompatibility() {
         installs.findAll().forEach(this::checkCompatibility);
@@ -303,34 +313,118 @@ public class PluginHost implements SmartLifecycle {
 
     private void checkCompatibility(PluginInstallEntity e) {
         PluginInstallStatus status = e.status();
-        if (!STARTS_AT_BOOT.contains(status) && status != PluginInstallStatus.INCOMPATIBLE) {
+        boolean unread = status == PluginInstallStatus.FAILED
+                && e.getFailure() != null
+                && e.getFailure().startsWith(UNREADABLE);
+        if (!STARTS_AT_BOOT.contains(status) && status != PluginInstallStatus.INCOMPATIBLE && !unread) {
             return;
         }
+        Refusal refusal = refusal(e);
+        if (refusal != null) {
+            if (STARTS_AT_BOOT.contains(status)) {
+                refuse(e, refusal);
+            }
+        } else if (status == PluginInstallStatus.INCOMPATIBLE) {
+            store.update(e.getId(), row -> row.transitionTo(PluginInstallStatus.ACTIVE));
+        } else if (unread) {
+            // Not active: this version may never have run, so its signer is checked before it starts.
+            store.update(e.getId(), row -> row.needsRestart("Its manifest can be read again."));
+        }
+    }
+
+    /** Why this release cannot run a row: its range leaves this Rahdar out, or its manifest cannot be read. */
+    private record Refusal(boolean incompatible, String reason) {
+
+        void applyTo(PluginInstallEntity row) {
+            if (incompatible) {
+                row.incompatible(reason);
+            } else {
+                row.fail(reason);
+            }
+        }
+    }
+
+    private Refusal refusal(PluginInstallEntity e) {
         PluginDescriptor descriptor;
         try {
             descriptor = parseStoredDescriptor(e);
         } catch (RuntimeException corrupt) {
-            store.update(e.getId(), row -> row.fail("Stored descriptor unreadable: " + corrupt.getMessage()));
-            return;
+            return new Refusal(false, UNREADABLE + corrupt.getMessage());
         }
         RahdarVersion.Compatibility compat = rahdarVersion.check(
                 descriptor.rahdar().since(), descriptor.rahdar().until());
-        boolean outside =
-                compat == RahdarVersion.Compatibility.TOO_OLD || compat == RahdarVersion.Compatibility.TOO_NEW;
-        if (outside && status != PluginInstallStatus.INCOMPATIBLE) {
-            String reason = "Rahdar %s is outside the range this plugin supports (%s..%s)."
-                    .formatted(
-                            rahdarVersion.current().map(Object::toString).orElse("?"),
-                            descriptor.rahdar().since(),
-                            descriptor.rahdar().until() == null
-                                    ? ""
-                                    : descriptor.rahdar().until());
-            store.update(e.getId(), row -> row.incompatible(reason));
+        if (compat != RahdarVersion.Compatibility.TOO_OLD && compat != RahdarVersion.Compatibility.TOO_NEW) {
+            return null;
+        }
+        return new Refusal(
+                true,
+                "Rahdar %s is outside the range this plugin supports (%s..%s)."
+                        .formatted(
+                                rahdarVersion.current().map(Object::toString).orElse("?"),
+                                descriptor.rahdar().since(),
+                                descriptor.rahdar().until() == null
+                                        ? ""
+                                        : descriptor.rahdar().until()));
+    }
+
+    /** Beside another release in this replica's memory only, else in the shared row. */
+    private void refuse(PluginInstallEntity e, Refusal refusal) {
+        if (replicas.besideAnotherRelease()) {
+            if (!refusal.reason().equals(refusedHere.put(e.getId(), refusal.reason()))) {
+                log.warn(
+                        "plugin-lifecycle id={} step=boot outcome=refused-here reason=\"{}\"",
+                        e.getId(),
+                        refusal.reason());
+            }
+            return;
+        }
+        refusedHere.remove(e.getId());
+        store.update(e.getId(), refusal::applyTo);
+        if (refusal.incompatible()) {
             notifyListeners(
                     e.getId(), e.getVersion(), e.getVersion(), e.getSha256(), SYSTEM_ACTOR, "boot", "incompatible");
-        } else if (!outside && status == PluginInstallStatus.INCOMPATIBLE) {
-            store.update(e.getId(), row -> row.transitionTo(PluginInstallStatus.ACTIVE));
         }
+    }
+
+    /**
+     * Whether a row another replica made active starts here too. A replica that only follows writes no verdict of its
+     * own, except the one it held back while another release ran.
+     */
+    private boolean startsHere(PluginInstallEntity e) {
+        Refusal refusal = refusal(e);
+        if (refusal == null) {
+            refusedHere.remove(e.getId());
+            return true;
+        }
+        if (!refusedHere.containsKey(e.getId()) && !replicas.besideAnotherRelease()) {
+            return true; // its start reports what is wrong, and leaves the row alone
+        }
+        boolean settling = !refusedHere.isEmpty();
+        refuse(e, refusal);
+        if (!settling) {
+            settleLater();
+        }
+        return false;
+    }
+
+    /** The row gets its verdict once the other release is gone, also when its last replica said no goodbye. */
+    private void settleLater() {
+        if (refusedHere.isEmpty()) {
+            return;
+        }
+        Thread.ofVirtual().name("plugin-settle").start(() -> {
+            while (running && !refusedHere.isEmpty()) {
+                try {
+                    Thread.sleep(SETTLE_AGAIN);
+                    reconcileRuntimes();
+                } catch (InterruptedException _) {
+                    Thread.currentThread().interrupt();
+                    return;
+                } catch (RuntimeException e) {
+                    log.warn("Checking the plugins this replica refused failed; trying again", e);
+                }
+            }
+        });
     }
 
     /**
@@ -351,6 +445,7 @@ public class PluginHost implements SmartLifecycle {
         startRows(
                 installs.findAll().stream()
                         .filter(e -> STARTS_AT_BOOT.contains(e.status()))
+                        .filter(e -> !refusedHere.containsKey(e.getId()))
                         .toList(),
                 BOOT_START);
     }
@@ -364,7 +459,7 @@ public class PluginHost implements SmartLifecycle {
             try {
                 descriptors.put(e.getId(), parseStoredDescriptor(e));
             } catch (RuntimeException corrupt) {
-                record(e.getId(), step, row -> row.fail("Stored descriptor unreadable: " + corrupt.getMessage()));
+                record(e.getId(), step, row -> row.fail(UNREADABLE + corrupt.getMessage()));
             }
         }
         Duration timeout = Duration.ofSeconds(properties.startTimeoutSeconds());
@@ -565,6 +660,10 @@ public class PluginHost implements SmartLifecycle {
             }
             Map<String, PluginInstallEntity> rows = new LinkedHashMap<>();
             installs.findAll().forEach(e -> rows.put(e.getId(), e));
+            refusedHere
+                    .keySet()
+                    .removeIf(id -> rows.get(id) == null
+                            || !STARTS_AT_BOOT.contains(rows.get(id).status()));
             for (String id : registry.activeIds()) {
                 PluginInstallEntity row = rows.get(id);
                 if (row == null || NOT_RUNNING.contains(row.status())) {
@@ -579,6 +678,7 @@ public class PluginHost implements SmartLifecycle {
                     .filter(e -> activeRuntime(e.getId())
                             .map(r -> !r.sha256().equals(e.getSha256()))
                             .orElse(true))
+                    .filter(this::startsHere)
                     .toList();
             toStart.forEach(e -> activeRuntime(e.getId()).ifPresent(r -> replaced.put(e.getId(), r)));
             startRows(toStart, REPLICA_START);
@@ -708,7 +808,7 @@ public class PluginHost implements SmartLifecycle {
                 e.getSha256(),
                 e.getPreviousSha256(),
                 e.status(),
-                e.getFailure(),
+                e.getFailure() == null ? refusedHere.get(e.getId()) : e.getFailure(),
                 e.getProgress(),
                 e.getStepStartedAt(),
                 e.getInstalledAt(),

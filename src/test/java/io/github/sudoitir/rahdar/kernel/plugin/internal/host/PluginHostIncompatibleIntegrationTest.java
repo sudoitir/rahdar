@@ -9,6 +9,11 @@ import io.github.sudoitir.rahdar.kernel.plugin.internal.persistence.PluginInstal
 import io.github.sudoitir.rahdar.kernel.plugin.internal.store.PluginStore;
 import io.github.sudoitir.rahdar.kernel.plugin.support.PluginJarBuilder;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -77,6 +82,83 @@ class PluginHostIncompatibleIntegrationTest extends PostgresIntegrationTest {
         assertThat(host.status(id)).get().satisfies(s -> {
             assertThat(s.status()).isEqualTo(PluginInstallStatus.INCOMPATIBLE);
             assertThat(s.failure()).contains("2026.01.0");
+        });
+    }
+
+    /** The row is shared: a replica of the release before still runs the plugin, and must go on. */
+    @Test
+    void besideAnotherReleaseTheRefusalStaysHereUntilThatReleaseIsGone() {
+        String id = seed(row -> row.transitionTo(PluginInstallStatus.ACTIVE), true);
+        UUID older = UUID.randomUUID();
+        jdbc.update(
+                "INSERT INTO rahdar_replica (started_at, heartbeat_at, host, version, state, id)"
+                        + " VALUES (now(), now() + interval '1 hour', 'old', '2019.01.0', 'ready', ?)",
+                older);
+        try {
+            boot();
+            assertThat(installs.findById(id)).get().satisfies(row -> {
+                assertThat(row.status()).isEqualTo(PluginInstallStatus.ACTIVE);
+                assertThat(row.getFailure()).isNull();
+            });
+            assertThat(host.status(id))
+                    .get()
+                    .satisfies(s -> assertThat(s.failure()).contains("2026.01.0"));
+            host.reconcileRuntimes();
+            assertThat(installs.findById(id))
+                    .get()
+                    .satisfies(row -> assertThat(row.status()).isEqualTo(PluginInstallStatus.ACTIVE));
+        } finally {
+            jdbc.update("DELETE FROM rahdar_replica WHERE id = ?", older);
+        }
+        host.reconcileRuntimes();
+        assertThat(installs.findById(id))
+                .get()
+                .satisfies(row -> assertThat(row.status()).isEqualTo(PluginInstallStatus.INCOMPATIBLE));
+    }
+
+    /** An older release fails a manifest it cannot read; the release that can read it takes the plugin up again. */
+    @Test
+    void aRowThatFailedOnlyBecauseItCouldNotBeReadIsJudgedAgain() {
+        String readable = seed(row -> row.fail("Stored descriptor unreadable: unknown field"), false);
+        String other = seed(row -> row.fail("Its bean could not be created"), false);
+        boot();
+        assertThat(installs.findById(readable))
+                .get()
+                .satisfies(row -> assertThat(row.getFailure()).doesNotContain("Stored descriptor unreadable"));
+        assertThat(installs.findById(other))
+                .get()
+                .satisfies(row -> assertThat(row.getFailure()).isEqualTo("Its bean could not be created"));
+    }
+
+    private void boot() {
+        jdbc.update(
+                "DELETE FROM rahdar_replica WHERE stopped_at IS NULL AND heartbeat_at < now() - interval '15 seconds'");
+        host.runStartupSequence();
+    }
+
+    private final List<String> seeded = new ArrayList<>();
+
+    private String seed(Consumer<PluginInstallEntity> state, boolean tooNew) {
+        String id = "acme-incompatible-" + Long.toString(System.nanoTime(), 36);
+        var descriptor = PluginJarBuilder.defaultDescriptor(id);
+        if (!tooNew) {
+            descriptor.put("rahdar", Map.of("since", "2019.01.0"));
+        }
+        String sha = store.put(("not-a-real-jar-" + id).getBytes());
+        PluginInstallEntity entity =
+                new PluginInstallEntity(id, "1.0.0", "Acme", sha, "tester", json.writeValueAsString(descriptor));
+        state.accept(entity);
+        installs.save(entity);
+        seeded.add(id);
+        return id;
+    }
+
+    @AfterEach
+    void cleanUpSeeded() {
+        seeded.forEach(id -> {
+            String sha = installs.findById(id).orElseThrow().getSha256();
+            installs.deleteById(id);
+            artifacts.deleteById(sha);
         });
     }
 }

@@ -11,6 +11,7 @@ import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -64,15 +65,35 @@ class AlertHistoryStore implements HousekeepingContributor, ManagedStore {
         return new PurgeEstimate(firings.rows() + deliveries.rows(), firings.bytes() + deliveries.bytes());
     }
 
+    /** What is kept about one cluster. No foreign key: a cluster need not be a row of {@code cluster}. */
+    private static final List<String> ABOUT_A_CLUSTER =
+            List.of("alert_rule", FIRING_TABLE, "alert_rule_seed", "alert_maintenance");
+
     /**
-     * What was still to be sent of a deleted cluster is not sent: it would open an incident that nothing closes, about a
-     * cluster nobody finds. Its rules and alerts went with it.
+     * A deleted cluster's rules and alerts go with it. What was still to be sent of it is not sent: it would open an
+     * incident that nothing closes, about a cluster nobody finds.
      */
     @EventListener(condition = "#signal.kind() == 'cluster-deleted'")
     void onClusterDeleted(ReplicaSignal signal) {
         jdbc.update(
                 "DELETE FROM alert_delivery WHERE state = 'PENDING' AND kind = 'alert' AND payload ->> 'clusterId' = ?",
                 signal.key());
+        UUID clusterId = UUID.fromString(signal.key());
+        ABOUT_A_CLUSTER.forEach(table -> jdbc.update("DELETE FROM " + table + " WHERE cluster_id = ?", clusterId));
+    }
+
+    /**
+     * The same for a cluster whose deletion no replica of this release heard: one of an older release made it, or the
+     * bus was down. A later release keeps other clusters in {@code plugin_cluster}; once that table is there, as after a
+     * move back from such a release, this one cannot tell which clusters are gone and leaves everything.
+     */
+    void sweepDeletedClusters() {
+        if (Boolean.TRUE.equals(
+                jdbc.queryForObject("SELECT to_regclass('plugin_cluster') IS NOT NULL", Boolean.class))) {
+            return;
+        }
+        ABOUT_A_CLUSTER.forEach(table -> jdbc.update("DELETE FROM " + table + " t WHERE t.cluster_id IS NOT NULL"
+                + " AND NOT EXISTS (SELECT 1 FROM cluster c WHERE c.id = t.cluster_id)"));
     }
 
     @Override
