@@ -19,6 +19,7 @@ import io.github.sudoitir.rahdar.platform.broker.Attempt;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.BrokerTarget;
+import io.github.sudoitir.rahdar.platform.broker.ChangeInDoubtException;
 import io.github.sudoitir.rahdar.platform.broker.ManagementRefusal;
 import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
 import io.github.sudoitir.rahdar.platform.clusters.BrokerCommands;
@@ -289,7 +290,16 @@ public class ConnectionControlService {
                 return new Attempt.Ok<>(new CloseResult(kind, subject, target, outcome));
             }
 
-            boolean closed = ops.close(broker, resolved.closes());
+            boolean closed;
+            try {
+                closed = ops.close(broker, resolved.closes());
+            } catch (ChangeInDoubtException e) {
+                LifecycleOutcome outcome = new LifecycleOutcome(
+                        false, 0, false, List.of(NodeOutcome.inDoubt(node.getId(), node.getName(), e.getMessage())));
+                audit.inDoubt(event, 0, e.getMessage(), new CloseDetail(target, outcome.nodes()));
+                publishAfterCommit(clusterId);
+                return new Attempt.Ok<>(new CloseResult(kind, subject, target, outcome));
+            }
 
             LifecycleOutcome outcome = single(
                     node,

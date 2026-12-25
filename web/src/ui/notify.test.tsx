@@ -297,4 +297,18 @@ describe('notify', () => {
       expect(alert).toHaveTextContent('Nothing was changed.');
     });
   });
+
+  it('says that a change the broker did not confirm is not confirmed, never that it failed', async () => {
+    mount();
+    act(() => {
+      notify.settle(
+        { status: 502, type: 'https://rahdar.dev/problems/outcome-unknown', problem: {} },
+        { ...notice, cause: 'It may have happened. Check before trying again.', next: 'Try again.' },
+      );
+    });
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Not confirmed: deleting queue "orders"');
+    expect(alert).toHaveTextContent('Check before trying again.');
+    expect(alert).not.toHaveTextContent('Could not');
+  });
 });

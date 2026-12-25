@@ -489,6 +489,7 @@ kernel.audit.AuditService	public void kernel.audit.AuditService.fail(kernel.audi
 kernel.audit.AuditService	public void kernel.audit.AuditService.failPartial(kernel.audit.AuditEvent,long,java.lang.String)
 kernel.audit.AuditService	public void kernel.audit.AuditService.finish(kernel.audit.AuditEvent,boolean,long,java.lang.String,java.lang.Object)
 kernel.audit.AuditService	public void kernel.audit.AuditService.inDoubt(kernel.audit.AuditEvent,java.lang.String)
+kernel.audit.AuditService	public void kernel.audit.AuditService.inDoubt(kernel.audit.AuditEvent,long,java.lang.String,java.lang.Object)
 kernel.audit.AuditService	public void kernel.audit.AuditService.recount(kernel.audit.AuditEvent,long)
 kernel.audit.AuditService	public void kernel.audit.AuditService.refuse(kernel.audit.AuditEvent,java.lang.String)
 kernel.audit.AuditService	public void kernel.audit.AuditService.succeed(kernel.audit.AuditEvent,long)

@@ -165,7 +165,17 @@ public class AuditService {
      * have happened (ADR-0211). Recorded as {@code IN_DOUBT}, never as a success or a failure.
      */
     public void inDoubt(AuditEvent event, String reason) {
-        ended(writer.inDoubt(event.getId(), SecretRedactor.redact(reason)));
+        inDoubt(event, 0, reason, null);
+    }
+
+    /**
+     * An action of several parts, at least one of which is in doubt.
+     *
+     * @param affectedCount what is known to be done
+     * @param detail each part's outcome, or null
+     */
+    public void inDoubt(AuditEvent event, long affectedCount, String reason, Object detail) {
+        ended(writer.inDoubt(event.getId(), affectedCount, SecretRedactor.redact(reason), written(detail)));
     }
 
     /** An action that failed after affecting some of its targets; the count is recorded with the error. */
@@ -183,12 +193,11 @@ public class AuditService {
      * most of it worked is the lie the audit log exists to prevent.
      */
     public void finish(AuditEvent event, boolean anyFailed, long affectedCount, String error, Object detail) {
-        ended(writer.finish(
-                event.getId(),
-                anyFailed,
-                affectedCount,
-                SecretRedactor.redact(error),
-                detail == null ? null : mapper.writeValueAsString(masked(mapper.convertValue(detail, Object.class)))));
+        ended(writer.finish(event.getId(), anyFailed, affectedCount, SecretRedactor.redact(error), written(detail)));
+    }
+
+    private String written(Object detail) {
+        return detail == null ? null : mapper.writeValueAsString(masked(mapper.convertValue(detail, Object.class)));
     }
 
     /**

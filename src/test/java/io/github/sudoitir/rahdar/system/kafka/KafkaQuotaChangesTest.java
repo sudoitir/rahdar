@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -41,6 +42,7 @@ import io.github.sudoitir.rahdar.kernel.gate.WayBack;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
+import io.github.sudoitir.rahdar.support.Unanswered;
 import io.github.sudoitir.rahdar.system.kafka.KafkaQuotaChanges.QuotaChangeParams;
 import io.github.sudoitir.rahdar.system.kafka.mcp.KafkaMcpAccessTools;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaQuotaViews.EntityPart;
@@ -430,5 +432,27 @@ class KafkaQuotaChangesTest {
                 .thenReturn(Assessment.unavailable("The broker serves no DescribeClientQuotas.", Optional.empty()));
 
         assertThatThrownBy(() -> quotas.list(CLUSTER, null, null)).hasMessageContaining("DescribeClientQuotas");
+    }
+
+    @Test
+    void aChangeTheClusterDidNotConfirmIsInDoubt() {
+        when(driver.preview(any(), any())).thenReturn(preview(APP, Count.exact(1), "approved", true));
+        when(driver.apply(any(), any(), any())).thenThrow(Unanswered.timeout(Dispatch.IN_DOUBT));
+
+        assertThatThrownBy(() -> changes.replay(held("approved"))).hasMessageContaining(Unanswered.ADVICE);
+
+        verify(audit).inDoubt(any(), contains(Unanswered.WORDS));
+        verify(audit, never()).fail(any(), any());
+    }
+
+    @Test
+    void aChangeThatNeverLeftIsFailed() {
+        when(driver.preview(any(), any())).thenReturn(preview(APP, Count.exact(1), "approved", true));
+        when(driver.apply(any(), any(), any())).thenThrow(Unanswered.timeout(Dispatch.NOT_SENT));
+
+        assertThatThrownBy(() -> changes.replay(held("approved"))).isInstanceOf(RuntimeException.class);
+
+        verify(audit).fail(any(), any());
+        verify(audit, never()).inDoubt(any(), any());
     }
 }

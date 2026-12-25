@@ -31,6 +31,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -179,6 +180,15 @@ public class MessageController {
     @ApiResponse(
             responseCode = "200",
             content = @Content(schema = @Schema(anyOf = {AffectedView.class, DryRunView.class, PartialView.class})))
+    @ApiResponse(
+            responseCode = "202",
+            description = "The change was sent, and the broker did not confirm it: it may or may not have happened."
+                    + " Only for a change that the broker counts itself, by filter or of the whole subscription. A"
+                    + " change by ids answers 200 and names the ids in unconfirmed.",
+            content =
+                    @Content(
+                            mediaType = MediaType.APPLICATION_JSON_VALUE,
+                            schema = @Schema(implementation = InDoubtView.class)))
     @HeldResponse
     @PostMapping("/{path}/messages:{action}")
     public ResponseEntity<Object> action(
@@ -206,6 +216,13 @@ public class MessageController {
     @ApiResponse(
             responseCode = "200",
             content = @Content(schema = @Schema(anyOf = {AffectedView.class, DryRunView.class, PartialView.class})))
+    @ApiResponse(
+            responseCode = "202",
+            description = "The change was sent, and the broker did not confirm it: it may or may not have happened.",
+            content =
+                    @Content(
+                            mediaType = MediaType.APPLICATION_JSON_VALUE,
+                            schema = @Schema(implementation = InDoubtView.class)))
     @HeldResponse
     @PostMapping("/{path}:purge")
     public ResponseEntity<Object> purge(
@@ -285,9 +302,8 @@ public class MessageController {
                     case Outcome.LogPurged(var skipped, var node) -> new AffectedView(0, false, node, skipped);
                     case Outcome.LogPurgeDryRun(var skipped, var cap, var node) ->
                         new DryRunView(0, cap, false, node, skipped, IdentityBasis.INCARNATION.name());
-                    case Outcome.Partial(var count, var notDone, var error, var node) ->
-                        new PartialView(
-                                count, notDone.stream().map(String::valueOf).toList(), error, true, node);
+                    case Outcome.Partial(var count, var notDone, var unconfirmed, var error, var node) ->
+                        new PartialView(count, notDone, unconfirmed, error, true, node);
                     case Outcome.InDoubt(var detail, var node) -> new InDoubtView(true, detail, node);
                 };
         return outcome instanceof Outcome.InDoubt ? ResponseEntity.accepted().body(body) : ResponseEntity.ok(body);

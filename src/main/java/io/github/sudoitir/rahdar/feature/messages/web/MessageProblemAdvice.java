@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.feature.messages.web;
 import io.github.sudoitir.rahdar.feature.messages.DeadLetterMappingException;
 import io.github.sudoitir.rahdar.feature.messages.FilterMaskedFieldException;
 import io.github.sudoitir.rahdar.feature.messages.FilterSyntaxException;
+import io.github.sudoitir.rahdar.feature.messages.MessagesPartlyDoneException;
 import io.github.sudoitir.rahdar.feature.messages.MessagesProblems;
 import io.github.sudoitir.rahdar.feature.messages.SendIsNotProduceException;
 import io.github.sudoitir.rahdar.kernel.core.Problems;
@@ -51,6 +52,12 @@ public class MessageProblemAdvice {
         ProblemDetail problem = Problems.of(e.type(), HttpStatus.BAD_REQUEST, e.getMessage());
         problem.setProperty("field", e.field());
         return problem;
+    }
+
+    /** An action on messages, run by its type, that did not reach them all. */
+    @ExceptionHandler(MessagesPartlyDoneException.class)
+    public ProblemDetail onPartlyDone(MessagesPartlyDoneException e) {
+        return Problems.of(MessagesProblems.MESSAGES_PARTLY_DONE, e.getMessage());
     }
 
     /** A send to a Kafka topic: produce is the way. */

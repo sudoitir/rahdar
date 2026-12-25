@@ -8,6 +8,7 @@ import io.github.sudoitir.rahdar.feature.messages.MessageActionParams.MessageMov
 import io.github.sudoitir.rahdar.feature.messages.MessageActionParams.MessageRetryParams;
 import io.github.sudoitir.rahdar.feature.messages.MessageActionParams.QueuePurgeParams;
 import io.github.sudoitir.rahdar.feature.messages.MessageService.MessageSendParams;
+import io.github.sudoitir.rahdar.feature.messages.MessageService.Outcome;
 import io.github.sudoitir.rahdar.feature.messages.MessageService.Reach;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageRequests.MessageActionRequest;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews;
@@ -405,10 +406,17 @@ class MessageGatedOperations {
         };
     }
 
-    /** A replay that the broker could not carry out is a failure of the request, not a success. */
+    /**
+     * A replay that the broker could not carry out, or not for every message, is a failure of the request, not a
+     * success. One that was not confirmed returns: its audit row is in doubt, and that ends the request as unknown.
+     */
     private static void succeeded(Attempt<?> attempt) {
         if (attempt instanceof Attempt.Failed<?>(var kind, var detail)) {
             throw new BrokerConnectionException(kind, detail);
+        }
+        if (attempt instanceof Attempt.Ok<?>(Outcome.Partial partial)
+                && partial.unconfirmed().isEmpty()) {
+            throw new MessagesPartlyDoneException(partial);
         }
     }
 

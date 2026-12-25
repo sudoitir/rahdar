@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
@@ -68,6 +69,7 @@ import io.github.sudoitir.rahdar.platform.clusters.ResourceTargets.Target;
 import io.github.sudoitir.rahdar.platform.scrape.DestinationNames;
 import io.github.sudoitir.rahdar.platform.scrape.QueueLocator;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshotUpsert;
+import io.github.sudoitir.rahdar.support.Unanswered;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -388,5 +390,56 @@ class QueueLifecycleServiceWholeClusterTest {
 
         assertThat(outcome(attempt)).isSameAs(fanned);
         verifyNoInteractions(driver);
+    }
+
+    // ---- a change the broker did not confirm ----------------------------------------------
+
+    @Test
+    void aDeleteTheDriverSentAndGotNoAnswerToIsInDoubt() {
+        when(driver.preview(any(), any(), any())).thenReturn(preview(Count.exact(1), "{topic}", EtagBasis.INCARNATION));
+        when(driver.execute(any(), any(), any(), any())).thenThrow(Unanswered.timeout(Dispatch.IN_DOUBT));
+
+        NodeOutcome node = only(lifecycle.deleteAddress(CLUSTER, new Target(TOPIC, ResourceClass.DESTINATION), false));
+
+        assertThat(node.status()).isEqualTo(NodeStatus.IN_DOUBT);
+        assertThat(node.error()).contains(Unanswered.ADVICE);
+        verify(audit).inDoubt(eq(event), eq(0L), contains(Unanswered.WORDS), any());
+        verify(audit, never()).fail(any(), any());
+    }
+
+    @Test
+    void aCreateTheDriverSentAndGotNoAnswerToIsInDoubt() {
+        when(driver.execute(any(), any(), any(), any())).thenThrow(Unanswered.timeout(Dispatch.IN_DOUBT));
+
+        NodeOutcome node = only(lifecycle.createAddress(
+                CLUSTER, new CreateDestinationRequest("kafka.topic", "orders", Map.of()), false));
+
+        assertThat(node.status()).isEqualTo(NodeStatus.IN_DOUBT);
+        verify(audit).inDoubt(eq(event), eq(0L), contains(Unanswered.WORDS), any());
+    }
+
+    @Test
+    void aDeleteThatNeverLeftIsNotInDoubt() {
+        when(driver.preview(any(), any(), any())).thenReturn(preview(Count.exact(1), "{topic}", EtagBasis.INCARNATION));
+        when(driver.execute(any(), any(), any(), any())).thenThrow(Unanswered.timeout(Dispatch.NOT_SENT));
+
+        Attempt<LifecycleOutcome> attempt =
+                lifecycle.deleteAddress(CLUSTER, new Target(TOPIC, ResourceClass.DESTINATION), false);
+
+        assertThat(only(attempt).status()).isEqualTo(NodeStatus.FAILED);
+        verify(audit).finish(eq(event), eq(true), eq(0L), contains(Unanswered.WORDS), any());
+        verify(audit, never()).inDoubt(any(), anyLong(), any(), any());
+    }
+
+    /** A preview only reads, so a read that timed out changed nothing. */
+    @Test
+    void aPreviewThatTimedOutIsNotInDoubt() {
+        when(driver.preview(any(), any(), any())).thenThrow(Unanswered.timeout(Dispatch.IN_DOUBT));
+
+        Attempt<LifecycleOutcome> attempt =
+                lifecycle.deleteAddress(CLUSTER, new Target(TOPIC, ResourceClass.DESTINATION), false);
+
+        assertThat(only(attempt).status()).isEqualTo(NodeStatus.FAILED);
+        verify(audit, never()).inDoubt(any(), anyLong(), any(), any());
     }
 }

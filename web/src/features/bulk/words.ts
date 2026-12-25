@@ -63,6 +63,22 @@ export function runStatus(status: BulkRunView['status']): { text: string; tone: 
   }
 }
 
+/**
+ * The counts in words, so the outcome does not depend on reading a bar. The run counts what the broker did not
+ * confirm among the failed; it may have happened, so it is told apart.
+ */
+export function runCounts(run: BulkRunView, items: readonly BulkItemView[]): string {
+  const unconfirmed = items.filter((i) => i.status === 'UNKNOWN').length;
+  const parts = [
+    `${formatNumber(run.succeeded)} succeeded`,
+    `${formatNumber(Math.max(0, run.failed - unconfirmed))} failed`,
+    ...(unconfirmed > 0 ? [`${formatNumber(unconfirmed)} not confirmed`] : []),
+    `${formatNumber(run.skipped)} skipped`,
+    `${formatNumber(run.succeeded + run.failed + run.skipped)} of ${plural(run.total, 'subscription')} settled`,
+  ];
+  return parts.join(', ');
+}
+
 export function itemStatus(status: BulkItemView['status']): { text: string; tone: Tone } {
   switch (status) {
     case 'PENDING':
@@ -82,6 +98,6 @@ export function itemStatus(status: BulkItemView['status']): { text: string; tone
     case 'CANCELLED':
       return { text: 'cancelled', tone: undefined };
     case 'UNKNOWN':
-      return { text: 'unknown: check the broker', tone: 'danger' };
+      return { text: 'not confirmed: check the broker', tone: 'warning' };
   }
 }

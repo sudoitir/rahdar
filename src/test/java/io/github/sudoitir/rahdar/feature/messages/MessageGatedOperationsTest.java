@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.feature.messages;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -109,6 +110,17 @@ class MessageGatedOperationsTest {
         assertThatThrownBy(() -> operation.replay(params))
                 .isInstanceOf(BrokerConnectionException.class)
                 .hasMessageContaining("down");
+    }
+
+    @Test
+    void aReplayThatWasNotAllConfirmedLeavesTheEndToItsAuditRow() {
+        when(messages.purge(eq(CLUSTER), eq("orders"), any(), eq(false), eq(false)))
+                .thenReturn(new Attempt.Ok<>(new Outcome.Partial(1, List.of("3"), List.of("2"), "No answer.", NODE)));
+
+        var operation = operations.queuePurgeOperation(messages, clusters, ids);
+
+        assertThatCode(() -> operation.replay(new QueuePurgeParams(CLUSTER, "orders", null, null, false)))
+                .doesNotThrowAnyException();
     }
 
     @Test

@@ -17,6 +17,7 @@ import io.github.sudoitir.rahdar.platform.broker.Attempt;
 import io.github.sudoitir.rahdar.platform.broker.BrokerFailures;
 import io.github.sudoitir.rahdar.platform.broker.BrokerSettings;
 import io.github.sudoitir.rahdar.platform.broker.BulkCapExceededException;
+import io.github.sudoitir.rahdar.platform.broker.ChangeInDoubtException;
 import io.github.sudoitir.rahdar.platform.broker.IdentityBasis;
 import io.github.sudoitir.rahdar.platform.broker.WholeClusterOperations;
 import io.github.sudoitir.rahdar.platform.clusters.LifecycleOutcome;
@@ -113,6 +114,8 @@ class WholeClusterLifecycle {
                     affected,
                     null);
             return finished(event, signal, cap, overCap, node, basis);
+        } catch (ChangeInDoubtException e) {
+            return inDoubt(event, signal, cap, e);
         } catch (BrokerException e) {
             return refused(event, dryRun, cap, e);
         } catch (BulkCapExceededException e) {
@@ -145,6 +148,8 @@ class WholeClusterLifecycle {
             NodeOutcome node = new NodeOutcome(
                     null, WHOLE_CLUSTER, result.alreadyInState() ? NodeStatus.ALREADY : NodeStatus.APPLIED, null, null);
             return finished(event, signal, cap, false, node, IdentityBasis.INCARNATION);
+        } catch (ChangeInDoubtException e) {
+            return inDoubt(event, signal, cap, e);
         } catch (BrokerException e) {
             return refused(event, dryRun, cap, e);
         } catch (RuntimeException e) {
@@ -164,6 +169,14 @@ class WholeClusterLifecycle {
         audit.finish(event, false, node.affected() == null ? 0 : node.affected(), null, List.of(node));
         signal.run();
         return ok(false, cap, overCap, node, basis);
+    }
+
+    /** The change was sent and not confirmed, so the lists are read again as after one that was done. */
+    private Attempt<LifecycleOutcome> inDoubt(AuditEvent event, Runnable signal, long cap, ChangeInDoubtException e) {
+        NodeOutcome node = NodeOutcome.inDoubt(null, WHOLE_CLUSTER, e.getMessage());
+        audit.inDoubt(event, 0, e.getMessage(), List.of(node));
+        signal.run();
+        return ok(false, cap, false, node, IdentityBasis.INCARNATION);
     }
 
     /** The driver refused or could not do it: the one outcome is a failure carrying its words, and the row says so. */

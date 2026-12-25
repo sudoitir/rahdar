@@ -4,9 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import io.github.sudoitir.rahdar.kernel.core.UnknownOutcome;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException.Kind;
 import io.github.sudoitir.rahdar.platform.broker.NodeDirectory;
+import io.github.sudoitir.rahdar.support.Unanswered;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
@@ -50,6 +52,20 @@ class BrokerProblemAdviceTest {
                         BrokerConnectionException.of(Kind.BAD_RESPONSE, "odd", null, "RabbitMQ"),
                         on("/api/v1/clusters/" + CLUSTER + "/queues"));
         assertThat(problem.getProperties()).containsEntry("system", "RabbitMQ");
+    }
+
+    @Test
+    void onlyAChangeThatMayHaveHappenedIsMarkedSoThatItIsNotRunAgain() {
+        MockHttpServletRequest unknown = on("/api/v1/clusters");
+        MockHttpServletRequest notSent = on("/api/v1/clusters");
+
+        ProblemDetail problem =
+                advice("kafka").onBrokerConnection((BrokerConnectionException) Unanswered.change(), unknown);
+        advice("kafka").onBrokerConnection(BrokerConnectionException.of(Kind.UNREACHABLE), notSent);
+
+        assertThat(problem.getType().toString()).endsWith("outcome-unknown");
+        assertThat(UnknownOutcome.marked(unknown)).isTrue();
+        assertThat(UnknownOutcome.marked(notSent)).isFalse();
     }
 
     @Test

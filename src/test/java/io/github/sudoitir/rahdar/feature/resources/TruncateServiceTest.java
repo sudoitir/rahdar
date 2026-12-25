@@ -4,12 +4,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.openbroker.ClusterConnection;
+import io.github.sudoitir.openbroker.Dispatch;
 import io.github.sudoitir.openbroker.messaging.Count;
 import io.github.sudoitir.openbroker.model.ResourceClass;
 import io.github.sudoitir.openbroker.model.ResourceId;
@@ -33,6 +36,7 @@ import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.ListVisibility;
 import io.github.sudoitir.rahdar.platform.clusters.ListGaps;
 import io.github.sudoitir.rahdar.platform.clusters.ResourceTargets;
+import io.github.sudoitir.rahdar.support.Unanswered;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -156,6 +160,35 @@ class TruncateServiceTest {
     }
 
     /** A service over a log with one partition, whose preview has the etag {@code e1}. */
+    @Test
+    void aCutTheBrokerDidNotConfirmIsInDoubtAndSaysToCheck() {
+        Fixture f = new Fixture();
+        when(f.operations.execute(any(), any(), any(), any())).thenThrow(Unanswered.timeout(Dispatch.IN_DOUBT));
+
+        Cut cut = new Cut(Map.of(0, 5L), null);
+        assertThatThrownBy(() -> f.service.truncate(f.cluster, "kafka.topic", "orders", cut, "e1", false))
+                .hasMessageContaining(Unanswered.ADVICE);
+
+        verify(f.audit).inDoubt(any(), contains(Unanswered.WORDS));
+        verify(f.audit, never()).fail(any(), any());
+    }
+
+    @Test
+    void aCutThatNeverLeftOrWasRefusedIsFailed() {
+        Fixture f = new Fixture();
+        when(f.operations.execute(any(), any(), any(), any()))
+                .thenThrow(Unanswered.timeout(Dispatch.NOT_SENT), Unanswered.timeout(Dispatch.REJECTED));
+
+        Cut cut = new Cut(Map.of(0, 5L), null);
+        for (int run = 0; run < 2; run++) {
+            assertThatThrownBy(() -> f.service.truncate(f.cluster, "kafka.topic", "orders", cut, "e1", false))
+                    .isInstanceOf(RuntimeException.class);
+        }
+
+        verify(f.audit, times(2)).fail(any(), contains(Unanswered.WORDS));
+        verify(f.audit, never()).inDoubt(any(), any());
+    }
+
     private static final class Fixture {
         final UUID cluster = UUID.randomUUID();
         final Operations operations = mock(Operations.class);

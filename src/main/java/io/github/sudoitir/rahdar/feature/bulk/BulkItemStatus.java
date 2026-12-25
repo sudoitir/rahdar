@@ -14,7 +14,7 @@ public enum BulkItemStatus {
     SKIPPED,
     /** Not acted on because the operator stopped the run, or Rahdar stopped before reaching it. */
     CANCELLED,
-    /** In flight when Rahdar stopped: what the broker did is not known. */
+    /** What the broker did is not known: it did not confirm the change, or Rahdar stopped while it was in flight. */
     UNKNOWN;
 
     /** Counted as succeeded, failed or skipped in the run's progress. */

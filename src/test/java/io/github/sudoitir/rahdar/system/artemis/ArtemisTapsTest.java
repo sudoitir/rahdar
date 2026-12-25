@@ -8,8 +8,13 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.github.sudoitir.openbroker.Dispatch;
+import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
+import io.github.sudoitir.rahdar.platform.broker.BrokerFailures;
+import io.github.sudoitir.rahdar.platform.broker.ChangeInDoubtException;
 import io.github.sudoitir.rahdar.platform.broker.MessageTaps.TapRefusal;
 import io.github.sudoitir.rahdar.platform.broker.MessageTaps.TapSpec;
+import io.github.sudoitir.rahdar.support.Unanswered;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -180,6 +185,35 @@ class ArtemisTapsTest {
     private final List<DivertRow> deployed = new ArrayList<>();
 
     /** Make {@code listDiverts} answer the way a broker that actually deployed it would. */
+    @Test
+    void aDivertTheBrokerDidNotConfirmIsInDoubt() {
+        Mockito.doThrow(BrokerFailures.translate(Unanswered.timeout(Dispatch.IN_DOUBT)))
+                .when(diverts)
+                .createDivert(any(), any(), any());
+
+        assertThatThrownBy(() -> taps.install(CLUSTER, NODE, spec)).isInstanceOf(ChangeInDoubtException.class);
+    }
+
+    @Test
+    void settingsTheBrokerDidNotConfirmAreInDoubt() {
+        when(client.single(any(ManagementRequest.class)))
+                .thenThrow(BrokerFailures.translate(Unanswered.timeout(Dispatch.IN_DOUBT)));
+
+        assertThatThrownBy(() -> taps.install(CLUSTER, NODE, spec)).isInstanceOf(ChangeInDoubtException.class);
+        assertThatThrownBy(() -> taps.removeSettings(CLUSTER, NODE, "rahdar.capture.#"))
+                .isInstanceOf(ChangeInDoubtException.class);
+    }
+
+    @Test
+    void aListingOfDivertsThatTimedOutIsNoChangeInDoubt() {
+        when(diverts.listDiverts(any(), any(), any()))
+                .thenThrow(BrokerFailures.translate(Unanswered.timeout(Dispatch.IN_DOUBT)));
+
+        assertThatThrownBy(() -> taps.install(CLUSTER, NODE, spec))
+                .isInstanceOf(BrokerConnectionException.class)
+                .isNotInstanceOf(ChangeInDoubtException.class);
+    }
+
     private void installOnCreate() {
         Mockito.doAnswer(invocation -> {
                     Map<String, Object> config = invocation.getArgument(2);

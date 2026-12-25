@@ -149,10 +149,14 @@ public class AuditEventEntity implements AuditEvent {
         this.affectedCount = count;
     }
 
-    /** The outcome is unknown: the broker's confirmation never came back, so it may or may not have happened. */
-    public void markInDoubt(String reason) {
+    /**
+     * The outcome is unknown: the broker's confirmation never came back, so it may or may not have happened. The count,
+     * when there is one, is what is known to be done.
+     */
+    public void markInDoubt(String reason, long affectedCount) {
         this.outcome = "IN_DOUBT";
         this.error = reason;
+        this.affectedCount = affectedCount > 0 ? affectedCount : null;
     }
 
     public void markFailure(String error) {

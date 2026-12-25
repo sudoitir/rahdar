@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.platform.broker;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.sudoitir.openbroker.BrokerException;
 import io.github.sudoitir.openbroker.Dispatch;
@@ -9,6 +10,7 @@ import io.github.sudoitir.openbroker.ErrorReasons;
 import io.github.sudoitir.openbroker.Plane;
 import io.github.sudoitir.openbroker.Status;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
+import io.github.sudoitir.rahdar.support.Unanswered;
 import java.util.Map;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -261,5 +263,41 @@ class BrokerFailuresTest {
         RuntimeException refusal = BrokerFailures.preconditionFailed(failure("SOMETHING_NEW", Map.of()));
         assertThat(refusal).isInstanceOf(ConflictException.class);
         assertThat(((ConflictException) refusal).type()).isEqualTo(BrokerProblems.PRECONDITION_REFUSED);
+    }
+
+    @Test
+    void onlyAChangeThatMayHaveLeftIsInDoubt() {
+        assertThat(Unanswered.change())
+                .isInstanceOf(ChangeInDoubtException.class)
+                .hasMessage(ChangeInDoubtException.ADVICE + " Cause: " + Unanswered.WORDS);
+        assertThat(Unanswered.notSent())
+                .isExactlyInstanceOf(BrokerConnectionException.class)
+                .hasMessage(Unanswered.WORDS);
+        assertThatThrownBy(() -> BrokerFailures.change(() -> {
+                    throw failure(ErrorReasons.HAS_CONSUMERS, Map.of());
+                }))
+                .isNotInstanceOf(ChangeInDoubtException.class)
+                .hasMessageContaining("consumers attached");
+    }
+
+    @Test
+    void aChangeTranslatedByTheCallBelowIsStillInDoubt() {
+        assertThatThrownBy(() -> BrokerFailures.change(() -> {
+                    throw BrokerFailures.translate(Unanswered.timeout(Dispatch.IN_DOUBT));
+                }))
+                .isInstanceOf(ChangeInDoubtException.class);
+    }
+
+    @Test
+    void aSecretTheBrokerQuotedIsNotInWhatADoubtSays() {
+        assertThatThrownBy(() -> BrokerFailures.change(() -> {
+                    throw new BrokerException(
+                            Status.UNAVAILABLE,
+                            ErrorInfo.of(ErrorReasons.UNREACHABLE),
+                            Dispatch.IN_DOUBT,
+                            null,
+                            "lost with password=example");
+                }))
+                .hasMessageNotContaining("example");
     }
 }

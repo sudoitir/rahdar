@@ -276,13 +276,18 @@ class ActiveMqTaps implements MessageTaps {
     // ---- operations ------------------------------------------------------
 
     private static void execute(ClusterConnection connection, ResourceId id, Operation operation, UUID nodeId) {
-        try {
-            connection.operations().execute(id, operation, scope(nodeId)).orThrow();
-        } catch (BrokerException e) {
-            if (operation instanceof Operation.Delete && e.status() == Status.NOT_FOUND) {
-                return;
+        BrokerFailures.change(() -> {
+            try {
+                return connection
+                        .operations()
+                        .execute(id, operation, scope(nodeId))
+                        .orThrow();
+            } catch (BrokerException e) {
+                if (operation instanceof Operation.Delete && e.status() == Status.NOT_FOUND) {
+                    return null;
+                }
+                throw e;
             }
-            throw BrokerFailures.translate(e);
-        }
+        });
     }
 }

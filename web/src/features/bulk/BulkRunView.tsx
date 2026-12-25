@@ -29,8 +29,7 @@ import {
 } from './api.ts';
 import classes from './BulkRunView.module.css';
 import { itemColumns } from './columns.ts';
-import { OPERATIONS, plural, runStatus } from './words.ts';
-import { formatNumber } from '../../ui/number.ts';
+import { OPERATIONS, plural, runCounts, runStatus } from './words.ts';
 
 const STOP = { verb: 'Stop', past: 'Stopped', progressive: 'Stopping' } as const;
 
@@ -46,7 +45,7 @@ function outcomeOf(item: BulkItemView, run: Run): LifecycleOutcomeView | null {
     cap: run.cap,
     identityBasis: 'INCARNATION',
     overCap: false,
-    partial: landed && item.outcome.some((n) => n.status === 'FAILED'),
+    partial: landed && item.outcome.some((n) => n.status === 'FAILED' || n.status === 'IN_DOUBT'),
     totalAffected: item.affected ?? 0,
     nodes: item.outcome.map((n) => ({
       nodeId: n.nodeId ?? '',
@@ -56,12 +55,6 @@ function outcomeOf(item: BulkItemView, run: Run): LifecycleOutcomeView | null {
       error: n.error ?? null,
     })),
   };
-}
-
-/** The counts in words, so the outcome does not depend on reading a bar. */
-function counts(run: Run): string {
-  const done = run.succeeded + run.failed + run.skipped;
-  return `${formatNumber(run.succeeded)} succeeded, ${formatNumber(run.failed)} failed, ${formatNumber(run.skipped)} skipped, ${formatNumber(done)} of ${plural(run.total, 'subscription')} settled`;
 }
 
 const TONE_COLOR = { danger: 'var(--as-danger)', warning: 'var(--as-warning)' } as const;
@@ -207,7 +200,7 @@ export function BulkRunView() {
             {TERMINAL.has(run.status) ? <Text size="sm">This run finished.</Text> : null}
           </Group>
           <Text size="sm" className={classes.figures}>
-            {counts(run)}.
+            {runCounts(run, items)}.
           </Text>
           {run.error ? <Text size="sm">{run.error}</Text> : null}
         </Stack>

@@ -215,7 +215,7 @@ export interface ActionVars {
 export function useMessageAction(clusterId: string, subscriptionName: string) {
   const ids = useRoleIds(clusterId);
   const qc = useQueryClient();
-  return useMutation<AffectedView | DryRunView | PartialView, ApiError, ActionVars>({
+  return useMutation<AffectedView | DryRunView | PartialView | InDoubtView, ApiError, ActionVars>({
     mutationFn: ({ action, body, node, dryRun, override }) =>
       request(
         `${resourceBase(clusterId, ids.subscription(subscriptionName))}/messages:${action}${mutationQuery(node, dryRun, override)}`,
@@ -242,7 +242,7 @@ export interface PurgeVars {
 export function usePurgeSubscription(clusterId: string, subscriptionName: string) {
   const ids = useRoleIds(clusterId);
   const qc = useQueryClient();
-  return useMutation<AffectedView | DryRunView, ApiError, PurgeVars>({
+  return useMutation<AffectedView | DryRunView | InDoubtView, ApiError, PurgeVars>({
     mutationFn: ({ node, dryRun, override }) =>
       request(
         `${resourceBase(clusterId, ids.subscription(subscriptionName))}:purge${mutationQuery(node, dryRun, override)}`,

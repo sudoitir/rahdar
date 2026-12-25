@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.platform.broker;
 
 import io.github.sudoitir.openbroker.BrokerException;
+import io.github.sudoitir.openbroker.Dispatch;
 import io.github.sudoitir.openbroker.ErrorReasons;
 import io.github.sudoitir.openbroker.Plane;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
@@ -8,6 +9,7 @@ import io.github.sudoitir.rahdar.kernel.core.ProblemType;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -65,6 +67,44 @@ public final class BrokerFailures {
         } catch (BrokerException e) {
             throw translate(e);
         }
+    }
+
+    /** As {@link #change(Supplier, Function)}, with every other failure as {@link #translate} gives it. */
+    public static <T> T change(Supplier<T> call) {
+        return change(call, BrokerFailures::translate);
+    }
+
+    /**
+     * Asks the broker for a change. Only the call that writes belongs in here: what is read before it fails as a read.
+     *
+     * @param otherwise the exception for a change that was refused, or that never left
+     * @throws ChangeInDoubtException when the change may have left and no answer came back
+     */
+    public static <T> T change(Supplier<T> call, Function<BrokerException, RuntimeException> otherwise) {
+        try {
+            return call.get();
+        } catch (BrokerException e) {
+            throw unanswered(e) ? inDoubt(e) : otherwise.apply(e);
+        } catch (BrokerConnectionException e) {
+            // A call below this one translated it already.
+            throw e.getCause() instanceof BrokerException b && unanswered(b) ? inDoubt(b) : e;
+        }
+    }
+
+    /**
+     * Whether the request may have reached the broker and no usable answer came back. A driver that reads before it
+     * writes, inside one call, says so for a read that timed out as well: it cannot tell the two apart, so the write
+     * may have left.
+     */
+    static boolean unanswered(BrokerException e) {
+        return e.dispatch() == Dispatch.IN_DOUBT;
+    }
+
+    private static ChangeInDoubtException inDoubt(BrokerException e) {
+        return new ChangeInDoubtException(
+                translate(e) instanceof BrokerConnectionException known
+                        ? known
+                        : connection(BrokerConnectionException.Kind.BAD_RESPONSE, e));
     }
 
     /** The Rahdar exception for a failure. */

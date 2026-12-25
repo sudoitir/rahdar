@@ -165,6 +165,13 @@ function verdictFor(outcome: LifecycleOutcomeView): { text: string; tone?: 'warn
       tone: failed === 0 ? undefined : tone,
     };
   }
+  const unconfirmed = outcome.nodes.filter((n) => n.status === 'IN_DOUBT').length;
+  if (unconfirmed > 0) {
+    return {
+      text: `Not confirmed on ${unconfirmed} of ${outcome.nodes.length} nodes. Check before trying again.`,
+      tone: 'warning',
+    };
+  }
   if (outcome.partial) {
     return { text: 'Applied to some nodes and not others', tone: 'warning' };
   }
@@ -206,6 +213,8 @@ function statusWords(
       return { text: 'skipped, broker release too old', tone: 'warning' };
     case 'FAILED':
       return { text: 'failed', tone: 'danger' };
+    case 'IN_DOUBT':
+      return { text: 'not confirmed', tone: 'warning' };
     default:
       return { text: status };
   }

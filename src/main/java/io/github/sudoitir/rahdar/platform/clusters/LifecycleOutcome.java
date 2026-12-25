@@ -50,7 +50,9 @@ public record LifecycleOutcome(
          */
         SKIPPED_NOT_LIVE,
         /** The node received the command and refused or failed it. */
-        FAILED
+        FAILED,
+        /** The command was sent and the node did not confirm it, so it may have been applied here. */
+        IN_DOUBT
     }
 
     /**
@@ -73,11 +75,33 @@ public record LifecycleOutcome(
         public static NodeOutcome failed(UUID nodeId, String nodeName, String error) {
             return new NodeOutcome(nodeId, nodeName, NodeStatus.FAILED, null, error);
         }
+
+        public static NodeOutcome inDoubt(UUID nodeId, String nodeName, String reason) {
+            return new NodeOutcome(nodeId, nodeName, NodeStatus.IN_DOUBT, null, reason);
+        }
     }
 
     /** Whether any node the command reached failed — what makes the audit row a failure (D4). */
     public boolean anyFailed() {
         return nodes.stream().anyMatch(n -> n.status() == NodeStatus.FAILED);
+    }
+
+    /** Whether any node did not confirm the command, which makes the whole of it neither done nor failed. */
+    public boolean anyInDoubt() {
+        return nodes.stream().anyMatch(n -> n.status() == NodeStatus.IN_DOUBT);
+    }
+
+    /**
+     * Whether a real run landed unevenly: at least one node changed or was already in the requested state, and at least
+     * one did not receive it, refused it or did not confirm it.
+     */
+    public boolean partial() {
+        return !dryRun
+                && nodes.stream().anyMatch(n -> n.status() == NodeStatus.APPLIED || n.status() == NodeStatus.ALREADY)
+                && nodes.stream()
+                        .anyMatch(n -> n.status() == NodeStatus.FAILED
+                                || n.status() == NodeStatus.SKIPPED_NOT_LIVE
+                                || n.status() == NodeStatus.IN_DOUBT);
     }
 
     /** The total messages destroyed, or that would be destroyed, across every node. */

@@ -29,9 +29,7 @@ public final class McpLifecycle {
         List<McpViews.LifecycleNode> nodes = outcome.nodes().stream()
                 .map(n -> new McpViews.LifecycleNode(n.nodeName(), n.status().name(), n.affected(), n.error()))
                 .toList();
-        boolean partial = !dryRun
-                && nodes.stream().anyMatch(n -> "APPLIED".equals(n.status()) || "ALREADY".equals(n.status()))
-                && nodes.stream().anyMatch(n -> "FAILED".equals(n.status()) || "SKIPPED_NOT_LIVE".equals(n.status()));
+        boolean partial = !dryRun && outcome.partial();
         return new McpViews.LifecycleOutcomeSummary(
                 action.toLowerCase(Locale.ROOT),
                 subject,
@@ -52,6 +50,10 @@ public final class McpLifecycle {
             }
             String confirmation = destructive ? " and confirm=\"" + subject + "\"." : ".";
             return "Nothing was changed. Re-run with dryRun=false" + confirmation;
+        }
+        if (outcome.anyInDoubt()) {
+            return "In doubt. At least one node did not confirm the change, so it may have been applied there. The "
+                    + "nodes list says which. Read the resource again before repeating the command.";
         }
         if (partial) {
             return "Applied unevenly across the cluster. The nodes list says which nodes are in the requested "

@@ -57,8 +57,11 @@ public class AuditRowWriter {
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public UUID inDoubt(Long id, String reason) {
-        return end(id, row -> row.markInDoubt(reason));
+    public UUID inDoubt(Long id, long affectedCount, String reason, String detail) {
+        return end(id, row -> {
+            row.attachOutcomeDetail(detail);
+            row.markInDoubt(reason, affectedCount);
+        });
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
