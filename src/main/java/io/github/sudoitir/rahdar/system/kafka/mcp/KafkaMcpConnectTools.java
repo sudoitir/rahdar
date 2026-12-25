@@ -156,14 +156,14 @@ public class KafkaMcpConnectTools {
         return guard(() -> dry ? changes.previewAction(id, name, request) : changes.applyAction(id, name, request));
     }
 
-    /** A JSON object of setting names and values; the values are never echoed. */
+    /** A JSON object of setting names and values, null for one that was read hidden; the values are never echoed. */
     private static Map<String, String> strings(String field, String json) {
         if (json == null || json.isBlank()) {
             return Map.of();
         }
         Map<String, Object> parsed = McpErrors.parse(field, json, Map.class);
         Map<String, String> out = new LinkedHashMap<>();
-        parsed.forEach((key, value) -> out.put(key, String.valueOf(value)));
+        parsed.forEach((key, value) -> out.put(key, value == null ? null : String.valueOf(value)));
         return out;
     }
 }

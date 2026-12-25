@@ -61667,7 +61667,7 @@
           },
           "masked" : {
             "type" : "boolean",
-            "description" : "True for a secret: its value is not shown."
+            "description" : "True when a value, or a part of it, is hidden."
           },
           "change" : {
             "type" : "string",
@@ -61768,11 +61768,11 @@
           },
           "value" : {
             "type" : [ "string", "null" ],
-            "description" : "Null for a masked value."
+            "description" : "Null for a secret. A secret inside a value is replaced by [redacted]."
           },
           "masked" : {
             "type" : "boolean",
-            "description" : "True for a secret; its value is never returned."
+            "description" : "True when the value, or a part of it, is hidden."
           },
           "reference" : {
             "type" : "boolean",
@@ -61912,7 +61912,7 @@
             "additionalProperties" : {
               "type" : "string"
             },
-            "description" : "Settings to set, secrets included. A secret not named here is kept."
+            "description" : "Settings to set, secrets included. A hidden value that is left out, or sent as it was read, is kept."
           },
           "remove" : {
             "type" : "array",

@@ -61,7 +61,12 @@ const DESTINATIONS = [
   ...(['destinations', 'destinations-one', 'destinations-edit', 'destinations-syslog'] as const),
   ...(['destinations-webhook', 'destinations-splunk', 'destinations-elastic'] as const),
 ] as const;
+const CONNECTORS = ['connectors', 'connectors-one'] as const;
 const LISTS = ['subscriptions', 'messages', 'queue'] as const;
+const editingSettings = async (page: Page) => {
+  await page.getByRole('button', { name: 'Edit settings' }).click();
+  await page.getByRole('dialog').getByLabel('Value of tasks.max').waitFor();
+};
 /** The command palette with this typed. */
 const palette =
   (typed: string, waitFor: RegExp) =>
@@ -331,6 +336,46 @@ const STATES: Record<string, State> = {
     screens: ['subscriptions'],
     act: (page) => page.getByRole('button', { name: 'New subscription' }).click(),
   },
+  // A connector with a password inside a setting: its page, its form, the review, and what was read sent as a new one.
+  'k-narrow': approvals({ screens: ['connectors-one'] }),
+  'k-edit': approvals({ screens: ['connectors-one'], act: editingSettings }),
+  'k-untouched': approvals({
+    screens: ['connectors-one'],
+    act: async (page) => {
+      await editingSettings(page);
+      await page.getByRole('button', { name: 'Review change' }).click();
+    },
+  }),
+  'k-review': approvals({
+    screens: ['connectors-one'],
+    act: async (page) => {
+      await editingSettings(page);
+      await page.getByLabel('Value of tasks.max').fill('4');
+      await page
+        .getByRole('textbox', { name: 'Value of connection.url' })
+        .fill('jdbc:postgresql://other.example.com/a');
+      await page.getByRole('button', { name: 'Review change' }).click();
+      await page.getByRole('table', { name: 'Settings to change' }).waitFor();
+    },
+  }),
+  'k-copy': approvals({
+    screens: ['connectors'],
+    act: async (page) => {
+      await page.getByRole('button', { name: 'New connector' }).click();
+      await page.getByRole('dialog').getByRole('textbox', { name: /name/i }).first().fill('orders-copy');
+      await page.getByRole('combobox', { name: /class/i }).click();
+      await page.getByRole('option').first().click();
+      await page.getByRole('button', { name: 'Add a setting' }).click();
+      await page.getByLabel('Setting', { exact: true }).fill('connection.url');
+      await page
+        .getByLabel('Value of connection.url')
+        .fill('jdbc:postgresql://warehouse.example.com:5432/orders?user=loader&password=[redacted]&ssl=true');
+      await page
+        .getByRole('button', { name: 'Review change' })
+        .or(page.getByRole('button', { name: /^Review/ }))
+        .click();
+    },
+  }),
   // Certificates: the list, zoomed, and adding one.
   'c-narrow': approvals({ screens: ['certificates'] }),
   'c-zoomed': approvals({ screens: ['certificates'], ...ZOOMED }),
@@ -614,7 +659,7 @@ const STATES: Record<string, State> = {
 
 /** Every picture there is, by the name of its file. */
 const SHOTS = new Map<string, { screen: ScreenName; state?: State }>([
-  ...[...EVERY, ...APPROVALS, ...HOLDS, 'integrity' as const, ...DESTINATIONS].map(
+  ...[...EVERY, ...APPROVALS, ...HOLDS, 'integrity' as const, ...DESTINATIONS, ...CONNECTORS].map(
     (screen) => [screen, { screen }] as const,
   ),
   ...Object.entries(STATES).flatMap(([name, state]) =>
@@ -629,7 +674,9 @@ const chosen =
     ? [...SHOTS.keys()]
     : only.flatMap((name) =>
         name === 'states'
-          ? [...SHOTS.keys()].slice(EVERY.length + APPROVALS.length + HOLDS.length + 1 + DESTINATIONS.length)
+          ? [...SHOTS.keys()].slice(
+              EVERY.length + APPROVALS.length + HOLDS.length + 1 + DESTINATIONS.length + CONNECTORS.length,
+            )
           : name,
       );
 const unknown = chosen.filter((name) => !SHOTS.has(name));

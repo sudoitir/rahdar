@@ -178,7 +178,7 @@ class KafkaGatedOperations {
                 changes::estimate,
                 changes::replay,
                 clusters,
-                Set.of("/set", "/secretSet", "/before"),
+                Set.of("/set", "/secretSet", "/before", "/etag"),
                 p -> KafkaConnectorChanges.CREATE.equals(p.action()) ? Set.of() : Set.of(Trait.DESTRUCTIVE));
     }
 
@@ -192,8 +192,10 @@ class KafkaGatedOperations {
         rows.add(DisplayRow.of("Connector", p.name()));
         rows.add(DisplayRow.of("Action", p.action()));
         p.set().forEach((key, value) -> {
-            if (!Objects.equals(value, p.before().get(key))) {
-                rows.add(ChangedRows.said(
+            // One with a hidden part gets its row whatever is stored, or a missing row would say that a guess is right.
+            if (!Objects.equals(value, p.before().get(key))
+                    || !value.equals(KafkaConnectorChanges.settingText(key, value))) {
+                rows.add(ChangedRows.sent(
                         new DisplayRow(key, p.before().get(key), value),
                         text -> KafkaConnectorChanges.settingText(key, text)));
             }
@@ -227,7 +229,8 @@ class KafkaGatedOperations {
                 changes::estimate,
                 changes::replay,
                 clusters,
-                Set.of(),
+                // The etag is taken of the settings as well, the passwords in them included.
+                Set.of("/etag"),
                 p -> KafkaConnectorChanges.RESTART.equals(p.action()) ? Set.of(Trait.DESTRUCTIVE) : Set.of());
     }
 
