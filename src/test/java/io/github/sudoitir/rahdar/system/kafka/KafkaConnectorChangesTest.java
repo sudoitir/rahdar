@@ -226,6 +226,16 @@ class KafkaConnectorChangesTest {
     }
 
     @Test
+    void aSecretThatWasSetIsKnownAsOneWithoutItsValue() {
+        ConfigChange removed =
+                new ConfigChange("password", Optional.of(new ConfigValue.Masked()), Optional.empty(), Kind.REMOVED);
+
+        assertThat(KafkaConnectorChanges.shownBefore(
+                        preview("e1", true, List.of(removed, plain("tasks.max", "1", "4", Kind.CHANGED)))))
+                .containsOnly(Map.entry("password", "a secret, not shown"), Map.entry("tasks.max", "1"));
+    }
+
+    @Test
     void aReleasedChangeWhoseConnectorMovedOnIsRefusedAndNothingIsCalled() {
         when(catalog.previewUpdate(eq(NAME), any())).thenReturn(updatePreview("moved-on"));
         ConnectorChangeParams held = new ConnectorChangeParams(

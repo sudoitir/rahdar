@@ -56,6 +56,9 @@ public class KafkaConnectorChanges {
     static final String RESUME = "resume";
     static final String RESTART = "restart";
 
+    /** Stands for the value of a secret that is set. */
+    static final String NOT_SHOWN = "a secret, not shown";
+
     /**
      * The parameters of {@code kafka.connector.change}. {@code set} holds the settings an approver may read,
      * {@code secretSet} the ones the driver masks (redacted from what an approver sees) and {@code before} what the
@@ -394,14 +397,16 @@ public class KafkaConnectorChanges {
         given.forEach((key, value) -> (masked.contains(key) ? secretSet : set).put(key, value));
     }
 
-    /** What the requester read for each setting a change touches; a secret has none. */
-    private static Map<String, String> shownBefore(ConnectorPreview preview) {
+    /** What the requester read for each setting a change touches; of a secret, only that there is one. */
+    static Map<String, String> shownBefore(ConnectorPreview preview) {
         Map<String, String> before = new TreeMap<>();
         for (ConfigChange change : preview.changes()) {
             if (change.before().orElse(null) instanceof ConfigValue.Plain plain) {
                 before.put(change.key(), plain.value());
             } else if (change.before().orElse(null) instanceof ConfigValue.Reference ref) {
                 before.put(change.key(), ref.text());
+            } else if (change.before().orElse(null) instanceof ConfigValue.Masked) {
+                before.put(change.key(), NOT_SHOWN);
             }
         }
         return before;

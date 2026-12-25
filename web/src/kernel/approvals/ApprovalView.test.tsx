@@ -144,6 +144,8 @@ describe('ApprovalRequest', () => {
     serve(detail({ approvers: { usernames: [], more: false } }));
     renderPage();
     expect(await screen.findByText('Nobody can approve it now. You can reject it.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approve…' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reject…' })).toBeEnabled();
   });
 
   it('shows a changed secret on the page and where the decision is confirmed', async () => {
