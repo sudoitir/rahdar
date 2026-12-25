@@ -2,7 +2,7 @@
 #
 # Breaking-change gate for the plugin API (ADR-0315): compares docs/plugin-api.txt, which PluginApiSurfaceTest
 # writes, with the same file of the newest release. A line that is gone, or one more method to implement on a type
-# that was already there, breaks a plugin built for that release. It passes only when Contract.VERSION was raised since.
+# that was already there, breaks a plugin built for that release. It passes only when Contract.API was raised since.
 #
 #   scripts/plugin-api-compat.sh [RELEASE]     RELEASE defaults to the newest release tag
 #
@@ -41,12 +41,13 @@ fi
 [ ! -s "$dir/gone" ] || { echo "Gone or changed since $RELEASE:"; sed 's/^/  - /' "$dir/gone"; }
 [ ! -s "$dir/owed" ] || { echo "New methods an existing implementation lacks:"; sed 's/^/  + /' "$dir/owed"; }
 
-contract() { sed -n 's/.*int VERSION = \([0-9]*\);.*/\1/p'; }
-before=$(git show "$RELEASE:$CONTRACT" | contract)
-now=$(contract < "$CONTRACT")
+api() { sed -n 's/.* int API = \([0-9]*\);.*/\1/p'; }
+before=$(git show "$RELEASE:$CONTRACT" | api)
+before=${before:-1} # a release from before the number
+now=$(api < "$CONTRACT")
 if [ "$now" -gt "$before" ]; then
-  echo "Contract $before -> $now: a deliberate break."
+  echo "Plugin API $before -> $now: a deliberate break."
   exit 0
 fi
-echo "::error::the plugin API breaks plugins built for $RELEASE. Keep the old member, give a new method a default, or raise Contract.VERSION." >&2
+echo "::error::the plugin API breaks plugins built for $RELEASE. Keep the old member, give a new method a default, or raise Contract.API." >&2
 exit 1

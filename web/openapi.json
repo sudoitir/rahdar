@@ -54996,9 +54996,21 @@
             "items" : {
               "type" : "string"
             }
+          },
+          "clusterKindsAdded" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "clusterKindsRemoved" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
           }
         },
-        "required" : [ "auditAdded", "auditRemoved", "identityProvidersAdded", "identityProvidersRemoved", "mcpToolsAdded", "mcpToolsRemoved", "permissionsAdded", "permissionsRemoved", "settingKeysAdded", "settingKeysRemoved", "streamTopicsAdded", "streamTopicsRemoved" ]
+        "required" : [ "auditAdded", "auditRemoved", "clusterKindsAdded", "clusterKindsRemoved", "identityProvidersAdded", "identityProvidersRemoved", "mcpToolsAdded", "mcpToolsRemoved", "permissionsAdded", "permissionsRemoved", "settingKeysAdded", "settingKeysRemoved", "streamTopicsAdded", "streamTopicsRemoved" ]
       },
       "PluginIdentityProviderView" : {
         "type" : "object",

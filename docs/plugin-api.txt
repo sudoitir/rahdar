@@ -1371,8 +1371,33 @@ platform.clusters.RahdarInfo	public java.util.Map<java.util.UUID, java.lang.Stri
 platform.clusters.RahdarInfo	public java.util.Map<java.util.UUID, java.lang.String> platform.clusters.RahdarInfo.clustersHolding(java.lang.String)
 platform.clusters.RahdarInfo	public java.util.Optional<java.lang.String> platform.clusters.RahdarInfo.clusterName(java.util.UUID)
 platform.clusters.RahdarInfo	public java.util.Optional<java.lang.String> platform.clusters.RahdarInfo.version()
+platform.scrape.MetricTarget	public abstract sealed interface platform.scrape.MetricTarget
+platform.scrape.MetricTarget$Broker	is a java.lang.Record
+platform.scrape.MetricTarget$Broker	is a platform.scrape.MetricTarget
+platform.scrape.MetricTarget$Broker	public final boolean platform.scrape.MetricTarget$Broker.equals(java.lang.Object)
+platform.scrape.MetricTarget$Broker	public final int platform.scrape.MetricTarget$Broker.hashCode()
+platform.scrape.MetricTarget$Broker	public final java.lang.String platform.scrape.MetricTarget$Broker.toString()
+platform.scrape.MetricTarget$Broker	public java.util.UUID platform.scrape.MetricTarget$Broker.id()
+platform.scrape.MetricTarget$Broker	public platform.scrape.MetricTarget$Broker(java.util.UUID)
+platform.scrape.MetricTarget$Broker	public static final record platform.scrape.MetricTarget$Broker
+platform.scrape.MetricTarget$Cluster	is a java.lang.Record
+platform.scrape.MetricTarget$Cluster	is a platform.scrape.MetricTarget
+platform.scrape.MetricTarget$Cluster	public final boolean platform.scrape.MetricTarget$Cluster.equals(java.lang.Object)
+platform.scrape.MetricTarget$Cluster	public final int platform.scrape.MetricTarget$Cluster.hashCode()
+platform.scrape.MetricTarget$Cluster	public final java.lang.String platform.scrape.MetricTarget$Cluster.toString()
+platform.scrape.MetricTarget$Cluster	public java.lang.String platform.scrape.MetricTarget$Cluster.kind()
+platform.scrape.MetricTarget$Cluster	public java.util.UUID platform.scrape.MetricTarget$Cluster.id()
+platform.scrape.MetricTarget$Cluster	public platform.scrape.MetricTarget$Cluster(java.util.UUID,java.lang.String)
+platform.scrape.MetricTarget$Cluster	public static final record platform.scrape.MetricTarget$Cluster
+platform.scrape.MetricTarget$Installation	is a java.lang.Record
+platform.scrape.MetricTarget$Installation	is a platform.scrape.MetricTarget
+platform.scrape.MetricTarget$Installation	public final boolean platform.scrape.MetricTarget$Installation.equals(java.lang.Object)
+platform.scrape.MetricTarget$Installation	public final int platform.scrape.MetricTarget$Installation.hashCode()
+platform.scrape.MetricTarget$Installation	public final java.lang.String platform.scrape.MetricTarget$Installation.toString()
+platform.scrape.MetricTarget$Installation	public platform.scrape.MetricTarget$Installation()
+platform.scrape.MetricTarget$Installation	public static final record platform.scrape.MetricTarget$Installation
 platform.scrape.PluginMetricSource	must implement public java.lang.String platform.scrape.PluginMetricSource.metric()
-platform.scrape.PluginMetricSource	must implement public java.util.Map<java.lang.String, java.lang.Double> platform.scrape.PluginMetricSource.sample(java.util.UUID)
 platform.scrape.PluginMetricSource	public abstract interface platform.scrape.PluginMetricSource
 platform.scrape.PluginMetricSource	public java.lang.String platform.scrape.PluginMetricSource.metric()
 platform.scrape.PluginMetricSource	public java.util.Map<java.lang.String, java.lang.Double> platform.scrape.PluginMetricSource.sample(java.util.UUID)
+platform.scrape.PluginMetricSource	public java.util.Map<java.lang.String, java.lang.Double> platform.scrape.PluginMetricSource.sample(platform.scrape.MetricTarget)

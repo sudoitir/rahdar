@@ -238,6 +238,8 @@ function ChangesSection({ plan }: Readonly<{ plan: PluginPlanView }>) {
           ...d.identityProvidersRemoved.map((i) => `Removes sign-in ${i}`),
           ...d.auditAdded.map((a) => `Adds audit access ${AUDIT_ACCESS[a] ?? a}`),
           ...d.auditRemoved.map((a) => `Removes audit access ${AUDIT_ACCESS[a] ?? a}`),
+          ...d.clusterKindsAdded.map((k) => `Adds a kind of cluster: ${k}. The plugin receives its credentials`),
+          ...d.clusterKindsRemoved.map((k) => `Removes a kind of cluster: ${k}`),
         ].map((line) => (
           <List.Item key={line}>{line}</List.Item>
         ))}

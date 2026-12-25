@@ -1,7 +1,9 @@
 package io.github.sudoitir.rahdar.kernel.plugin.internal.host;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.sudoitir.rahdar.kernel.plugin.Contract;
 import io.github.sudoitir.rahdar.kernel.plugin.PluginInstallStatus;
 import io.github.sudoitir.rahdar.kernel.plugin.internal.persistence.PluginArtifactRepository;
 import io.github.sudoitir.rahdar.kernel.plugin.internal.persistence.PluginInstallEntity;
@@ -9,6 +11,7 @@ import io.github.sudoitir.rahdar.kernel.plugin.internal.persistence.PluginInstal
 import io.github.sudoitir.rahdar.kernel.plugin.internal.store.PluginStore;
 import io.github.sudoitir.rahdar.kernel.plugin.support.PluginJarBuilder;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -149,6 +152,45 @@ class PluginHostIncompatibleIntegrationTest extends PostgresIntegrationTest {
                 .satisfies(row -> assertThat(row.getFailure()).isEqualTo("Its bean could not be created"));
     }
 
+    @Test
+    void aRowBuiltForAnApiThisReleaseLacksBecomesIncompatible() {
+        String id = seed(row -> row.transitionTo(PluginInstallStatus.ACTIVE), false, Map.of("contract", 3));
+        boot();
+        assertThat(installs.findById(id)).get().satisfies(row -> {
+            assertThat(row.status()).isEqualTo(PluginInstallStatus.INCOMPATIBLE);
+            assertThat(row.getFailure()).contains("contract 3");
+        });
+    }
+
+    /** An older release would fail the manifest for every replica, so it is not even stored beside one. */
+    @Test
+    void aSecondManifestWaitsForTheLastOlderReplica() throws Exception {
+        String id = "acme-incompatible-" + Long.toString(System.nanoTime(), 36);
+        Path jar = new PluginJarBuilder(id)
+                .descriptorField("schemaVersion", 2)
+                .removeDescriptorField("contract")
+                .descriptorField("api", Contract.API)
+                .descriptorField("rahdar", Map.of("since", "2019.01.0"))
+                .build();
+        UUID older = UUID.randomUUID();
+        jdbc.update(
+                "INSERT INTO rahdar_replica (started_at, heartbeat_at, host, version, state, id)"
+                        + " VALUES (now(), now() + interval '1 hour', 'old-host', '2019.01.0', 'ready', ?)",
+                older);
+        try {
+            assertThatThrownBy(() -> host.inspect(jar, "tester"))
+                    .isInstanceOfSatisfying(
+                            PluginRefusedException.class,
+                            e -> assertThat(e.violations()).singleElement().satisfies(v -> {
+                                assertThat(v.code()).isEqualTo("replicas-too-old");
+                                assertThat(v.message()).contains("old-host");
+                            }));
+        } finally {
+            jdbc.update("DELETE FROM rahdar_replica WHERE id = ?", older);
+        }
+        host.forgetUpload(host.inspect(jar, "tester").sha256());
+    }
+
     private void boot() {
         jdbc.update(
                 "DELETE FROM rahdar_replica WHERE stopped_at IS NULL AND heartbeat_at < now() - interval '15 seconds'");
@@ -158,11 +200,16 @@ class PluginHostIncompatibleIntegrationTest extends PostgresIntegrationTest {
     private final List<String> seeded = new ArrayList<>();
 
     private String seed(Consumer<PluginInstallEntity> state, boolean tooNew) {
+        return seed(state, tooNew, Map.of());
+    }
+
+    private String seed(Consumer<PluginInstallEntity> state, boolean tooNew, Map<String, Object> changes) {
         String id = "acme-incompatible-" + Long.toString(System.nanoTime(), 36);
         var descriptor = PluginJarBuilder.defaultDescriptor(id);
         if (!tooNew) {
             descriptor.put("rahdar", Map.of("since", "2019.01.0"));
         }
+        descriptor.putAll(changes);
         String sha = store.put(("not-a-real-jar-" + id).getBytes());
         PluginInstallEntity entity =
                 new PluginInstallEntity(id, "1.0.0", "Acme", sha, "tester", json.writeValueAsString(descriptor));

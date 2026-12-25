@@ -281,7 +281,9 @@ public final class PluginAdminViews {
             @Schema(requiredMode = REQUIRED) List<String> identityProvidersAdded,
             @Schema(requiredMode = REQUIRED) List<String> identityProvidersRemoved,
             @Schema(requiredMode = REQUIRED) List<String> auditAdded,
-            @Schema(requiredMode = REQUIRED) List<String> auditRemoved) {}
+            @Schema(requiredMode = REQUIRED) List<String> auditRemoved,
+            @Schema(requiredMode = REQUIRED) List<String> clusterKindsAdded,
+            @Schema(requiredMode = REQUIRED) List<String> clusterKindsRemoved) {}
 
     /** @param fix what the plugin's author must change; empty when there is nothing to change */
     public record PluginViolationView(

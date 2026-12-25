@@ -7559,6 +7559,8 @@ export interface components {
             identityProvidersRemoved: string[];
             auditAdded: string[];
             auditRemoved: string[];
+            clusterKindsAdded: string[];
+            clusterKindsRemoved: string[];
         };
         PluginIdentityProviderView: {
             id: string;

@@ -9,7 +9,6 @@ import type { SlotContributions } from './slots.ts';
 
 /** The extension contract version, shared with the backend's `Contract.VERSION` (ADR-0070). */
 export const CONTRACT = 21;
-
 /** The module ids the backend manifest reports. A frontend feature uses the same id as its backend module. */
 export const FEATURE_IDS = [
   'security',

@@ -56,7 +56,6 @@
         <maven-source.version>3.4.0</maven-source.version>
         <maven-javadoc.version>3.12.0</maven-javadoc.version>
         <json-schema-validator.version>3.0.9</json-schema-validator.version>
-        <japicmp.version>1.0.0</japicmp.version>
         <palantir-java-format.version>2.97.0</palantir-java-format.version>
 
         <!-- Lombok version comes from the Spring Boot BOM. MapStruct and the
@@ -720,53 +719,6 @@
                             <!-- MD5 and SHA-1, which Central requires; SHA-256 and SHA-512 are two more files for each. -->
                             <checksums>required</checksums>
                         </configuration>
-                    </plugin>
-                </plugins>
-            </build>
-        </profile>
-
-        <!-- `-Papi-check`: the plugin API may not break within a contract version (ADR-0102).
-             Compares every @PluginApi type with the latest release on Maven Central; with no
-             release yet there is nothing to compare, and it passes. A deliberate break bumps
-             Contract.VERSION, and the release job then passes -Djapicmp.skip=true (ADR-0112). -->
-        <profile>
-            <id>api-check</id>
-            <build>
-                <plugins>
-                    <plugin>
-                        <groupId>com.github.siom79.japicmp</groupId>
-                        <artifactId>japicmp-maven-plugin</artifactId>
-                        <version>${japicmp.version}</version>
-                        <configuration>
-                            <oldVersion>
-                                <dependency>
-                                    <groupId>${project.groupId}</groupId>
-                                    <artifactId>${project.artifactId}</artifactId>
-                                    <version>RELEASE</version>
-                                </dependency>
-                            </oldVersion>
-                            <newVersion>
-                                <file>
-                                    <path>${project.build.directory}/${project.build.finalName}.jar</path>
-                                </file>
-                            </newVersion>
-                            <parameter>
-                                <includes>
-                                    <include>@io.github.sudoitir.rahdar.kernel.plugin.PluginApi</include>
-                                </includes>
-                                <onlyModified>true</onlyModified>
-                                <breakBuildOnBinaryIncompatibleModifications>true</breakBuildOnBinaryIncompatibleModifications>
-                                <breakBuildOnSourceIncompatibleModifications>true</breakBuildOnSourceIncompatibleModifications>
-                                <ignoreMissingOldVersion>true</ignoreMissingOldVersion>
-                                <skipPomModules>false</skipPomModules>
-                            </parameter>
-                        </configuration>
-                        <executions>
-                            <execution>
-                                <phase>verify</phase>
-                                <goals><goal>cmp</goal></goals>
-                            </execution>
-                        </executions>
                     </plugin>
                 </plugins>
             </build>

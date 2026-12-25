@@ -14,6 +14,8 @@ import io.github.sudoitir.rahdar.kernel.plugin.support.RawZip;
 import java.io.RandomAccessFile;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -216,6 +218,131 @@ class PluginValidatorTest {
     void pluginBuiltForThePreviousContractIsRefused() throws Exception {
         var jar = validPlugin("acme-notes").descriptorField("contract", Contract.VERSION - 1);
         assertThat(has(validate(jar), "contract-mismatch")).isTrue();
+    }
+
+    @Test
+    void aClassThatCannotBeReadIsARefusal() throws Exception {
+        byte[] type = PluginJarBuilder.compileOne(
+                "com.acme.acme_notes.Broken", "package com.acme.acme_notes; class Broken {}");
+        byte[] newer = type.clone();
+        newer[7] = (byte) 200;
+        for (byte[] broken : List.of(newer, Arrays.copyOf(type, type.length / 2))) {
+            assertThat(has(
+                            validate(validPlugin("acme-notes").entry("com/acme/acme_notes/Broken.class", broken)),
+                            "class-unreadable"))
+                    .isTrue();
+        }
+    }
+
+    private static PluginJarBuilder secondSchema() throws Exception {
+        return validPlugin("acme-notes")
+                .descriptorField("schemaVersion", 2)
+                .removeDescriptorField("contract")
+                .descriptorField("api", Contract.API);
+    }
+
+    @Test
+    void theSecondSchemaNamesAnApiInTheSupportedRange() throws Exception {
+        assertThat(validate(secondSchema())).noneMatch(v -> v.severity() == Violation.Severity.ERROR);
+        assertThat(has(validate(secondSchema().descriptorField("api", Contract.API + 1)), "api-version"))
+                .isTrue();
+        assertThat(has(validate(secondSchema().removeDescriptorField("api")), "api-version"))
+                .isTrue();
+        assertThat(has(validate(secondSchema().descriptorField("contract", Contract.VERSION)), "contract-retired"))
+                .isTrue();
+        assertThat(has(validate(secondSchema().descriptorField("schemaVersion", 3)), "schema-version"))
+                .isTrue();
+        assertThat(has(validate(validPlugin("acme-notes").descriptorField("api", 1)), "api-version"))
+                .isTrue();
+    }
+
+    private static Map<String, Object> kind(Map<String, Object> changes) {
+        Map<String, Object> kind = new HashMap<>(Map.of(
+                "id", "acme-notes:service",
+                "label", "HTTP service",
+                "labelPlural", "HTTP services",
+                "auth", List.of("none", "oauth2-client-credentials"),
+                "fields",
+                        List.of(
+                                Map.of("name", "baseUrl", "label", "Base URL", "type", "url", "required", true),
+                                Map.of("name", "signed", "label", "Signed", "type", "boolean", "default", false),
+                                Map.of(
+                                        "name", "signingKey",
+                                        "label", "Signing key",
+                                        "type", "text",
+                                        "secret", true,
+                                        "showWhen", Map.of("field", "signed", "equals", true)))));
+        kind.putAll(changes);
+        return kind;
+    }
+
+    private static List<String> refusals(Map<String, Object> changes) throws Exception {
+        return validate(secondSchema().descriptorField("clusterKinds", List.of(kind(changes)))).stream()
+                .filter(v -> v.severity() == Violation.Severity.ERROR)
+                .map(Violation::code)
+                .toList();
+    }
+
+    @Test
+    void aPluginMayAddAKindOfCluster() throws Exception {
+        assertThat(refusals(Map.of())).isEmpty();
+        assertThat(has(
+                        validate(validPlugin("acme-notes").descriptorField("clusterKinds", List.of(kind(Map.of())))),
+                        "schema-version"))
+                .isTrue();
+    }
+
+    @Test
+    void aKindOfClusterRahdarCannotOfferIsRefused() throws Exception {
+        assertThat(refusals(Map.of("id", "other:service"))).containsExactly("cluster-kind-id");
+        assertThat(refusals(Map.of("label", " "))).containsExactly("cluster-kind-label");
+        assertThat(refusals(Map.of("registration", "form"))).containsExactly("cluster-kind-registration");
+        assertThat(refusals(Map.of("registration", "magic"))).containsExactly("cluster-kind-registration");
+        assertThat(refusals(Map.of("pollSeconds", 1))).containsExactly("cluster-kind-poll");
+        assertThat(refusals(Map.of("auth", List.of("kerberos")))).containsExactly("cluster-kind-auth");
+        assertThat(refusals(Map.of("auth", List.of("client-certificate")))).containsExactly("cluster-kind-auth");
+    }
+
+    @Test
+    void aFieldNobodyCanFillInIsRefused() throws Exception {
+        for (Map<String, Object> field : List.<Map<String, Object>>of(
+                Map.of("name", "Bad name", "label", "X", "type", "text"),
+                Map.of("name", "x", "label", "X", "type", "colour"),
+                Map.of("name", "x", "label", "X", "type", "json"),
+                Map.of("name", "x", "label", "X", "type", "select"),
+                Map.of("name", "x", "label", "X", "type", "number", "default", "ten"),
+                Map.of("name", "x", "label", "X", "type", "text", "secret", true, "default", "s3cret"),
+                Map.of("name", "x", "label", "X", "type", "text", "showWhen", Map.of("field", "y", "equals", "1")))) {
+            assertThat(refusals(Map.of("fields", List.of(field))))
+                    .as("%s", field)
+                    .containsExactly("cluster-kind-field");
+        }
+    }
+
+    @Test
+    void aMetricIsOfSomethingThePluginKnows() throws Exception {
+        assertThat(has(validate(measuring("installation")), "metric-of")).isTrue();
+        assertThat(has(validate(measuring("acme-notes:other")), "metric-of")).isTrue();
+        assertThat(validate(measuring("acme-notes:service"))).noneMatch(v -> v.severity() == Violation.Severity.ERROR);
+    }
+
+    private static PluginJarBuilder measuring(String of) throws Exception {
+        return secondSchema()
+                .descriptorField("clusterKinds", List.of(kind(Map.of())))
+                .descriptorField(
+                        "permissions",
+                        List.of(
+                                Map.of("action", "acme-notes:read", "description", "Read", "scope", "cluster"),
+                                Map.of("action", "acme-notes:stats", "description", "Stats", "scope", "cluster")))
+                .descriptorField(
+                        "metrics",
+                        List.of(Map.of(
+                                "name", "acme-notes:latency",
+                                "description", "Latency",
+                                "unit", "ms",
+                                "subject", "endpoint",
+                                "permission", "acme-notes:stats",
+                                "of", of)));
     }
 
     @Test

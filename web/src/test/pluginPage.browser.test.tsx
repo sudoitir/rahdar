@@ -86,7 +86,7 @@ function seeded(): QueryClient {
 describe.each(SCHEMES)('A plugin page that begins with a notice, in the %s scheme', (scheme) => {
   it.each(WINDOWS)('shows the whole notice below the header, beside the navigation, at $zoom zoom', async (w) => {
     await browserPage.viewport(w.width, w.height);
-    renderApp(`/clusters/c1/p/${ID}`, seeded(), scheme, [plugin]);
+    renderApp(`/clusters/c1/p/${ID}`, seeded(), scheme, [{ ...plugin, contract: CONTRACT }]);
 
     const alert = await screen.findByRole('alert');
     const header = document.querySelector('header')!;

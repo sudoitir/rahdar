@@ -176,8 +176,10 @@ export type StatProps = ComponentProps<typeof Stat>;
 export type DescriptionListProps = ComponentProps<typeof DescriptionList>;
 
 /** A plugin's description of itself: a {@link RahdarFeature} whose id is the plugin's own. */
-export interface RahdarPlugin extends RahdarFeature {
+export interface RahdarPlugin extends Omit<RahdarFeature, 'contract'> {
   id: PluginId;
+  /** Not needed: the server checks the `api` that `plugin.json` names. */
+  contract?: number;
 }
 
 /** Declares a plugin's UI; its bundle exposes the result as `./feature`'s default export. */

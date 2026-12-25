@@ -223,7 +223,7 @@ public class FeatureRegistry implements PluginBridge {
     private static FeatureDescriptor toFeatureDescriptor(PluginDescriptor d) {
         return FeatureDescriptor.builder()
                 .id(d.id())
-                .contract(d.contract())
+                .contract(Contract.VERSION)
                 .title(d.title())
                 .kind(FeatureDescriptor.Kind.PLUGIN)
                 .required(false)
