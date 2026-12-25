@@ -21,7 +21,9 @@ class DeadLetterQueuesTest {
     private final DeadLetterQueues queues = new DeadLetterQueues(cache, mappings);
 
     private void read(Map<String, String> destinations) {
-        when(cache.of(CLUSTER)).thenReturn(new DeadLetterCache.Entry(destinations, Instant.now(), null, true));
+        when(cache.of(CLUSTER))
+                .thenReturn(new DeadLetterCache.Entry(
+                        destinations, Instant.now(), null, DeadLetterCache.Kept.DESTINATIONS));
         when(mappings.entities(CLUSTER)).thenReturn(List.of());
     }
 
@@ -42,7 +44,8 @@ class DeadLetterQueuesTest {
 
     @Test
     void nothingIsKnownWhenTheSettingsWereNeverRead() {
-        when(cache.of(CLUSTER)).thenReturn(new DeadLetterCache.Entry(Map.of(), null, null, true));
+        when(cache.of(CLUSTER))
+                .thenReturn(new DeadLetterCache.Entry(Map.of(), null, null, DeadLetterCache.Kept.DESTINATIONS));
 
         assertThat(queues.knownNotDeadLetter(CLUSTER, "orders", "orders")).isFalse();
     }
@@ -59,7 +62,8 @@ class DeadLetterQueuesTest {
 
     @Test
     void theLookupIsUnknownNotFalseWhenTheSettingsWereNeverRead() {
-        when(cache.of(CLUSTER)).thenReturn(new DeadLetterCache.Entry(Map.of(), null, null, true));
+        when(cache.of(CLUSTER))
+                .thenReturn(new DeadLetterCache.Entry(Map.of(), null, null, DeadLetterCache.Kept.DESTINATIONS));
 
         assertThat(queues.of(CLUSTER).deadLetter("orders", "orders")).isEmpty();
     }

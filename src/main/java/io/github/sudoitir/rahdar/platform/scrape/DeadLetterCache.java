@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.platform.scrape;
 
+import io.github.sudoitir.openbroker.model.ResourceClass;
 import io.github.sudoitir.rahdar.platform.broker.DeadLetterDestinations;
 import io.github.sudoitir.rahdar.platform.broker.DeadLetterTopics;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
@@ -25,16 +26,31 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class DeadLetterCache {
 
+    /** What a system keeps its dead letters in. */
+    public enum Kept {
+        /** Its brokers' settings name destinations, whose queues hold them. */
+        DESTINATIONS,
+        /** Its brokers' settings name queues with no destination above them. */
+        QUEUES,
+        /** Topics of a log, where a record stays after it was read: how many wait cannot be told from a backlog. */
+        TOPICS,
+        NOWHERE
+    }
+
     /**
      * What the cache holds for one cluster.
      *
      * @param destinations the destinations by name, each with its purpose ({@code dead-letter} or {@code expiry})
      * @param readAt when the settings were last read; null when they never were, which is not the same as having none
      * @param failure why the last read failed, or null when it did not
-     * @param applicable whether the cluster's system keeps default dead-letter destinations at all; a system that does
-     *     not has nothing to read
+     * @param kept what the cluster's system keeps dead letters in, which is what the names are of
      */
-    public record Entry(Map<String, String> destinations, Instant readAt, String failure, boolean applicable) {
+    public record Entry(Map<String, String> destinations, Instant readAt, String failure, Kept kept) {
+
+        /** Whether the cluster's system declares where dead letters go at all; one that does not has nothing to read. */
+        public boolean applicable() {
+            return kept != Kept.NOWHERE;
+        }
 
         /** Whether the settings were ever read. */
         public boolean read() {
@@ -102,12 +118,19 @@ public class DeadLetterCache {
             failures.put(id, rs.getString("dead_letters_failure"));
         });
         for (UUID id : clusterIds) {
-            boolean applicable =
-                    extensions.forCluster(id, DeadLetterDestinations.class).isPresent()
-                            || extensions.forCluster(id, DeadLetterTopics.class).isPresent();
-            out.put(id, new Entry(rows.getOrDefault(id, Map.of()), readAt.get(id), failures.get(id), applicable));
+            out.put(id, new Entry(rows.getOrDefault(id, Map.of()), readAt.get(id), failures.get(id), keptBy(id)));
         }
         return out;
+    }
+
+    private Kept keptBy(UUID clusterId) {
+        if (extensions.forCluster(clusterId, DeadLetterTopics.class).isPresent()) {
+            return Kept.TOPICS;
+        }
+        return extensions
+                .forCluster(clusterId, DeadLetterDestinations.class)
+                .map(d -> d.resourceClass() == ResourceClass.SUBSCRIPTION ? Kept.QUEUES : Kept.DESTINATIONS)
+                .orElse(Kept.NOWHERE);
     }
 
     /** Replaces the cluster's destinations with what was just read, and records the read. */

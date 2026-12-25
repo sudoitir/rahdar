@@ -1021,7 +1021,7 @@ export const estateOverview: S['Overview'] = {
     consumers: exact(sum(CLUSTERS.map(consumersOf))),
     deadLetters: exact(
       sum(clusterRows.map((c) => c.deadLetters.count ?? 0)),
-      'Excludes 2 clusters whose system keeps no default dead-letter destinations.',
+      'Excludes 2 clusters whose system keeps no dead letters in queues.',
     ),
     expired: exact(0),
     firingAlerts: { state: 'OK', count: firing.length, clusters: 1, reason: null },
