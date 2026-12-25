@@ -32,6 +32,9 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
 /** Reading a set and planning it, with kinds made for the test: a new kind needs nothing but its bean. */
 class SetPlannerTest {
@@ -527,6 +530,33 @@ class SetPlannerTest {
     }
 
     @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void whatAClusterSaysInAnErrorNobodyKnowsIsNotPassedOnAndItIsStillAsked(CapturedOutput output) {
+        things.answer = _ -> {
+            throw new BrokerConnectionException(
+                    BrokerConnectionException.Kind.BAD_RESPONSE,
+                    "Odd: hidden-example",
+                    new IllegalStateException("hidden-example"));
+        };
+
+        SetPlan plan = plan("""
+                format: 1
+                set: orders
+                clusters: [main]
+                things:
+                  - { cluster: main, name: a }
+                othersToo:
+                  - { cluster: main, name: a }
+                """, "format: 1\nclusters: { main: { name: east } }\n");
+
+        assertThat(plan.items())
+                .extracting(SetPlan.Item::section, item -> item.planned().state())
+                .containsExactlyInAnyOrder(tuple("things", State.UNKNOWN), tuple("othersToo", State.CREATE));
+        assertThat(plan.toString() + output).doesNotContain("hidden-example");
+        assertThat(output).contains("BrokerConnectionException, caused by IllegalStateException");
+    }
+
+    @Test
     void theBatchesThatWerePlannedBeforeAClusterWentSilentAreKept() {
         things.together = 2;
         things.answer = _ -> {
@@ -591,7 +621,7 @@ class SetPlannerTest {
         SetPlan plan = planner.plan(
                 document.toString(),
                 values.toString(),
-                new SetPlanner.Limits(Duration.ofMillis(1_500), Duration.ofSeconds(1)));
+                new SetPlanner.Limits(Duration.ofSeconds(6), Duration.ofSeconds(4)));
 
         assertThat(plan.items())
                 .filteredOn(

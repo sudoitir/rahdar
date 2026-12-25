@@ -38,9 +38,13 @@ read without a request.
   may not describe, are unknown and never create. More states will come, such as removal, and clients must accept them.
 - Whether the caller may make the change is told beside the state, with the permission they lack. It hides neither the change
   nor what blocks it, so a read-only token in a pipeline sees the whole plan.
-- The one exception is the address of a channel. Its host is looked up only for somebody who may change channels: whether a
+- There are two exceptions, where the answer itself would tell a reader what they may not see. The first is the address of a
+  channel. Its host is looked up only for somebody who may change channels: whether a
   name resolves, and to an address inside, would tell a reader about the internal network. The entry then says that it was
   not checked, in words that are the same for every address, and its state can differ from what an approver sees.
+- The second is a new topic. Kafka refuses a name that differs from an existing one only in dots and underscores, so its answer
+  tells that a hidden topic exists. It is asked only for somebody who may create the topic. For others every new topic is a
+  create that was not checked, with the same note, whatever Kafka would say.
 - A plan is ready when no entry is blocked or unknown and every entry was checked. So it never claims more than was looked at.
 - A cluster the caller may not see gets the words of one that does not exist, and an entry they may not read says nothing
   about whether it exists.
@@ -57,8 +61,8 @@ read without a request.
 - Anchors, aliases and tags are refused. That stops documents that grow when they are read, and a reviewer sees what is
   written.
 - The etag covers both files, what was found and what would change, and not the caller's permissions: somebody who asks and
-  somebody who approves get the same one when they may see the same. A channel that is blocked by its address is the case
-  where they do not. Applying will plan again and compare the etag.
+  somebody who approves get the same one when they may see the same. A channel that is blocked by its address,
+  and a new topic that Kafka refuses, are the cases where they do not. Applying will plan again and compare the etag.
 
 ## Consequences
 

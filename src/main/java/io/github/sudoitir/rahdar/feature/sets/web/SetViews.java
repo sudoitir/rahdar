@@ -220,7 +220,8 @@ public final class SetViews {
                     requiredMode = REQUIRED,
                     description = "False when something that could still block the entry was not looked at; notes say"
                             + " what. The host of a channel's address is looked up only for somebody who may change"
-                            + " channels.",
+                            + " channels, and a cluster is asked whether it would create a topic only for somebody who"
+                            + " may create it.",
                     example = "true")
             boolean checked,
 

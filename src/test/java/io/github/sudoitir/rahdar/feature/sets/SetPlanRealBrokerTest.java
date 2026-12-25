@@ -323,14 +323,24 @@ class SetPlanRealBrokerTest extends PostgresIntegrationTest {
 
         TeamAccessFixture fixture = new TeamAccessFixture(teams, roles, users);
         UUID team = fixture.team("orders", cluster, wanted);
-        UUID member = fixture.member(team, "TEAM_VIEWER");
+        UUID viewer = fixture.member(team, "TEAM_VIEWER");
+        UUID creator = fixture.member(team, "TEAM_OPERATOR");
         Authentication before = SecurityContextHolder.getContext().getAuthentication();
-        SecurityContextHolder.getContext().setAuthentication(fixture.session(member));
         try {
+            SecurityContextHolder.getContext().setAuthentication(fixture.session(viewer));
+            plan(document, values)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.ready").value(false))
+                    .andExpect(jsonPath("$.items[0].state").value("CREATE"))
+                    .andExpect(jsonPath("$.items[0].checked").value(false))
+                    .andExpect(jsonPath("$.items[0].allowed").value(false))
+                    .andExpect(content().string(not(containsString("underscores"))));
+
+            SecurityContextHolder.getContext().setAuthentication(fixture.session(creator));
             plan(document, values)
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.items[0].state").value("BLOCKED"))
-                    .andExpect(jsonPath("$.items[0].allowed").value(false))
+                    .andExpect(jsonPath("$.items[0].allowed").value(true))
                     .andExpect(jsonPath("$.items[0].reason").value(containsString("dots and underscores")))
                     .andExpect(content().string(not(containsString(there))));
         } finally {

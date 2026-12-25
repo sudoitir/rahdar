@@ -37,7 +37,6 @@ import org.apache.kafka.common.errors.InvalidPartitionsException;
 import org.apache.kafka.common.errors.InvalidRequestException;
 import org.apache.kafka.common.errors.InvalidTopicException;
 import org.apache.kafka.common.errors.PolicyViolationException;
-import org.apache.kafka.common.errors.UnknownServerException;
 import org.apache.kafka.common.errors.UnknownTopicOrPartitionException;
 import org.apache.kafka.common.quota.ClientQuotaAlteration;
 import org.apache.kafka.common.quota.ClientQuotaEntity;
@@ -260,14 +259,16 @@ class KafkaTopicBatches {
                 new Collision(List.of(name.getMessage()
                         .substring(name.getMessage().lastIndexOf(": ") + 2)
                         .split(", ")));
-            // The second is a policy or an authorizer that failed, and what it says is about itself.
-            case InvalidTopicException _, UnknownServerException _ -> unexplained(cause);
+            case InvalidTopicException _ -> unexplained(cause);
             // What these say is about the declared values.
             case InvalidConfigurationException _, InvalidPartitionsException _, InvalidRequestException _ ->
                 new Plain("The cluster refuses it: " + SecretRedactor.redact(cause.getMessage()));
             default -> {
-                RuntimeException failure = KafkaAdminReads.translated(cause);
-                if (failure instanceof BrokerConnectionException) {
+                // An answer that is not understood is about this change alone, as when a policy fails; without an
+                // answer
+                // or access nothing is known of the others either.
+                if (KafkaAdminReads.translated(cause) instanceof BrokerConnectionException failure
+                        && failure.kind() != BrokerConnectionException.Kind.BAD_RESPONSE) {
                     throw failure;
                 }
                 yield unexplained(cause);

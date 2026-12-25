@@ -58,6 +58,8 @@ class KafkaTopicSetKind implements SetKind<TopicEntry> {
 
     static final String MORE_PARTITIONS =
             "Records with the same key may then go to another partition, and the number cannot be lowered again.";
+    static final String NOT_YOURS_TO_CHECK =
+            "The cluster is asked whether it would create the topic only for somebody who" + " may create it.";
     private static final String UNREADABLE = "You may not read this topic, so nothing is said about it.";
     private static final String HIDDEN = "The cluster's account may not describe this topic, so it is not known whether"
             + " it exists. Grant the account Describe on it.";
@@ -175,7 +177,15 @@ class KafkaTopicSetKind implements SetKind<TopicEntry> {
         }
 
         boolean open() {
-            return answer == null && reasons.isEmpty() && !operations.isEmpty();
+            return answer == null && reasons.isEmpty() && !operations.isEmpty() && !unasked();
+        }
+
+        /**
+         * A refusal can be about another topic, whose name is almost the same and which the caller may not read. So the
+         * cluster is not asked, and every such topic gets the same answer.
+         */
+        private boolean unasked() {
+            return create && missing != null;
         }
 
         Planned planned() {
@@ -187,7 +197,8 @@ class KafkaTopicSetKind implements SetKind<TopicEntry> {
                 return Planned.blocked(changes, String.join(" ", reasons));
             }
             if (create) {
-                return Planned.create(changes, notes, operations.getFirst());
+                Planned planned = Planned.create(changes, notes, operations.getFirst());
+                return unasked() ? planned.unchecked(NOT_YOURS_TO_CHECK) : planned;
             }
             return operations.isEmpty() ? Planned.unchanged(notes) : Planned.change(changes, notes, operations);
         }

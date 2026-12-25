@@ -21,6 +21,7 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -42,6 +43,8 @@ public class SetPlanner {
 
     private static final int SIDE_BY_SIDE = 8;
     private static final String UNREADABLE = "The cluster could not be read. Try again, or check its connection.";
+    private static final String NOT_UNDERSTOOD =
+            "The cluster answered with an error that is not known here. Try again, or look in the log for its type.";
     private static final String LATE = "The cluster did not answer in time. Try again.";
     private static final String NOT_ASKED =
             "The cluster was not asked: other clusters of the set took all the time. Try again, or split the set.";
@@ -188,10 +191,15 @@ public class SetPlanner {
                 try {
                     planned = part.plan(installed);
                 } catch (BrokerConnectionException e) {
-                    String reason = SecretRedactor.redact(e.getMessage());
+                    boolean answered = e.kind() == BrokerConnectionException.Kind.BAD_RESPONSE;
+                    // What a cluster says in an answer that is not understood can name anything.
+                    String reason = answered ? NOT_UNDERSTOOD : SecretRedactor.redact(e.getMessage());
+                    if (answered) {
+                        warn(part, e);
+                    }
                     planned = part.unknown(reason);
                     // A cluster that refuses one thing still answers the next.
-                    silent = e.refusedOperation() ? null : reason;
+                    silent = answered || e.refusedOperation() ? null : reason;
                 } catch (RuntimeException e) {
                     if (token.isCancelled()) {
                         return;
@@ -218,12 +226,23 @@ public class SetPlanner {
     }
 
     private static List<Planned> failed(Part<?> part, RuntimeException e) {
+        warn(part, e);
+        return part.unknown(part.asksCluster() ? UNREADABLE : UNREADABLE_HERE);
+    }
+
+    /** Without the messages, as a cluster's own text can hold a name or a secret. */
+    private static void warn(Part<?> part, RuntimeException e) {
+        String types = Stream.<Throwable>iterate(e, Objects::nonNull, Throwable::getCause)
+                .limit(8)
+                .map(cause -> cause.getClass().getSimpleName())
+                .collect(Collectors.joining(", caused by "));
+        StackTraceElement[] trace = e.getStackTrace();
         log.warn(
-                "The {} of a set could not be planned on cluster {}",
+                "The {} of a set could not be planned on cluster {}: {} at {}",
                 part.kind().section(),
                 part.clusterId(),
-                e);
-        return part.unknown(part.asksCluster() ? UNREADABLE : UNREADABLE_HERE);
+                types,
+                trace.length == 0 ? "an unknown place" : trace[0]);
     }
 
     /**

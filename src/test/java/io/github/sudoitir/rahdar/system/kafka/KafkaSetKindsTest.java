@@ -20,6 +20,9 @@ import io.github.sudoitir.rahdar.feature.sets.Planned;
 import io.github.sudoitir.rahdar.feature.sets.Planned.Change;
 import io.github.sudoitir.rahdar.feature.sets.Planned.State;
 import io.github.sudoitir.rahdar.feature.sets.SetPlace;
+import io.github.sudoitir.rahdar.feature.sets.SetPlan;
+import io.github.sudoitir.rahdar.feature.sets.SetPlanner.Limits;
+import io.github.sudoitir.rahdar.feature.sets.SetPlanners;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.CoreProblems;
 import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureIds;
@@ -33,6 +36,7 @@ import io.github.sudoitir.rahdar.platform.clusters.CreationRulesFixture;
 import io.github.sudoitir.rahdar.system.kafka.KafkaAclSetKind.AccessRuleEntry;
 import io.github.sudoitir.rahdar.system.kafka.KafkaQuotaSetKind.QuotaEntry;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTopicSetKind.TopicEntry;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -66,6 +70,7 @@ import org.apache.kafka.common.KafkaFuture;
 import org.apache.kafka.common.Node;
 import org.apache.kafka.common.TopicPartitionInfo;
 import org.apache.kafka.common.config.ConfigResource;
+import org.apache.kafka.common.errors.ApiException;
 import org.apache.kafka.common.errors.InvalidTopicException;
 import org.apache.kafka.common.errors.PolicyViolationException;
 import org.apache.kafka.common.errors.TimeoutException;
@@ -352,6 +357,65 @@ class KafkaSetKindsTest {
     }
 
     @Test
+    void whoMayNotCreateATopicGetsTheSameAnswerWhateverTheClusterWouldSay() {
+        denied.add(ResourcePermissions.DESTINATION_CREATE);
+        refused.put(
+                "orders.eu", new InvalidTopicException("Topic 'orders.eu' collides with existing topic: orders_eu"));
+
+        List<Planned> planned = planTopics(
+                CreationRulesFixture.none(), topic("orders.eu", 3, null, null), topic("free", 3, null, null));
+
+        assertThat(planned.getFirst()).isEqualTo(planned.getLast());
+        assertThat(planned.getFirst().state()).isEqualTo(State.CREATE);
+        assertThat(planned.getFirst().checked()).isFalse();
+        assertThat(planned.getFirst().notes()).contains(KafkaTopicSetKind.NOT_YOURS_TO_CHECK);
+        assertThat(validated).isEmpty();
+    }
+
+    @Test
+    void anAnswerThatIsNotUnderstoodIsAboutItsOwnTopicAndNoAnswerIsAboutAll() {
+        refused.put("odd", new ApiException("internal.Thing failed for User:app"));
+
+        assertThat(planTopics(CreationRulesFixture.none(), topic("odd", 3, null, null), topic("free", 3, null, null)))
+                .extracting(Planned::state)
+                .containsExactly(State.BLOCKED, State.CREATE);
+
+        refused.put("odd", new TimeoutException("no broker"));
+        assertThatThrownBy(() -> planTopic(topic("odd", 3, null, null))).isInstanceOf(BrokerConnectionException.class);
+    }
+
+    @Test
+    void aLaterKindIsPlannedAfterARefusalOfOneTopic() {
+        refused.put("odd", new UnknownServerException("internal.Thing failed for User:app"));
+        when(quotas.call(eq(CLUSTER), any())).thenReturn(List.of());
+
+        SetPlan plan = SetPlanners.of(
+                        CLUSTER,
+                        "east",
+                        KafkaModule.SYSTEM,
+                        new KafkaTopicSetKind(batches, access, features, CreationRulesFixture.none()),
+                        new KafkaQuotaSetKind(quotas, batches, access, features))
+                .plan(
+                        """
+                format: 1
+                set: orders
+                clusters: [main]
+                topics:
+                  - { cluster: main, name: odd, partitions: 1 }
+                  - { cluster: main, name: free, partitions: 1 }
+                quotas:
+                  - { cluster: main, entity: { user: app }, limits: { producer_byte_rate: 1 } }
+                """,
+                        "format: 1\nclusters: { main: { name: east } }\n",
+                        new Limits(Duration.ofSeconds(5), Duration.ofSeconds(5)));
+
+        assertThat(plan.items())
+                .extracting(SetPlan.Item::name, item -> item.planned().state())
+                .containsExactly(
+                        tuple("odd", State.BLOCKED), tuple("free", State.CREATE), tuple("user app", State.CREATE));
+    }
+
+    @Test
     void aBlockedChangeStillSaysWhichPermissionIsMissing() {
         ConflictException old = new ConflictException(CoreProblems.STALE_PREVIEW, "This cluster is too old.");
         doThrow(old).when(features).require(CLUSTER, ClusterFeatureIds.KAFKA_ACLS);
@@ -394,16 +458,16 @@ class KafkaSetKindsTest {
             topic("there", 3, null, null), topic("missing", 3, null, null), topic("large", 2, null, null)
         };
         topics.put("large", 6);
-        refused.put("missing", new PolicyViolationException("names start with a team"));
+        refused.put("there", new PolicyViolationException("names start with a team"));
 
         List<Planned> planned = planTopics(CreationRulesFixture.none(), entries);
 
-        assertThat(planned).extracting(Planned::state).containsExactly(State.CHANGE, State.BLOCKED, State.BLOCKED);
+        assertThat(planned).extracting(Planned::state).containsExactly(State.BLOCKED, State.CREATE, State.BLOCKED);
         assertThat(planned).extracting(Planned::allowed).containsOnly(false);
         assertThat(planned.getFirst().missing()).contains(ResourcePermissions.DESTINATION_UPDATE);
         assertThat(planned.get(1).missing()).contains(ResourcePermissions.DESTINATION_CREATE);
         // Its text can name what a reader may not see.
-        assertThat(planned.get(1).reason()).contains("policy").doesNotContain("names start with a team");
+        assertThat(planned.getFirst().reason()).contains("policy").doesNotContain("names start with a team");
         assertThat(planned.getLast().reason()).contains("cannot be lowered");
         assertThat(planned).allSatisfy(p -> assertThat(p.changes()).hasSize(1));
 
