@@ -66,9 +66,11 @@ import org.apache.kafka.common.KafkaFuture;
 import org.apache.kafka.common.Node;
 import org.apache.kafka.common.TopicPartitionInfo;
 import org.apache.kafka.common.config.ConfigResource;
+import org.apache.kafka.common.errors.InvalidTopicException;
 import org.apache.kafka.common.errors.PolicyViolationException;
 import org.apache.kafka.common.errors.TimeoutException;
 import org.apache.kafka.common.errors.TopicAuthorizationException;
+import org.apache.kafka.common.errors.UnknownServerException;
 import org.apache.kafka.common.errors.UnknownTopicOrPartitionException;
 import org.apache.kafka.common.internals.KafkaFutureImpl;
 import org.apache.kafka.common.quota.ClientQuotaAlteration;
@@ -330,6 +332,44 @@ class KafkaSetKindsTest {
     }
 
     @Test
+    void aTopicWithAlmostTheSameNameIsNamedOnlyToWhoMayReadIt() {
+        refused.put(
+                "orders.eu",
+                new InvalidTopicException("Topic 'orders.eu' collides with existing topics: orders_eu, orders.eu_"));
+        refused.put("odd", new UnknownServerException("internal.Thing failed for User:app"));
+
+        assertThat(planTopic(topic("orders.eu", 3, null, null)).reason()).contains("orders_eu, orders.eu_");
+        assertThat(planTopic(topic("odd", 3, null, null)).reason())
+                .contains("UnknownServerException")
+                .doesNotContain("Thing", "User:app");
+
+        when(access.mayAll(eq(CLUSTER), any()))
+                .thenAnswer(call -> call.<List<ClusterAccessGuard.Requirement>>getArgument(1).stream()
+                        .noneMatch(needed -> needed.resource().name().contains("_")));
+        Planned hidden = planTopic(topic("orders.eu", 3, null, null));
+        assertThat(hidden.state()).isEqualTo(State.BLOCKED);
+        assertThat(hidden.reason()).contains("dots and underscores").doesNotContain("orders_eu", "orders.eu_");
+    }
+
+    @Test
+    void aBlockedChangeStillSaysWhichPermissionIsMissing() {
+        ConflictException old = new ConflictException(CoreProblems.STALE_PREVIEW, "This cluster is too old.");
+        doThrow(old).when(features).require(CLUSTER, ClusterFeatureIds.KAFKA_ACLS);
+        when(quotas.call(eq(CLUSTER), any())).thenThrow(old);
+        denied.add(ResourcePermissions.ACCESS_RULE_WRITE);
+        denied.add(KafkaModule.QUOTA_WRITE);
+
+        assertThat(List.of(
+                        planRules(rule("User:app", null, "read")).getFirst(),
+                        planQuotas(quota("app", "producer_byte_rate", 1.0)).getFirst()))
+                .allSatisfy(planned -> {
+                    assertThat(planned.state()).isEqualTo(State.BLOCKED);
+                    assertThat(planned.allowed()).isFalse();
+                    assertThat(planned.missing()).contains(":write");
+                });
+    }
+
+    @Test
     void aReaderWhoMayNotReadLearnsNotWhetherItExists() {
         topics.put("there", 1);
         denied.add(Permissions.DESTINATION_READ);
@@ -362,7 +402,8 @@ class KafkaSetKindsTest {
         assertThat(planned).extracting(Planned::allowed).containsOnly(false);
         assertThat(planned.getFirst().missing()).contains(ResourcePermissions.DESTINATION_UPDATE);
         assertThat(planned.get(1).missing()).contains(ResourcePermissions.DESTINATION_CREATE);
-        assertThat(planned.get(1).reason()).contains("names start with a team");
+        // Its text can name what a reader may not see.
+        assertThat(planned.get(1).reason()).contains("policy").doesNotContain("names start with a team");
         assertThat(planned.getLast().reason()).contains("cannot be lowered");
         assertThat(planned).allSatisfy(p -> assertThat(p.changes()).hasSize(1));
 

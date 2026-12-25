@@ -42,13 +42,14 @@ public class SetController {
             description =
                     "Says what applying the set would create or change now, field by field, what stands in the way"
                             + " and whether you may do it. Nothing is stored and nothing is changed. Entries the set"
-                            + " leaves out are not mentioned, and fields an entry leaves out are left as they are. When the documents have mistakes the answer is a"
-                            + " 422 problem of the type set-invalid, whose property problems lists all of them, each with its"
+                            + " leaves out are not mentioned, and fields an entry leaves out are left as they are. When"
+                            + " the documents have mistakes the answer is a 422 problem of the type set-invalid, whose property problems lists all of them, each with its"
                             + " document, line, entry, field and message.")
     @PostMapping("/plan")
     public SetPlanView planSet(@Valid @RequestBody PlanSetRequest request) {
         int cap = Math.min(AT_ONCE, Math.max(1, heavy.installationCap() / 2));
-        return heavy.run(PLANS, actors.resolve().displayName(), _ -> {
+        // The user and not the token: several tokens of one user share the limit.
+        return heavy.run(PLANS, actors.resolve().username(), _ -> {
             try (HeavyRequests.Permit _ = heavy.tryKeyed(EVERYBODY, cap, PLANS.time())
                     .orElseThrow(() -> HeavyLimitException.everybody(PLANS.name(), cap))) {
                 return SetPlanView.of(planner.plan(request.document(), request.values(), LIMITS));

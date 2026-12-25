@@ -140,6 +140,13 @@ class KafkaQuotaSetKind implements SetKind<QuotaEntry> {
                             "You may not read the quotas of this cluster, so nothing is said about them.",
                             needs(KafkaModule.QUOTA_READ)));
         }
+        boolean mayWrite = access.holds(clusterId, KafkaModule.QUOTA_WRITE);
+        return compared(clusterId, entries, mayWrite).stream()
+                .map(planned -> planned.needing(mayWrite, needs(KafkaModule.QUOTA_WRITE)))
+                .toList();
+    }
+
+    private List<Planned> compared(UUID clusterId, List<Declared<QuotaEntry>> entries, boolean mayWrite) {
         Map<QuotaEntity, Map<String, Double>> now;
         try {
             now = quotas.call(clusterId, client -> client.list(QuotaFilter.all())).stream()
@@ -147,7 +154,6 @@ class KafkaQuotaSetKind implements SetKind<QuotaEntry> {
         } catch (ConflictException e) {
             return all(entries, Planned.blocked(List.of(), e.getMessage()));
         }
-        boolean mayWrite = access.holds(clusterId, KafkaModule.QUOTA_WRITE);
         String unavailable = unavailable(clusterId);
 
         List<Planned> planned = new ArrayList<>();
@@ -180,17 +186,15 @@ class KafkaQuotaSetKind implements SetKind<QuotaEntry> {
                 asked.put(target, planned.size());
                 alterations.add(new ClientQuotaAlteration(target, ops));
             }
-            plan = plan.observing(new TreeMap<>(limits).toString());
-            planned.add(changes.isEmpty() || mayWrite ? plan : plan.lacking(needs(KafkaModule.QUOTA_WRITE)));
+            planned.add(plan.observing(new TreeMap<>(limits).toString()));
         }
-        batches.refusedQuotas(clusterId, alterations).forEach((entity, reason) -> {
+        batches.refusedQuotas(clusterId, alterations).forEach((entity, refusal) -> {
             int at = asked.get(entity);
             Planned open = planned.get(at);
             planned.set(
                     at,
-                    Planned.blocked(open.changes(), reason)
-                            .observing(open.observed())
-                            .lacking(open.missing()));
+                    Planned.blocked(open.changes(), refusal.to(mayWrite, _ -> false))
+                            .observing(open.observed()));
         });
         return planned;
     }

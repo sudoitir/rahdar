@@ -212,6 +212,39 @@ class AlertingSetKindsIntegrationTest extends PostgresIntegrationTest {
         assertThat(read.missing()).contains(AlertPermissions.ALERT_WRITE);
     }
 
+    @Test
+    void onlySomebodyWhoMayChangeChannelsMakesTheServerLookUpAHost() {
+        List<String> asked = Collections.synchronizedList(new ArrayList<>());
+        DestinationPolicy inside = new DestinationPolicy() {
+            @Override
+            InetAddress[] resolve(String host) {
+                asked.add(host);
+                return new InetAddress[] {InetAddress.getLoopbackAddress()};
+            }
+        };
+        ChannelEntry entry = new ChannelEntry(
+                "new-" + run,
+                Kind.WEBHOOK,
+                null,
+                new ChannelConfig("https://intranet.example/x", null, null, null, null, null, null, null),
+                new SecretReference("alerts/pager"));
+        PermissionResolver reader = mock(PermissionResolver.class);
+        when(reader.can(AlertPermissions.ALERT_READ)).thenReturn(true);
+
+        Planned read = plan(new ChannelSetKind(channels, inside, reader, json), entry);
+        assertThat(asked).isEmpty();
+        assertThat(read.state()).isEqualTo(State.CREATE);
+        assertThat(read.checked()).isFalse();
+        assertThat(read.notes()).containsExactly(ChannelSetKind.NOT_YOURS_TO_CHECK);
+        assertThat(read.missing()).contains(AlertPermissions.ALERT_WRITE);
+
+        when(reader.can(AlertPermissions.ALERT_WRITE)).thenReturn(true);
+        Planned written = plan(new ChannelSetKind(channels, inside, reader, json), entry);
+        assertThat(asked).containsExactly("intranet.example");
+        assertThat(written.state()).isEqualTo(State.BLOCKED);
+        assertThat(written.checked()).isTrue();
+    }
+
     // ---- rules -------------------------------------------------------------------------------------------
 
     private static AlertRuleEntry degraded(String name, Severity severity, List<String> notified) {
@@ -333,6 +366,11 @@ class AlertingSetKindsIntegrationTest extends PostgresIntegrationTest {
         assertThat(changed.notes()).containsExactly(AlertRuleSetKind.NOT_COMPARED);
         assertThat(changed.changes()).containsExactly(new Change("severity", "WARNING", "CRITICAL"));
         assertThat(changed.missing()).contains(AlertPermissions.ALERT_WRITE);
+
+        saveDegraded("down");
+        Planned blocked = plan(kind, degraded("down", Severity.CRITICAL, null));
+        assertThat(blocked.state()).isEqualTo(State.BLOCKED);
+        assertThat(blocked.allowed()).isFalse();
     }
 
     // ---- a second plan is empty --------------------------------------------------------------------------

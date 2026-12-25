@@ -16,7 +16,14 @@ import io.github.sudoitir.rahdar.support.AccountIntegrationTest;
 import io.github.sudoitir.rahdar.support.AdminAuthenticationExtension;
 import io.github.sudoitir.rahdar.support.Browser;
 import io.github.sudoitir.rahdar.system.kafka.KafkaModule;
+import java.io.ByteArrayInputStream;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
+import java.net.http.HttpResponse.BodyHandlers;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
@@ -35,6 +42,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.testcontainers.kafka.KafkaContainer;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -45,6 +53,9 @@ class SetPlanTokenTest extends AccountIntegrationTest {
     private static final String IMAGE = System.getProperty("kafka.image", "apache/kafka:4.4.0");
 
     private static KafkaContainer kafka;
+
+    @LocalServerPort
+    int serverPort;
 
     @Autowired
     ClusterService service;
@@ -185,6 +196,26 @@ class SetPlanTokenTest extends AccountIntegrationTest {
                 .isEmpty();
         assertThat(JsonPath.<Boolean>read(channels.body(), "$.items[0].allowed"))
                 .isFalse();
+    }
+
+    @Test
+    void aRequestThatDoesNotTellItsLengthIsCutOffAndSaysSo() throws Exception {
+        String reader = token(null, "cluster:read");
+        byte[] body = body("x".repeat(9 * 1024 * 1024), "").getBytes(StandardCharsets.UTF_8);
+        try (HttpClient http = HttpClient.newHttpClient()) {
+            // A stream has no length, so it is sent in chunks.
+            HttpResponse<String> answer = http.send(
+                    HttpRequest.newBuilder(URI.create("http://localhost:" + serverPort + "/api/v1/sets/plan"))
+                            .version(HttpClient.Version.HTTP_1_1)
+                            .header("Authorization", "Bearer " + reader)
+                            .header("Content-Type", "application/json")
+                            .POST(BodyPublishers.ofInputStream(() -> new ByteArrayInputStream(body)))
+                            .build(),
+                    BodyHandlers.ofString());
+
+            assertThat(answer.statusCode()).as(answer.body()).isEqualTo(413);
+            assertThat(JsonPath.<String>read(answer.body(), "$.type")).endsWith("/set-too-large");
+        }
     }
 
     @Test

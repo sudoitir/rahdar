@@ -58,6 +58,7 @@ class SetPlannerTest {
         private final String section;
         private final String system;
         private final boolean onCluster;
+        private int together = Integer.MAX_VALUE;
         private final List<UUID> asked = new ArrayList<>();
         private Function<SetPlace, Function<Declared<Thing>, Planned>> answer =
                 _ -> _ -> Planned.create(List.of(new Change("size", null, "1")), List.of(), "thing.create");
@@ -96,6 +97,11 @@ class SetPlannerTest {
         @Override
         public boolean onCluster() {
             return onCluster;
+        }
+
+        @Override
+        public int together() {
+            return together;
         }
 
         @Override
@@ -521,6 +527,39 @@ class SetPlannerTest {
     }
 
     @Test
+    void theBatchesThatWerePlannedBeforeAClusterWentSilentAreKept() {
+        things.together = 2;
+        things.answer = _ -> {
+            if (things.asked.size() == 2) {
+                throw new BrokerConnectionException(BrokerConnectionException.Kind.UNREACHABLE, "It is away.");
+            }
+            return _ -> Planned.unchanged(List.of());
+        };
+
+        SetPlan plan = plan("""
+                format: 1
+                set: orders
+                clusters: [main]
+                things:
+                  - { cluster: main, name: a }
+                  - { cluster: main, name: b }
+                  - { cluster: main, name: c }
+                  - { cluster: main, name: d }
+                  - { cluster: main, name: e }
+                """, "format: 1\nclusters: { main: { name: east } }\n");
+
+        assertThat(plan.items())
+                .extracting(SetPlan.Item::name, item -> item.planned().state())
+                .containsExactly(
+                        tuple("a", State.UNCHANGED),
+                        tuple("b", State.UNCHANGED),
+                        tuple("c", State.UNKNOWN),
+                        tuple("d", State.UNKNOWN),
+                        tuple("e", State.UNKNOWN));
+        assertThat(things.asked).hasSize(2);
+    }
+
+    @Test
     void moreHangingClustersThanTurnsLeaveTheRestNotAskedAndWhatIsKeptHerePlanned() {
         List<RegisteredCluster> many = new ArrayList<>();
         for (int i = 0; i < 20; i++) {
@@ -589,6 +628,11 @@ class SetPlannerTest {
 
         assertThat(plan(document + "# a comment\n", null).etag()).isNotEqualTo(may.etag());
         assertThat(plan(document, "format: 1\n").etag()).isNotEqualTo(may.etag());
+
+        global.answer = _ -> _ -> Planned.create(List.of(new Change("size", null, "1")), List.of(), "thing.create")
+                .unchecked("Its address was not checked.");
+        assertThat(plan(document, null).ready()).isFalse();
+        assertThat(plan(document, null).etag()).isEqualTo(may.etag());
 
         global.answer = _ -> _ -> Planned.unknown("It is away.");
         assertThat(plan(document, null).items().getFirst().planned().allowed()).isNull();

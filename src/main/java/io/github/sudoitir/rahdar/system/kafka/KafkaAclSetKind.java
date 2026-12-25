@@ -181,6 +181,13 @@ class KafkaAclSetKind implements SetKind<AccessRuleEntry> {
                             "You may not read the access rules of this cluster, so nothing is said about them.",
                             needs(ResourcePermissions.ACCESS_RULE_READ)));
         }
+        boolean mayWrite = access.holds(clusterId, ResourcePermissions.ACCESS_RULE_WRITE);
+        return compared(clusterId, entries).stream()
+                .map(planned -> planned.needing(mayWrite, needs(ResourcePermissions.ACCESS_RULE_WRITE)))
+                .toList();
+    }
+
+    private List<Planned> compared(UUID clusterId, List<Declared<AccessRuleEntry>> entries) {
         Held held;
         try {
             features.require(clusterId, ClusterFeatureIds.KAFKA_ACLS);
@@ -196,17 +203,14 @@ class KafkaAclSetKind implements SetKind<AccessRuleEntry> {
             throw e;
         }
         Set<Acl> now = new HashSet<>(held.acls());
-        boolean mayWrite = access.holds(clusterId, ResourcePermissions.ACCESS_RULE_WRITE);
-        return entries.stream()
-                .map(e -> plan(e.entry(), now, held.truncated(), mayWrite))
-                .toList();
+        return entries.stream().map(e -> plan(e.entry(), now, held.truncated())).toList();
     }
 
     private static List<Planned> all(List<Declared<AccessRuleEntry>> entries, Planned planned) {
         return entries.stream().map(_ -> planned).toList();
     }
 
-    private static Planned plan(AccessRuleEntry entry, Set<Acl> now, boolean truncated, boolean mayWrite) {
+    private static Planned plan(AccessRuleEntry entry, Set<Acl> now, boolean truncated) {
         Set<String> declared = new TreeSet<>();
         entry.acls().forEach(acl -> declared.add(acl.operation()));
         Set<String> there = new TreeSet<>();
@@ -214,11 +218,10 @@ class KafkaAclSetKind implements SetKind<AccessRuleEntry> {
                 .filter(operation -> now.contains(entry.acl(operation)))
                 .forEach(there::add);
 
-        return compared(entry, declared, there, truncated, mayWrite).observing(there.toString());
+        return compared(entry, declared, there, truncated).observing(there.toString());
     }
 
-    private static Planned compared(
-            AccessRuleEntry entry, Set<String> declared, Set<String> there, boolean truncated, boolean mayWrite) {
+    private static Planned compared(AccessRuleEntry entry, Set<String> declared, Set<String> there, boolean truncated) {
         List<String> notes = new ArrayList<>();
         Set<String> others = new TreeSet<>(there);
         others.removeAll(declared);
@@ -239,10 +242,9 @@ class KafkaAclSetKind implements SetKind<AccessRuleEntry> {
         if (DENY.equals(entry.permission())) {
             notes.add(DENY_WINS);
         }
-        Planned planned = there.isEmpty()
+        return there.isEmpty()
                 ? Planned.create(changes, notes, "access-rule.change")
                 : Planned.change(changes, notes, List.of("access-rule.change"));
-        return mayWrite ? planned : planned.lacking(needs(ResourcePermissions.ACCESS_RULE_WRITE));
     }
 
     private static String needs(String permission) {

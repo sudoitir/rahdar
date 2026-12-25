@@ -17,9 +17,11 @@ public record SetPlan(String set, String etag, List<Cluster> clusters, List<Item
     /** @param cluster the alias of its cluster, or null */
     public record Item(String section, String cluster, String name, int line, Planned planned) {}
 
-    /** Whether every entry could be applied by somebody who may: none is blocked or unknown. */
+    /** Whether every entry was checked and could be applied by somebody who may: none is blocked or unknown. */
     public boolean ready() {
-        return items.stream().allMatch(item -> item.planned().state().ready());
+        return items.stream()
+                .map(Item::planned)
+                .allMatch(planned -> planned.state().ready() && planned.checked());
     }
 
     /** Whether the caller may apply every entry of it. */

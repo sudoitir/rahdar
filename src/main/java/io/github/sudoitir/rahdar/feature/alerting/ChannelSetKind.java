@@ -6,7 +6,6 @@ import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.Notificat
 import io.github.sudoitir.rahdar.feature.sets.Declared;
 import io.github.sudoitir.rahdar.feature.sets.Planned;
 import io.github.sudoitir.rahdar.feature.sets.Planned.Change;
-import io.github.sudoitir.rahdar.feature.sets.Planned.State;
 import io.github.sudoitir.rahdar.feature.sets.SetKind;
 import io.github.sudoitir.rahdar.feature.sets.SetPlace;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
@@ -53,6 +52,9 @@ class ChannelSetKind implements SetKind<ChannelEntry> {
 
     /** How long all the lookups together may take. */
     private static final Duration LOOKUPS = Duration.ofSeconds(5);
+
+    static final String NOT_YOURS_TO_CHECK =
+            "Whether its address is a public one is checked only for somebody who may change channels.";
 
     static final String NOT_LOOKED_UP =
             "The host of its address was not found in time, so it was not checked that it is a public one.";
@@ -188,21 +190,22 @@ class ChannelSetKind implements SetKind<ChannelEntry> {
         Map<String, NotificationChannelEntity> stored = channels.findAllByOrderByName().stream()
                 .collect(Collectors.toMap(NotificationChannelEntity::getName, Function.identity()));
         boolean mayWrite = permissions.can(AlertPermissions.ALERT_WRITE);
-        LookedUpDestinations hosts = new LookedUpDestinations(
-                destinations,
-                entries.stream()
+        // Whether a name resolves, and to an address inside, is told only to who could save the channel and learn it
+        // so.
+        Set<String> asked = mayWrite
+                ? entries.stream()
                         .map(e -> config(e.entry(), stored.get(e.entry().name())))
                         .map(ChannelSetKind::hostOf)
                         .filter(Objects::nonNull)
-                        .collect(Collectors.toSet()),
-                LOOKUPS);
+                        .collect(Collectors.toSet())
+                : Set.of();
+        LookedUpDestinations hosts = new LookedUpDestinations(destinations, asked, LOOKUPS);
         return entries.stream()
                 .map(e -> {
                     NotificationChannelEntity there = stored.get(e.entry().name());
-                    Planned planned = plan(e.entry(), there, hosts).observing(observed(there));
-                    return mayWrite || planned.state() == State.UNCHANGED
-                            ? planned
-                            : planned.lacking(needs(AlertPermissions.ALERT_WRITE));
+                    Planned planned = plan(e.entry(), there, hosts, mayWrite ? NOT_LOOKED_UP : NOT_YOURS_TO_CHECK)
+                            .observing(observed(there));
+                    return planned.needing(mayWrite, needs(AlertPermissions.ALERT_WRITE));
                 })
                 .toList();
     }
@@ -232,7 +235,9 @@ class ChannelSetKind implements SetKind<ChannelEntry> {
         return address == null ? null : address.getHost();
     }
 
-    private Planned plan(ChannelEntry entry, NotificationChannelEntity stored, LookedUpDestinations hosts) {
+    /** @param unanswered said of an address whose host was not looked up */
+    private Planned plan(
+            ChannelEntry entry, NotificationChannelEntity stored, LookedUpDestinations hosts, String unanswered) {
         List<Change> changes = new ArrayList<>();
         if (stored == null) {
             changes.add(new Change("kind", null, entry.kind().name()));
@@ -272,13 +277,11 @@ class ChannelSetKind implements SetKind<ChannelEntry> {
         } catch (IllegalArgumentException e) {
             return Planned.blocked(changes, "The channel would be refused: " + e.getMessage() + ".");
         }
-        String host = hostOf(then);
-        if (host != null && hosts.unanswered(host)) {
-            notes.add(NOT_LOOKED_UP);
-        }
-        return stored == null
+        Planned planned = stored == null
                 ? Planned.create(changes, notes, "notification-channel.create")
                 : Planned.change(changes, notes, List.of("notification-channel.update"));
+        String host = hostOf(then);
+        return host != null && hosts.unanswered(host) ? planned.unchecked(unanswered) : planned;
     }
 
     private static Change change(String field, JsonNode before, JsonNode after) {

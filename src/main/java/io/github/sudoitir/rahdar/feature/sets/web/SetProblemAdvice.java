@@ -4,11 +4,17 @@ import io.github.sudoitir.rahdar.feature.sets.SetInvalidException;
 import io.github.sudoitir.rahdar.feature.sets.SetTooLargeException;
 import io.github.sudoitir.rahdar.feature.sets.SetsProblems;
 import io.github.sudoitir.rahdar.kernel.core.Problems;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-/** A set with mistakes: all of them, so that they are corrected in one go. */
+/**
+ * A set with mistakes: all of them, so that they are corrected in one go. It comes before the general handler, for which a
+ * body that was cut off is JSON that cannot be read.
+ */
+@Order(Ordered.HIGHEST_PRECEDENCE)
 @RestControllerAdvice
 class SetProblemAdvice {
 

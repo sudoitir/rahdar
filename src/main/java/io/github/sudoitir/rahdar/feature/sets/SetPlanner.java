@@ -147,8 +147,14 @@ public class SetPlanner {
                 .collect(Collectors.groupingBy(entry -> Optional.ofNullable(entry.cluster())))
                 .entrySet()
                 .stream()
-                .map(in -> new Part<>(
-                        section.kind(), in.getKey().map(clusterIds::get).orElse(null), in.getValue()));
+                .flatMap(in -> batches(in.getValue(), section.kind().together())
+                        .map(some -> new Part<>(
+                                section.kind(), in.getKey().map(clusterIds::get).orElse(null), some)));
+    }
+
+    private static <T> Stream<List<T>> batches(List<T> all, int most) {
+        return Stream.iterate(0, from -> from < all.size(), from -> from + Math.min(most, all.size()))
+                .map(from -> all.subList(from, from + Math.min(most, all.size() - from)));
     }
 
     /** Asks one cluster until its time is over. What it answered by then is kept. */

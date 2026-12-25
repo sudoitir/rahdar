@@ -171,7 +171,8 @@ class AlertRuleSetKind implements SetKind<AlertRuleEntry> {
         boolean mayWrite = access.holds(clusterId, AlertPermissions.ALERT_WRITE);
         boolean seesAll = access.mayOnAll(clusterId, ResourceType.SUBSCRIPTION, "#", Permissions.SUBSCRIPTION_READ);
         return entries.stream()
-                .map(declared -> plan(place, declared, stored, mayWrite))
+                .map(declared -> plan(place, declared, stored, mayWrite)
+                        .needing(mayWrite, needs(AlertPermissions.ALERT_WRITE) + " on this cluster."))
                 .map(planned -> seesAll ? planned : planned.noting(NOT_COMPARED))
                 .toList();
     }
@@ -195,20 +196,17 @@ class AlertRuleSetKind implements SetKind<AlertRuleEntry> {
         try {
             checked = service.checked(place.clusterId(), stored.system(), wanted);
         } catch (IllegalArgumentException | ConflictException e) {
-            Planned refused = Planned.blocked(
+            return Planned.blocked(
                             changes(entry, rule, Facts.of(wanted, json), notified, stored),
                             "The rule would be refused: " + e.getMessage())
                     .observing(observed);
-            return mayWrite ? refused : refused.lacking(needs(AlertPermissions.ALERT_WRITE) + " on this cluster.");
         }
         // What a save would store, which is not always what was asked for.
         List<Change> changes = changes(entry, rule, Facts.of(checked, wanted.enabled(), json), notified, stored);
         Planned planned = compared(place, entry, rule == null, changes, stored).observing(observed);
-        if (planned.missing() != null || planned.state() == State.UNCHANGED) {
+        // Without the right to write, that is what is missing.
+        if (planned.missing() != null || planned.state() == State.UNCHANGED || !mayWrite) {
             return planned;
-        }
-        if (!mayWrite) {
-            return planned.lacking(needs(AlertPermissions.ALERT_WRITE) + " on this cluster.");
         }
         return service.seen(place.clusterId(), checked)
                 ? planned
@@ -226,7 +224,8 @@ class AlertRuleSetKind implements SetKind<AlertRuleEntry> {
                     List.of(),
                     List.of(),
                     null,
-                    needs(AlertPermissions.ALERT_READ) + " on the whole installation.");
+                    needs(AlertPermissions.ALERT_READ) + " on the whole installation.",
+                    true);
         }
         if (changes.isEmpty()) {
             return Planned.unchanged(List.of());

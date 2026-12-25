@@ -38,19 +38,27 @@ read without a request.
   may not describe, are unknown and never create. More states will come, such as removal, and clients must accept them.
 - Whether the caller may make the change is told beside the state, with the permission they lack. It hides neither the change
   nor what blocks it, so a read-only token in a pipeline sees the whole plan.
+- The one exception is the address of a channel. Its host is looked up only for somebody who may change channels: whether a
+  name resolves, and to an address inside, would tell a reader about the internal network. The entry then says that it was
+  not checked, in words that are the same for every address, and its state can differ from what an approver sees.
+- A plan is ready when no entry is blocked or unknown and every entry was checked. So it never claims more than was looked at.
 - A cluster the caller may not see gets the words of one that does not exist, and an entry they may not read says nothing
   about whether it exists.
 - Topics are asked for by name, in batches of 500, so the cost follows the set and not the cluster. Kafka itself checks the
   changes of topics and quotas, with the requests' validate-only option. It has none for access rules, so those are checked
   against the operations each type of resource has.
+- What Kafka says against a change is passed on only where it is about the declared values. A topic whose name differs only in
+  dots and underscores is named only to somebody who may read it, and the text of a policy, which the cluster's operators
+  write and which can name anything, is shown only to somebody who may make the change.
 - What Rahdar keeps, alert rules and channels, is planned first and apart. Each cluster has a time limit of its own, keeps what
-  it answered before it hung, and one that got no turn says that it was not asked.
+  it answered before it hung, each batch of topics included, and one that got no turn says that it was not asked.
 - Every mistake in the files is told at once, with its line, its entry and what to do. A message may repeat the name of a
   cluster, an entry or a field, and no other value; under a secret it repeats nothing.
 - Anchors, aliases and tags are refused. That stops documents that grow when they are read, and a reviewer sees what is
   written.
 - The etag covers both files, what was found and what would change, and not the caller's permissions: somebody who asks and
-  somebody who approves get the same one when they may see the same. Applying will plan again and compare the etag.
+  somebody who approves get the same one when they may see the same. A channel that is blocked by its address is the case
+  where they do not. Applying will plan again and compare the etag.
 
 ## Consequences
 

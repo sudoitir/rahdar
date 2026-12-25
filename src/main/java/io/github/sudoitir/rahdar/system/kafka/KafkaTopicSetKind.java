@@ -21,6 +21,7 @@ import io.github.sudoitir.rahdar.platform.clusters.CreationRules;
 import io.github.sudoitir.rahdar.platform.clusters.CreationRules.Rules;
 import io.github.sudoitir.rahdar.system.kafka.KafkaAdminReads.Setting;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTopicBatches.Answer;
+import io.github.sudoitir.rahdar.system.kafka.KafkaTopicBatches.Refusal;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTopicBatches.Topic;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTopicLifecycle.CreateRequest;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTopicSetKind.TopicEntry;
@@ -35,6 +36,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -111,6 +113,12 @@ class KafkaTopicSetKind implements SetKind<TopicEntry> {
         return 20;
     }
 
+    /** As many as Kafka is asked about in one request. */
+    @Override
+    public int together() {
+        return KafkaTopicBatches.AT_ONCE;
+    }
+
     @Override
     public Class<TopicEntry> entryType() {
         return TopicEntry.class;
@@ -163,9 +171,7 @@ class KafkaTopicSetKind implements SetKind<TopicEntry> {
         }
 
         void refused(String reason) {
-            if (reason != null) {
-                reasons.add(reason);
-            }
+            reasons.add(reason);
         }
 
         boolean open() {
@@ -238,8 +244,11 @@ class KafkaTopicSetKind implements SetKind<TopicEntry> {
     }
 
     private boolean may(UUID clusterId, Work work, String permission) {
-        return access.mayAll(
-                clusterId, List.of(new Requirement(ResourceRef.destination(work.entry.name()), permission)));
+        return may(clusterId, work.entry.name(), permission);
+    }
+
+    private boolean may(UUID clusterId, String topic, String permission) {
+        return access.mayAll(clusterId, List.of(new Requirement(ResourceRef.destination(topic), permission)));
     }
 
     private void create(UUID clusterId, Work work, Rules limits) {
@@ -414,10 +423,16 @@ class KafkaTopicSetKind implements SetKind<TopicEntry> {
                 settings.put(work.entry.name(), work.settings);
             }
         }
-        List<Map<String, String>> refusals = List.of(
+        List<Map<String, Refusal>> refusals = List.of(
                 batches.refusedCreations(clusterId, creations),
                 batches.refusedPartitions(clusterId, partitions),
                 batches.refusedSettings(clusterId, settings));
-        open.forEach(work -> refusals.forEach(refused -> work.refused(refused.get(work.entry.name()))));
+        for (Work work : open) {
+            refusals.stream()
+                    .map(refused -> refused.get(work.entry.name()))
+                    .filter(Objects::nonNull)
+                    .forEach(refusal -> work.refused(refusal.to(
+                            work.missing == null, topic -> may(clusterId, topic, Permissions.DESTINATION_READ))));
+        }
     }
 }

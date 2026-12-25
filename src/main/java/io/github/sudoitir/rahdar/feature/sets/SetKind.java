@@ -49,6 +49,11 @@ public interface SetKind<E extends Record> {
         return Integer.MAX_VALUE;
     }
 
+    /** The most entries of a cluster that are planned in one call. What was planned before a cluster went silent is kept. */
+    default int together() {
+        return Integer.MAX_VALUE;
+    }
+
     /** What the fields' own rules cannot say. */
     default void check(E entry, Mistakes mistakes) {}
 

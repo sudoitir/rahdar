@@ -17,6 +17,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import lombok.RequiredArgsConstructor;
 import org.apache.kafka.clients.admin.Admin;
 import org.apache.kafka.clients.admin.AlterClientQuotasOptions;
@@ -31,7 +32,12 @@ import org.apache.kafka.clients.admin.TopicDescription;
 import org.apache.kafka.common.KafkaFuture;
 import org.apache.kafka.common.config.ConfigResource;
 import org.apache.kafka.common.errors.AuthorizationException;
+import org.apache.kafka.common.errors.InvalidConfigurationException;
+import org.apache.kafka.common.errors.InvalidPartitionsException;
+import org.apache.kafka.common.errors.InvalidRequestException;
 import org.apache.kafka.common.errors.InvalidTopicException;
+import org.apache.kafka.common.errors.PolicyViolationException;
+import org.apache.kafka.common.errors.UnknownServerException;
 import org.apache.kafka.common.errors.UnknownTopicOrPartitionException;
 import org.apache.kafka.common.quota.ClientQuotaAlteration;
 import org.apache.kafka.common.quota.ClientQuotaEntity;
@@ -51,6 +57,8 @@ class KafkaTopicBatches {
 
     private static final String REFUSED = "The cluster's account may not do this. Grant it the right on the cluster.";
 
+    private static final String COLLIDES = "collides with existing topic";
+
     /** A topic as the cluster describes it. */
     record Topic(int partitions, int replicationFactor, boolean internal) {}
 
@@ -60,6 +68,47 @@ class KafkaTopicBatches {
      * @param hidden those the cluster's account may not describe, so nobody can tell whether they exist
      */
     record Answer<T>(Map<String, T> found, Set<String> hidden) {}
+
+    /**
+     * Why the cluster refuses a change. Its own text can name what the caller may not see, so only what is said about
+     * the declared values is passed on.
+     */
+    sealed interface Refusal {
+
+        /**
+         * @param mayChange whether the caller may make the change, and so would be told by the cluster itself
+         * @param mayRead whether the caller may read a topic
+         */
+        String to(boolean mayChange, Predicate<String> mayRead);
+    }
+
+    private record Plain(String text) implements Refusal {
+        @Override
+        public String to(boolean mayChange, Predicate<String> mayRead) {
+            return text;
+        }
+    }
+
+    /** Written by the cluster's operators for who sends the change; it can name anything. */
+    private record Policy(String text) implements Refusal {
+        @Override
+        public String to(boolean mayChange, Predicate<String> mayRead) {
+            return mayChange
+                    ? "A policy of the cluster refuses it: " + text
+                    : "A policy of the cluster refuses it. It says why to somebody who may make the change.";
+        }
+    }
+
+    /** Kafka takes a dot and an underscore for the same in a topic's name. */
+    private record Collision(List<String> topics) implements Refusal {
+        @Override
+        public String to(boolean mayChange, Predicate<String> mayRead) {
+            List<String> readable = topics.stream().filter(mayRead).toList();
+            return "The cluster has a topic whose name differs only in dots and underscores"
+                    + (readable.isEmpty() ? "" : ", " + String.join(", ", readable))
+                    + ". Use another name.";
+        }
+    }
 
     private final KafkaAdminReads reads;
 
@@ -102,8 +151,8 @@ class KafkaTopicBatches {
     }
 
     /** What the cluster has against creating each topic; one it would create is not in it. */
-    Map<String, String> refusedCreations(UUID clusterId, Collection<NewTopic> topics) {
-        Map<String, String> refused = new HashMap<>();
+    Map<String, Refusal> refusedCreations(UUID clusterId, Collection<NewTopic> topics) {
+        Map<String, Refusal> refused = new HashMap<>();
         for (List<NewTopic> some : chunks(topics)) {
             refusals(
                     reads.admin(clusterId)
@@ -115,8 +164,8 @@ class KafkaTopicBatches {
     }
 
     /** What the cluster has against giving each topic so many partitions. */
-    Map<String, String> refusedPartitions(UUID clusterId, Map<String, Integer> partitions) {
-        Map<String, String> refused = new HashMap<>();
+    Map<String, Refusal> refusedPartitions(UUID clusterId, Map<String, Integer> partitions) {
+        Map<String, Refusal> refused = new HashMap<>();
         for (List<String> some : chunks(partitions.keySet())) {
             Map<String, NewPartitions> asked = new HashMap<>();
             some.forEach(topic -> asked.put(topic, NewPartitions.increaseTo(partitions.get(topic))));
@@ -130,8 +179,8 @@ class KafkaTopicBatches {
     }
 
     /** What the cluster has against changing the settings of each topic. */
-    Map<String, String> refusedSettings(UUID clusterId, Map<String, Collection<AlterConfigOp>> changes) {
-        Map<String, String> refused = new HashMap<>();
+    Map<String, Refusal> refusedSettings(UUID clusterId, Map<String, Collection<AlterConfigOp>> changes) {
+        Map<String, Refusal> refused = new HashMap<>();
         for (List<String> some : chunks(changes.keySet())) {
             Map<ConfigResource, Collection<AlterConfigOp>> asked = new HashMap<>();
             some.forEach(topic -> asked.put(resource(topic), changes.get(topic)));
@@ -145,8 +194,8 @@ class KafkaTopicBatches {
     }
 
     /** What the cluster has against each quota change. */
-    Map<ClientQuotaEntity, String> refusedQuotas(UUID clusterId, Collection<ClientQuotaAlteration> changes) {
-        Map<ClientQuotaEntity, String> refused = new HashMap<>();
+    Map<ClientQuotaEntity, Refusal> refusedQuotas(UUID clusterId, Collection<ClientQuotaAlteration> changes) {
+        Map<ClientQuotaEntity, Refusal> refused = new HashMap<>();
         for (List<ClientQuotaAlteration> some : chunks(changes)) {
             refusals(
                     reads.admin(clusterId)
@@ -192,22 +241,42 @@ class KafkaTopicBatches {
         });
     }
 
-    private static <K> void refusals(Map<K, KafkaFuture<Void>> futures, BiConsumer<K, String> refused) {
+    private static <K> void refusals(Map<K, KafkaFuture<Void>> futures, BiConsumer<K, Refusal> refused) {
         futures.forEach((key, future) -> {
             try {
                 ask(future);
             } catch (ExecutionException e) {
-                if (e.getCause() instanceof AuthorizationException) {
-                    refused.accept(key, REFUSED);
-                    return;
-                }
-                RuntimeException failure = KafkaAdminReads.translated(e.getCause());
+                refused.accept(key, refusal(e.getCause()));
+            }
+        });
+    }
+
+    private static Refusal refusal(Throwable cause) {
+        return switch (cause) {
+            case AuthorizationException _ -> new Plain(REFUSED);
+            case PolicyViolationException policy -> new Policy(SecretRedactor.redact(policy.getMessage()));
+            case InvalidTopicException name
+            when String.valueOf(name.getMessage()).contains(COLLIDES) ->
+                new Collision(List.of(name.getMessage()
+                        .substring(name.getMessage().lastIndexOf(": ") + 2)
+                        .split(", ")));
+            // The second is a policy or an authorizer that failed, and what it says is about itself.
+            case InvalidTopicException _, UnknownServerException _ -> unexplained(cause);
+            // What these say is about the declared values.
+            case InvalidConfigurationException _, InvalidPartitionsException _, InvalidRequestException _ ->
+                new Plain("The cluster refuses it: " + SecretRedactor.redact(cause.getMessage()));
+            default -> {
+                RuntimeException failure = KafkaAdminReads.translated(cause);
                 if (failure instanceof BrokerConnectionException) {
                     throw failure;
                 }
-                refused.accept(key, "The cluster refuses it: " + SecretRedactor.redact(failure.getMessage()));
+                yield unexplained(cause);
             }
-        });
+        };
+    }
+
+    private static Refusal unexplained(Throwable cause) {
+        return new Plain("The cluster refuses it with " + cause.getClass().getSimpleName() + ".");
     }
 
     private static <T> T ask(KafkaFuture<T> future) throws ExecutionException {

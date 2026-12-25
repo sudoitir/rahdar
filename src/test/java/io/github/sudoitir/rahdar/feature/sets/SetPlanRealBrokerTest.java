@@ -4,13 +4,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.endsWith;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup;
 
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
+import io.github.sudoitir.rahdar.kernel.security.internal.TeamService;
+import io.github.sudoitir.rahdar.kernel.security.internal.persistence.AppUserRepository;
+import io.github.sudoitir.rahdar.kernel.security.internal.persistence.RoleRepository;
 import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
 import io.github.sudoitir.rahdar.platform.broker.Attempt;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterEnvironmentIndex;
@@ -24,6 +29,7 @@ import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterC
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterDetail;
 import io.github.sudoitir.rahdar.support.AdminAuthenticationExtension;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
+import io.github.sudoitir.rahdar.support.TeamAccessFixture;
 import io.github.sudoitir.rahdar.system.kafka.KafkaModule;
 import jakarta.persistence.EntityManagerFactory;
 import java.time.Duration;
@@ -49,6 +55,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.web.context.WebApplicationContext;
@@ -86,6 +94,15 @@ class SetPlanRealBrokerTest extends PostgresIntegrationTest {
 
     @Autowired
     ObjectMapper json;
+
+    @Autowired
+    TeamService teams;
+
+    @Autowired
+    RoleRepository roles;
+
+    @Autowired
+    AppUserRepository users;
 
     private MockMvc mvc;
     private UUID cluster;
@@ -290,8 +307,46 @@ class SetPlanRealBrokerTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void aTopicTheCallerMayNotReadIsNotNamedByKafkasRefusal() throws Exception {
+        String wanted = "orders." + run;
+        String there = "orders_" + run;
+        String document = "format: 1\nset: orders\nclusters: [main]\ntopics:\n  - { cluster: main, name: " + wanted
+                + ", partitions: 1, replicationFactor: 1 }\n";
+        String values = "format: 1\nclusters: { main: { name: " + name + " } }\n";
+        try (Admin admin = Admin.create(Map.of("bootstrap.servers", kafka.getBootstrapServers()))) {
+            admin.createTopics(List.of(new NewTopic(there, 1, (short) 1))).all().get();
+        }
+
+        plan(document, values)
+                .andExpect(jsonPath("$.items[0].state").value("BLOCKED"))
+                .andExpect(jsonPath("$.items[0].reason").value(containsString("underscores, " + there + ".")));
+
+        TeamAccessFixture fixture = new TeamAccessFixture(teams, roles, users);
+        UUID team = fixture.team("orders", cluster, wanted);
+        UUID member = fixture.member(team, "TEAM_VIEWER");
+        Authentication before = SecurityContextHolder.getContext().getAuthentication();
+        SecurityContextHolder.getContext().setAuthentication(fixture.session(member));
+        try {
+            plan(document, values)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items[0].state").value("BLOCKED"))
+                    .andExpect(jsonPath("$.items[0].allowed").value(false))
+                    .andExpect(jsonPath("$.items[0].reason").value(containsString("dots and underscores")))
+                    .andExpect(content().string(not(containsString(there))));
+        } finally {
+            SecurityContextHolder.getContext().setAuthentication(before);
+        }
+    }
+
+    @Test
+    void twoDocumentsOfThreeByteTextAreRead() throws Exception {
+        String comment = "# " + "漢".repeat(1024 * 1024 - 100) + "\n";
+        plan(comment + "format: 1\nset: orders\n", comment + "format: 1\n").andExpect(status().isOk());
+    }
+
+    @Test
     void aRequestThatIsTooLargeIsNotRead() throws Exception {
-        plan("x".repeat(4 * 1024 * 1024), "")
+        plan("x".repeat(8 * 1024 * 1024), "")
                 .andExpect(status().isContentTooLarge())
                 .andExpect(jsonPath("$.type").value(endsWith("/set-too-large")));
         plan("x".repeat(1024 * 1024 + 1), "")

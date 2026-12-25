@@ -8190,6 +8190,11 @@ export interface components {
              */
             missing?: string | null;
             /**
+             * @description False when something that could still block the entry was not looked at; notes say what. The host of a channel's address is looked up only for somebody who may change channels.
+             * @example true
+             */
+            checked: boolean;
+            /**
              * @description The types of the operations that would make the change, in order.
              * @example [
              *       "destination.update-config"
@@ -8223,7 +8228,7 @@ export interface components {
              */
             etag: string;
             /**
-             * @description Whether the set could be applied by somebody who may: no entry is blocked or unknown. Whether you may is in allowed.
+             * @description Whether the set could be applied by somebody who may: no entry is blocked or unknown, and checked is true for every entry. Whether you may is in allowed.
              * @example true
              */
             ready: boolean;

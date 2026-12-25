@@ -16,8 +16,8 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestBodyAdviceAd
 @RestControllerAdvice(assignableTypes = SetController.class)
 class SetBodyLimit extends RequestBodyAdviceAdapter {
 
-    /** Two documents of 1 MiB, and as much again for the line breaks and quotes that JSON writes with two characters. */
-    static final int MOST = 4 * 1024 * 1024;
+    /** Two documents of 1 MiB characters with three bytes each, and room for what JSON escapes. */
+    static final int MOST = 8 * 1024 * 1024;
 
     @Override
     public boolean supports(

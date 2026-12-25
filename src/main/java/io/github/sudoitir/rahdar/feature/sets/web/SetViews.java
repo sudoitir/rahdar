@@ -90,8 +90,8 @@ public final class SetViews {
             @Schema(
                     requiredMode = REQUIRED,
                     description =
-                            "Whether the set could be applied by somebody who may: no entry is blocked or unknown."
-                                    + " Whether you may is in allowed.",
+                            "Whether the set could be applied by somebody who may: no entry is blocked or unknown,"
+                                    + " and checked is true for every entry. Whether you may is in allowed.",
                     example = "true")
             boolean ready,
 
@@ -218,6 +218,14 @@ public final class SetViews {
 
             @Schema(
                     requiredMode = REQUIRED,
+                    description = "False when something that could still block the entry was not looked at; notes say"
+                            + " what. The host of a channel's address is looked up only for somebody who may change"
+                            + " channels.",
+                    example = "true")
+            boolean checked,
+
+            @Schema(
+                    requiredMode = REQUIRED,
                     description = "The types of the operations that would make the change, in order.",
                     example = "[\"destination.update-config\"]")
             List<String> operations,
@@ -250,6 +258,7 @@ public final class SetViews {
                     planned.state(),
                     planned.allowed(),
                     planned.missing(),
+                    planned.checked(),
                     planned.operations(),
                     planned.changes().stream()
                             .map(c -> new SetChangeView(c.field(), c.before(), c.after()))

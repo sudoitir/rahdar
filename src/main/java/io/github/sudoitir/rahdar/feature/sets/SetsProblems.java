@@ -18,7 +18,7 @@ public final class SetsProblems {
     public static final ProblemType SET_TOO_LARGE = ProblemType.define(
             "set-too-large",
             "The set is too large",
-            "The request body is over 4194304 bytes, so it was not read. A set and its values may have 1048576 characters"
+            "The request body is over 8388608 bytes, so it was not read. A set and its values may have 1048576 characters"
                     + " each. Split the set into several.",
             CONTENT_TOO_LARGE);
 
