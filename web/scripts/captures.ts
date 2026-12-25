@@ -391,7 +391,10 @@ const STATES: Record<string, State> = {
   // Approvals: each state of the list, the form, a policy and a request.
   narrow: approvals({ screens: APPROVALS }),
   zoomed: approvals({ screens: APPROVALS, window: { width: 640, height: 400 }, zoom: 2 }),
+  idle: approvals({ screens: ['approvals'], case: 'idle' }),
+  'idle-wide': { screens: ['approvals'], case: 'idle', window: { width: 1920, height: 1080 } },
   empty: approvals({ screens: ['approvals', 'approvals-new', 'approval-notices'], case: 'empty' }),
+  'empty-wide': { screens: ['approvals', 'approvals-new'], case: 'empty', window: { width: 1920, height: 1080 } },
   approver: approvals({ screens: ['approvals', 'approvals-new'], case: 'approver' }),
   release: approvals({ screens: ['approvals', 'approvals-new'], case: 'release' }),
   plugin: approvals({ screens: APPROVALS, case: 'plugin' }),

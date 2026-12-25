@@ -1,4 +1,4 @@
-/* Whether approvals are on, what waits and how much was held: one line to read first. */
+/* Whether approvals are on and what waits: one line to read first. */
 .status {
   margin: 0;
   font-size: var(--mantine-font-size-xl);
@@ -6,11 +6,12 @@
   line-height: var(--mantine-line-height-xs);
 }
 
-.lately {
-  margin: var(--mantine-spacing-xs) 0 0;
-  max-inline-size: 70ch;
+.then {
   color: var(--as-text-dimmed);
-  font-size: var(--mantine-font-size-sm);
+}
+
+.lately {
+  margin: 0;
 }
 
 .people {
@@ -20,13 +21,13 @@
   margin: 0;
   padding: 0;
   list-style: none;
+  font-size: var(--mantine-font-size-sm);
 }
 
 .person {
   display: flex;
   justify-content: space-between;
   gap: var(--mantine-spacing-md);
-  font-size: var(--mantine-font-size-sm);
 }
 
 .person > :first-child {
@@ -34,34 +35,21 @@
   overflow-wrap: anywhere;
 }
 
-.role {
+.quiet {
   color: var(--as-text-dimmed);
+}
+
+.person .quiet {
   text-align: end;
 }
 
+.unlisted {
+  margin: var(--mantine-spacing-sm) 0 0;
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-sm);
+}
+
 .few {
+  margin: 0;
   color: var(--as-warning);
-}
-
-.held {
-  display: grid;
-  grid-template-columns: minmax(2rem, auto) minmax(3rem, 1fr);
-  gap: var(--mantine-spacing-sm);
-  align-items: center;
-  font-variant-numeric: tabular-nums;
-}
-
-.share {
-  position: relative;
-  block-size: 0.375rem;
-  border-radius: var(--as-radius-control);
-  background: var(--as-border);
-}
-
-.share > span {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
-  border-radius: inherit;
-  background: var(--as-text-dimmed);
 }

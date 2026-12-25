@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.kernel.approval.web;
 
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
+import io.github.sudoitir.rahdar.kernel.approval.PolicyActivity;
 import io.github.sudoitir.rahdar.kernel.approval.policy.ApprovalPolicyFile;
 import io.github.sudoitir.rahdar.kernel.approval.policy.ApprovalPolicyRequest;
 import io.github.sudoitir.rahdar.kernel.approval.policy.PolicyFiles;
@@ -172,6 +173,170 @@ public final class ApprovalPolicyViews {
 
             @Schema(nullable = true, description = "Why it is left out or not used.")
             String reason) {}
+
+    public record ActivityDayView(
+            @Schema(requiredMode = REQUIRED, description = "When the 24 hours start.")
+            Instant from,
+
+            @Schema(requiredMode = REQUIRED) int changes,
+
+            @Schema(requiredMode = REQUIRED, description = "How many of them waited, or would have.")
+            int held) {
+
+        static List<ActivityDayView> of(List<PolicyActivity.Day> days) {
+            return days.stream()
+                    .map(day -> new ActivityDayView(day.from(), day.changes(), day.held()))
+                    .toList();
+        }
+    }
+
+    public record ApproverView(
+            @Schema(requiredMode = REQUIRED) String username,
+
+            @Schema(
+                    nullable = true,
+                    description =
+                            "The names of the roles that let them approve; null unless the caller may administer users.")
+            List<String> roles) {}
+
+    public record HeldByPolicyCountView(
+            @Schema(requiredMode = REQUIRED, description = "The id of the policy, or integrity for the built-in rule.")
+            String policyId,
+
+            @Schema(requiredMode = REQUIRED) int held) {}
+
+    public record ApprovalActivityView(
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "From when on changes are counted: 30 days ago, or later when the records start later"
+                            + " or there were more than 5,000 changes.")
+            Instant since,
+
+            @Schema(requiredMode = REQUIRED, description = "Whether there were more than the 5,000 that are counted.")
+            boolean limited,
+
+            @Schema(requiredMode = REQUIRED, description = "How many changes people asked for since then.")
+            int changes,
+
+            @Schema(requiredMode = REQUIRED, description = "How many of them waited for a second person.")
+            int held,
+
+            @Schema(requiredMode = REQUIRED) int rejected,
+            @Schema(requiredMode = REQUIRED) int expired,
+
+            @Schema(nullable = true, description = "Half of the decisions took at most this long; null without any.")
+            Long medianDecisionSeconds,
+
+            @Schema(requiredMode = REQUIRED, description = "Each day since then, the oldest first.")
+            List<ActivityDayView> days,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "How many each policy held; one that held nothing is left out.")
+            List<HeldByPolicyCountView> policies,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "How many requests wait now, also those the caller may not read.")
+            int waiting,
+
+            @Schema(nullable = true, description = "When the oldest of them was asked for.")
+            Instant oldestWaitingAt,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "Up to ten people who can approve for the whole installation, by username. Without a"
+                            + " policy, those who could approve what a first one holds.")
+            List<ApproverView> approvers,
+
+            @Schema(requiredMode = REQUIRED, description = "Whether there are more than are named.")
+            boolean moreApprovers) {
+
+        static ApprovalActivityView of(PolicyActivity.Activity activity) {
+            return new ApprovalActivityView(
+                    activity.since(),
+                    activity.limited(),
+                    activity.changes(),
+                    activity.held(),
+                    activity.rejected(),
+                    activity.expired(),
+                    activity.medianDecision() == null
+                            ? null
+                            : activity.medianDecision().toSeconds(),
+                    ActivityDayView.of(activity.days()),
+                    activity.byPolicy().entrySet().stream()
+                            .map(entry -> new HeldByPolicyCountView(entry.getKey(), entry.getValue()))
+                            .toList(),
+                    activity.waiting(),
+                    activity.oldestWaiting(),
+                    activity.approvers().stream()
+                            .map(person -> new ApproverView(person.username(), person.roles()))
+                            .toList(),
+                    activity.moreApprovers());
+        }
+    }
+
+    public record PolicyTrialRequest(
+            @Schema(requiredMode = REQUIRED, description = "1 to 10 policies. Only what each covers matters.")
+            List<ApprovalPolicyRequest> policies) {}
+
+    public record TriedExampleView(
+            @Schema(requiredMode = REQUIRED, description = "The operation.")
+            UUID id,
+
+            @Schema(requiredMode = REQUIRED) String summary,
+            @Schema(requiredMode = REQUIRED) Instant at,
+            @Schema(nullable = true) String username) {}
+
+    public record TriedPolicyView(
+            @Schema(requiredMode = REQUIRED) int held,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "How many changes cannot be told, because their kind, size or clusters were not"
+                            + " recorded: those of an earlier release, and the size of those made while nothing decided"
+                            + " about changes. They are not in held.")
+            int untold,
+
+            @Schema(requiredMode = REQUIRED) List<ActivityDayView> days,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "Up to five of those it would have held, the latest first, that the caller may read.")
+            List<TriedExampleView> examples) {}
+
+    public record PolicyTrialsView(
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "From when on changes are counted: 30 days ago, or later when the records start later"
+                            + " or there were more than 5,000 changes.")
+            Instant since,
+
+            @Schema(requiredMode = REQUIRED, description = "Whether there were more than the 5,000 that are counted.")
+            boolean limited,
+
+            @Schema(requiredMode = REQUIRED, description = "How many changes people asked for since then.")
+            int changes,
+
+            @Schema(requiredMode = REQUIRED, description = "What each policy would have held, in the order sent.")
+            List<TriedPolicyView> policies) {
+
+        static PolicyTrialsView of(PolicyActivity.Trials trials) {
+            return new PolicyTrialsView(
+                    trials.since(),
+                    trials.limited(),
+                    trials.changes(),
+                    trials.policies().stream()
+                            .map(tried -> new TriedPolicyView(
+                                    tried.held(),
+                                    tried.untold(),
+                                    ActivityDayView.of(tried.days()),
+                                    tried.examples().stream()
+                                            .map(e -> new TriedExampleView(e.id(), e.summary(), e.at(), e.username()))
+                                            .toList()))
+                            .toList());
+        }
+    }
 
     /** A change of a policy that waits for a second person. */
     public record PendingPolicyChangeView(

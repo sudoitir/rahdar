@@ -87,6 +87,9 @@ class ApprovalPolicyIntegrationTest extends GatedAccessTestBase {
     ApprovalPolicies policies;
 
     @Autowired
+    PolicyActivity activity;
+
+    @Autowired
     OperationTypes types;
 
     @Autowired
@@ -306,6 +309,58 @@ class ApprovalPolicyIntegrationTest extends GatedAccessTestBase {
         assertThat(approvals.get(create).hindsight()).as("it is decided").isNull();
         assertThat(approvals.get(create).view().effect().detail())
                 .isEqualTo("Changes of test.purge everywhere will wait for a second person.");
+    }
+
+    @Test
+    void theActivitySaysWhatEachPolicyHeldAndWhoCanApprove() {
+        PolicyVersion policy = turnOn(purges());
+        PolicyActivity.Activity before = activity.activity();
+        signIn(alice);
+        service.createToken(new TokenParams("at-once"));
+        UUID waiting = holdPurge();
+
+        signIn(bob);
+        PolicyActivity.Activity after = activity.activity();
+
+        assertThat(after.changes() - before.changes()).isEqualTo(2);
+        assertThat(after.held() - before.held()).isEqualTo(1);
+        assertThat(after.byPolicy()).containsEntry(policy.policyId().toString(), 1);
+        assertThat(after.waiting() - before.waiting()).isEqualTo(1);
+        assertThat(after.oldestWaiting()).isNotNull();
+        assertThat(after.days().getLast().held())
+                .isGreaterThan(before.days().getLast().held());
+        assertThat(after.approvers())
+                .containsExactlyInAnyOrder(
+                        new PolicyActivity.Approver(bob.username(), null),
+                        new PolicyActivity.Approver(carol.username(), null));
+
+        PolicyActivity.Tried tried =
+                activity.tried(List.of(purges())).policies().getFirst();
+        assertThat(tried.held()).isPositive();
+        assertThat(tried.examples())
+                .as("bob may not read what alice did")
+                .extracting(PolicyActivity.Example::id)
+                .doesNotContain(waiting);
+
+        signIn(alice);
+        assertThatThrownBy(() -> activity.activity()).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> activity.tried(List.of(purges()))).isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    void aListSaysWhoMayApproveWhatWaitsWhenItIsAsked() {
+        turnOn(purges());
+        UUID id = holdPurge();
+
+        signIn(alice);
+        assertThat(approvals.list(Approvals.Scope.MINE, List.of(), null, 10).approvers())
+                .isEmpty();
+        assertThat(approvals
+                        .list(Approvals.Scope.MINE, List.of(), null, 10, true)
+                        .approvers()
+                        .get(id)
+                        .usernames())
+                .containsExactlyInAnyOrder(bob.username(), carol.username());
     }
 
     @Test

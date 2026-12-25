@@ -1,54 +1,23 @@
-import { Fragment } from 'react';
 import { Anchor, Text } from '@mantine/core';
 import { Link } from '@tanstack/react-router';
 
 import { sentenceList, waitLabel } from '../../kernel/approvals/words.ts';
-import { absoluteLabel } from '../../kernel/time/time.ts';
+import { Ago } from '../../kernel/time/Ago.tsx';
+import { absoluteLabel, serverNow } from '../../kernel/time/time.ts';
 import { operationPath } from '../../ui/held.ts';
 import type { Column } from '../../ui/table/index.ts';
-import type { PendingChange, Places, Policy } from './api.ts';
-import { HeldLately, type Activity } from './Overview.tsx';
-import classes from './Policies.module.css';
-import { differences, draftOf, sizeText, whatText, whereText, type Difference } from './policy.ts';
+import type { Activity, PendingChange, Places, Policy } from './api.ts';
+import { differences, draftOf, type Difference } from './policy.ts';
+import { inPeriod } from './tried.ts';
 
 export const policyPath = (id: string) => `/admin/approvals/${encodeURIComponent(id)}`;
 
 const changeWords = (change: PendingChange) =>
   change.type === 'approval-policy.delete' ? 'Deletion waits' : 'Change waits';
 
-/** What qualifies a cell, on a line of its own under it. */
-function Two({ first, second }: Readonly<{ first: string; second?: string }>) {
-  return (
-    <>
-      {first}
-      {second ? (
-        <Text size="xs" c="dimmed">
-          {second}
-        </Text>
-      ) : null}
-    </>
-  );
-}
-
-const both = (first: string, second?: string) => (second ? `${first}, ${second}` : first);
-const sizeOf = (policy: Policy) => (policy.minCount > 0 ? sizeText(policy) : undefined);
-const factorOf = (policy: Policy) => (policy.mfaRequired ? 'With a second factor' : undefined);
-
-/** Names in a row, each on one line: a name such as us-east-kafka never breaks at its hyphens. */
-function Names({ text }: Readonly<{ text: string }>) {
-  return text.split(', ').map((name, i, all) => (
-    <Fragment key={name}>
-      <span className={classes.name}>{i < all.length - 1 ? `${name},` : name}</span>{' '}
-    </Fragment>
-  ));
-}
-
-/** The policies in force: what each holds, where, and how it is decided. What is usual, such as any size, is not said. */
-export function policyColumns(
-  places: Places,
-  waiting: ReadonlyMap<string, PendingChange>,
-  activity?: Activity,
-): Column<Policy>[] {
+/** The policies in force and how each is decided; what they hold, and where, is in the map above them. */
+export function policyColumns(waiting: ReadonlyMap<string, PendingChange>, activity?: Activity): Column<Policy>[] {
+  const held = new Map(activity?.policies.map((policy) => [policy.policyId, policy.held]));
   return [
     {
       id: 'name',
@@ -62,54 +31,54 @@ export function policyColumns(
       kind: 'text',
       priority: 'essential',
       wrap: true,
-      max: 36,
-    },
-    {
-      id: 'what',
-      header: 'Holds',
-      accessor: (p) => both(whatText(p, 2), sizeOf(p)),
-      cell: (p) => <Two first={whatText(p, 2)} second={sizeOf(p)} />,
-      kind: 'text',
-      priority: 'essential',
-      wrap: true,
-      max: 40,
-    },
-    {
-      id: 'where',
-      header: 'Where',
-      accessor: (p) => whereText(p, places),
-      cell: (p) => <Names text={whereText(p, places)} />,
-      kind: 'text',
-      priority: 'essential',
-      wrap: true,
-      max: 24,
+      grow: true,
     },
     {
       id: 'wait',
       header: 'Waits at most',
-      accessor: (p) => both(waitLabel(p.ttlSeconds), factorOf(p)),
-      cell: (p) => <Two first={waitLabel(p.ttlSeconds)} second={factorOf(p)} />,
+      accessor: (p) => waitLabel(p.ttlSeconds),
+      kind: 'text',
+      priority: 'essential',
+      grow: false,
+      max: 16,
+    },
+    {
+      id: 'factor',
+      header: 'Second factor',
+      accessor: (p) => (p.mfaRequired ? 'Required' : 'Not required'),
       kind: 'text',
       priority: 'high',
-      wrap: true,
       grow: false,
-      max: 20,
+      max: 16,
     },
-    ...(activity?.ready
+    ...(activity
       ? [
           {
             id: 'held',
-            header: 'Held, 30 days',
-            accessor: (p) => String(activity.byPolicy.get(p.id) ?? 0),
-            cell: (p) => <HeldLately count={activity.byPolicy.get(p.id) ?? 0} total={activity.total} />,
-            kind: 'text',
+            header: `Held ${inPeriod(activity, serverNow())}`,
+            accessor: (p) => held.get(p.id) ?? 0,
+            kind: 'number',
             priority: 'essential',
-            grow: false,
-            min: 16,
-            max: 20,
           } satisfies Column<Policy>,
         ]
       : []),
+    {
+      id: 'changed',
+      header: 'Last changed',
+      accessor: (p) => absoluteLabel(p.changedAt),
+      cell: (p) => (
+        <Text size="sm" span>
+          {p.changedBy},{' '}
+          <Text size="sm" span c="dimmed">
+            <Ago at={p.changedAt} now={serverNow()} />
+          </Text>
+        </Text>
+      ),
+      kind: 'text',
+      priority: 'high',
+      grow: false,
+      max: 28,
+    },
     ...(waiting.size > 0
       ? [
           {

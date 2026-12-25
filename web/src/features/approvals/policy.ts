@@ -4,7 +4,13 @@ import type { Draft, Places, Policy, Trait } from './api.ts';
 import { formatNumber } from '../../ui/number.ts';
 
 /** Each kind of change, with examples of what the server counts as one. */
-export const KINDS: readonly { value: Trait; label: string; about: string }[] = [
+export const KINDS: readonly {
+  value: Trait;
+  label: string;
+  about: string;
+  /** What is left of it once the policy names environments or clusters; none when all of it is. */
+  placed?: string;
+}[] = [
   {
     value: 'DESTRUCTIVE',
     label: 'Destructive changes',
@@ -14,11 +20,13 @@ export const KINDS: readonly { value: Trait; label: string; about: string }[] = 
     value: 'ACCESS_CONTROL',
     label: 'Access changes',
     about: 'Users, roles, teams, API keys, plugins and cluster connections.',
+    placed: 'Only cluster connections: users, roles and plugins belong to no environment.',
   },
   {
     value: 'SETTINGS',
     label: 'Settings changes',
     about: 'Settings, alert rules, notification channels and broker configuration.',
+    placed: 'Only alert rules and broker configuration: the rest belongs to no environment.',
   },
   {
     value: 'BULK',
@@ -29,6 +37,7 @@ export const KINDS: readonly { value: Trait; label: string; about: string }[] = 
     value: 'GATE_INTEGRITY',
     label: 'Changes to approvals',
     about: 'Always held once a policy exists. Choose it to ask for more.',
+    placed: 'Always held, and nearly all of them belong to no environment.',
   },
 ];
 
@@ -176,12 +185,15 @@ export function problems(draft: Draft, taken: readonly string[]): Partial<Record
   return found;
 }
 
+/** What no policy about environments or clusters covers. */
+export const NOT_PLACED = 'Does not cover roles, users and other changes of the whole installation.';
+
 /** Why a policy covers less than it seems to, for whoever writes it. */
 export function gaps(draft: Draft, places: Places): string[] {
   const found: string[] = [];
   const placed = draft.environmentIds.length > 0 || draft.clusterIds.length > 0;
   if (placed) {
-    found.push('Does not cover roles, users and other changes of the whole installation.');
+    found.push(NOT_PLACED);
   }
   if (draft.environmentIds.length > 0 && draft.clusterIds.length > 0 && !places.loading) {
     const reached = places.clusters.some(
@@ -212,7 +224,7 @@ export function differences(before: Draft, after: Draft, places: Places): Differ
     ['Clusters', (d) => all(d.clusterIds.map(places.clusterName), 'Any')],
     ['Size', sizeText],
     ['Waits at most', (d) => waitLabel(d.ttlSeconds)],
-    ['May grow by', (d) => `${d.tolerancePct}%`],
+    ['May affect more than approved', (d) => `${d.tolerancePct}%`],
     ['Second factor', (d) => (d.mfaRequired ? 'Required' : 'Not required')],
   ];
   return rows

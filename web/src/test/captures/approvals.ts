@@ -3,6 +3,7 @@ import { detail } from '../../kernel/approvals/fixtures.ts';
 import { operationDetail } from '../../kernel/operations/fixtures.ts';
 import { pendingChange, plan, policy } from '../../features/approvals/fixtures.ts';
 import { accessFor } from '../accessSummary.ts';
+import { activityOf, trialsOf } from './changes.ts';
 import { pluginsAnswer } from './plugins.ts';
 import { NEVER, Refusal } from './refusal.ts';
 import { operationIn, requestIn } from './requests.ts';
@@ -36,7 +37,6 @@ const POLICIES: S['ApprovalPolicyView'][] = [
     types: ['message.delete', 'message.move', 'subscription.purge', 'transfer.execute'],
     traits: [],
     environmentIds: [],
-    clusterIds: [CLUSTER_IDS['eu-west-artemis'], CLUSTER_IDS['us-east-kafka']],
     minCount: 1000,
     ttlSeconds: 28_800,
     changedAt: '2026-12-15T16:42:00Z',
@@ -284,12 +284,59 @@ function imported(state: string): unknown {
   }
 }
 
-/** The answer in `state`, or `undefined` for what is not about approvals. */
-export function approvalsAnswer(state: string, method: string, url: URL): unknown {
+const APPROVERS: S['ApproverView'][] = [
+  { username: 'daniel.kovacs', roles: ['Messaging lead'] },
+  { username: 'ines.moreau', roles: ['Messaging lead'] },
+  { username: 'mira.okafor', roles: ['Messaging lead'] },
+  { username: 'nadia.rahimi', roles: ['ADMIN'] },
+];
+
+/** What waits: two of others, and one of the reader's own. */
+const WAITS: readonly (readonly ['DECIDABLE' | 'MINE', Partial<S['HeldOperationSummaryView']>])[] = [
+  [
+    'DECIDABLE',
+    { id: WAITING_REQUEST, approvers: { usernames: APPROVERS.map(({ username }) => username), more: false } },
+  ],
+  [
+    'DECIDABLE',
+    {
+      id: 'w2',
+      type: 'user.grant',
+      summary: 'Give mira.okafor the role On call',
+      requesterId: 'u-ines',
+      requesterUsername: 'ines.moreau',
+      clusterId: null,
+      requestedAt: '2026-12-18T11:20:00Z',
+      expiresAt: '2026-12-19T11:20:00Z',
+      approvers: { usernames: ['daniel.kovacs', 'mira.okafor', 'nadia.rahimi'], more: false },
+    },
+  ],
+  [
+    'MINE',
+    {
+      id: 'w3',
+      type: 'subscription.seek',
+      summary: 'Reset the offsets of analytics on us-east-kafka',
+      requesterId: '0198c1a0-0000-7000-8000-0000000000a1',
+      requesterUsername: 'nadia.rahimi',
+      clusterId: CLUSTER_IDS['us-east-kafka'],
+      requestedAt: '2026-12-18T12:46:00Z',
+      expiresAt: '2026-12-18T16:46:00Z',
+      approvers: { usernames: ['daniel.kovacs', 'ines.moreau', 'mira.okafor'], more: false },
+    },
+  ],
+];
+
+/** The answer in `state`, or `undefined` for what is not about approvals; `sent` is the body of a request that has one. */
+export function approvalsAnswer(state: string, method: string, url: URL, sent?: unknown): unknown {
   const path = url.pathname.replace('/api/v1', '');
   const none = ['empty', 'approver', 'release'].includes(state);
   if (method === 'POST') {
     if (path === '/approval-policies/import') return imported(state);
+    if (path === '/approval-policies/trial') {
+      const { policies } = JSON.parse(String(sent)) as S['PolicyTrialRequest'];
+      return trialsOf(policies, none ? [] : POLICIES);
+    }
     const type = /^\/operations\/types\/([^/]+)\/preview$/.exec(path)?.[1];
     return type ? preview(state, type) : undefined;
   }
@@ -309,6 +356,21 @@ export function approvalsAnswer(state: string, method: string, url: URL): unknow
         ],
         url.searchParams.get('clusterId'),
       );
+    case '/approval-policies/activity': {
+      const waiting = none || state === 'idle' ? 0 : WAITS.length;
+      return {
+        ...activityOf(none ? [] : POLICIES),
+        waiting,
+        oldestWaitingAt: waiting > 0 ? '2026-12-18T11:20:00Z' : null,
+        approvers: state === 'approver' ? APPROVERS.slice(3) : APPROVERS,
+        moreApprovers: false,
+      } satisfies S['ApprovalActivityView'];
+    }
+    case '/held-operations': {
+      const scope = url.searchParams.get('scope');
+      const own = none || state === 'idle' ? [] : WAITS.filter(([whose]) => whose === scope);
+      return { items: own.map(([, row]) => ({ ...REQUEST.operation, ...row })), next: null };
+    }
     case '/approval-policies':
       if (state === 'loading') return NEVER;
       if (state === 'error') return refuse('internal', 500, 'The policies could not be read from the database.');

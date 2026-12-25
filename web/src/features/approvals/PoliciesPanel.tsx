@@ -1,21 +1,31 @@
 import { Button, Group } from '@mantine/core';
 import { Link } from '@tanstack/react-router';
 
-import { useActivity, useApprovers } from '../../kernel/approvals/interim.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { ErrorState } from '../../ui/ErrorState.tsx';
+import { LoadingState } from '../../ui/LoadingState.tsx';
 import { Notice } from '../../ui/Notice.tsx';
 import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import { permissionGate } from '../../ui/permissionGate.ts';
 import { Section } from '../../ui/Section.tsx';
 import { DataTable } from '../../ui/table/index.ts';
-import { MANAGE, useDecider, useHandOver, usePendingChanges, usePlaces, usePolicies } from './api.ts';
+import {
+  MANAGE,
+  useActivity,
+  useDecider,
+  useHandOver,
+  usePendingChanges,
+  usePlaces,
+  usePolicies,
+  useWaiting,
+} from './api.ts';
 import { policyColumns } from './columns.tsx';
 import { ExportPolicies } from './ExportPolicies.tsx';
 import { WaitingHandOver } from './HandOver.tsx';
 import { NotAllowed, PluginDecides } from './parts.tsx';
 import classes from './Policies.module.css';
-import { Approvers, Standing, useWaiting, Waiting } from './Overview.tsx';
+import { Coverage } from './Coverage.tsx';
+import { Approvers, Lately, Standing, Waiting, type Waits } from './Overview.tsx';
 import { WithSide } from '../../ui/WithSide.tsx';
 import { SetupState } from './SetupState.tsx';
 
@@ -27,11 +37,17 @@ export function PoliciesPanel() {
   const { status, gate, plugin } = useDecider();
   const policies = usePolicies(mayRead);
   const pending = usePendingChanges(mayRead);
-  const requests = useWaiting();
-  const activity = useActivity();
-  const approvers = useApprovers();
+  const seen = useWaiting();
+  const activity = useActivity(mayRead && !plugin).data;
   const places = usePlaces();
   const changes = pending.data ?? [];
+  // Whoever manages policies sees what is asked of them, also without the permission to decide.
+  const requests: Waits[] = [
+    ...seen,
+    ...changes
+      .filter((change) => !seen.some(({ id }) => id === change.requestId))
+      .map(({ requestId, requestedBy, ...change }) => ({ ...change, id: requestId, requesterUsername: requestedBy })),
+  ].sort((a, b) => Date.parse(a.expiresAt) - Date.parse(b.expiresAt));
   const waiting = new Map(changes.flatMap((change) => (change.policyId ? [[change.policyId, change] as const] : [])));
   const none = policies.data?.length === 0;
   const waitingHere = useHandOver(mayRead ? plugin : undefined);
@@ -56,7 +72,7 @@ export function PoliciesPanel() {
       variant="static"
       label="Approval policies"
       columnsMenu={false}
-      columns={policyColumns(places, waiting, activity)}
+      columns={policyColumns(waiting, activity)}
       data={policies.data ?? []}
       rowKey={(policy) => policy.id}
       loading={policies.isPending}
@@ -105,19 +121,32 @@ export function PoliciesPanel() {
           A policy below may have a change that waits for approval.
         </Notice>
       ) : null}
-      {status?.enforcing && !plugin ? (
-        <div className={classes.contained}>
-          <WithSide sideLabel="Who can approve" side={approvers ? <Approvers people={approvers} /> : null}>
-            <Waiting requests={requests} approvers={approvers} />
-          </WithSide>
-        </div>
-      ) : null}
+      {status?.enforcing && !plugin ? <Waiting requests={requests} activity={activity} /> : null}
       {waitingHere ? <WaitingHandOver waiting={waitingHere} here={policies.data ?? []} /> : null}
       {none && !plugin ? <SetupState approvers={status?.policyApprovers} /> : null}
       {allowed && !none && !waitingHere ? (
-        <Section title="Policies" headingLevel={3}>
-          {table}
-        </Section>
+        <div className={classes.contained}>
+          <WithSide
+            sideLabel="Who can approve, and the last 30 days"
+            side={
+              <div className={classes.sides}>
+                {activity ? <Approvers activity={activity} /> : null}
+                {activity ? <Lately activity={activity} /> : null}
+              </div>
+            }
+          >
+            <Section title="What waits for a second person" headingLevel={3}>
+              {policies.data && !places.loading ? (
+                <Coverage policies={policies.data} places={places} />
+              ) : (
+                <LoadingState label="Loading what waits" blockSize="20rem" />
+              )}
+            </Section>
+            <Section title="Policies" headingLevel={3}>
+              {table}
+            </Section>
+          </WithSide>
+        </div>
       ) : null}
       {/* Beside those that wait, these need a name of their own. */}
       {allowed && !none && waitingHere ? (

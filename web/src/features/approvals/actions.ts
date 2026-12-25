@@ -1,3 +1,5 @@
+import type { Trait } from './api.ts';
+
 /**
  * What an operator calls each operation the gate knows. The server lists the types and not words for them, so the words
  * are here; a type without an entry, such as a plugin's, reads as its own name in words.
@@ -190,6 +192,93 @@ const STEMS: Readonly<Record<string, string>> = {
   'request-reply-expectation': 'request tracing',
   'message-index': 'message search',
 };
+
+/** The kinds the server says each action is, where it does not depend on the request; an area's own, or an action's. */
+const KINDS_OF: Readonly<Record<Area, readonly Trait[]>> = {
+  messages: ['DESTRUCTIVE'],
+  subscriptions: ['SETTINGS'],
+  destinations: ['DESTRUCTIVE'],
+  kafka: ['DESTRUCTIVE'],
+  broker: ['SETTINGS'],
+  clusters: ['ACCESS_CONTROL'],
+  access: ['ACCESS_CONTROL'],
+  alerts: ['SETTINGS'],
+  data: ['SETTINGS'],
+  plugins: ['ACCESS_CONTROL', 'DESTRUCTIVE'],
+  approvals: ['GATE_INTEGRITY', 'ACCESS_CONTROL'],
+  audit: ['DESTRUCTIVE', 'GATE_INTEGRITY'],
+};
+const KINDS_OF_ACTION: Readonly<Record<string, readonly Trait[]>> = {
+  'message.send': [],
+  'message.produce': [],
+  'bulk.execute': ['BULK', 'DESTRUCTIVE'],
+  'message-index.create': ['SETTINGS'],
+  'message-index.update': ['SETTINGS'],
+  'message-index.delete': ['SETTINGS'],
+  'subscription.create': [],
+  'subscription.update': [],
+  'subscription.resume': [],
+  'subscription.reset-counters': [],
+  'subscription.delete': ['DESTRUCTIVE'],
+  'subscription.pause': ['DESTRUCTIVE'],
+  'subscription.seek': ['DESTRUCTIVE'],
+  'connection.close': ['DESTRUCTIVE'],
+  'request-reply-expectation.delete': ['SETTINGS', 'DESTRUCTIVE'],
+  'destination.create-address': [],
+  'artemis.divert.create': [],
+  'broker.update-config': ['DESTRUCTIVE'],
+  'artemis.bridge-credential.forget': ['SETTINGS', 'DESTRUCTIVE'],
+  'cluster.delete': ['ACCESS_CONTROL', 'DESTRUCTIVE'],
+  'environment.delete': ['ACCESS_CONTROL', 'DESTRUCTIVE'],
+  'certificate.delete': ['ACCESS_CONTROL', 'DESTRUCTIVE'],
+};
+
+/** Whether an action is made on a cluster, for the whole installation, or on either. */
+export type Reach = 'cluster' | 'installation' | 'either';
+const REACH_OF: Readonly<Record<Area, Reach>> = {
+  messages: 'cluster',
+  subscriptions: 'cluster',
+  destinations: 'cluster',
+  kafka: 'cluster',
+  broker: 'cluster',
+  clusters: 'installation',
+  access: 'installation',
+  alerts: 'either',
+  data: 'installation',
+  plugins: 'installation',
+  approvals: 'installation',
+  audit: 'installation',
+};
+const REACH_OF_ACTION: Readonly<Record<string, Reach>> = {
+  'cluster.register': 'cluster',
+  'cluster.update': 'cluster',
+  'cluster.node-override': 'cluster',
+  'cluster.assign-environment': 'cluster',
+  'cluster.delete': 'cluster',
+  'notification-channel.create': 'installation',
+  'notification-channel.update': 'installation',
+  'notification-channel.delete': 'installation',
+};
+
+export interface Action {
+  type: string;
+  kinds: readonly Trait[];
+  reach: Reach;
+}
+
+const ACTIONS: readonly Action[] = Object.entries(WORDS).flatMap(([area, words]) =>
+  Object.keys(words).map((type) => ({
+    type,
+    kinds: KINDS_OF_ACTION[type] ?? KINDS_OF[area as Area],
+    reach: REACH_OF_ACTION[type] ?? REACH_OF[area as Area],
+  })),
+);
+
+/** What a policy's action, or all that start alike, stands for. Of one that is not known here no kind is known either. */
+export function actionsNamed(pattern: string): Action[] {
+  const known = ACTIONS.filter(({ type }) => covers(pattern, type));
+  return known.length > 0 ? known : [{ type: pattern, kinds: [], reach: 'either' }];
+}
 
 /** The part of a type before its first dot, or a plugin's id with the colon that ends it. */
 const stemOf = (type: string) => /^[^.:]+[.:]/.exec(type)?.[0];

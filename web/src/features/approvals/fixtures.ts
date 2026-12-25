@@ -1,5 +1,5 @@
 import type { OperationPlan } from '../../kernel/operations/api.ts';
-import type { PendingChange, Places, Policy } from './api.ts';
+import type { Activity, PendingChange, Places, Policy, Trials } from './api.ts';
 
 export const POLICY_ID = '0198c1a0-0000-7000-8000-0000000000b1';
 export const OTHER_ID = '0198c1a0-0000-7000-8000-0000000000b2';
@@ -57,6 +57,40 @@ export function plan(over: Partial<OperationPlan> = {}): OperationPlan {
     etag: 'e1',
     ...over,
   };
+}
+
+const SINCE = () => new Date(Date.now() - 30 * 86_400_000).toISOString();
+
+/** What approvals did in 30 days, for whoever administers users. */
+export function activity(over: Partial<Activity> = {}): Activity {
+  return {
+    since: SINCE(),
+    limited: false,
+    changes: 40,
+    held: 12,
+    rejected: 2,
+    expired: 1,
+    medianDecisionSeconds: 1980,
+    days: [{ from: SINCE(), changes: 40, held: 12 }],
+    policies: [{ policyId: POLICY_ID, held: 12 }],
+    waiting: 0,
+    oldestWaitingAt: null,
+    approvers: [
+      { username: 'alice', roles: ['ADMIN'] },
+      { username: 'bob', roles: ['Messaging lead', 'TEAM_OPERATOR'] },
+    ],
+    moreApprovers: false,
+    ...over,
+  };
+}
+
+/** What one policy would have held of 40 changes. */
+export function tried(over: Partial<Trials['policies'][number]> = {}): Trials['policies'][number] {
+  return { held: 12, untold: 0, days: [{ from: SINCE(), changes: 40, held: 12 }], examples: [], ...over };
+}
+
+export function trials(policies: Trials['policies'], over: Partial<Trials> = {}): Trials {
+  return { since: SINCE(), limited: false, changes: 40, policies, ...over };
 }
 
 /** The operation types of an installation with one plugin. */
