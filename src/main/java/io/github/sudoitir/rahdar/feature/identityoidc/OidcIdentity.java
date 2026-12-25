@@ -6,10 +6,16 @@ import java.util.List;
 import java.util.stream.StreamSupport;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.http.converter.FormHttpMessageConverter;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.oauth2.client.endpoint.RestClientAuthorizationCodeTokenResponseClient;
+import org.springframework.security.oauth2.client.http.OAuth2ErrorResponseErrorHandler;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.security.oauth2.core.http.converter.OAuth2AccessTokenResponseHttpMessageConverter;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
 
 /**
  * One redirect provider per configured OpenID Connect client registration (ADR-0040). Opt-in:
@@ -49,7 +55,24 @@ class OidcIdentity implements IdentityProviders {
         if (repository != null) {
             http.oauth2Login(oauth2 -> oauth2.successHandler(successHandler)
                     .authorizationEndpoint(
-                            endpoint -> endpoint.authorizationRequestResolver(stepUp.resolver(repository))));
+                            endpoint -> endpoint.authorizationRequestResolver(stepUp.resolver(repository)))
+                    .tokenEndpoint(endpoint -> endpoint.accessTokenResponseClient(tokenClient())));
         }
+    }
+
+    /**
+     * Spring Security's own, on the JDK's client. Left to itself it takes any other client it finds on the class path, and
+     * Apache's sends a request again after a 503, though a code can be used only once.
+     */
+    static RestClientAuthorizationCodeTokenResponseClient tokenClient() {
+        RestClientAuthorizationCodeTokenResponseClient client = new RestClientAuthorizationCodeTokenResponseClient();
+        client.setRestClient(RestClient.builder()
+                .requestFactory(new JdkClientHttpRequestFactory())
+                .configureMessageConverters(converters -> converters
+                        .addCustomConverter(new FormHttpMessageConverter())
+                        .addCustomConverter(new OAuth2AccessTokenResponseHttpMessageConverter()))
+                .defaultStatusHandler(new OAuth2ErrorResponseErrorHandler())
+                .build());
+        return client;
     }
 }
