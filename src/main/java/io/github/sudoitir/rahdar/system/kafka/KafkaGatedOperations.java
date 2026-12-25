@@ -115,7 +115,8 @@ class KafkaGatedOperations {
                 changes::estimate,
                 changes::replay,
                 clusters,
-                Set.of("/set"));
+                Set.of("/set"),
+                _ -> Set.of(Trait.DESTRUCTIVE, Trait.SETTINGS));
     }
 
     private static List<DisplayRow> settingRows(String cluster, DisplayRow target, List<DisplayRow> settings) {
@@ -268,7 +269,7 @@ class KafkaGatedOperations {
                 changes::replay,
                 clusters,
                 Set.of(),
-                p -> Set.of(Trait.DESTRUCTIVE, Trait.ACCESS_CONTROL));
+                _ -> Set.of(Trait.DESTRUCTIVE, Trait.ACCESS_CONTROL));
     }
 
     @Bean

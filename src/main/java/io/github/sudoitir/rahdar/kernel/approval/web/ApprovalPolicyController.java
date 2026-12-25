@@ -1,18 +1,23 @@
 package io.github.sudoitir.rahdar.kernel.approval.web;
 
+import io.github.sudoitir.rahdar.kernel.approval.PolicyActivity;
 import io.github.sudoitir.rahdar.kernel.approval.policy.ApprovalPolicies;
 import io.github.sudoitir.rahdar.kernel.approval.policy.ApprovalPolicyFile;
 import io.github.sudoitir.rahdar.kernel.approval.policy.ApprovalPolicyRequest;
 import io.github.sudoitir.rahdar.kernel.approval.policy.PolicyFiles;
+import io.github.sudoitir.rahdar.kernel.approval.web.ApprovalPolicyViews.ApprovalActivityView;
 import io.github.sudoitir.rahdar.kernel.approval.web.ApprovalPolicyViews.ApprovalPolicyImportRequest;
 import io.github.sudoitir.rahdar.kernel.approval.web.ApprovalPolicyViews.ApprovalPolicyImportView;
 import io.github.sudoitir.rahdar.kernel.approval.web.ApprovalPolicyViews.ApprovalPolicyUpdateRequest;
 import io.github.sudoitir.rahdar.kernel.approval.web.ApprovalPolicyViews.ApprovalPolicyView;
 import io.github.sudoitir.rahdar.kernel.approval.web.ApprovalPolicyViews.PendingPolicyChangeView;
+import io.github.sudoitir.rahdar.kernel.approval.web.ApprovalPolicyViews.PolicyTrialRequest;
+import io.github.sudoitir.rahdar.kernel.approval.web.ApprovalPolicyViews.PolicyTrialsView;
 import io.github.sudoitir.rahdar.kernel.core.Cursor;
 import io.github.sudoitir.rahdar.kernel.core.CursorPage;
 import io.github.sudoitir.rahdar.kernel.core.PagedView;
 import io.github.sudoitir.rahdar.kernel.gate.HeldResponse;
+import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -38,6 +43,7 @@ public class ApprovalPolicyController {
 
     private final ApprovalPolicies policies;
     private final PolicyFiles files;
+    private final PolicyActivity activity;
 
     /** The policies in force, by name. With none, nothing is held unless a plugin decides. */
     @GetMapping
@@ -50,6 +56,28 @@ public class ApprovalPolicyController {
     @GetMapping("/pending")
     public PagedView<PendingPolicyChangeView> pending() {
         return PagedView.whole(policies.pending()).map(PendingPolicyChangeView::of);
+    }
+
+    /**
+     * What approvals did in the last 30 days, what waits now and who can approve. It counts every change, also on clusters
+     * the caller may not see.
+     */
+    @GetMapping("/activity")
+    public ApprovalActivityView activity() {
+        return ApprovalActivityView.of(activity.activity());
+    }
+
+    /**
+     * What policies would have held of the changes of the last 30 days, each on its own. It stores nothing, and a policy
+     * need not be complete: only what it covers counts, not its name or how it is approved.
+     */
+    @PostMapping("/trial")
+    public PolicyTrialsView trial(@RequestBody PolicyTrialRequest request) {
+        if (request.policies() == null || request.policies().stream().anyMatch(Objects::isNull)) {
+            throw new IllegalArgumentException("A trial needs policies.");
+        }
+        return PolicyTrialsView.of(activity.tried(
+                request.policies().stream().map(ApprovalPolicyRequest::toDraft).toList()));
     }
 
     /** Every version of every policy, the deleted ones included, as a file that {@code /import} reads. */

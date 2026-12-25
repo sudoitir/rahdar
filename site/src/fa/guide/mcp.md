@@ -38,6 +38,8 @@ Rahdar با [Model Context Protocol](https://modelcontextprotocol.io) کار م�
 }
 ```
 
+کلاینت‌هایی که MCP نسخه‌ی 2026-07-28 را می‌فهمند و کلاینت‌های نسخه‌های قبلی به همین آدرس وصل می‌شوند و همان ابزارها را می‌بینند. صفحه‌ی وبی که روی سایت دیگری است نمی‌تواند آن را صدا بزند: درخواستی که `Origin` آن آدرس خود Rahdar نباشد `403` می‌گیرد.
+
 برای آزمون سریع، بدون هیچ کلاینتی:
 
 ```bash
@@ -73,6 +75,7 @@ curl -s https://rahdar.example.com/mcp \
 | Tool | `produce_record` | پیش‌نمایش یک رکورد برای یک topic، یا ارسال آن با `etag` همان پیش‌نمایش |
 | Tool | `copy_records` | پیش‌نمایش کپی رکوردهای یک topic به topic دیگر، یا فرستادن دوباره‌ی رکوردهای یک dead-letter topic، و اجرای آن با `planHash` همان پیش‌نمایش؛ چیزی را حذف نمی‌کند |
 | Tool | `describe_topology` | کلاستر هر سیستمی همان‌طور که **Observe → Topology** نشان می‌دهد: گروه‌ها، نودها با وضعیت و بارشان (عددی که broker گزارش نکند null است و دلیلش کنارش می‌آید)، یال‌ها، نوار سلامت و آنچه نیاز به توجه دارد. به `cluster:read` نیاز دارد |
+| Tool | `prepare_cluster` | پیوندی به **Register cluster** که نشانی‌ها و نام‌های کاربری در آن پر شده‌اند. گذرواژه را خود شخص همان‌جا وارد می‌کند، اتصال را می‌آزماید و کلاستر را ثبت می‌کند. فراخوانی‌ای که گذرواژه یا توکن داشته باشد رد می‌شود. به `cluster:write` نیاز دارد |
 | Tool | `kafka_list_groups`، `kafka_describe_group` | consumer groupها با وضعیت، اعضا و lag، و پارتیشن‌ها و اعضای یک گروه |
 | Tool | `kafka_preview_offset_reset`، `kafka_reset_offsets` | آنچه یک reset جابه‌جا می‌کند، و خودِ reset که بر پایه‌ی همان پیش‌نمایش اجرا می‌شود |
 | Tool | `kafka_topic_config`، `kafka_set_topic_config` | تنظیمات یک topic و منشأ هر تنظیم، و تغییر آن‌ها |

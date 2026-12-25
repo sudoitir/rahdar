@@ -150,6 +150,28 @@ class HeldStore {
                 requesterId);
     }
 
+    /** What this user asked for, and with an API token only what was asked with it, listed as {@link #list} does. */
+    List<HeldRow> requestedBy(UUID requesterId, UUID tokenId, Collection<HeldState> states, UUID before, int limit) {
+        return jdbc.query(
+                SELECT_HELD
+                        + " WHERE requester_id = ? AND (?::uuid IS NULL OR token_id = ?)"
+                        + " AND (cardinality(?::text[]) = 0 OR state = ANY (?::text[])) AND (?::uuid IS NULL OR id < ?)"
+                        + " ORDER BY id DESC LIMIT ?",
+                rows,
+                requesterId,
+                tokenId,
+                tokenId,
+                states(states),
+                states(states),
+                before,
+                before,
+                limit);
+    }
+
+    private static String states(Collection<HeldState> states) {
+        return states.stream().map(HeldState::name).collect(Collectors.joining(",", "{", "}"));
+    }
+
     /** Newest first, with an id below {@code before} when given (ids are time-ordered). */
     List<HeldRow> list(
             Collection<HeldState> states, UUID requesterId, String providerId, UUID clusterId, UUID before, int limit) {

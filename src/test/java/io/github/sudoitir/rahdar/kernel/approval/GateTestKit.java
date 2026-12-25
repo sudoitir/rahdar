@@ -31,6 +31,7 @@ import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -81,6 +82,8 @@ class GateTestKit {
         final AtomicInteger tokens = new AtomicInteger();
         /** Runs inside the purge action, before it records: a test makes the action fail or be interrupted here. */
         volatile Runnable duringPurge = () -> {};
+        /** The same inside the copy action. */
+        volatile Consumer<CopyParams> duringCopy = params -> {};
 
         private final OperationGate gate;
         private final PermissionResolver permissions;
@@ -102,6 +105,7 @@ class GateTestKit {
         int copy(CopyParams params) {
             authorize();
             return gate.run(Operation.of(params), () -> {
+                duringCopy.accept(params);
                 copiedTo.add(params.target());
                 return copiedTo.size();
             });

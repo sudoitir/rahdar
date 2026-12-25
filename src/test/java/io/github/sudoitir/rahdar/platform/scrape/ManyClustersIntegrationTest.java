@@ -153,6 +153,13 @@ class ManyClustersIntegrationTest {
         return age == null ? 1e9 : age;
     }
 
+    private static double refused() {
+        return rahdar.getBean(MeterRegistry.class)
+                .get("hikaricp.connections.timeout")
+                .counter()
+                .count();
+    }
+
     @Test
     void slowClustersDelayNoOther() {
         await("every fast cluster is read in both tiers")
@@ -161,6 +168,8 @@ class ManyClustersIntegrationTest {
                         oldest("broker_node", "last_seen_at") < 1e9 && oldest("subscription_snapshot", "ts") < 1e9);
         waitFor(ANSWERS_AFTER); // let the first reads of the slow ones overlap the passes that are measured
 
+        // A hundred clusters that all arrive at once are not what is measured here.
+        double refusedBefore = refused();
         double worstNode = 0;
         double worstQueues = 0;
         long until = System.nanoTime() + WINDOW.toNanos();
@@ -169,10 +178,7 @@ class ManyClustersIntegrationTest {
             worstQueues = Math.max(worstQueues, oldest("subscription_snapshot", "ts"));
             waitFor(Duration.ofMillis(200));
         }
-        double refused = rahdar.getBean(MeterRegistry.class)
-                .get("hikaricp.connections.timeout")
-                .counter()
-                .count();
+        double refused = refused() - refusedBefore;
         log.info("oldest node reading {} s, oldest queue reading {} s, refused {}", worstNode, worstQueues, refused);
 
         // Not the ages, which a busy test machine stretches: a pass that waits for a slow cluster is what makes them

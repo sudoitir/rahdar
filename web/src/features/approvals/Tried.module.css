@@ -1,0 +1,93 @@
+.tried {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-lg);
+}
+
+.said {
+  margin: 0;
+  font-size: var(--mantine-font-size-lg);
+  font-weight: var(--as-font-weight-medium);
+  line-height: var(--mantine-line-height-xs);
+  text-wrap: balance;
+}
+
+.more {
+  margin: var(--mantine-spacing-xs) 0 0;
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-sm);
+}
+
+.days {
+  margin: 0;
+}
+
+.bars {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--mantine-spacing-xxs);
+  block-size: 4.5rem;
+  border-block-end: var(--as-border-w) solid var(--as-border-strong);
+}
+
+.bar {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  justify-content: flex-end;
+  background: color-mix(in srgb, var(--as-chart-2) 45%, var(--as-surface-raised));
+}
+
+.bar > span {
+  background: var(--as-text);
+}
+
+.axis {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--mantine-spacing-md);
+  margin-block-start: var(--mantine-spacing-xs);
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+}
+
+.key {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+}
+
+.key i {
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  background: color-mix(in srgb, var(--as-chart-2) 45%, var(--as-surface-raised));
+}
+
+.key i:not(:first-child) {
+  margin-inline-start: var(--mantine-spacing-sm);
+}
+
+.key i[data-held] {
+  background: var(--as-text);
+}
+
+.examples {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.examples li {
+  display: flex;
+  flex-direction: column;
+  padding-block: var(--mantine-spacing-sm);
+  border-block-start: var(--as-border-w) solid var(--as-border);
+  overflow-wrap: anywhere;
+}
+
+.quiet {
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+}

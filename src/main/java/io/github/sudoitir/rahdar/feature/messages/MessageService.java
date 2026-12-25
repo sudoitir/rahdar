@@ -38,7 +38,6 @@ import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.core.ResourceForbiddenException;
-import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
 import io.github.sudoitir.rahdar.kernel.gate.Operation;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
@@ -1557,11 +1556,20 @@ public class MessageService {
             audit.succeed(event, affected);
             publishQueuesAfterCommit(clusterId, queueName);
             return new Attempt.Ok<>(new Outcome.Affected(affected, node));
+        } catch (PartWay e) {
+            audit.failPartial(event, e.done, e.getMessage());
+            publishQueuesAfterCommit(clusterId, queueName);
+            if (e.failure instanceof BrokerConnectionException connection) {
+                return new Attempt.Failed<>(connection.kind(), connection.getMessage());
+            }
+            throw e.failure;
         } catch (BrokerConnectionException e) {
             audit.fail(event, e.getMessage());
             return new Attempt.Failed<>(e.kind(), e.getMessage());
-        } catch (IllegalArgumentException e) {
-            // A filter the broker rejected. The row is closed as failed rather than left pending.
+        } catch (BulkCapExceededException e) {
+            throw e;
+        } catch (RuntimeException e) {
+            // Such as a filter the broker rejected. The row is closed as failed rather than left pending.
             audit.fail(event, e.getMessage());
             throw e;
         }
@@ -1668,7 +1676,9 @@ public class MessageService {
                 return new Attempt.Failed<>(connection.kind(), connection.getMessage());
             }
             throw translated;
-        } catch (StalePreviewException e) {
+        } catch (BulkCapExceededException e) {
+            throw e;
+        } catch (RuntimeException e) {
             audit.fail(event, e.getMessage());
             throw e;
         }
@@ -1765,6 +1775,12 @@ public class MessageService {
         } catch (BrokerConnectionException e) {
             audit.fail(event, e.getMessage());
             return new Attempt.Failed<>(e.kind(), e.getMessage());
+        } catch (BulkCapExceededException e) {
+            throw e;
+        } catch (RuntimeException e) {
+            // Such as a queue that is gone: the row is closed as failed rather than left pending.
+            audit.fail(event, e.getMessage());
+            throw e;
         }
     }
 
@@ -1890,15 +1906,31 @@ public class MessageService {
     private long retryFromCheckedOrigins(QueueAction call) {
         long retried = 0;
         for (String origin : call.scope().addresses()) {
-            retried += messages.byFilter(
-                            call.clusterId(),
-                            call.resolved().node().getId(),
-                            call.queue(),
-                            originFilter(origin),
-                            new Retry())
-                    .done();
+            try {
+                retried += messages.byFilter(
+                                call.clusterId(),
+                                call.resolved().node().getId(),
+                                call.queue(),
+                                originFilter(origin),
+                                new Retry())
+                        .done();
+            } catch (RuntimeException e) {
+                throw retried == 0 ? e : new PartWay(retried, e);
+            }
         }
         return retried;
+    }
+
+    /** An action that failed after it had acted on some messages. */
+    private static final class PartWay extends RuntimeException {
+        private final long done;
+        private final RuntimeException failure;
+
+        PartWay(long done, RuntimeException failure) {
+            super(failure.getMessage(), failure);
+            this.done = done;
+            this.failure = failure;
+        }
     }
 
     /**

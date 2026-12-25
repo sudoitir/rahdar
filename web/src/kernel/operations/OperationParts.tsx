@@ -42,23 +42,36 @@ const COLUMNS: Column<OperationStep>[] = [
 /** The server lists at most this many steps of one operation. */
 const MOST_STEPS = 200;
 
+/** What the reader is told of the steps they may not read: how many, and nothing else. */
+function elsewhereWords(count: number, more: boolean): string {
+  const some = `${formatNumber(count)}${more ? ' more' : ''}`;
+  return count === 1 ? `${some} step is where you have no access.` : `${some} steps are where you have no access.`;
+}
+
 /** What an operation did, step by step, as the audit log has it. */
-export function OperationSteps({ steps }: Readonly<{ steps: readonly OperationStep[] }>) {
+export function OperationSteps({ steps, elsewhere }: Readonly<{ steps: readonly OperationStep[]; elsewhere: number }>) {
   return (
     <>
-      <DataTable
-        variant="static"
-        columnsMenu={false}
-        label="Steps"
-        columns={COLUMNS}
-        data={[...steps]}
-        rowKey={(s) => String(s.id)}
-        height={{ maxRows: 12 }}
-        empty={null}
-      />
+      {steps.length > 0 ? (
+        <DataTable
+          variant="static"
+          columnsMenu={false}
+          label="Steps"
+          columns={COLUMNS}
+          data={[...steps]}
+          rowKey={(s) => String(s.id)}
+          height={{ maxRows: 12 }}
+          empty={null}
+        />
+      ) : null}
       {steps.length >= MOST_STEPS ? (
         <Text size="sm" c="dimmed">
           The first {MOST_STEPS} steps. The audit log has the rest.
+        </Text>
+      ) : null}
+      {elsewhere > 0 ? (
+        <Text size="sm" c="dimmed">
+          {elsewhereWords(elsewhere, steps.length > 0)}
         </Text>
       ) : null}
     </>

@@ -54,6 +54,9 @@ class OperationRuns {
     static final String UNCONFIRMED = "It was not confirmed, so it may or may not have taken effect.";
     static final String NEVER_RECORDED = "Its outcome was never recorded. Check the audit log for what was done.";
 
+    /** What is said when nothing else is known: these tell of no cluster. */
+    static final Set<String> OWN_WORDS = Set.of(REPLICA_GONE, UNCONFIRMED, NEVER_RECORDED);
+
     /** What this instance knows of an operation it runs. Guarded by itself. */
     private static final class Live {
         private int holds;

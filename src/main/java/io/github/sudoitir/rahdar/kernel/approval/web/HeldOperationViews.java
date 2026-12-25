@@ -194,9 +194,20 @@ public final class HeldOperationViews {
             @Schema(requiredMode = REQUIRED) Instant expiresAt,
             @Schema(nullable = true) String approverUsername,
             @Schema(nullable = true) Instant decidedAt,
-            @Schema(nullable = true) Instant finishedAt) {
+            @Schema(nullable = true) Instant finishedAt,
+
+            @Schema(
+                    nullable = true,
+                    description =
+                            "Who may approve it now, in a list asked for with approvers=true. Null when it no longer"
+                                    + " waits or that cannot be told.")
+            HeldApproversView approvers) {
 
         static HeldOperationSummaryView of(HeldOperationView view) {
+            return of(view, null);
+        }
+
+        static HeldOperationSummaryView of(HeldOperationView view, Approvals.Approvers approvers) {
             return new HeldOperationSummaryView(
                     view.id(),
                     view.type(),
@@ -210,7 +221,8 @@ public final class HeldOperationViews {
                     view.expiresAt(),
                     view.approverUsername(),
                     view.decidedAt(),
-                    view.finishedAt());
+                    view.finishedAt(),
+                    HeldApproversView.of(approvers));
         }
     }
 
@@ -222,7 +234,11 @@ public final class HeldOperationViews {
 
         static HeldOperationPageView of(Approvals.Page page) {
             return new HeldOperationPageView(
-                    page.items().stream().map(HeldOperationSummaryView::of).toList(), page.next());
+                    page.items().stream()
+                            .map(item -> HeldOperationSummaryView.of(
+                                    item, page.approvers().get(item.id())))
+                            .toList(),
+                    page.next());
         }
     }
 
