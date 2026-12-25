@@ -325,6 +325,28 @@ class KafkaConnectorChangesTest {
     }
 
     @Test
+    void aPlannedCreateAndDeleteHoldTheStateTheyReadAndKeepASecretApart() {
+        when(catalog.previewCreate(eq(NAME), any()))
+                .thenReturn(preview(
+                        "e1",
+                        true,
+                        List.of(plain("topics", null, "orders", Kind.ADDED), secret("password", Kind.ADDED))));
+
+        ConnectorChangeParams create =
+                changes.planCreate(CLUSTER, NAME, Map.of("topics", "orders", "password", SECRET));
+
+        assertThat(create.set()).containsOnlyKeys("topics");
+        assertThat(create.toString()).doesNotContain(SECRET);
+        assertThat(changes.estimate(create).etag()).isEqualTo(create.etag());
+
+        when(catalog.previewDelete(NAME)).thenReturn(preview("e2", true, List.of()));
+        ConnectorChangeParams delete = changes.planDelete(CLUSTER, NAME);
+        assertThat(changes.estimate(delete).etag()).isEqualTo(delete.etag());
+        verify(catalog, never()).create(any(), any(), any());
+        verify(catalog, never()).delete(any(), any());
+    }
+
+    @Test
     void aSettingConnectRefusesIsAProblemAndNothingIsApplied() {
         when(catalog.previewCreate(eq(NAME), any())).thenReturn(preview("e1", false, List.of()));
 
