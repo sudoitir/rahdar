@@ -29,7 +29,8 @@ final class KafkaAclAccess {
             "alter_configs",
             "idempotent_write",
             "create_tokens",
-            "describe_tokens");
+            "describe_tokens",
+            "two_phase_commit");
 
     private static final Set<String> IMPLY_DESCRIBE = Set.of("read", "write", "delete", "alter");
 

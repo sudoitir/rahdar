@@ -102,11 +102,17 @@ public class KafkaReplication {
     }
 
     public ElectionOutcome elect(UUID clusterId, PartitionSelection request) {
+        ElectParams params = planElection(clusterId, request);
+        KafkaEtags.require(request.etag(), params.etag());
+        return gatedElect(params);
+    }
+
+    /** The parameters that elect them as they are now. */
+    ElectParams planElection(UUID clusterId, PartitionSelection request) {
         List<NamedPartition> named = named(request == null ? null : request.partitions());
         named.forEach(partition -> requireUpdate(clusterId, partition.topic()));
-        ElectionPreview preview = electionPlan(clusterId, named).view();
-        KafkaEtags.require(request.etag(), preview.etag());
-        return gatedElect(new ElectParams(clusterId, named, request.etag()));
+        return new ElectParams(
+                clusterId, named, electionPlan(clusterId, named).view().etag());
     }
 
     public ReassignPreview previewReassign(UUID clusterId, String topic, int partition, ReplicaMoveRequest request) {
@@ -122,10 +128,16 @@ public class KafkaReplication {
     }
 
     public ReassignOutcome reassign(UUID clusterId, String topic, int partition, ReplicaMoveRequest request) {
-        ReassignPreview preview = previewReassign(clusterId, topic, partition, request);
-        KafkaEtags.require(request.etag(), preview.etag());
-        return gatedReassign(new ReassignParams(
-                clusterId, topic, partition, replicas(request), request.throttleBytesPerSecond(), request.etag()));
+        ReassignParams params = planReassign(clusterId, topic, partition, request);
+        KafkaEtags.require(request.etag(), params.etag());
+        return gatedReassign(params);
+    }
+
+    /** The parameters that move the replicas as they are now. */
+    ReassignParams planReassign(UUID clusterId, String topic, int partition, ReplicaMoveRequest request) {
+        String etag = previewReassign(clusterId, topic, partition, request).etag();
+        return new ReassignParams(
+                clusterId, topic, partition, replicas(request), request.throttleBytesPerSecond(), etag);
     }
 
     public CancelPreview previewCancel(UUID clusterId, PartitionSelection request) {
@@ -135,11 +147,17 @@ public class KafkaReplication {
     }
 
     public CancelOutcome cancel(UUID clusterId, PartitionSelection request) {
+        CancelParams params = planCancel(clusterId, request);
+        KafkaEtags.require(request.etag(), params.etag());
+        return gatedCancel(params);
+    }
+
+    /** The parameters that cancel the moves as they are now. */
+    CancelParams planCancel(UUID clusterId, PartitionSelection request) {
         List<NamedPartition> named = named(request == null ? null : request.partitions(), EMPTY_CANCEL);
         named.forEach(partition -> requireUpdate(clusterId, partition.topic()));
-        CancelPreview preview = cancelPlan(clusterId, named).view();
-        KafkaEtags.require(request.etag(), preview.etag());
-        return gatedCancel(new CancelParams(clusterId, named, request.etag()));
+        return new CancelParams(
+                clusterId, named, cancelPlan(clusterId, named).view().etag());
     }
 
     public List<ReassignmentRow> reassignments(UUID clusterId) {

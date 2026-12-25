@@ -137,6 +137,20 @@ class OperationTypesIntegrationTest extends PostgresIntegrationTest {
         assertThat(service.purged).isEmpty();
     }
 
+    /** The state key of some types is a hash over a stored password, which must not leave to be tried against guesses. */
+    @Test
+    void theEtagIsKeyedAndOneUsersDoesNotRunForAnother() {
+        OperationTypes.Plan plan = types.preview(PURGE, ORDERS);
+        assertThat(types.preview(PURGE, ORDERS).etag()).isEqualTo(plan.etag());
+        assertThat(plan.effect().etag()).doesNotContain(state.etag);
+
+        signIn(GateTestKit.SERVICE_PERMISSION);
+
+        assertThat(types.preview(PURGE, ORDERS).etag()).isNotEqualTo(plan.etag());
+        assertThatThrownBy(() -> types.run(PURGE, ORDERS, plan.etag())).isInstanceOf(StalePreviewException.class);
+        assertThat(service.purged).isEmpty();
+    }
+
     @Test
     void aCallerWithoutThePermissionLearnsNothing() {
         signIn(Permissions.CLUSTER_READ);
