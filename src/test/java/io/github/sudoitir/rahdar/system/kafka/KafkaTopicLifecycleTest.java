@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
@@ -63,8 +65,11 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.context.ApplicationEventPublisher;
 
@@ -277,6 +282,60 @@ class KafkaTopicLifecycleTest {
                 .hasMessageContaining("member-1")
                 .hasMessageContaining("member-2");
         verify(operations, never()).execute(any(), any(), any(), any());
+    }
+
+    private static BrokerException failure(Status status, String reason, Dispatch dispatch, String message) {
+        return new BrokerException(status, ErrorInfo.of(reason), dispatch, null, message);
+    }
+
+    /** Create, partition increase, topic delete and group delete, each up to the broker. */
+    private Map<String, ThrowingCallable> changes() {
+        when(operations.preview(any(), any(Operation.Create.class), any())).thenReturn(createPreview("e"));
+        when(operations.preview(any(), any(Operation.Update.class), any())).thenReturn(increasePreview(6, "e"));
+        when(operations.preview(any(), any(Operation.Delete.class), any())).thenReturn(deletePreview(10, "e"));
+        String fingerprint = lifecycle.previewDelete(CLUSTER, "orders").fingerprint();
+        return Map.of(
+                "create",
+                () -> lifecycle.create(CLUSTER, new CreateRequest("orders", 6, 3, null, "e")),
+                "partitions",
+                () -> lifecycle.increasePartitions(CLUSTER, "orders", new PartitionsRequest(12, "e")),
+                "topic",
+                () -> lifecycle.deleteTopic(CLUSTER, "orders", new TopicApplyRequest("e", fingerprint, false)),
+                "group",
+                () -> lifecycle.deleteGroup(CLUSTER, "billing", new TopicApplyRequest("e", null, false)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"create", "partitions", "topic", "group"})
+    void aRefusalOfTheBrokerIsAuditedAsFailedWithItsReason(String change) {
+        ThrowingCallable run = changes().get(change);
+        when(operations.execute(any(), any(), any(), any()))
+                .thenThrow(failure(
+                        Status.FAILED_PRECONDITION,
+                        ErrorReasons.INVALID_ARGUMENT,
+                        Dispatch.REJECTED,
+                        "A policy on the cluster refused this"));
+
+        assertThatThrownBy(run).hasMessageContaining("A policy on the cluster refused this");
+
+        verify(audit).fail(any(), contains("A policy on the cluster refused this"));
+        verify(audit, never()).inDoubt(any(), any());
+        verify(audit, never()).finish(any(), anyBoolean(), anyLong(), any(), any());
+        verify(events, never()).publishEvent(any(ResourceCreated.class));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"create", "partitions", "topic", "group"})
+    void aTimeoutAfterTheRequestWasSentIsAuditedAsInDoubt(String change) {
+        ThrowingCallable run = changes().get(change);
+        when(operations.execute(any(), any(), any(), any()))
+                .thenThrow(failure(
+                        Status.UNAVAILABLE, ErrorReasons.UNREACHABLE, Dispatch.IN_DOUBT, "Nothing answered in time"));
+
+        assertThatThrownBy(run).hasMessageContaining("Nothing answered in time");
+
+        verify(audit).inDoubt(any(), contains("Nothing answered in time"));
+        verify(audit, never()).fail(any(), any());
     }
 
     private static Preview deletePreview(long records, String etag, String... groups) {

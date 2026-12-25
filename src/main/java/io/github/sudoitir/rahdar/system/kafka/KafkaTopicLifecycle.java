@@ -1,7 +1,9 @@
 package io.github.sudoitir.rahdar.system.kafka;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import io.github.sudoitir.openbroker.BrokerException;
 import io.github.sudoitir.openbroker.ClusterConnection;
+import io.github.sudoitir.openbroker.Dispatch;
 import io.github.sudoitir.openbroker.kafka.admin.KafkaKinds;
 import io.github.sudoitir.openbroker.messaging.Count;
 import io.github.sudoitir.openbroker.model.Attributes;
@@ -288,9 +290,7 @@ public class KafkaTopicLifecycle {
         // No precondition: a create's preview etag is the constant "this name is absent", and the driver
         // enforces an ifMatch by reading the topic — which does not exist yet, so it answers 404 and no
         // topic is ever created. The re-preview above, under the caller's etag, refuses a stale confirmation.
-        KafkaFailures.call(() -> operations(p.clusterId())
-                .execute(topic(p.name()), new Operation.Create(attributes(request)), Scope.whole(), Precondition.none())
-                .orThrow());
+        execute(event, p.clusterId(), topic(p.name()), new Operation.Create(attributes(request)), Precondition.none());
         audit.finish(event, false, 1, null, Map.of(STATUS, APPLIED, SCOPE, WHOLE_CLUSTER));
         events.publishEvent(new ResourceCreated(p.clusterId(), ResourceType.DESTINATION, p.name()));
         return applied();
@@ -316,9 +316,7 @@ public class KafkaTopicLifecycle {
         params.put("override", p.override());
         AuditEvent event = audit.begin(
                 actors.resolve(), "DELETE_TOPIC", DESTINATION, p.topic(), p.clusterId(), null, params, false);
-        KafkaFailures.call(() -> operations(p.clusterId())
-                .execute(topic(p.topic()), Operation.delete(), Scope.whole(), Precondition.ifMatch(p.etag()))
-                .orThrow());
+        execute(event, p.clusterId(), topic(p.topic()), Operation.delete(), Precondition.ifMatch(p.etag()));
         audit.finish(
                 event,
                 false,
@@ -335,13 +333,12 @@ public class KafkaTopicLifecycle {
                 Map.of("from", String.valueOf(preview.currentPartitions()), "to", String.valueOf(p.partitions()));
         AuditEvent event = audit.begin(
                 actors.resolve(), "INCREASE_PARTITIONS", DESTINATION, p.topic(), p.clusterId(), null, params, false);
-        KafkaFailures.call(() -> operations(p.clusterId())
-                .execute(
-                        topic(p.topic()),
-                        new Operation.Update(partitionPatch(p.partitions())),
-                        Scope.whole(),
-                        Precondition.ifMatch(p.etag()))
-                .orThrow());
+        execute(
+                event,
+                p.clusterId(),
+                topic(p.topic()),
+                new Operation.Update(partitionPatch(p.partitions())),
+                Precondition.ifMatch(p.etag()));
         audit.finish(
                 event,
                 false,
@@ -363,11 +360,33 @@ public class KafkaTopicLifecycle {
                 null,
                 Map.of("state", preview.note() == null ? "" : preview.note()),
                 false);
-        KafkaFailures.call(() -> operations(p.clusterId())
-                .execute(group(p.group()), Operation.delete(), Scope.whole(), Precondition.ifMatch(p.etag()))
-                .orThrow());
+        execute(event, p.clusterId(), group(p.group()), Operation.delete(), Precondition.ifMatch(p.etag()));
         audit.finish(event, false, 1, null, Map.of(STATUS, APPLIED, SCOPE, WHOLE_CLUSTER));
         return applied();
+    }
+
+    /**
+     * Asks the broker for the change. When that fails, the event says how: refused or never sent is failed, and sent
+     * without an answer is in doubt, as it may have taken effect.
+     */
+    private void execute(
+            AuditEvent event, UUID clusterId, ResourceId id, Operation operation, Precondition precondition) {
+        try {
+            operations(clusterId)
+                    .execute(id, operation, Scope.whole(), precondition)
+                    .orThrow();
+        } catch (BrokerException e) {
+            RuntimeException failure = KafkaFailures.translate(e);
+            if (e.dispatch() == Dispatch.IN_DOUBT) {
+                audit.inDoubt(event, failure.getMessage());
+            } else {
+                audit.fail(event, failure.getMessage());
+            }
+            throw failure;
+        } catch (RuntimeException e) {
+            audit.fail(event, e.getMessage());
+            throw e;
+        }
     }
 
     private PreviewView deleteView(UUID clusterId, String topic) {

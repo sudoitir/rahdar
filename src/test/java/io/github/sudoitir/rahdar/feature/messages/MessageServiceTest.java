@@ -78,6 +78,7 @@ import io.github.sudoitir.rahdar.platform.broker.BulkResult;
 import io.github.sudoitir.rahdar.platform.broker.IdentityBasis;
 import io.github.sudoitir.rahdar.platform.broker.LogBounds;
 import io.github.sudoitir.rahdar.platform.broker.LogPage;
+import io.github.sudoitir.rahdar.platform.broker.ManagementRefusal;
 import io.github.sudoitir.rahdar.platform.broker.MessageExpiry;
 import io.github.sudoitir.rahdar.platform.broker.MessageKind;
 import io.github.sudoitir.rahdar.platform.broker.MessageLookup;
@@ -946,6 +947,18 @@ class MessageServiceTest {
         verify(audit).fail(event, "down");
     }
 
+    @Test
+    void aPurgeTheBrokerRefusesIsAuditedAsFailed() {
+        counts(null, 3L);
+        when(messages.purge(CLUSTER, NODE_B, "orders"))
+                .thenThrow(new ManagementRefusal(ManagementRefusal.Kind.ALREADY, "The queue is gone."));
+
+        assertThatThrownBy(() -> service.purge(CLUSTER, "orders", null, false, false))
+                .isInstanceOf(ManagementRefusal.class);
+
+        verify(audit).fail(event, "The queue is gone.");
+    }
+
     // ---- what each operation asks of the caller's access -----------------------------------------------
 
     private List<Requirement> required() {
@@ -1144,6 +1157,51 @@ class MessageServiceTest {
 
         assertThat(result).isEqualTo(new Attempt.Ok<Outcome>(new Outcome.Affected(3, NODE_B)));
         verify(messages, never()).byFilter(any(), any(), any(), any(String.class), any(), any());
+    }
+
+    @Test
+    void aRetryThatIsRefusedOnALaterAddressIsAuditedWithWhatItRetriedBefore() {
+        origins("a", "b");
+        counts(null, 4L);
+        when(messages.byFilter(CLUSTER, NODE_B, "orders", fromOrigin("a"), new Retry()))
+                .thenReturn(done(2));
+        when(messages.byFilter(CLUSTER, NODE_B, "orders", fromOrigin("b"), new Retry()))
+                .thenThrow(new ManagementRefusal(ManagementRefusal.Kind.ALREADY, "The queue is gone."));
+
+        assertThatThrownBy(() -> service.execute(
+                        CLUSTER,
+                        "orders",
+                        null,
+                        MessageAction.RETRY,
+                        MessageRequestFixtures.of(null, null, null),
+                        false,
+                        false))
+                .isInstanceOf(ManagementRefusal.class)
+                .hasMessage("The queue is gone.");
+
+        verify(audit).failPartial(event, 2, "The queue is gone.");
+    }
+
+    @Test
+    void aRetryThatLosesTheBrokerOnALaterAddressIsAuditedWithWhatItRetriedBefore() {
+        origins("a", "b");
+        counts(null, 4L);
+        when(messages.byFilter(CLUSTER, NODE_B, "orders", fromOrigin("a"), new Retry()))
+                .thenReturn(done(2));
+        when(messages.byFilter(CLUSTER, NODE_B, "orders", fromOrigin("b"), new Retry()))
+                .thenThrow(new BrokerConnectionException(BrokerConnectionException.Kind.UNREACHABLE, "down"));
+
+        Attempt<Outcome> result = service.execute(
+                CLUSTER,
+                "orders",
+                null,
+                MessageAction.RETRY,
+                MessageRequestFixtures.of(null, null, null),
+                false,
+                false);
+
+        assertThat(result).isInstanceOf(Attempt.Failed.class);
+        verify(audit).failPartial(event, 2, "down");
     }
 
     @Test

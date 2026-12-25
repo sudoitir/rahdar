@@ -52,6 +52,7 @@ export function operationDetail(
         error: null,
       },
     ],
+    stepsElsewhere: 0,
     mine: true,
     ...over,
   };

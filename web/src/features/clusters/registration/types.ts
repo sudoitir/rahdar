@@ -1,6 +1,7 @@
 import type { ReactNode, SubmitEvent } from 'react';
 
 import type { ConnectionCheck, RegisterClusterRequest } from '../api.ts';
+import type { RegisterSearch } from './draft.ts';
 
 export type IdentityPath = 'name' | 'description' | 'environmentId';
 
@@ -50,5 +51,8 @@ export interface RegistrationDriver {
   setFieldError: (field: string, message: string) => boolean;
 }
 
-/** A system's registration hook. `check` is the last check's result, for what the form does once it has one. */
-export type UseRegistration = (check: ConnectionCheck | null) => RegistrationDriver;
+/**
+ * A system's registration hook. `check` is the last check's result, for what the form does once it has one, and
+ * `prepared` is what the page's address fills in.
+ */
+export type UseRegistration = (check: ConnectionCheck | null, prepared: RegisterSearch) => RegistrationDriver;

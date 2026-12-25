@@ -23,6 +23,7 @@ import io.github.sudoitir.rahdar.platform.clusters.BrokerCommands.Command;
 import io.github.sudoitir.rahdar.platform.clusters.LifecycleOutcome.NodeStatus;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 import org.springframework.security.access.AccessDeniedException;
@@ -109,6 +110,44 @@ class BrokerCommandsRefusalTest {
         order.verify(features).require(CLUSTER, "subscriptions.manage", true);
         order.verify(audit).fail(eq(event), any());
         verify(gateway, never()).node(any(UUID.class), any(UUID.class));
+    }
+
+    /** The driver's failures that are no {@code ManagementRefusal}, such as a change this kind of resource has not. */
+    @Test
+    void aRefusalThatStopsTheCommandIsAuditedAsFailedWithWhatWasDoneBefore() {
+        when(audit.begin(any(), any(), any(), any(), any(), any(), any(), eq(false)))
+                .thenReturn(event);
+        List<ClusterNode> live = List.of(node("a"), node("b"));
+        when(nodes.nodes(CLUSTER)).thenReturn(live);
+        AtomicInteger calls = new AtomicInteger();
+        var command = Command.builder()
+                .clusterId(CLUSTER)
+                .feature("subscriptions.manage")
+                .permission("subscription:purge")
+                .auditAction("PURGE_QUEUE")
+                .targetType("QUEUE")
+                .targetName("orders.in")
+                .action(node -> {
+                    if (calls.getAndIncrement() == 0) {
+                        return NodeStatus.APPLIED;
+                    }
+                    throw new IllegalArgumentException("not on this kind");
+                })
+                .build();
+
+        assertThatThrownBy(() -> commands.run(command)).hasMessage("not on this kind");
+
+        verify(audit).failPartial(event, 1, "not on this kind");
+    }
+
+    private static ClusterNode node(String name) {
+        ClusterNode n = mock(ClusterNode.class);
+        when(n.getId()).thenReturn(UUID.randomUUID());
+        when(n.getName()).thenReturn(name);
+        when(n.getNativeNodeId()).thenReturn(name);
+        when(n.getManagementUrl()).thenReturn("http://" + name + ":8161/console/jolokia");
+        when(n.getActive()).thenReturn(true);
+        return n;
     }
 
     @Test

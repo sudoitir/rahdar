@@ -21,6 +21,17 @@ public final class McpModule {
                     McpToolDef.Posture.READ,
                     "A cluster's nodes, groups, edges, load, health strip and what needs attention, for any system.",
                     List.of()))
+            .mcpTool(new McpToolDef(
+                    ClusterRegistrationMcpTools.TOOL,
+                    McpToolDef.Posture.READ,
+                    "A link to the filled-in form that registers a cluster; the person types the secrets there.",
+                    List.of(
+                            McpToolDef.Param.values(
+                                    "system", List.of("kafka", "rabbitmq", "activemq", "artemis"), null),
+                            McpToolDef.Param.shape(
+                                    "connection",
+                                    ClusterRegistrationMcpTools.SHAPE,
+                                    "Without any password, token or secret: a call that has one is refused."))))
             .settingKey(McpSettings.READ_ONLY)
             .apiPrefix("/api/v1/mcp")
             .build();

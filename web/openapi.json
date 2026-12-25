@@ -56976,16 +56976,21 @@
           },
           "steps" : {
             "type" : "array",
-            "description" : "The audit events it wrote, oldest first, at most 200.",
+            "description" : "The audit events it wrote that the caller may read, oldest first, at most 200.",
             "items" : {
               "$ref" : "#/components/schemas/OperationStepView"
             }
+          },
+          "stepsElsewhere" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "How many more it wrote where the caller has no access. They are not in steps."
           },
           "mine" : {
             "type" : "boolean"
           }
         },
-        "required" : [ "bypassed", "display", "mine", "operation", "steps", "typeVersion" ]
+        "required" : [ "bypassed", "display", "mine", "operation", "steps", "stepsElsewhere", "typeVersion" ]
       },
       "OperationStepView" : {
         "type" : "object",

@@ -110,9 +110,9 @@ function Operation({ detail }: Readonly<{ detail: OperationDetail }>) {
           <PutBack wayBack={detail.wayBack} summary={operation.summary} />
         </Section>
       ) : null}
-      {detail.steps.length > 0 ? (
+      {detail.steps.length > 0 || detail.stepsElsewhere > 0 ? (
         <Section title="Steps">
-          <OperationSteps steps={detail.steps} />
+          <OperationSteps steps={detail.steps} elsewhere={detail.stepsElsewhere} />
         </Section>
       ) : null}
     </>

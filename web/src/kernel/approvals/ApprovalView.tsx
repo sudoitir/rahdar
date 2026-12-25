@@ -130,9 +130,9 @@ function Request({
           </Section>
         ) : null}
         {/* A single step says nothing that the progress and the outcome have not. */}
-        {run && run.steps.length > 1 ? (
+        {run && (run.steps.length > 1 || run.stepsElsewhere > 0) ? (
           <Section title="Steps">
-            <OperationSteps steps={run.steps} />
+            <OperationSteps steps={run.steps} elsewhere={run.stepsElsewhere} />
           </Section>
         ) : null}
         {closed ? <Change detail={detail} closed linked={linked} /> : null}

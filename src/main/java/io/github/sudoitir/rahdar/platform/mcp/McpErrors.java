@@ -132,12 +132,17 @@ public final class McpErrors {
     /**
      * A successful result: the typed projection as {@code structuredContent}, plus
      * the same JSON echoed as text for clients that do not read structured output.
+     *
+     * <p>A list goes as text only: before the revision 2026-07-28 structured content is a JSON object, and a client of
+     * those refuses the whole result when it is an array.
      */
     public static McpSchema.CallToolResult ok(Object value) {
-        return McpSchema.CallToolResult.builder()
-                .structuredContent(value)
-                .addTextContent(json(value))
-                .build();
+        McpSchema.CallToolResult.Builder result =
+                McpSchema.CallToolResult.builder().addTextContent(json(value));
+        if (!(value instanceof Iterable<?>)) {
+            result.structuredContent(value);
+        }
+        return result.build();
     }
 
     public static McpSchema.CallToolResult error(String message) {

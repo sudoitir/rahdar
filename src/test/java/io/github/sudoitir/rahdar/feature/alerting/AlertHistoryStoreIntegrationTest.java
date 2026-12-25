@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.feature.alerting;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.sudoitir.rahdar.kernel.replica.ReplicaSignal;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import java.time.Duration;
 import java.time.Instant;
@@ -120,5 +121,66 @@ class AlertHistoryStoreIntegrationTest extends PostgresIntegrationTest {
                         Long.class,
                         ruleId))
                 .isEqualTo(1);
+    }
+
+    /** No foreign key does this any more: a cluster need not be a row of {@code cluster}. */
+    @Test
+    void aDeletedClusterTakesItsRulesAndAlertsWithIt() {
+        jdbc.update("DELETE FROM cluster WHERE id = ?", clusterId);
+        assertThat(count("alert_firing")).isEqualTo(7);
+
+        unsent();
+        store.onClusterDeleted(new ReplicaSignal("cluster-deleted", clusterId.toString()));
+
+        assertThat(ofTheCluster()).isZero();
+        assertThat(unsentOfTheCluster()).isZero();
+    }
+
+    @Test
+    void theSweepRemovesOnlyWhatIsAboutAClusterThatIsGone() {
+        unsent();
+        store.sweepDeletedClusters();
+        assertThat(ofTheCluster()).isEqualTo(8);
+        assertThat(unsentOfTheCluster()).isEqualTo(1);
+
+        jdbc.update("DELETE FROM cluster WHERE id = ?", clusterId);
+        jdbc.execute("CREATE TABLE plugin_cluster (id uuid)");
+        try {
+            store.sweepDeletedClusters();
+            assertThat(ofTheCluster())
+                    .as("a later release's clusters are not judged")
+                    .isEqualTo(8);
+        } finally {
+            jdbc.execute("DROP TABLE plugin_cluster");
+        }
+
+        store.sweepDeletedClusters();
+        assertThat(ofTheCluster()).isZero();
+        assertThat(unsentOfTheCluster()).isZero();
+    }
+
+    private void unsent() {
+        jdbc.update(
+                "INSERT INTO alert_delivery (state, payload, rule_id, channel_id)"
+                        + " VALUES ('PENDING', jsonb_build_object('clusterId', ?::text), ?, ?)",
+                clusterId.toString(),
+                ruleId,
+                channelId);
+    }
+
+    private long unsentOfTheCluster() {
+        return jdbc.queryForObject(
+                "SELECT count(*) FROM alert_delivery WHERE payload ->> 'clusterId' = ?",
+                Long.class,
+                clusterId.toString());
+    }
+
+    private long ofTheCluster() {
+        return jdbc.queryForObject(
+                "SELECT (SELECT count(*) FROM alert_rule WHERE cluster_id = ?)"
+                        + " + (SELECT count(*) FROM alert_firing WHERE cluster_id = ?)",
+                Long.class,
+                clusterId,
+                clusterId);
     }
 }

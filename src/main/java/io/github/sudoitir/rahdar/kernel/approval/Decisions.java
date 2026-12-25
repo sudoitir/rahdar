@@ -258,12 +258,15 @@ class Decisions {
         }
     }
 
-    /** The requester withdraws a request that is still held or approved. */
+    /** The requester withdraws a request that is still held or approved; an API token, only one made with it. */
     HeldRow cancel(UUID id) {
         RahdarPrincipal me = principal();
         HeldRow row = store.get(id).orElseThrow(() -> new NotFoundException("Held operation", id));
-        if (!row.requesterId().equals(me.userId())) {
-            throw new AccessDeniedException("Only the requester may cancel a request.");
+        if (!OperationReaders.owns(me, row.requesterId(), row.tokenId())) {
+            throw new AccessDeniedException(
+                    OperationReaders.tokenOf(me) == null
+                            ? "Only the requester may cancel a request."
+                            : "An API token may cancel only a request that was made with it.");
         }
         AuditEvent event = ScopedValue.where(AuditScope.PARENT, row.requestAuditId())
                 .call(() -> audit.begin(

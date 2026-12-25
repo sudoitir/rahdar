@@ -6,6 +6,7 @@ import io.github.sudoitir.rahdar.kernel.gate.HeldState;
 import io.github.sudoitir.rahdar.kernel.inbox.InboxService;
 import io.github.sudoitir.rahdar.kernel.inbox.Notice;
 import io.github.sudoitir.rahdar.kernel.inbox.Notice.Severity;
+import io.github.sudoitir.rahdar.kernel.security.RahdarPrincipal;
 import io.github.sudoitir.rahdar.kernel.stream.UserSignals;
 import java.time.Duration;
 import java.time.Instant;
@@ -32,8 +33,10 @@ class ApprovalNotices {
     private final InboxService inbox;
     private final UserSignals signals;
     private final ApplicationEventPublisher events;
+    private final OperationSight sight;
 
-    ApprovalNotices(InboxService inbox, UserSignals signals, ApplicationEventPublisher events) {
+    ApprovalNotices(InboxService inbox, UserSignals signals, ApplicationEventPublisher events, OperationSight sight) {
+        this.sight = sight;
         this.inbox = inbox;
         this.signals = signals;
         this.events = events;
@@ -88,7 +91,9 @@ class ApprovalNotices {
                     case CANCELLED, EXPIRED -> Severity.WARNING;
                     default -> Severity.DANGER;
                 };
-        toRequester(row, severity, endTitle(row.state()), row.outcomeDetail());
+        // As their access is now: they may have lost it since they asked.
+        RahdarPrincipal requester = RahdarPrincipal.live(row.requesterId(), row.requesterUsername(), false);
+        toRequester(row, severity, endTitle(row.state()), sight.outcome(requester, row));
         publish(row, Executions.kindOf(row.state()));
     }
 

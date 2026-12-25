@@ -32,6 +32,11 @@ import org.hibernate.type.SqlTypes;
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class TransferRunEntity {
 
+    private static final String EARLIER = "Before it was resumed: ";
+
+    /** Instead of {@link #EARLIER} when the newer failure is the one to keep, as no audit event tells it. */
+    private static final String FIRST = "It had failed before: ";
+
     public static final String ENGINE_RELAY = "RELAY";
     public static final String ENGINE_LOG = "LOG";
 
@@ -289,6 +294,37 @@ public class TransferRunEntity {
         }
     }
 
+    /**
+     * What the run last failed with, to be handed to {@link #resumedAfter} when it goes on: the audit events of the two
+     * clusters leave the cause out where nobody knows whose it is, so it would be nowhere once the run succeeds. One
+     * failure is kept: the first, until there is a later one that no event tells.
+     */
+    public String failure() {
+        int first = lastError == null ? -1 : lastError.indexOf(" " + FIRST);
+        if (first >= 0) {
+            return lastError.substring(0, first);
+        }
+        String earlier = earlier();
+        return earlier == null && state == TransferState.FAILED ? lastError : earlier;
+    }
+
+    public void resumedAfter(String failure) {
+        this.lastError = failure == null ? null : EARLIER + failure;
+    }
+
+    private String earlier() {
+        int at = lastError == null ? -1 : lastError.indexOf(EARLIER);
+        return at < 0 ? null : lastError.substring(at + EARLIER.length());
+    }
+
+    private String withEarlier(String text) {
+        String earlier = earlier();
+        if (earlier == null) {
+            return text;
+        }
+        return text == null ? EARLIER + earlier : text + " " + EARLIER + earlier;
+    }
+
     public void overrideCap(boolean overrideCap) {
         this.overrideCap = overrideCap;
     }
@@ -301,13 +337,13 @@ public class TransferRunEntity {
     /** The target is near full; {@code reason} says how full, until the run continues. */
     public void waiting(String reason, Instant now) {
         this.state = TransferState.WAITING_FOR_CAPACITY;
-        this.lastError = reason;
+        this.lastError = withEarlier(reason);
         this.updatedAt = now;
     }
 
     public void running(Instant now) {
         this.state = TransferState.RUNNING;
-        this.lastError = null;
+        this.lastError = withEarlier(null);
         this.updatedAt = now;
     }
 
@@ -348,8 +384,15 @@ public class TransferRunEntity {
     }
 
     public void finish(TransferState state, String error, String snippet, Instant now) {
+        finish(state, error, snippet, true, now);
+    }
+
+    /** @param audited whether an audit event tells the error; one that none does is kept rather than an earlier one */
+    public void finish(TransferState state, String error, String snippet, boolean audited, Instant now) {
+        String earlier = earlier();
         this.state = state;
-        this.lastError = error;
+        this.lastError =
+                audited || error == null || earlier == null ? withEarlier(error) : error + " " + FIRST + earlier;
         this.errorSnippet = snippet;
         this.updatedAt = now;
         this.finishedAt = now;

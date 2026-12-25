@@ -61,6 +61,7 @@ public class Approvals {
     private final ScopeHierarchy clusters;
     private final ApproverHeadcount headcount;
     private final PolicyHindsight hindsight;
+    private final OperationSight sight;
 
     Approvals(
             HeldStore store,
@@ -77,7 +78,8 @@ public class Approvals {
             UngatedReplicas ungated,
             ScopeHierarchy clusters,
             ApproverHeadcount headcount,
-            PolicyHindsight hindsight) {
+            PolicyHindsight hindsight,
+            OperationSight sight) {
         this.store = store;
         this.approvers = approvers;
         this.providers = providers;
@@ -93,11 +95,12 @@ public class Approvals {
         this.clusters = clusters;
         this.headcount = headcount;
         this.hindsight = hindsight;
+        this.sight = sight;
     }
 
     /** Which requests a listing shows. */
     public enum Scope {
-        /** The current user's own requests. */
+        /** The current user's own requests; with an API token, those made with it. */
         MINE,
         /** Held requests the current user may decide now. */
         DECIDABLE
@@ -202,7 +205,10 @@ public class Approvals {
         RahdarPrincipal me = principal();
         List<HeldRow> rows;
         if (scope == Scope.MINE) {
-            rows = store.list(states, me.userId(), null, null, before, limit + 1);
+            rows = store.requestedBy(me.userId(), OperationReaders.tokenOf(me), states, before, limit + 1);
+        } else if (OperationReaders.tokenOf(me) != null) {
+            // Only a person decides, so a token is not told what its owner may.
+            return new Page(List.of(), null);
         } else {
             Optional<AttachedProvider> provider = providers.armedProviderId().flatMap(providers::attached);
             if (provider.isEmpty()) {
@@ -292,7 +298,8 @@ public class Approvals {
     }
 
     private Detail detail(RahdarPrincipal me, HeldRow row) {
-        boolean mine = row.requesterId().equals(me.userId());
+        boolean mine = OperationReaders.owns(me, row.requesterId(), row.tokenId());
+        String outcome = sight.outcome(me, row);
         String refusal;
         String noApprover = null;
         Approvers named = null;
@@ -310,7 +317,7 @@ public class Approvals {
                     .orElse(null);
         }
         return new Detail(
-                seals.view(row),
+                told(seals.view(row), outcome),
                 row.tokenName(),
                 row.version(),
                 row.approverHint(),
@@ -322,13 +329,57 @@ public class Approvals {
                 alsoActsOn(me, row),
                 noApprover,
                 row.link(),
-                store.timeline(row.id()),
+                store.timeline(row.id()).stream()
+                        .map(event -> told(event, row.outcomeDetail(), outcome))
+                        .toList(),
                 mine,
                 refusal == null,
                 refusal,
                 mine && (row.state() == HeldState.HELD || row.state() == HeldState.APPROVED),
                 sessions.current().map(facts -> facts.mfaVerifiedAt() != null).orElse(false),
                 executions.requesterLacksPermission(row).orElse(null));
+    }
+
+    private static HeldOperationView told(HeldOperationView view, String outcome) {
+        return Objects.equals(view.outcomeDetail(), outcome)
+                ? view
+                : new HeldOperationView(
+                        view.id(),
+                        view.type(),
+                        view.typeVersion(),
+                        view.state(),
+                        view.mode(),
+                        view.traits(),
+                        view.scope(),
+                        view.summary(),
+                        view.display(),
+                        view.params(),
+                        view.paramsHash(),
+                        view.effect(),
+                        view.policy(),
+                        view.requester(),
+                        view.approverId(),
+                        view.approverUsername(),
+                        view.decisionReason(),
+                        outcome,
+                        view.requestedAt(),
+                        view.expiresAt(),
+                        view.decidedAt(),
+                        view.finishedAt());
+    }
+
+    /** The timeline repeats how the request ended. */
+    private static HeldEvent told(HeldEvent event, String recorded, String outcome) {
+        return event.detail() == null || !event.detail().equals(recorded)
+                ? event
+                : new HeldEvent(
+                        event.cursor(),
+                        event.heldId(),
+                        event.kind(),
+                        event.actorId(),
+                        event.actorUsername(),
+                        outcome,
+                        event.at());
     }
 
     private List<OtherCluster> alsoActsOn(RahdarPrincipal me, HeldRow row) {
@@ -365,13 +416,14 @@ public class Approvals {
 
     private HeldRow visible(RahdarPrincipal me, UUID id) {
         HeldRow row = store.get(id).orElseThrow(() -> new NotFoundException("Held operation", id));
-        if (row.requesterId().equals(me.userId()) || me.userId().equals(row.approverId())) {
+        if (OperationReaders.owns(me, row.requesterId(), row.tokenId()) || readsScope(me, row)) {
             return row;
         }
-        boolean auditReader = row.clusterId() == null
-                ? permissions.can(me, null, Permissions.USER_ADMIN)
-                : permissions.can(me, row.clusterId(), Permissions.CLUSTER_READ);
-        if (auditReader) {
+        // Only a person approves, so an API token reads nothing by its owner's say over requests.
+        if (OperationReaders.tokenOf(me) != null) {
+            throw new NotFoundException("Held operation", id);
+        }
+        if (me.userId().equals(row.approverId())) {
             return row;
         }
         Optional<AttachedProvider> provider = providers.attached(row.providerId());
@@ -379,6 +431,12 @@ public class Approvals {
             return row;
         }
         throw new NotFoundException("Held operation", id);
+    }
+
+    private boolean readsScope(RahdarPrincipal me, HeldRow row) {
+        return row.clusterId() == null
+                ? permissions.can(me, null, Permissions.USER_ADMIN)
+                : permissions.can(me, row.clusterId(), Permissions.CLUSTER_READ);
     }
 
     static RahdarPrincipal principal() {
