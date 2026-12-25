@@ -129,9 +129,9 @@ Send an `Idempotency-Key` header (1 to 255 printable ASCII characters, unique pe
   original status and body, with `Idempotent-Replayed: true`, and applies nothing again.
 - The same key with a different request is `422` `idempotency-key-reused`.
 - A repeat while the first is still running is `409` `idempotency-in-progress` with `Retry-After: 1`.
-- A `5xx` response is not kept, so retrying it runs the request again. The one exception is `502`
-  `outcome-unknown`: the change may have happened, so a repeat returns that answer and changes nothing. Check the
-  resource, then use a new key.
+- A `5xx` response is not kept, so retrying it runs the request again. The exceptions are `502`
+  `outcome-unknown` and `connector-in-doubt`: the change may have happened, so a repeat returns that answer and changes
+  nothing. Check the resource, then use a new key.
 - Do not retry a `502` `messages-partly-done` unasked: it runs again, and by filter or for a whole queue it also takes
   the messages that arrived since. Look at the queue first.
 - Keys belong to the calling user: tokens and sessions of one user share them, different users never do.

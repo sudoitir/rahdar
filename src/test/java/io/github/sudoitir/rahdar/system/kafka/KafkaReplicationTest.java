@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
@@ -14,9 +16,14 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.github.sudoitir.openbroker.BrokerException;
 import io.github.sudoitir.openbroker.ClusterConnection;
+import io.github.sudoitir.openbroker.Dispatch;
+import io.github.sudoitir.openbroker.ErrorInfo;
+import io.github.sudoitir.openbroker.ErrorReasons;
 import io.github.sudoitir.openbroker.NodeId;
 import io.github.sudoitir.openbroker.Partial;
+import io.github.sudoitir.openbroker.Status;
 import io.github.sudoitir.openbroker.kafka.admin.KafkaKinds;
 import io.github.sudoitir.openbroker.messaging.Count;
 import io.github.sudoitir.openbroker.model.Attributes;
@@ -46,6 +53,7 @@ import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.clusters.ListGaps;
+import io.github.sudoitir.rahdar.support.Unanswered;
 import io.github.sudoitir.rahdar.system.kafka.KafkaReplication.CancelParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaReplication.ElectParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaReplication.NamedPartition;
@@ -559,8 +567,12 @@ class KafkaReplicationTest {
     }
 
     private static Resource partition(int leader, List<Integer> replicas) {
+        return partition("0", leader, replicas);
+    }
+
+    private static Resource partition(String id, int leader, List<Integer> replicas) {
         return new Resource(
-                ResourceId.of("kafka.partition", "orders", "0"),
+                ResourceId.of("kafka.partition", "orders", id),
                 Attributes.builder()
                         .putRaw(KafkaKinds.LEADER, (long) leader)
                         .putRaw(KafkaKinds.REPLICAS, replicas)
@@ -641,5 +653,94 @@ class KafkaReplicationTest {
                         List.of(),
                         Instant.EPOCH)),
                 false);
+    }
+
+    @Test
+    void anElectionThatStopsUnansweredIsInDoubtAndCountsTheLeadersBeforeIt() {
+        when(resources.read(any(ResourceQuery.class)))
+                .thenReturn(Partial.complete(
+                        new ResourcePage(
+                                List.of(partition("0", 2, List.of(1, 2)), partition("1", 2, List.of(1, 2))),
+                                Optional.empty()),
+                        List.of()));
+        when(operations.preview(any(), any(), any())).thenReturn(electionPreview("etag-e", false));
+        List<SelectedPartition> both = List.of(new SelectedPartition("orders", 0), new SelectedPartition("orders", 1));
+        String etag = replication
+                .previewElection(CLUSTER, new PartitionSelection(both, null))
+                .etag();
+        when(operations.execute(any(), any(), any(), any()))
+                .thenReturn(Partial.complete(OperationResult.done(), List.of()))
+                .thenThrow(Unanswered.timeout(Dispatch.IN_DOUBT));
+
+        PartitionSelection selection = new PartitionSelection(both, etag);
+        assertThatThrownBy(() -> replication.elect(CLUSTER, selection)).hasMessageContaining(Unanswered.ADVICE);
+        verify(audit)
+                .inDoubt(
+                        eq(event),
+                        eq(1L),
+                        any(),
+                        eq(Map.of("changed", List.of("orders-0"), "unconfirmed", "orders-1")));
+        verify(audit, never()).fail(any(), any());
+    }
+
+    @Test
+    void aMoveTheClusterDidNotConfirmIsInDoubtAndSaysThatItsThrottleMayStay() {
+        when(operations.preview(any(), any(), any())).thenReturn(reassignPreview("etag-1", Count.exact(4), "About 1s"));
+        String etag = replication
+                .previewReassign(CLUSTER, "orders", 0, new ReplicaMoveRequest(List.of(1, 2, 3), 1_000L, null))
+                .etag();
+        when(operations.execute(any(), any(), any(), any())).thenThrow(Unanswered.timeout(Dispatch.IN_DOUBT));
+
+        ReplicaMoveRequest move = new ReplicaMoveRequest(List.of(1, 2, 3), 1_000L, etag);
+        assertThatThrownBy(() -> replication.reassign(CLUSTER, "orders", 0, move))
+                .hasMessageContaining(Unanswered.ADVICE)
+                .hasMessageContaining("throttle may still be set");
+        verify(audit).inDoubt(eq(event), contains("throttle"));
+        verify(reassignments, never()).save(any());
+    }
+
+    @Test
+    void aCancelThatFailsPartWayRecordsWhatWasCancelled() {
+        when(operations.preview(any(), any(), any())).thenReturn(cancelPreview());
+        List<SelectedPartition> both = List.of(new SelectedPartition("orders", 0), new SelectedPartition("orders", 1));
+        String etag = replication
+                .previewCancel(CLUSTER, new PartitionSelection(both, null))
+                .etag();
+        when(operations.execute(any(), any(), any(), any()))
+                .thenReturn(Partial.complete(OperationResult.done(), List.of()))
+                .thenThrow(new IllegalStateException("down"));
+
+        PartitionSelection selection = new PartitionSelection(both, etag);
+        assertThatThrownBy(() -> replication.cancel(CLUSTER, selection)).isInstanceOf(IllegalStateException.class);
+        verify(audit).finish(eq(event), eq(true), eq(1L), eq("down"), eq(Map.of("changed", List.of("orders-0"))));
+    }
+
+    @Test
+    void anElectionKafkaRefusedIsFailedAndNotInDoubt() {
+        when(operations.preview(any(), any(), any())).thenReturn(electionPreview("etag-e", false));
+        List<SelectedPartition> one = List.of(new SelectedPartition("orders", 0));
+        String etag = replication
+                .previewElection(CLUSTER, new PartitionSelection(one, null))
+                .etag();
+        when(operations.execute(any(), any(), any(), any()))
+                .thenThrow(new BrokerException(
+                        Status.UNAVAILABLE,
+                        new ErrorInfo(
+                                ErrorReasons.UNREACHABLE,
+                                ErrorReasons.DOMAIN,
+                                Map.of(
+                                        "kafka.code",
+                                        "PreferredLeaderNotAvailableException",
+                                        "kafka.error",
+                                        "The preferred leader was not available")),
+                        Dispatch.IN_DOUBT,
+                        null,
+                        "Nothing answered in time"));
+
+        PartitionSelection selection = new PartitionSelection(one, etag);
+        assertThatThrownBy(() -> replication.elect(CLUSTER, selection))
+                .hasMessageContaining("The preferred leader was not available");
+        verify(audit).fail(eq(event), any());
+        verify(audit, never()).inDoubt(any(), anyLong(), any(), any());
     }
 }

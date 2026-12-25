@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { Button, Stack } from '@mantine/core';
 
 import { CauseText } from './causeWords.tsx';
+import { isOutcomeUnknown } from '../../ui/errorReading.tsx';
 import { Notice } from '../../ui/Notice.tsx';
 import type { ApiError } from '../../kernel/api/request.ts';
 import classes from './ChangeFailure.module.css';
@@ -65,12 +66,29 @@ export function isStale(error: ApiError | null | undefined): boolean {
   return error?.status === 412 || error?.type?.split('/').pop() === 'kafka-stale';
 }
 
-/** What a failed apply says in its dialog: who did not apply it, the cause in the system's own words, and that nothing ran. */
+/**
+ * What a failed apply says in its dialog: who did not apply it, the cause in the system's own words, and that nothing ran.
+ * A change that was sent and not confirmed may have run, so it says that instead.
+ */
 export function ChangeFailure({
   error,
   sentTo,
   onReviewAgain,
 }: Readonly<{ error: ApiError; sentTo: Refuser; onReviewAgain: () => void }>) {
+  if (isOutcomeUnknown(error)) {
+    return (
+      <OutcomeBanner
+        tone="warning"
+        title={`${refusedBy(error, sentTo)} did not confirm the change`}
+        onReviewAgain={onReviewAgain}
+      >
+        <div>It may have happened. Review again to see what is there now.</div>
+        <div>
+          <CauseText raw={error.message} />
+        </div>
+      </OutcomeBanner>
+    );
+  }
   return (
     <OutcomeBanner
       tone="danger"

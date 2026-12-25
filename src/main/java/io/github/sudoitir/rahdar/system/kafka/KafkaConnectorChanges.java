@@ -371,7 +371,7 @@ public class KafkaConnectorChanges {
             audit.finish(event, false, 1, null, outcome(detail));
             return detail;
         } catch (RuntimeException e) {
-            audit.fail(event, SecretRedactor.redact(e.getMessage()));
+            failed(event, e);
             throw e;
         }
     }
@@ -410,8 +410,18 @@ public class KafkaConnectorChanges {
                     out);
             return detail;
         } catch (RuntimeException e) {
-            audit.fail(event, SecretRedactor.redact(e.getMessage()));
+            failed(event, e);
             throw e;
+        }
+    }
+
+    /** A change that Connect did not confirm is in doubt; every other failure changed nothing. */
+    private void failed(AuditEvent event, RuntimeException e) {
+        String why = SecretRedactor.redact(e.getMessage());
+        if (e instanceof KafkaProblemException problem && KafkaProblems.CONNECTOR_IN_DOUBT.equals(problem.type())) {
+            audit.inDoubt(event, why);
+        } else {
+            audit.fail(event, why);
         }
     }
 

@@ -721,7 +721,7 @@
     "statuses" : [ 409 ],
     "title" : "The job is already running"
   }, {
-    "description" : "Kafka changes access control lists one at a time, and one of them failed. The ones before it are applied and stay applied; the rest were not attempted. The detail names each one that is missing. Preview the change again to see what is left, then run it again.",
+    "description" : "Kafka changes access control lists one at a time, and one of them failed or was not confirmed. The ones before it are applied and stay applied; the rest were not attempted. The detail names each one that is missing. Preview the change again to see what is left, then run it again.",
     "module" : "system.kafka",
     "slug" : "kafka-acl-partial",
     "statuses" : [ 502 ],

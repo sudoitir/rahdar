@@ -22,6 +22,8 @@ import io.github.sudoitir.rahdar.kernel.core.CursorPage;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
+import io.github.sudoitir.rahdar.platform.broker.ChangeInDoubtException;
+import io.github.sudoitir.rahdar.support.Unanswered;
 import io.github.sudoitir.rahdar.system.kafka.internal.persistence.KafkaConnectionEntity;
 import io.github.sudoitir.rahdar.system.kafka.internal.persistence.KafkaConnectionRepository;
 import java.util.ArrayList;
@@ -165,5 +167,13 @@ class KafkaSchemaRegistryTest {
 
     private static BrokerException broker(Status status, String message) {
         return new BrokerException(status, ErrorInfo.of("reason"), Dispatch.REJECTED, null, message);
+    }
+
+    @Test
+    void aWriteWithoutAnAnswerIsInDoubtAndSaysNothingOfASoftDelete() {
+        assertThat(KafkaSchemaRegistry.translate("confluent", Unanswered.timeout(Dispatch.IN_DOUBT)))
+                .isInstanceOf(ChangeInDoubtException.class)
+                .hasMessageContaining(Unanswered.ADVICE)
+                .hasMessageNotContaining("soft-deleted");
     }
 }

@@ -5,7 +5,7 @@ import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
 /**
  * A change that was sent and that the broker did not confirm: it timed out, or the connection was lost, after it may
  * have left. It may or may not have happened, so it is neither a success nor a failure, and nothing repeats it by
- * itself. {@link BrokerFailures#change} alone decides what is one.
+ * itself. {@link BrokerFailures} alone makes one.
  */
 public final class ChangeInDoubtException extends BrokerConnectionException {
 

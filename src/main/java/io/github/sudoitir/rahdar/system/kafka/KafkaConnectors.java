@@ -202,6 +202,14 @@ public class KafkaConnectors {
 
     /** The driver's refusals of a Connect call as the problems Rahdar answers. */
     static RuntimeException translate(BrokerException e) {
+        // Whatever its status: a timeout, and a connector that could not be read back after Connect took the change.
+        if (e.dispatch() == Dispatch.IN_DOUBT) {
+            return new KafkaProblemException(
+                    KafkaProblems.CONNECTOR_IN_DOUBT,
+                    "The Connect cluster did not confirm the change, so it may or may not have been applied. "
+                            + said(e),
+                    e);
+        }
         return switch (e.status()) {
             case NOT_FOUND ->
                 new KafkaProblemException(
@@ -215,13 +223,6 @@ public class KafkaConnectors {
                         "The Connect cluster refused the settings: " + safe(e.getMessage(), MAX_LINE),
                         e);
             case UNAVAILABLE -> {
-                if (e.dispatch() == Dispatch.IN_DOUBT) {
-                    yield new KafkaProblemException(
-                            KafkaProblems.CONNECTOR_IN_DOUBT,
-                            "The Connect cluster did not confirm the change, so it may or may not have been applied. "
-                                    + said(e),
-                            e);
-                }
                 if ("true".equals(e.info().metadata().get(REBALANCING))) {
                     yield new KafkaProblemException(
                             KafkaProblems.CONNECT_REBALANCING,
