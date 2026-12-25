@@ -720,7 +720,12 @@ class GateEngine implements OperationGate, PluginScopedBeans {
 
     /** The effect with its sentence free of credentials; the count and the key it is checked by stay. */
     static Effect readable(Effect effect) {
-        return new Effect(effect.count(), effect.unit(), effect.etag(), SecretRedactor.redact(effect.detail()));
+        return new Effect(
+                effect.count(),
+                effect.unit(),
+                effect.etag(),
+                SecretRedactor.redact(effect.detail()),
+                effect.countUnknown());
     }
 
     /**

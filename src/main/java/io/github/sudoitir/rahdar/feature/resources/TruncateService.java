@@ -142,11 +142,12 @@ public class TruncateService {
         return new Reach(
                 effect.records() == null ? 0 : effect.records(),
                 preview.etag(),
-                gaps.any(p.clusterId(), ListVisibility.READERS) ? ListGaps.READERS_NOTE : null);
+                gaps.any(p.clusterId(), ListVisibility.READERS) ? ListGaps.READERS_NOTE : null,
+                effect.records() == null);
     }
 
     /** How many records, the state they were counted against, and what the count may be short of, or null. */
-    public record Reach(long records, String stateKey, String note) {}
+    public record Reach(long records, String stateKey, String note, boolean unknown) {}
 
     private TruncateEffect run(UUID clusterId, String kind, String path, Cut cut, String etag, boolean dryRun) {
         ResourceId destination = destination(clusterId, kind, path);

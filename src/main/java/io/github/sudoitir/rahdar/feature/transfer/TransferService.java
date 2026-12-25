@@ -559,6 +559,11 @@ public class TransferService {
      */
     public TransferRunView execute(UUID clusterId, UUID runId, TransferExecuteRequest request) {
         TransferRunEntity run = load(clusterId, runId);
+        return gatedExecute(executeParams(clusterId, run, request), run, request);
+    }
+
+    /** Everything {@link #execute} checks before it starts, and what the gate then holds. */
+    private TransferExecuteParams executeParams(UUID clusterId, TransferRunEntity run, TransferExecuteRequest request) {
         requireRunPermissions(run);
         if (run.getState() != TransferState.PREVIEWED) {
             throw new ConflictException(
@@ -612,20 +617,34 @@ public class TransferService {
             throw new BulkCapExceededException(run.getEstimate(), cap);
         }
 
-        return gatedExecute(
-                new TransferExecuteParams(
-                        clusterId,
-                        runId,
-                        run.getPlanHash(),
-                        run.getMode(),
-                        run.getSourceQueue(),
-                        run.getTargetClusterId(),
-                        run.getTargetQueue(),
-                        request.override(),
-                        request.acknowledged() == null ? List.of() : List.copyOf(request.acknowledged()),
-                        request.confirmSubscription()),
-                run,
-                request);
+        return new TransferExecuteParams(
+                clusterId,
+                run.getId(),
+                run.getPlanHash(),
+                run.getMode(),
+                run.getSourceQueue(),
+                run.getTargetClusterId(),
+                run.getTargetQueue(),
+                request.override(),
+                request.acknowledged() == null ? List.of() : List.copyOf(request.acknowledged()),
+                request.confirmSubscription());
+    }
+
+    /**
+     * What starting this previewed run would be held as, checked as {@link #executeRun} checks it. The plan is the
+     * run's own: whoever runs it by type is held to what that preview showed by its etag.
+     */
+    TransferExecuteParams planExecute(
+            UUID clusterId, UUID runId, boolean override, List<String> acknowledged, String confirmSubscription) {
+        TransferRunEntity run = load(clusterId, runId);
+        TransferExecuteRequest request =
+                new TransferExecuteRequest(run.getPlanHash(), override, acknowledged, confirmSubscription);
+        return run.log() ? logs.executeParams(clusterId, run, request) : executeParams(clusterId, run, request);
+    }
+
+    /** Keeps the preview of a held run until the hold ends, so the approved run can still start. */
+    void keepPreview(UUID runId, Instant heldUntil) {
+        runs.extendPreview(runId, heldUntil.plus(PREVIEW_LIFETIME));
     }
 
     /**
@@ -655,7 +674,7 @@ public class TransferService {
         try {
             return gate.run(Operation.of(params), () -> start(run, request));
         } catch (OperationHeldException e) {
-            runs.extendPreview(run.getId(), e.expiresAt().plus(PREVIEW_LIFETIME));
+            keepPreview(run.getId(), e.expiresAt());
             throw e;
         }
     }

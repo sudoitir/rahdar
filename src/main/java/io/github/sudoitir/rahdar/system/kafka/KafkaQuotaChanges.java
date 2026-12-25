@@ -90,7 +90,8 @@ public class KafkaQuotaChanges {
                 count == null ? 0 : count,
                 "quotas",
                 previewed.view().etag(),
-                previewed.view().affectedNote());
+                previewed.view().affectedNote(),
+                count == null);
     }
 
     public void replay(QuotaChangeParams p) {

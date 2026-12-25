@@ -24,6 +24,7 @@ import java.lang.reflect.RecordComponent;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -289,7 +290,8 @@ class GateCoverageTest extends PostgresIntegrationTest {
     private static JavaMethod runsAnyType() {
         return CLASSES.get(OperationTypes.class).getMethods().stream()
                 .filter(method -> method.getName().equals("run"))
-                .findFirst()
+                // The shorter one only calls it.
+                .max(Comparator.comparingInt(method -> method.getParameters().size()))
                 .orElseThrow();
     }
 

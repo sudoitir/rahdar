@@ -21,6 +21,7 @@ import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterEnvironmentIndex;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureGuard;
 import io.swagger.v3.oas.annotations.media.Schema;
+import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -127,7 +128,8 @@ class TransferGatedOperations {
                         reach.messages() == null ? 0 : reach.messages(),
                         "messages",
                         reach.planHash(),
-                        reach.messages() == null ? "How many messages this selects is not known." : null);
+                        reach.messages() == null ? "How many messages this selects is not known." : null,
+                        reach.messages() == null);
             }
 
             @Override
@@ -247,6 +249,22 @@ class TransferGatedOperations {
 
     // ---- by type -----------------------------------------------------------------
 
+    record ExecuteInput(
+            @Schema(requiredMode = REQUIRED, description = "The id of the source cluster.")
+            UUID clusterId,
+
+            @Schema(requiredMode = REQUIRED, description = "The id of the transfer, from its own preview.")
+            UUID runId,
+
+            @Schema(description = "The codes of the warnings that preview raised; each must be here.")
+            List<String> acknowledged,
+
+            @Schema(description = "For a move, the name of the source subscription, which confirms it.")
+            String confirmSubscription,
+
+            @Schema(description = "Go on when it is more messages than the bulk limit, or how many is not known.")
+            Boolean override) {}
+
     record ReturnInput(
             @Schema(requiredMode = REQUIRED, description = "The id of a cluster of the transfer.")
             UUID clusterId,
@@ -274,6 +292,45 @@ class TransferGatedOperations {
         public P resolve(I input) {
             return resolver.apply(input);
         }
+    }
+
+    @Bean
+    PublishedOperation<ExecuteInput, TransferExecuteParams> publishedTransferExecute(
+            TransferService transfers, ClusterFeatureGuard guard) {
+        return new PublishedOperation<>() {
+            @Override
+            public Class<TransferExecuteParams> paramsType() {
+                return TransferExecuteParams.class;
+            }
+
+            @Override
+            public Class<ExecuteInput> inputType() {
+                return ExecuteInput.class;
+            }
+
+            @Override
+            public String description() {
+                return "Starts a transfer that was previewed: copies or moves messages to another queue or topic, on the"
+                        + " same cluster or another.";
+            }
+
+            @Override
+            public TransferExecuteParams resolve(ExecuteInput i) {
+                TransferExecuteParams params = transfers.planExecute(
+                        i.clusterId(),
+                        i.runId(),
+                        Boolean.TRUE.equals(i.override()),
+                        i.acknowledged(),
+                        i.confirmSubscription());
+                guard.require(i.clusterId(), ClusterFeatureIds.TRANSFERS);
+                return params;
+            }
+
+            @Override
+            public void held(TransferExecuteParams params, Instant expiresAt) {
+                transfers.keepPreview(params.runId(), expiresAt);
+            }
+        };
     }
 
     @Bean

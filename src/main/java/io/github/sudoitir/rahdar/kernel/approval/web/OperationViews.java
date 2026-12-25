@@ -205,7 +205,14 @@ public final class OperationViews {
             Map<String, Object> input,
 
             @Schema(requiredMode = REQUIRED, description = "The preview's etag.")
-            String etag) {}
+            String etag,
+
+            @Schema(
+                    description =
+                            "Refuse when it would now change more than this, such as the count the preview showed,"
+                                    + " or when that is not known. Once a request is held for approval, its policy"
+                                    + " bounds it instead.")
+            Long atMost) {}
 
     public record OperationPlanView(
             @Schema(requiredMode = REQUIRED) String type,

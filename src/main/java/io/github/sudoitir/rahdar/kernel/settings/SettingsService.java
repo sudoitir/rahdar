@@ -394,7 +394,7 @@ public class SettingsService {
     }
 
     /** Sorts, normalizes, authorizes and validates a change set; the same checks run again on replay. */
-    private SettingsChangeSet prepare(List<SettingChange> changes) {
+    SettingsChangeSet prepare(List<SettingChange> changes) {
         if (changes == null || changes.isEmpty()) {
             throw new IllegalArgumentException("A change set needs at least one setting.");
         }
