@@ -237,6 +237,19 @@ class ClientPool {
         }
     }
 
+    /** Runs {@code body} with a client of its own for values that are not saved, and closes it again. */
+    <R> R once(Served served, StoredCluster draft, Duration limit, Body<R> body) throws Exception {
+        if (ended) {
+            throw new PluginClusterUnavailableException("The plugin of this cluster does not run.", null);
+        }
+        Open open = open(served, prepared(served, draft));
+        try {
+            return new Limited<>(draft.id(), () -> body.apply(open.client, open.access), () -> {}).await(limit);
+        } finally {
+            open.end();
+        }
+    }
+
     private Open enter(Served served, StoredCluster stored) {
         if (running.stream()
                         .filter(c -> c.abandoned && c.cluster.equals(stored.id()))

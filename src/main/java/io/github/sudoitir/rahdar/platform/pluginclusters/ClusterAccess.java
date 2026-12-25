@@ -13,6 +13,7 @@ import javax.net.ssl.SSLContext;
 @PluginApi
 public interface ClusterAccess {
 
+    /** While a registration is checked, an id under which nothing is registered yet. */
     UUID clusterId();
 
     String name();

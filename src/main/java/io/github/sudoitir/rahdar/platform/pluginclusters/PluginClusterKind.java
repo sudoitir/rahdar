@@ -39,4 +39,14 @@ public interface PluginClusterKind<C> {
      * locked. At most 10 seconds.
      */
     ClusterStatus status(C client, ClusterAccess access) throws Exception;
+
+    /**
+     * What the service calls itself, such as an installation id, so that it is not registered twice. Asked when it is
+     * registered and when its registration changes. At most 10 seconds.
+     *
+     * @return null when it has nothing of the sort
+     */
+    default String identity(C client, ClusterAccess access) throws Exception {
+        return null;
+    }
 }
