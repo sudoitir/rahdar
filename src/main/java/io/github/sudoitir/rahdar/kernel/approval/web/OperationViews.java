@@ -151,8 +151,15 @@ public final class OperationViews {
             @Schema(nullable = true, description = "Absent when the operation does not say.")
             OperationWayBackView wayBack,
 
-            @Schema(requiredMode = REQUIRED, description = "The audit events it wrote, oldest first, at most 200.")
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "The audit events it wrote that the caller may read, oldest first, at most 200.")
             List<OperationStepView> steps,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "How many more it wrote where the caller has no access. They are not in steps.")
+            int stepsElsewhere,
 
             @Schema(requiredMode = REQUIRED) boolean mine) {
 
@@ -167,6 +174,7 @@ public final class OperationViews {
                     decided && d.approval().containsKey("bypass"),
                     OperationWayBackView.of(d.wayBack()),
                     d.steps().stream().map(OperationStepView::of).toList(),
+                    d.stepsElsewhere(),
                     d.mine());
         }
     }
