@@ -19,6 +19,7 @@ import io.github.sudoitir.rahdar.platform.broker.BrokerSettings;
 import io.github.sudoitir.rahdar.platform.broker.BrokerTarget;
 import io.github.sudoitir.rahdar.platform.broker.BrokerVersion;
 import io.github.sudoitir.rahdar.platform.broker.BulkCapExceededException;
+import io.github.sudoitir.rahdar.platform.broker.ChangeInDoubtException;
 import io.github.sudoitir.rahdar.platform.broker.ManagementRefusal;
 import io.github.sudoitir.rahdar.platform.clusters.LifecycleOutcome.NodeOutcome;
 import io.github.sudoitir.rahdar.platform.clusters.LifecycleOutcome.NodeStatus;
@@ -219,7 +220,9 @@ public class BrokerCommands {
             long applied = outcomes.stream()
                     .filter(node -> node.status() == NodeStatus.APPLIED)
                     .count();
-            if (applied == 0) {
+            if (outcomes.stream().anyMatch(node -> node.status() == NodeStatus.IN_DOUBT)) {
+                audit.inDoubt(event, applied, summary(outcomes) + " | " + e.getMessage(), outcomes);
+            } else if (applied == 0) {
                 audit.fail(event, e.getMessage());
             } else {
                 audit.failPartial(event, applied, e.getMessage());
@@ -267,12 +270,12 @@ public class BrokerCommands {
                 .forEach(outcomes::add);
 
         LifecycleOutcome outcome = new LifecycleOutcome(false, cap, overCap, outcomes);
-        audit.finish(
-                event,
-                outcome.anyFailed(),
-                affected(outcome),
-                failureSummary(outcomes),
-                c.auditDetail().apply(outcomes));
+        Object detail = c.auditDetail().apply(outcomes);
+        if (outcome.anyInDoubt()) {
+            audit.inDoubt(event, affected(outcome), summary(outcomes), detail);
+        } else {
+            audit.finish(event, outcome.anyFailed(), affected(outcome), summary(outcomes), detail);
+        }
         signalAfterCommit(c.signal());
         return outcome;
     }
@@ -391,6 +394,8 @@ public class BrokerCommands {
             // An argument refusal says the request is wrong, not that the connection
             // cannot write — it must never disable the capability (D5).
             return NodeOutcome.failed(nodeId, nodeName, e.getMessage());
+        } catch (ChangeInDoubtException e) {
+            return NodeOutcome.inDoubt(nodeId, nodeName, e.getMessage());
         } catch (BrokerConnectionException e) {
             if (e.refusedOperation()) {
                 String feature = e instanceof StepFailure step ? step.feature : c.feature();
@@ -456,9 +461,10 @@ public class BrokerCommands {
                         .count();
     }
 
-    private static String failureSummary(List<NodeOutcome> outcomes) {
+    /** Why each node that did not apply the command did not, or may not have; null when there is none. */
+    private static String summary(List<NodeOutcome> outcomes) {
         List<String> failed = outcomes.stream()
-                .filter(n -> n.status() == NodeStatus.FAILED)
+                .filter(n -> n.status() == NodeStatus.FAILED || n.status() == NodeStatus.IN_DOUBT)
                 .map(n -> n.nodeName() + ": " + n.error())
                 .sorted(Comparator.naturalOrder())
                 .toList();

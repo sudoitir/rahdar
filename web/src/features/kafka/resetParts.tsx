@@ -118,7 +118,7 @@ export function PartialReset({ outcome, operation }: Readonly<{ outcome: ResetOu
       <OutcomeSummary
         verdict={`Partly reset: ${outcome.failure}`}
         verdictTone="danger"
-        total={`${outcome.movedTopics.length} of ${outcome.movedTopics.length + outcome.notMovedTopics.length} topics moved`}
+        total={`${outcome.movedTopics.length} of ${outcome.movedTopics.length + outcome.unconfirmedTopics.length + outcome.notMovedTopics.length} topics moved`}
         rows={[
           ...outcome.movedTopics.map((topic) => ({
             key: topic,
@@ -126,12 +126,19 @@ export function PartialReset({ outcome, operation }: Readonly<{ outcome: ResetOu
             count: plural(movedIn(topic), 'partition'),
             status: 'Moved',
           })),
+          ...outcome.unconfirmedTopics.map((topic) => ({
+            key: topic,
+            name: topic,
+            status: 'Not confirmed',
+            tone: 'warning' as const,
+            detail: outcome.failure,
+          })),
           ...outcome.notMovedTopics.map((topic) => ({
             key: topic,
             name: topic,
             status: 'Not moved',
             tone: 'danger' as const,
-            detail: outcome.failure,
+            detail: outcome.unconfirmedTopics.length > 0 ? null : outcome.failure,
           })),
         ]}
       />

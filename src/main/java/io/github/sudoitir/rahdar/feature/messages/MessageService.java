@@ -63,6 +63,7 @@ import io.github.sudoitir.rahdar.platform.broker.BrowsedMessage;
 import io.github.sudoitir.rahdar.platform.broker.BrowsedMessages;
 import io.github.sudoitir.rahdar.platform.broker.BulkCapExceededException;
 import io.github.sudoitir.rahdar.platform.broker.BulkResult;
+import io.github.sudoitir.rahdar.platform.broker.ChangeInDoubtException;
 import io.github.sudoitir.rahdar.platform.broker.IdentityBasis;
 import io.github.sudoitir.rahdar.platform.broker.LogBounds;
 import io.github.sudoitir.rahdar.platform.broker.LogPage;
@@ -93,6 +94,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -193,11 +195,17 @@ public class MessageService {
          * An operation by ids that stopped part-way: {@code count} were acted on, and
          * {@code notDone} holds every id that was not — refused, or never sent after {@code error}.
          */
-        record Partial(long count, List<String> notDone, String error, UUID node) implements Outcome {}
+        record Partial(long count, List<String> notDone, List<String> unconfirmed, String error, UUID node)
+                implements Outcome {
+
+            public Partial(long count, List<String> notDone, String error, UUID node) {
+                this(count, notDone, List.of(), error, node);
+            }
+        }
 
         /**
-         * A send whose confirmation never came back: the message may or may not be on the broker, so it
-         * is neither a success nor a failure, and sending it again may duplicate it (ADR-0211).
+         * A send or a change whose confirmation never came back: it may or may not have happened, so it is
+         * neither a success nor a failure, and sending a message again may duplicate it (ADR-0211).
          */
         record InDoubt(String detail, UUID node) implements Outcome {}
     }
@@ -1556,7 +1564,12 @@ public class MessageService {
             audit.succeed(event, affected);
             publishQueuesAfterCommit(clusterId, queueName);
             return new Attempt.Ok<>(new Outcome.Affected(affected, node));
+        } catch (ChangeInDoubtException e) {
+            return inDoubt(event, clusterId, queueName, node, 0, e);
         } catch (PartWay e) {
+            if (e.failure instanceof ChangeInDoubtException doubt) {
+                return inDoubt(event, clusterId, queueName, node, e.done, doubt);
+            }
             audit.failPartial(event, e.done, e.getMessage());
             publishQueuesAfterCommit(clusterId, queueName);
             if (e.failure instanceof BrokerConnectionException connection) {
@@ -1573,6 +1586,15 @@ public class MessageService {
             audit.fail(event, e.getMessage());
             throw e;
         }
+    }
+
+    /** Closes the row of a change the broker did not confirm; {@code done} messages were acted on before it. */
+    private Attempt<Outcome> inDoubt(
+            AuditEvent event, UUID clusterId, String queueName, UUID node, long done, ChangeInDoubtException e) {
+        String detail = done == 0 ? e.getMessage() : done + " message(s) were acted on before it. " + e.getMessage();
+        audit.inDoubt(event, done, detail, null);
+        publishQueuesAfterCommit(clusterId, queueName);
+        return new Attempt.Ok<>(new Outcome.InDoubt(detail, node));
     }
 
     private void requireMoveTarget(AuditEvent event, MessageAction action, MessageActionRequest req) {
@@ -1601,6 +1623,21 @@ public class MessageService {
         BulkResult result = performByIds(call);
         MessageActionRequest req = call.req();
         publishQueuesAfterCommit(clusterId, queueName);
+        if (!result.unconfirmed().isEmpty()) {
+            audit.inDoubt(
+                    event,
+                    result.affected(),
+                    "%d of %d done, %d not confirmed, %d not done: %s"
+                            .formatted(
+                                    result.affected(),
+                                    req.ids().size(),
+                                    result.unconfirmed().size(),
+                                    result.notDone().size(),
+                                    result.error()),
+                    null);
+            return new Attempt.Ok<>(new Outcome.Partial(
+                    result.affected(), result.notDone(), result.unconfirmed(), result.error(), node));
+        }
         if (result.partial()) {
             // Reported as partial, never as a plain failure: some messages already moved.
             audit.failPartial(
@@ -1669,6 +1706,8 @@ public class MessageService {
             audit.succeed(event, removed);
             publishQueuesAfterCommit(clusterId, id.name());
             return new Attempt.Ok<>(new Outcome.Affected(removed, null));
+        } catch (ChangeInDoubtException e) {
+            return inDoubt(event, clusterId, id.name(), null, 0, e);
         } catch (BrokerException e) {
             RuntimeException translated = BrokerFailures.translate(e);
             audit.fail(event, translated.getMessage());
@@ -1735,6 +1774,8 @@ public class MessageService {
             messages.purgeLog(clusterId, subscription, preview.etag());
             audit.succeed(event, preview.records());
             return new Attempt.Ok<>(new Outcome.LogPurged(preview.records(), null));
+        } catch (ChangeInDoubtException e) {
+            return inDoubt(event, clusterId, subscription.format(), null, 0, e);
         } catch (RuntimeException e) {
             audit.fail(event, e.getMessage());
             throw e;
@@ -1772,6 +1813,8 @@ public class MessageService {
             audit.succeed(event, removed);
             publishQueuesAfterCommit(clusterId, queueName);
             return new Attempt.Ok<>(new Outcome.Affected(removed, node));
+        } catch (ChangeInDoubtException e) {
+            return inDoubt(event, clusterId, queueName, node, 0, e);
         } catch (BrokerConnectionException e) {
             audit.fail(event, e.getMessage());
             return new Attempt.Failed<>(e.kind(), e.getMessage());
@@ -1969,7 +2012,11 @@ public class MessageService {
         }
         List<String> notDone = new ArrayList<>(result.notDone());
         notDone.addAll(skipped);
-        return new BulkResult(result.affected(), notDone, result.error() == null ? NO_ORIGIN_REASON : result.error());
+        return new BulkResult(
+                result.affected(),
+                notDone,
+                result.unconfirmed(),
+                result.error() == null ? NO_ORIGIN_REASON : result.error());
     }
 
     /** The addresses a retry's messages may come from: the ones the caller was checked against, or all the queue has. */
@@ -1984,7 +2031,47 @@ public class MessageService {
         return origins;
     }
 
+    /** Ids asked for in one call, which is what the drivers send to the broker in one request. */
+    private static final int ID_BATCH = 50;
+
+    /**
+     * Acts on the ids one request at a time. A driver given more than one request's worth reports the ids of a request
+     * that timed out as not done, with no word that they may have been; alone, that request fails and says so. A
+     * request that fails stops the run, and a failure before anything was done is thrown.
+     */
     private BulkResult performIds(QueueAction call, List<String> ids) {
+        long affected = 0;
+        List<String> notDone = new ArrayList<>();
+        Set<String> reasons = new LinkedHashSet<>();
+        for (int from = 0; from < ids.size(); from += ID_BATCH) {
+            int to = Math.min(ids.size(), from + ID_BATCH);
+            try {
+                BulkResult result = performBatch(call, ids.subList(from, to));
+                affected += result.affected();
+                notDone.addAll(result.notDone());
+                if (result.partial()) {
+                    reasons.add(result.error());
+                }
+            } catch (ChangeInDoubtException e) {
+                if (ids.size() <= ID_BATCH) {
+                    throw e;
+                }
+                notDone.addAll(ids.subList(to, ids.size()));
+                reasons.add(e.getMessage());
+                return new BulkResult(affected, notDone, ids.subList(from, to), String.join("; ", reasons));
+            } catch (RuntimeException e) {
+                if (affected == 0 && notDone.isEmpty()) {
+                    throw e;
+                }
+                notDone.addAll(ids.subList(from, ids.size()));
+                reasons.add(e.getMessage());
+                break;
+            }
+        }
+        return new BulkResult(affected, notDone, reasons.isEmpty() ? null : String.join("; ", reasons));
+    }
+
+    private BulkResult performBatch(QueueAction call, List<String> ids) {
         MessageActionRequest req = call.req();
         UUID node = call.resolved().node().getId();
         if (call.action() == MessageAction.EXPIRE) {

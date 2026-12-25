@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
@@ -13,6 +14,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import io.github.sudoitir.openbroker.ClusterConnection;
+import io.github.sudoitir.openbroker.Dispatch;
+import io.github.sudoitir.openbroker.operation.Operations;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.audit.internal.AuditRowWriter;
@@ -23,6 +27,7 @@ import io.github.sudoitir.rahdar.kernel.gate.WayBack;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ScopeHierarchy;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
+import io.github.sudoitir.rahdar.support.Unanswered;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTopicConfigChanges.ConfigChangeParams;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.ConfigPreview;
 import java.util.List;
@@ -81,5 +86,25 @@ class KafkaTopicConfigChangesTest {
 
         verifyNoInteractions(gateway);
         verify(audit, never()).begin(any(), any(), any(), any(), any(), any(), any(), anyBoolean());
+    }
+
+    @Test
+    void aChangeTheClusterDidNotConfirmIsInDoubtAndOneThatNeverLeftIsFailed() {
+        ClusterConnection connection = mock(ClusterConnection.class);
+        Operations operations = mock(Operations.class);
+        when(gateway.cluster(CLUSTER)).thenReturn(connection);
+        when(connection.operations()).thenReturn(operations);
+        when(configs.preview(any(), any(), any())).thenReturn(new ConfigPreview(List.of(), true, "e"));
+        when(operations.execute(any(), any(), any()))
+                .thenThrow(Unanswered.timeout(Dispatch.IN_DOUBT), Unanswered.timeout(Dispatch.NOT_SENT));
+        ConfigChangeParams held =
+                new ConfigChangeParams(CLUSTER, "orders", Map.of("retention.ms", "1"), List.of(), "e");
+
+        assertThatThrownBy(() -> changes.replay(held)).hasMessageContaining(Unanswered.ADVICE);
+        verify(audit).inDoubt(any(), contains(Unanswered.WORDS));
+        verify(audit, never()).fail(any(), any());
+
+        assertThatThrownBy(() -> changes.replay(held)).isInstanceOf(RuntimeException.class);
+        verify(audit).fail(any(), any());
     }
 }

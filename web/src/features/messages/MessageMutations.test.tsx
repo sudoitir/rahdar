@@ -172,6 +172,48 @@ describe('MessageActions', () => {
     <MessageActions clusterId="c1" subscriptionName="ORDERS" selected={new Set(['1', '2'])} onCleared={() => {}} />
   );
 
+  it('names the ids the broker did not confirm apart from those left undone', async () => {
+    signedInWith(['*']);
+    server.use(
+      http.post('*/api/v1/clusters/c1/resources/artemis.queue/ORDERS/messages:delete', () =>
+        HttpResponse.json({
+          affectedCount: 0,
+          notDone: ['2'],
+          unconfirmed: ['1'],
+          error: 'Nothing answered in time.',
+          partial: true,
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(withToasts(selectTwo()));
+
+    await user.click(await screen.findByRole('button', { name: 'Delete' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Delete 2 messages' });
+    await holdButton(within(dialog).getByRole('button', { name: 'Delete 2 messages' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Not deleted: 2.');
+    expect(alert).toHaveTextContent('Not confirmed, so check them before trying again: 1.');
+  });
+
+  it('says that a delete the broker did not confirm may have happened', async () => {
+    signedInWith(['*']);
+    server.use(
+      http.post('*/api/v1/clusters/c1/resources/artemis.queue/ORDERS/messages:delete', () =>
+        HttpResponse.json({ inDoubt: true, detail: 'It may have happened.', node: null }, { status: 202 }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(withToasts(selectTwo()));
+
+    await user.click(await screen.findByRole('button', { name: 'Delete' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Delete 2 messages' });
+    await holdButton(within(dialog).getByRole('button', { name: 'Delete 2 messages' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not confirmed: deleting messages in subscription');
+  });
+
   it('reports a by-id operation that stopped part-way, naming the ids left undone', async () => {
     signedInWith(['*']);
     server.use(
@@ -179,6 +221,7 @@ describe('MessageActions', () => {
         HttpResponse.json({
           affectedCount: 1,
           notDone: ['2'],
+          unconfirmed: [],
           error: 'The broker stopped answering.',
           partial: true,
         }),

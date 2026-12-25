@@ -1,7 +1,7 @@
 import { createElement, Fragment } from 'react';
 import { notifications, notificationsStore } from '@mantine/notifications';
 
-import { readGateRefusal } from './errorReading.tsx';
+import { isOutcomeUnknown, readGateRefusal } from './errorReading.tsx';
 import { heldOf, type Held } from './held.ts';
 import { HeldRequestLink } from './HeldRequestLink.tsx';
 import { Mark, ToastLine, type ToastMark } from './ToastParts.tsx';
@@ -82,8 +82,8 @@ function show({ pendingId }: Settles, toast: Parameters<typeof notifications.sho
  *       assertively and stay until dismissed, because each carries a next step to act on.
  *   <li>A failure states its cause and the next action; both are required.
  *   <li>An operation held for approval is a fifth outcome, not a failure: {@link notify.held} says it was sent
- *       and links to the request. {@link notify.settle} routes a mutation's error to it or to
- *       {@link notify.failed}, so every mutation's error handler goes through `settle`.
+ *       and links to the request. {@link notify.settle} routes a mutation's error to it, to
+ *       {@link notify.inDoubt} when the broker did not confirm the change, or to {@link notify.failed}, so every mutation's error handler goes through `settle`.
  *   <li>A toast that stays until dismissed can be dismissed by the caller with {@link notify.dismiss},
  *       such as a failure the operator has since fixed by retrying.
  * </ul>
@@ -209,6 +209,9 @@ export const notify = {
     if (held) {
       failure.onHeld?.();
       return notify.held({ ...held, pendingId: failure.pendingId });
+    }
+    if (isOutcomeUnknown(error)) {
+      return notify.inDoubt({ ...failure, detail: failure.cause });
     }
     const refusal = readGateRefusal(error);
     if (refusal && typeof refusal.next === 'string') {

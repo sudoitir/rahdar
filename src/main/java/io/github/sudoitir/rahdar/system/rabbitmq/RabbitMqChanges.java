@@ -11,6 +11,7 @@ import io.github.sudoitir.rahdar.kernel.gate.Operation;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
+import io.github.sudoitir.rahdar.platform.broker.ChangeInDoubtException;
 import io.github.sudoitir.rahdar.platform.broker.IdentityBasis;
 import io.github.sudoitir.rahdar.platform.clusters.ResourceCreated;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqOps.Verb;
@@ -337,6 +338,9 @@ public class RabbitMqChanges {
             requireCurrent(change);
             ops.execute(clusterId, id, Verb.CREATE, attributes, etag);
             audit.finish(event, false, 1, null, Map.of("id", id.format()));
+        } catch (ChangeInDoubtException e) {
+            audit.inDoubt(event, e.getMessage());
+            throw e;
         } catch (RuntimeException e) {
             audit.fail(event, e.getMessage());
             throw e;
@@ -371,6 +375,9 @@ public class RabbitMqChanges {
                     Map.of("changes", changes, "identityBasis", IdentityBasis.of(preview.basis())));
             return new RabbitMqChangeResult(
                     change.id(), IdentityBasis.of(preview.basis()).name(), changes);
+        } catch (ChangeInDoubtException e) {
+            audit.inDoubt(event, e.getMessage());
+            throw e;
         } catch (RuntimeException e) {
             audit.fail(event, e.getMessage());
             throw e;

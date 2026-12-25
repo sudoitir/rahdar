@@ -53,6 +53,10 @@ public final class McpLifecycle {
             String confirmation = destructive ? " and confirm=\"" + subject + "\"." : ".";
             return "Nothing was changed. Re-run with dryRun=false" + confirmation;
         }
+        if (outcome.anyInDoubt()) {
+            return "In doubt. At least one node did not confirm the change, so it may have been applied there. The "
+                    + "nodes list says which. Read the resource again before repeating the command.";
+        }
         if (partial) {
             return "Applied unevenly across the cluster. The nodes list says which nodes are in the requested "
                     + "state and which are not; nothing was rolled back.";

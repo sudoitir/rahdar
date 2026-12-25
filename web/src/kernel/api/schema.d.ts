@@ -9396,10 +9396,10 @@ export interface components {
             nodeId?: string | null;
             nodeName: string;
             /**
-             * @description WOULD_APPLY on a preview; APPLIED when the node was changed; ALREADY when it was already in the requested state; SKIPPED_NOT_LIVE when the node was not live and never received the command; UNSUPPORTED_VERSION when its Artemis release lacks the operation and it was not called; FAILED when it refused.
+             * @description WOULD_APPLY on a preview; APPLIED when the node was changed; ALREADY when it was already in the requested state; SKIPPED_NOT_LIVE when the node was not live and never received the command; UNSUPPORTED_VERSION when its Artemis release lacks the operation and it was not called; FAILED when it refused; IN_DOUBT when it did not confirm the change, which may have been applied.
              * @enum {string}
              */
-            status: "WOULD_APPLY" | "APPLIED" | "ALREADY" | "SKIPPED_NOT_LIVE" | "UNSUPPORTED_VERSION" | "FAILED";
+            status: "WOULD_APPLY" | "APPLIED" | "ALREADY" | "SKIPPED_NOT_LIVE" | "UNSUPPORTED_VERSION" | "FAILED" | "IN_DOUBT";
             /**
              * Format: int64
              * @description Messages destroyed, or that would be destroyed, on this node.
@@ -9660,10 +9660,21 @@ export interface components {
             /** Format: int64 */
             affectedCount: number;
             notDone: string[];
+            /** @description Ids the broker did not confirm: each may have been acted on. Check before trying them again. */
+            unconfirmed: string[];
             error: string;
             partial: boolean;
             /** Format: uuid */
             node: string;
+        };
+        InDoubtView: {
+            inDoubt: boolean;
+            detail: string;
+            /**
+             * Format: uuid
+             * @description The node acted on; null where the system has none.
+             */
+            node?: string | null;
         };
         ConnectionCloseView: {
             /**
@@ -9704,12 +9715,6 @@ export interface components {
                 [key: string]: unknown;
             };
             routingKey?: string;
-        };
-        InDoubtView: {
-            inDoubt: boolean;
-            detail: string;
-            /** Format: uuid */
-            node: string;
         };
         MessageActionRequest: {
             positions?: string[];
@@ -10322,6 +10327,8 @@ export interface components {
             movedTopics: string[];
             /** @description The topics left where they were; empty when all moved. */
             notMovedTopics: string[];
+            /** @description The topics the cluster did not confirm: their offsets may have moved. Check before trying again. */
+            unconfirmedTopics: string[];
             /** @description Why the reset stopped part way; absent when every topic moved. */
             failure?: string | null;
         };
@@ -10696,7 +10703,7 @@ export interface components {
             nodeId?: string;
             nodeName?: string;
             /** @enum {string} */
-            status?: "WOULD_APPLY" | "APPLIED" | "ALREADY" | "SKIPPED_NOT_LIVE" | "FAILED";
+            status?: "WOULD_APPLY" | "APPLIED" | "ALREADY" | "SKIPPED_NOT_LIVE" | "FAILED" | "IN_DOUBT";
             /** Format: int64 */
             affected?: number;
             error?: string;
@@ -27217,7 +27224,7 @@ export interface operations {
                     "*/*": components["schemas"]["AffectedView"] | components["schemas"]["DryRunView"] | components["schemas"]["PartialView"];
                 };
             };
-            /** @description Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request. */
+            /** @description The change was sent, but the broker did not confirm it: it may or may not have happened.; or held for approval: the operation has not run */
             202: {
                 headers: {
                     /** @description The held operation's id, when the operation was held. */
@@ -27225,7 +27232,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HeldOutcome"];
+                    "*/*": components["schemas"]["InDoubtView"] | components["schemas"]["HeldOutcome"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -27599,7 +27606,7 @@ export interface operations {
                     "*/*": components["schemas"]["AffectedView"] | components["schemas"]["DryRunView"] | components["schemas"]["PartialView"];
                 };
             };
-            /** @description Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request. */
+            /** @description The change was sent, but the broker did not confirm it: it may or may not have happened.; or held for approval: the operation has not run */
             202: {
                 headers: {
                     /** @description The held operation's id, when the operation was held. */
@@ -27607,7 +27614,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HeldOutcome"];
+                    "*/*": components["schemas"]["InDoubtView"] | components["schemas"]["HeldOutcome"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */

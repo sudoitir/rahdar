@@ -12,6 +12,7 @@ import io.github.sudoitir.rahdar.kernel.gate.Operation;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.gate.WayBack;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
+import io.github.sudoitir.rahdar.platform.broker.ChangeInDoubtException;
 import io.github.sudoitir.rahdar.system.kafka.KafkaPublishedOperations.QuotaInput;
 import io.github.sudoitir.rahdar.system.kafka.KafkaQuotas.Previewed;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaQuotaViews.EntityPart;
@@ -129,7 +130,7 @@ public class KafkaQuotaChanges {
                 began,
                 false);
         try {
-            ClientQuota applied = quotas.call(
+            ClientQuota applied = quotas.change(
                     p.clusterId(),
                     q -> q.apply(previewed.entity(), previewed.change().limits(), Precondition.ifMatch(p.etag())));
             audit.finish(event, false, 1, null, Map.of("readBack", Map.of("limits", applied.limits())));
@@ -141,6 +142,9 @@ public class KafkaQuotaChanges {
                     KafkaProblems.INVALID_QUOTA, KafkaQuotas.refusal(previewed.change(), e.getMessage()), e);
             audit.fail(event, SecretRedactor.redact(refused.getMessage()));
             throw refused;
+        } catch (ChangeInDoubtException e) {
+            audit.inDoubt(event, e.getMessage());
+            throw e;
         } catch (RuntimeException e) {
             audit.fail(event, SecretRedactor.redact(e.getMessage()));
             throw e;

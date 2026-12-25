@@ -1,6 +1,6 @@
 import type { ApiError } from '../../kernel/api/request.ts';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
-import type { AffectedView, DryRunView, MessageActionKind, PartialView } from './api.ts';
+import type { AffectedView, DryRunView, InDoubtView, MessageActionKind, PartialView } from './api.ts';
 import { formatNumber } from '../../ui/number.ts';
 
 /** Every message operation's verb in its three forms, so a toast names it as its button does. */
@@ -27,16 +27,30 @@ export const messageCount = (n: number): string => `${formatNumber(n)} message${
 export function announceResult(
   kind: MessageActionKind | 'purge',
   subscriptionName: string,
-  result: AffectedView | DryRunView | PartialView,
+  result: AffectedView | DryRunView | PartialView | InDoubtView,
   requested: number,
 ): void {
   if ('cap' in result) return;
+  if ('inDoubt' in result) {
+    notify.inDoubt({
+      action: VERBS[kind],
+      subject: `messages in subscription "${subscriptionName}"`,
+      detail: result.detail,
+    });
+    return;
+  }
   if ('notDone' in result) {
+    const past = VERBS[kind].past.toLowerCase();
+    const left = result.notDone.length > 0 ? ` Not ${past}: ${result.notDone.join(', ')}.` : '';
+    const unconfirmed =
+      result.unconfirmed.length > 0
+        ? ` Not confirmed, so check them before trying again: ${result.unconfirmed.join(', ')}.`
+        : ' Select them again to retry.';
     notify.partial({
       action: VERBS[kind],
       subject: `${formatNumber(result.affectedCount)} of ${messageCount(requested)}`,
       reached: `subscription "${subscriptionName}"`,
-      next: `${result.error} Not ${VERBS[kind].past.toLowerCase()}: ${result.notDone.join(', ')}. Select them again to retry.`,
+      next: `${result.error}${left}${unconfirmed}`,
     });
     return;
   }

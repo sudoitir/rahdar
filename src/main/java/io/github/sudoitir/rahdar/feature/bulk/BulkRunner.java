@@ -36,6 +36,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -149,8 +150,7 @@ class BulkRunner {
             } else {
                 actOn(run, item, event, operator);
                 progress(run, rows, BulkRunStatus.RUNNING);
-                boolean bad = item.getStatus() == BulkItemStatus.FAILED || item.getStatus() == BulkItemStatus.PARTIAL;
-                halted = bad && !run.isContinueOnFailure();
+                halted = item.getStatus().failed() && !run.isContinueOnFailure();
             }
         }
     }
@@ -266,64 +266,54 @@ class BulkRunner {
         List<NodeOutcome> nodes = new ArrayList<>();
         for (NodeFigure node :
                 json.readValue(item.getEstimate(), ItemEstimate.class).nodes()) {
-            NodeOutcome outcome;
-            try {
-                outcome = switch (messages.purge(
-                        run.getClusterId(),
-                        BulkItemIds.name(item.getSubscription()),
-                        node.nodeId(),
-                        false,
-                        run.isOverrideCap())) {
-                    case Attempt.Ok<MessageService.Outcome>(MessageService.Outcome.Affected affected) ->
-                        new NodeOutcome(node.nodeId(), node.nodeName(), NodeStatus.APPLIED, affected.count(), null);
-                    case Attempt.Ok<MessageService.Outcome>(var other) ->
-                        NodeOutcome.failed(node.nodeId(), node.nodeName(), UNEXPECTED_PURGE + other);
-                    case Attempt.Failed<MessageService.Outcome> failed ->
-                        NodeOutcome.failed(node.nodeId(), node.nodeName(), failed.detail());
-                };
-            } catch (RuntimeException e) {
-                outcome = NodeOutcome.failed(node.nodeId(), node.nodeName(), e.getMessage());
-            }
-            nodes.add(outcome);
+            nodes.add(purged(
+                    node.nodeId(),
+                    node.nodeName(),
+                    () -> messages.purge(
+                            run.getClusterId(),
+                            BulkItemIds.name(item.getSubscription()),
+                            node.nodeId(),
+                            false,
+                            run.isOverrideCap())));
         }
         return new LifecycleOutcome(false, 0, false, nodes);
     }
 
     /** A queue of a cluster read as one is purged once for the cluster, by its id: one outcome, naming no node. */
     private LifecycleOutcome purgeWhole(BulkRunEntity run, BulkRunItemEntity item) {
-        NodeOutcome outcome;
-        try {
-            outcome = switch (messages.purge(
-                    run.getClusterId(), BulkItemIds.parse(item.getSubscription()), false, run.isOverrideCap())) {
-                case Attempt.Ok<MessageService.Outcome>(MessageService.Outcome.Affected affected) ->
-                    new NodeOutcome(null, WHOLE_CLUSTER, NodeStatus.APPLIED, affected.count(), null);
-                case Attempt.Ok<MessageService.Outcome>(var other) ->
-                    NodeOutcome.failed(null, WHOLE_CLUSTER, UNEXPECTED_PURGE + other);
-                case Attempt.Failed<MessageService.Outcome> failed ->
-                    NodeOutcome.failed(null, WHOLE_CLUSTER, failed.detail());
-            };
-        } catch (RuntimeException e) {
-            outcome = NodeOutcome.failed(null, WHOLE_CLUSTER, e.getMessage());
-        }
+        NodeOutcome outcome = purged(
+                null,
+                WHOLE_CLUSTER,
+                () -> messages.purge(
+                        run.getClusterId(), BulkItemIds.parse(item.getSubscription()), false, run.isOverrideCap()));
         return new LifecycleOutcome(false, 0, false, List.of(outcome));
     }
 
+    /** One outcome for the whole cluster, so it names no node. */
     private LifecycleOutcome purgeLog(BulkRunEntity run, BulkRunItemEntity item) {
-        // One outcome for the whole cluster, so it names no node.
-        NodeOutcome outcome;
+        NodeOutcome outcome = purged(
+                null,
+                WHOLE_CLUSTER,
+                () -> messages.purgeLog(run.getClusterId(), BulkItemIds.parse(item.getSubscription()), false));
+        return new LifecycleOutcome(false, 0, false, List.of(outcome));
+    }
+
+    private static NodeOutcome purged(UUID nodeId, String name, Supplier<Attempt<MessageService.Outcome>> purge) {
         try {
-            outcome = switch (messages.purgeLog(run.getClusterId(), BulkItemIds.parse(item.getSubscription()), false)) {
+            return switch (purge.get()) {
+                case Attempt.Ok<MessageService.Outcome>(MessageService.Outcome.Affected affected) ->
+                    new NodeOutcome(nodeId, name, NodeStatus.APPLIED, affected.count(), null);
                 case Attempt.Ok<MessageService.Outcome>(MessageService.Outcome.LogPurged purged) ->
-                    new NodeOutcome(null, WHOLE_CLUSTER, NodeStatus.APPLIED, 0L, null, purged.skipped());
+                    new NodeOutcome(nodeId, name, NodeStatus.APPLIED, 0L, null, purged.skipped());
+                case Attempt.Ok<MessageService.Outcome>(MessageService.Outcome.InDoubt doubt) ->
+                    NodeOutcome.inDoubt(nodeId, name, doubt.detail());
                 case Attempt.Ok<MessageService.Outcome>(var other) ->
-                    NodeOutcome.failed(null, WHOLE_CLUSTER, UNEXPECTED_PURGE + other);
-                case Attempt.Failed<MessageService.Outcome> failed ->
-                    NodeOutcome.failed(null, WHOLE_CLUSTER, failed.detail());
+                    NodeOutcome.failed(nodeId, name, UNEXPECTED_PURGE + other);
+                case Attempt.Failed<MessageService.Outcome> failed -> NodeOutcome.failed(nodeId, name, failed.detail());
             };
         } catch (RuntimeException e) {
-            outcome = NodeOutcome.failed(null, WHOLE_CLUSTER, e.getMessage());
+            return NodeOutcome.failed(nodeId, name, e.getMessage());
         }
-        return new LifecycleOutcome(false, 0, false, List.of(outcome));
     }
 
     private static LifecycleOutcome unwrap(Attempt<LifecycleOutcome> attempt) {
@@ -333,8 +323,14 @@ class BulkRunner {
         };
     }
 
-    /** Every node that acted applied or was already there: succeeded; some failed: partial; none acted: failed. */
+    /**
+     * Every node that acted applied or was already there: succeeded; some failed: partial; none acted: failed. One that may
+     * have acted makes the whole unknown.
+     */
     static BulkItemStatus classify(List<NodeOutcome> nodes) {
+        if (nodes.stream().anyMatch(n -> n.status() == NodeStatus.IN_DOUBT)) {
+            return BulkItemStatus.UNKNOWN;
+        }
         long ok = nodes.stream()
                 .filter(n -> n.status() == NodeStatus.APPLIED || n.status() == NodeStatus.ALREADY)
                 .count();
@@ -347,7 +343,7 @@ class BulkRunner {
 
     private static String failureSummary(List<NodeOutcome> nodes) {
         List<String> failed = nodes.stream()
-                .filter(n -> n.status() == NodeStatus.FAILED)
+                .filter(n -> n.status() == NodeStatus.FAILED || n.status() == NodeStatus.IN_DOUBT)
                 .map(n -> n.nodeName() + ": " + n.error())
                 .toList();
         if (!failed.isEmpty()) {
@@ -492,15 +488,18 @@ class BulkRunner {
                 .filter(Objects::nonNull)
                 .mapToLong(Long::longValue)
                 .sum();
-        String summary = status == BulkRunStatus.SUCCEEDED
-                ? null
-                : Objects.requireNonNullElse(
-                        error, "%d of %d queues succeeded.%s".formatted(succeeded, rows.size(), failures(rows)));
-        audit.finish(
-                event,
-                status != BulkRunStatus.SUCCEEDED,
-                affected,
-                summary,
-                Map.of("runId", run.getId().toString(), "status", status.name()));
+        long unknown = rows.stream()
+                .filter(item -> item.getStatus() == BulkItemStatus.UNKNOWN)
+                .count();
+        String counts = "%d of %d queues succeeded".formatted(succeeded, rows.size())
+                + (unknown == 0 ? "." : ", %d not confirmed.".formatted(unknown));
+        String summary =
+                status == BulkRunStatus.SUCCEEDED ? null : Objects.requireNonNullElse(error, counts + failures(rows));
+        Map<String, Object> detail = Map.of("runId", run.getId().toString(), "status", status.name());
+        if (unknown > 0) {
+            audit.inDoubt(event, affected, summary, detail);
+        } else {
+            audit.finish(event, status != BulkRunStatus.SUCCEEDED, affected, summary, detail);
+        }
     }
 }

@@ -16527,7 +16527,7 @@
             }
           },
           "202" : {
-            "description" : "Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request.",
+            "description" : "The change was sent, but the broker did not confirm it: it may or may not have happened.; or held for approval: the operation has not run",
             "headers" : {
               "X-Rahdar-Held-Operation" : {
                 "description" : "The held operation's id, when the operation was held.",
@@ -16538,9 +16538,13 @@
               }
             },
             "content" : {
-              "application/json" : {
+              "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/HeldOutcome"
+                  "oneOf" : [ {
+                    "$ref" : "#/components/schemas/InDoubtView"
+                  }, {
+                    "$ref" : "#/components/schemas/HeldOutcome"
+                  } ]
                 }
               }
             }
@@ -17321,7 +17325,7 @@
             }
           },
           "202" : {
-            "description" : "Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request.",
+            "description" : "The change was sent, but the broker did not confirm it: it may or may not have happened.; or held for approval: the operation has not run",
             "headers" : {
               "X-Rahdar-Held-Operation" : {
                 "description" : "The held operation's id, when the operation was held.",
@@ -17332,9 +17336,13 @@
               }
             },
             "content" : {
-              "application/json" : {
+              "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/HeldOutcome"
+                  "oneOf" : [ {
+                    "$ref" : "#/components/schemas/InDoubtView"
+                  }, {
+                    "$ref" : "#/components/schemas/HeldOutcome"
+                  } ]
                 }
               }
             }
@@ -59577,8 +59585,8 @@
           },
           "status" : {
             "type" : "string",
-            "description" : "WOULD_APPLY on a preview; APPLIED when the node was changed; ALREADY when it was already in the requested state; SKIPPED_NOT_LIVE when the node was not live and never received the command; UNSUPPORTED_VERSION when its Artemis release lacks the operation and it was not called; FAILED when it refused.",
-            "enum" : [ "WOULD_APPLY", "APPLIED", "ALREADY", "SKIPPED_NOT_LIVE", "UNSUPPORTED_VERSION", "FAILED" ]
+            "description" : "WOULD_APPLY on a preview; APPLIED when the node was changed; ALREADY when it was already in the requested state; SKIPPED_NOT_LIVE when the node was not live and never received the command; UNSUPPORTED_VERSION when its Artemis release lacks the operation and it was not called; FAILED when it refused; IN_DOUBT when it did not confirm the change, which may have been applied.",
+            "enum" : [ "WOULD_APPLY", "APPLIED", "ALREADY", "SKIPPED_NOT_LIVE", "UNSUPPORTED_VERSION", "FAILED", "IN_DOUBT" ]
           },
           "affected" : {
             "type" : [ "integer", "null" ],
@@ -60149,6 +60157,13 @@
               "type" : "string"
             }
           },
+          "unconfirmed" : {
+            "type" : "array",
+            "description" : "Ids the broker did not confirm: each may have been acted on. Check before trying them again.",
+            "items" : {
+              "type" : "string"
+            }
+          },
           "error" : {
             "type" : "string"
           },
@@ -60160,7 +60175,24 @@
             "format" : "uuid"
           }
         },
-        "required" : [ "affectedCount", "error", "node", "notDone", "partial" ]
+        "required" : [ "affectedCount", "error", "node", "notDone", "partial", "unconfirmed" ]
+      },
+      "InDoubtView" : {
+        "type" : "object",
+        "properties" : {
+          "inDoubt" : {
+            "type" : "boolean"
+          },
+          "detail" : {
+            "type" : "string"
+          },
+          "node" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid",
+            "description" : "The node acted on; null where the system has none."
+          }
+        },
+        "required" : [ "detail", "inDoubt" ]
       },
       "ConnectionCloseView" : {
         "type" : "object",
@@ -60249,22 +60281,6 @@
           }
         },
         "required" : [ "durable", "kind" ]
-      },
-      "InDoubtView" : {
-        "type" : "object",
-        "properties" : {
-          "inDoubt" : {
-            "type" : "boolean"
-          },
-          "detail" : {
-            "type" : "string"
-          },
-          "node" : {
-            "type" : "string",
-            "format" : "uuid"
-          }
-        },
-        "required" : [ "detail", "inDoubt", "node" ]
       },
       "MessageActionRequest" : {
         "type" : "object",
@@ -61759,12 +61775,19 @@
               "type" : "string"
             }
           },
+          "unconfirmedTopics" : {
+            "type" : "array",
+            "description" : "The topics the cluster did not confirm: their offsets may have moved. Check before trying again.",
+            "items" : {
+              "type" : "string"
+            }
+          },
           "failure" : {
             "type" : [ "string", "null" ],
             "description" : "Why the reset stopped part way; absent when every topic moved."
           }
         },
-        "required" : [ "moved", "movedTopics", "notMovedTopics", "partitions" ]
+        "required" : [ "moved", "movedTopics", "notMovedTopics", "partitions", "unconfirmedTopics" ]
       },
       "OffsetRow" : {
         "type" : "object",
@@ -62666,7 +62689,7 @@
           },
           "status" : {
             "type" : "string",
-            "enum" : [ "WOULD_APPLY", "APPLIED", "ALREADY", "SKIPPED_NOT_LIVE", "FAILED" ]
+            "enum" : [ "WOULD_APPLY", "APPLIED", "ALREADY", "SKIPPED_NOT_LIVE", "FAILED", "IN_DOUBT" ]
           },
           "affected" : {
             "type" : "integer",

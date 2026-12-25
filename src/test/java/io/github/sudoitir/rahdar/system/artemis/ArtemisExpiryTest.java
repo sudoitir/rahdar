@@ -9,10 +9,14 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.github.sudoitir.openbroker.Dispatch;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.platform.broker.BrokerFailures;
 import io.github.sudoitir.rahdar.platform.broker.BulkResult;
+import io.github.sudoitir.rahdar.platform.broker.ChangeInDoubtException;
 import io.github.sudoitir.rahdar.platform.scrape.QueueLocator;
 import io.github.sudoitir.rahdar.platform.scrape.QueueLocator.QueueLocation;
+import io.github.sudoitir.rahdar.support.Unanswered;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -82,5 +86,15 @@ class ArtemisExpiryTest {
 
         assertThatThrownBy(() -> expiry.byFilter(CLUSTER, NODE, "orders", "x = 1"))
                 .isInstanceOf(NotFoundException.class);
+    }
+
+    @Test
+    void anExpiryTheBrokerDidNotConfirmIsInDoubt() {
+        located();
+        when(ops.expireByIds(any(), any(), any()))
+                .thenThrow(BrokerFailures.translate(Unanswered.timeout(Dispatch.IN_DOUBT)));
+
+        assertThatThrownBy(() -> expiry.byIds(CLUSTER, NODE, "orders", List.of("7")))
+                .isInstanceOf(ChangeInDoubtException.class);
     }
 }

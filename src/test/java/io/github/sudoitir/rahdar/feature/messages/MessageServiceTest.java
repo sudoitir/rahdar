@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -94,6 +95,7 @@ import io.github.sudoitir.rahdar.platform.governance.GovernedMessage;
 import io.github.sudoitir.rahdar.platform.governance.MessageContent;
 import io.github.sudoitir.rahdar.platform.scrape.QueueLocator;
 import io.github.sudoitir.rahdar.platform.scrape.QueueLocator.QueueLocation;
+import io.github.sudoitir.rahdar.support.Unanswered;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -2098,5 +2100,102 @@ class MessageServiceTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Retry takes the ids of the messages, not a filter.");
         verifyNoInteractions(gate);
+    }
+
+    // ---- a change the broker did not confirm ----------------------------------------------
+
+    private Attempt<Outcome> delete(long... ids) {
+        return service.execute(
+                CLUSTER,
+                "orders",
+                null,
+                MessageAction.DELETE,
+                ids(java.util.Arrays.stream(ids).boxed().toArray(Long[]::new)),
+                false,
+                false);
+    }
+
+    @Test
+    void aDeleteTheBrokerDidNotConfirmIsInDoubt() {
+        when(messages.byIds(any(), any(), any(), any(), any())).thenThrow(Unanswered.change());
+
+        assertThat(delete(1L))
+                .isInstanceOfSatisfying(
+                        Attempt.Ok.class,
+                        ok -> assertThat(ok.value())
+                                .isInstanceOfSatisfying(
+                                        Outcome.InDoubt.class,
+                                        doubt -> assertThat(doubt.detail()).contains(Unanswered.ADVICE)));
+        verify(audit).inDoubt(eq(event), eq(0L), contains(Unanswered.WORDS), any());
+        verify(audit, never()).fail(any(), any());
+    }
+
+    @Test
+    void aDeleteThatNeverLeftIsFailed() {
+        when(messages.byIds(any(), any(), any(), any(), any())).thenThrow(Unanswered.notSent());
+
+        assertThat(delete(1L)).isInstanceOf(Attempt.Failed.class);
+        verify(audit, never()).inDoubt(any(), anyLong(), any(), any());
+    }
+
+    @Test
+    void idsOfARequestThatWasNotConfirmedAreNamedApartFromThoseDoneAndNotDone() {
+        when(settings.intValue(BrokerSettings.BULK_CAP)).thenReturn(500);
+        when(messages.byIds(any(), any(), any(), any(), any()))
+                .thenReturn(done(50))
+                .thenThrow(Unanswered.change());
+
+        Attempt<Outcome> result =
+                delete(java.util.stream.LongStream.rangeClosed(1, 120).toArray());
+
+        assertThat(result)
+                .isInstanceOfSatisfying(
+                        Attempt.Ok.class,
+                        ok -> assertThat(ok.value()).isInstanceOfSatisfying(Outcome.Partial.class, partial -> {
+                            assertThat(partial.count()).isEqualTo(50);
+                            assertThat(partial.unconfirmed())
+                                    .hasSize(50)
+                                    .startsWith("51")
+                                    .endsWith("100");
+                            assertThat(partial.notDone()).hasSize(20).startsWith("101");
+                        }));
+        verify(messages, Mockito.times(2)).byIds(any(), any(), any(), any(), any());
+        verify(audit).inDoubt(eq(event), eq(50L), contains("50 of 120 done, 50 not confirmed, 20 not done"), any());
+        verify(audit, never()).failPartial(any(), anyLong(), any());
+    }
+
+    @Test
+    void aRetryInDoubtOnALaterAddressSaysWhatItRetriedBefore() {
+        origins("a", "b");
+        counts(null, 4L);
+        when(messages.byFilter(CLUSTER, NODE_B, "orders", fromOrigin("a"), new Retry()))
+                .thenReturn(done(2));
+        when(messages.byFilter(CLUSTER, NODE_B, "orders", fromOrigin("b"), new Retry()))
+                .thenThrow(Unanswered.change());
+
+        service.execute(
+                CLUSTER,
+                "orders",
+                null,
+                MessageAction.RETRY,
+                MessageRequestFixtures.of(null, null, null),
+                false,
+                false);
+
+        verify(audit).inDoubt(eq(event), eq(2L), contains("2 message(s) were acted on before it."), any());
+        verify(audit, never()).failPartial(any(), anyLong(), any());
+    }
+
+    @Test
+    void aPurgeTheBrokerDidNotConfirmIsInDoubtAndOneThatNeverLeftIsFailed() {
+        when(messages.purge(CLUSTER, NODE_B, "orders")).thenThrow(Unanswered.change(), Unanswered.notSent());
+
+        assertThat(service.purge(CLUSTER, "orders", null, false, false))
+                .isInstanceOfSatisfying(
+                        Attempt.Ok.class, ok -> assertThat(ok.value()).isInstanceOf(Outcome.InDoubt.class));
+        assertThat(service.purge(CLUSTER, "orders", null, false, false)).isInstanceOf(Attempt.Failed.class);
+
+        verify(audit).inDoubt(eq(event), eq(0L), contains(Unanswered.WORDS), any());
+        verify(audit).fail(event, Unanswered.WORDS);
     }
 }

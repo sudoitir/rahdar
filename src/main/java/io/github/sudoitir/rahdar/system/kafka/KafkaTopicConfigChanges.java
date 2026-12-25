@@ -6,6 +6,7 @@ import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.openbroker.model.ResourcePath;
 import io.github.sudoitir.openbroker.model.Scope;
 import io.github.sudoitir.openbroker.operation.Operation.Update;
+import io.github.sudoitir.openbroker.operation.Operations;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
@@ -17,6 +18,7 @@ import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.gate.WayBack;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
+import io.github.sudoitir.rahdar.platform.broker.ChangeInDoubtException;
 import io.github.sudoitir.rahdar.system.kafka.KafkaPublishedOperations.TopicConfigInput;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTopicConfigs.Restore;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.ConfigChangeRequest;
@@ -90,8 +92,9 @@ public class KafkaTopicConfigChanges {
                 Map.of("changes", preview.changes()),
                 false);
         try {
-            KafkaFailures.call(() -> gateway.cluster(p.clusterId())
-                    .operations()
+            Operations operations =
+                    KafkaFailures.call(() -> gateway.cluster(p.clusterId()).operations());
+            KafkaFailures.change(() -> operations
                     .execute(
                             new ResourceId(KafkaKinds.TOPIC, ResourcePath.of(p.topic())),
                             new Update(Attributes.of(KafkaTopicConfigs.patch(request(p)))),
@@ -107,6 +110,9 @@ public class KafkaTopicConfigChanges {
                             : "Rahdar did not keep the value of " + String.join(", ", restore.hidden())
                                     + ", which is secret. Set it again by hand.");
             return preview;
+        } catch (ChangeInDoubtException e) {
+            audit.inDoubt(event, e.getMessage());
+            throw e;
         } catch (RuntimeException e) {
             audit.fail(event, e.getMessage());
             throw e;

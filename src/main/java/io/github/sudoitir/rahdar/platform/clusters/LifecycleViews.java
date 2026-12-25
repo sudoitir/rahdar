@@ -35,14 +35,16 @@ public final class LifecycleViews {
                     description = "WOULD_APPLY on a preview; APPLIED when the node was changed; ALREADY when it was"
                             + " already in the requested state; SKIPPED_NOT_LIVE when the node was not"
                             + " live and never received the command; UNSUPPORTED_VERSION when its Artemis"
-                            + " release lacks the operation and it was not called; FAILED when it refused.",
+                            + " release lacks the operation and it was not called; FAILED when it refused;"
+                            + " IN_DOUBT when it did not confirm the change, which may have been applied.",
                     allowableValues = {
                         "WOULD_APPLY",
                         "APPLIED",
                         "ALREADY",
                         "SKIPPED_NOT_LIVE",
                         "UNSUPPORTED_VERSION",
-                        "FAILED"
+                        "FAILED",
+                        "IN_DOUBT"
                     })
             String status,
 

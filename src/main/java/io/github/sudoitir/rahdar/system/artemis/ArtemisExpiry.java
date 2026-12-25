@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.system.artemis;
 
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.platform.broker.BrokerFailures;
 import io.github.sudoitir.rahdar.platform.broker.BulkResult;
 import io.github.sudoitir.rahdar.platform.broker.MessageExpiry;
 import io.github.sudoitir.rahdar.platform.scrape.QueueLocator;
@@ -34,13 +35,15 @@ public class ArtemisExpiry implements MessageExpiry {
     @Override
     public BulkResult byIds(UUID clusterId, UUID nodeId, String queue, List<String> ids) {
         ArtemisNode client = nodes.on(clusterId, nodeId);
-        return ops.expireByIds(client, mbean(client, clusterId, nodeId, queue), ArtemisMessageIds.numbers(ids));
+        String mbean = mbean(client, clusterId, nodeId, queue);
+        return BrokerFailures.change(() -> ops.expireByIds(client, mbean, ArtemisMessageIds.numbers(ids)));
     }
 
     @Override
     public long byFilter(UUID clusterId, UUID nodeId, String queue, String filter) {
         ArtemisNode client = nodes.on(clusterId, nodeId);
-        return ops.expireByFilter(client, mbean(client, clusterId, nodeId, queue), filter == null ? "" : filter);
+        String mbean = mbean(client, clusterId, nodeId, queue);
+        return BrokerFailures.change(() -> ops.expireByFilter(client, mbean, filter == null ? "" : filter));
     }
 
     private String mbean(ArtemisNode client, UUID clusterId, UUID nodeId, String queue) {

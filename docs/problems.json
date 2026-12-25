@@ -943,6 +943,12 @@
     "statuses" : [ 403 ],
     "title" : "Not allowed"
   }, {
+    "description" : "The change was sent and the broker did not confirm it: the answer timed out or the connection was lost. It may have happened, and Rahdar does not repeat it. Check the resource before trying again.",
+    "module" : "platform.broker",
+    "slug" : "outcome-unknown",
+    "statuses" : [ 502 ],
+    "title" : "The broker did not confirm the change"
+  }, {
     "description" : "Passkeys are not available on this installation, because no relying party is configured. Use an authenticator app, or ask an administrator to configure passkeys.",
     "module" : "feature.identitylocal",
     "slug" : "passkeys-unavailable",
