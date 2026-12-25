@@ -73,6 +73,7 @@
         <!-- MCP server (ADR-0045). Never 2.0.0: that release's STREAMABLE transport retained sessions
              without bound (CVE-2026-59279). -->
         <spring-ai.version>2.1.1</spring-ai.version>
+        <quickjs4j.version>0.2.0</quickjs4j.version>
         <!-- The train built for Boot 4.2 (ADR-0047). -->
         <spring-cloud.version>2026.0.1</spring-cloud.version>
         <spring-modulith.version>2.2.0</spring-modulith.version>
@@ -308,6 +309,13 @@
         <dependency>
             <groupId>org.springframework.ai</groupId>
             <artifactId>spring-ai-starter-mcp-server-webmvc</artifactId>
+        </dependency>
+        <!-- Runs the scripts agents write: QuickJS compiled to Java bytecode, so no native code. Only
+             platform.mcp.script uses it. -->
+        <dependency>
+            <groupId>io.roastedroot</groupId>
+            <artifactId>quickjs4j</artifactId>
+            <version>${quickjs4j.version}</version>
         </dependency>
 
         <!-- Boilerplate + mapping (ADR-0014). Lombok is compile-only; MapStruct's
