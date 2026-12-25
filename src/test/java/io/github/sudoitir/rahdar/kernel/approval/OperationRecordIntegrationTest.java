@@ -7,6 +7,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.rahdar.kernel.approval.GateTestKit.BulkParams;
+import io.github.sudoitir.rahdar.kernel.approval.GateTestKit.CopyParams;
 import io.github.sudoitir.rahdar.kernel.approval.GateTestKit.PurgeInput;
 import io.github.sudoitir.rahdar.kernel.approval.GateTestKit.PurgeParams;
 import io.github.sudoitir.rahdar.kernel.approval.GateTestKit.TestService;
@@ -31,13 +32,18 @@ import io.github.sudoitir.rahdar.kernel.security.RahdarPrincipal;
 import io.github.sudoitir.rahdar.kernel.security.ScopeIds;
 import io.github.sudoitir.rahdar.kernel.security.TokenGrant;
 import io.github.sudoitir.rahdar.kernel.security.TokenPrincipal;
+import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterEntity;
+import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterRepository;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
+import io.github.sudoitir.rahdar.system.artemis.ArtemisModule;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -87,6 +93,9 @@ class OperationRecordIntegrationTest extends PostgresIntegrationTest {
     OperationTypes types;
 
     @Autowired
+    ClusterRepository clusters;
+
+    @Autowired
     JdbcTemplate jdbc;
 
     @Autowired
@@ -99,6 +108,7 @@ class OperationRecordIntegrationTest extends PostgresIntegrationTest {
         jdbc.update("UPDATE plugin_install SET approval_provider = false");
         service.purged.clear();
         service.duringPurge = () -> {};
+        service.duringCopy = params -> {};
         signIn(alice, "alice", GateTestKit.SERVICE_PERMISSION);
     }
 
@@ -113,6 +123,40 @@ class OperationRecordIntegrationTest extends PostgresIntegrationTest {
         SecurityContextHolder.getContext()
                 .setAuthentication(
                         UsernamePasswordAuthenticationToken.authenticated(principal, null, principal.getAuthorities()));
+    }
+
+    private void signInOn(UUID id, String name, String permission, UUID... on) {
+        Set<Grant> grants = Arrays.stream(on)
+                .map(cluster -> new Grant(Grant.ScopeType.CLUSTER, cluster, Set.of(permission)))
+                .collect(Collectors.toSet());
+        RahdarPrincipal principal = new RahdarPrincipal(id, name, grants, false);
+        SecurityContextHolder.getContext()
+                .setAuthentication(
+                        UsernamePasswordAuthenticationToken.authenticated(principal, null, principal.getAuthorities()));
+    }
+
+    private UUID cluster(String name) {
+        return clusters.save(new ClusterEntity(ArtemisModule.SYSTEM, name + UUID.randomUUID(), null, null))
+                .getId();
+    }
+
+    private AuditEvent beginOn(UUID cluster, String target) {
+        return audit.begin(
+                new Actor("alice", null, null, alice),
+                "TEST_COPY",
+                "SUBSCRIPTION",
+                target,
+                cluster,
+                null,
+                Map.of(),
+                false);
+    }
+
+    private Operations.Summary listed(UUID id) {
+        return operations.list(Operations.Scope.ALL, null, null, List.of(), null, 50).items().stream()
+                .filter(o -> o.id().equals(id))
+                .findFirst()
+                .orElseThrow();
     }
 
     private List<Operations.Summary> mine() {
@@ -442,6 +486,141 @@ class OperationRecordIntegrationTest extends PostgresIntegrationTest {
                         .items())
                 .extracting(Operations.Summary::id)
                 .contains(id);
+    }
+
+    @Test
+    void whatAnOperationDidOnAClusterTheReaderMayNotReadIsCountedAndNotShown() {
+        UUID source = cluster("source-");
+        UUID target = cluster("target-");
+        try {
+            service.duringCopy = params -> {
+                audit.succeed(beginOn(source, "orders"), 3);
+                audit.fail(beginOn(target, "payroll"), "Queue payroll is full.");
+                audit.succeed(beginOn(target, "payroll-dlq"), 1);
+            };
+            service.copy(new CopyParams(source, target));
+            UUID id = mine().getFirst().id();
+
+            signInOn(UUID.randomUUID(), "bob", Permissions.CLUSTER_READ, source);
+            Operations.Detail shown = operations.get(id);
+
+            assertThat(shown.steps()).extracting(Operations.Step::targetName).containsExactly("orders");
+            assertThat(shown.stepsElsewhere()).isEqualTo(2);
+            assertThat(shown.operation().state()).isEqualTo(OperationState.PARTIAL);
+            assertThat(shown.operation().error()).doesNotContain("payroll");
+            assertThat(listed(id).error()).doesNotContain("payroll");
+
+            signInOn(UUID.randomUUID(), "carol", Permissions.CLUSTER_READ, source, target);
+            assertThat(operations.get(id).steps()).hasSize(3);
+            assertThat(operations.get(id).stepsElsewhere()).isZero();
+            assertThat(operations.get(id).operation().error()).isEqualTo("Queue payroll is full.");
+            assertThat(listed(id).error()).isEqualTo("Queue payroll is full.");
+
+            // Whoever made it, once they lost access to the other cluster.
+            signInOn(alice, "alice", Permissions.CLUSTER_READ, source);
+            assertThat(operations.get(id).mine()).isTrue();
+            assertThat(operations.get(id).stepsElsewhere()).isEqualTo(2);
+        } finally {
+            clusters.deleteById(source);
+            clusters.deleteById(target);
+        }
+    }
+
+    @Test
+    void aCauseThatIsRecordedOnBothClustersIsShownOnNeitherToWhoMayReadOne() {
+        UUID source = cluster("source-");
+        UUID target = cluster("target-");
+        try {
+            service.duringCopy = params -> {
+                audit.fail(beginOn(source, "orders"), "Queue payroll is full.");
+                audit.fail(beginOn(target, "payroll"), "Queue payroll is full.");
+            };
+            service.copy(new CopyParams(source, target));
+            UUID id = mine().getFirst().id();
+
+            signInOn(UUID.randomUUID(), "bob", Permissions.CLUSTER_READ, source);
+            Operations.Detail shown = operations.get(id);
+
+            assertThat(shown.operation().error()).isNotBlank().doesNotContain("payroll");
+            assertThat(listed(id).error()).isNotBlank().doesNotContain("payroll");
+            assertThat(shown.steps())
+                    .singleElement()
+                    .satisfies(step -> assertThat(step.error()).isNotBlank().doesNotContain("payroll"));
+        } finally {
+            clusters.deleteById(source);
+            clusters.deleteById(target);
+        }
+    }
+
+    @Test
+    void whatStandsOnEachClusterInItsOwnWordsIsShownToWhoMayReadOne() {
+        UUID source = cluster("source-");
+        UUID target = cluster("target-");
+        try {
+            service.duringCopy = params -> {
+                audit.fail(beginOn(source, "orders"), "On the source: Stopped by the operator.");
+                audit.fail(beginOn(target, "payroll"), "On the target: Stopped by the operator.");
+            };
+            service.copy(new CopyParams(source, target));
+            UUID id = mine().getFirst().id();
+
+            signInOn(UUID.randomUUID(), "bob", Permissions.CLUSTER_READ, source);
+            Operations.Detail shown = operations.get(id);
+
+            assertThat(shown.operation().error()).isEqualTo("On the source: Stopped by the operator.");
+            assertThat(shown.steps())
+                    .singleElement()
+                    .satisfies(step -> assertThat(step.error()).isEqualTo("On the source: Stopped by the operator."));
+        } finally {
+            clusters.deleteById(source);
+            clusters.deleteById(target);
+        }
+    }
+
+    @Test
+    void aCauseIsWithheldWhenNothingSaysWhereTheOperationActed() {
+        UUID source = cluster("source-");
+        UUID target = cluster("target-");
+        try {
+            service.duringCopy = params -> {
+                throw new IllegalStateException("Queue payroll is full.");
+            };
+            CopyParams copy = new CopyParams(source, target);
+            assertThatThrownBy(() -> service.copy(copy)).isInstanceOf(IllegalStateException.class);
+            UUID id = mine().getFirst().id();
+            jdbc.update("UPDATE operation_run SET also_cluster_ids = NULL WHERE id = ?", id);
+
+            signInOn(UUID.randomUUID(), "bob", Permissions.CLUSTER_READ, source);
+            assertThat(operations.get(id).operation().error()).isNotBlank().doesNotContain("payroll");
+
+            signIn(UUID.randomUUID(), "carol", Permissions.CLUSTER_READ, Permissions.USER_ADMIN);
+            assertThat(operations.get(id).operation().error()).isEqualTo("Queue payroll is full.");
+        } finally {
+            clusters.deleteById(source);
+            clusters.deleteById(target);
+        }
+    }
+
+    @Test
+    void whatTheActionThrewIsNotShownToWhoMayNotReadEveryClusterItActsOn() {
+        UUID source = cluster("source-");
+        UUID target = cluster("target-");
+        try {
+            service.duringCopy = params -> {
+                throw new IllegalStateException("Queue payroll is full.");
+            };
+            CopyParams copy = new CopyParams(source, target);
+            assertThatThrownBy(() -> service.copy(copy)).isInstanceOf(IllegalStateException.class);
+            UUID id = mine().getFirst().id();
+
+            signInOn(UUID.randomUUID(), "bob", Permissions.CLUSTER_READ, source);
+
+            assertThat(operations.get(id).operation().error()).isNotBlank().doesNotContain("payroll");
+            assertThat(listed(id).error()).isNotBlank().doesNotContain("payroll");
+        } finally {
+            clusters.deleteById(source);
+            clusters.deleteById(target);
+        }
     }
 
     @Test

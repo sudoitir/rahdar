@@ -8166,8 +8166,13 @@ export interface components {
             bypassed: boolean;
             /** @description Absent when the operation does not say. */
             wayBack?: components["schemas"]["OperationWayBackView"] | null;
-            /** @description The audit events it wrote, oldest first, at most 200. */
+            /** @description The audit events it wrote that the caller may read, oldest first, at most 200. */
             steps: components["schemas"]["OperationStepView"][];
+            /**
+             * Format: int32
+             * @description How many more it wrote where the caller has no access. They are not in steps.
+             */
+            stepsElsewhere: number;
             mine: boolean;
         };
         OperationStepView: {

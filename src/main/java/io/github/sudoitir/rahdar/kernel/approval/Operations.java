@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.kernel.approval;
 
 import io.github.sudoitir.rahdar.kernel.approval.OperationStore.Filter;
+import io.github.sudoitir.rahdar.kernel.approval.OperationStore.Place;
 import io.github.sudoitir.rahdar.kernel.approval.OperationStore.Readable;
 import io.github.sudoitir.rahdar.kernel.approval.OperationStore.Row;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
@@ -9,9 +10,11 @@ import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.kernel.security.RahdarPrincipal;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -33,12 +36,19 @@ public class Operations {
     private final Approvals approvals;
     private final PermissionResolver permissions;
     private final OperationReaders readers;
+    private final OperationSight sight;
 
-    Operations(OperationStore store, Approvals approvals, PermissionResolver permissions, OperationReaders readers) {
+    Operations(
+            OperationStore store,
+            Approvals approvals,
+            PermissionResolver permissions,
+            OperationReaders readers,
+            OperationSight sight) {
         this.store = store;
         this.approvals = approvals;
         this.permissions = permissions;
         this.readers = readers;
+        this.sight = sight;
     }
 
     /** Whose operations a list shows. */
@@ -76,7 +86,11 @@ public class Operations {
             Long affected,
             String error) {}
 
-    /** One operation in full. {@code approval} says which policy let it through, when one did. */
+    /**
+     * One operation in full. {@code approval} says which policy let it through, when one did.
+     *
+     * @param stepsElsewhere how many steps are left out, because they are where the reader has no access
+     */
     public record Detail(
             Summary operation,
             int typeVersion,
@@ -84,6 +98,7 @@ public class Operations {
             Map<String, String> approval,
             WayBack wayBack,
             List<Step> steps,
+            int stepsElsewhere,
             boolean mine) {}
 
     /** The operation that puts back what this one changed; no type when nothing can be put back. */
@@ -107,8 +122,13 @@ public class Operations {
         List<Row> rows = store.list(readable, new Filter(clusterId, type, states), before, limit + 1);
         boolean more = rows.size() > limit;
         List<Row> page = more ? rows.subList(0, limit) : rows;
+        Map<UUID, List<Place>> places = sight.places(
+                me,
+                page.stream().filter(row -> row.error() != null).map(Row::id).toList());
         return new Page(
-                page.stream().map(Operations::summary).toList(),
+                page.stream()
+                        .map(row -> summary(me, row, places.getOrDefault(row.id(), List.of())))
+                        .toList(),
                 more ? page.getLast().id() : null);
     }
 
@@ -119,7 +139,15 @@ public class Operations {
         if (!mine) {
             requireReadable(me, row);
         }
-        List<Step> steps = store.steps(id, MAX_STEPS).stream()
+        List<Place> places = sight.places(me, List.of(id)).getOrDefault(id, List.of());
+        List<Place> hidden = places.stream()
+                .filter(place -> !sight.shows(me, subject(me, row), place.clusterId()))
+                .toList();
+        List<UUID> elsewhere = new ArrayList<>();
+        hidden.forEach(place -> elsewhere.add(place.clusterId()));
+        String error = sight.error(me, subject(me, row), places, row.error());
+        String withheld = Objects.equals(error, row.error()) ? null : row.error();
+        List<Step> steps = store.steps(id, elsewhere, MAX_STEPS).stream()
                 .map(s -> new Step(
                         s.id(),
                         s.at(),
@@ -129,10 +157,27 @@ public class Operations {
                         s.clusterId(),
                         s.outcome(),
                         s.affected(),
-                        s.error()))
+                        // The same cause may be recorded on each cluster it happened on.
+                        s.error() != null && s.error().equals(withheld) ? OperationSight.CAUSE_WITHHELD : s.error()))
                 .toList();
         return new Detail(
-                summary(row), row.typeVersion(), row.display(), row.approval(), wayBack(row.wayBack()), steps, mine);
+                summary(me, row, places),
+                row.typeVersion(),
+                row.display(),
+                row.approval(),
+                wayBack(row.wayBack()),
+                steps,
+                hidden.stream().mapToInt(Place::steps).sum(),
+                mine);
+    }
+
+    private static OperationSight.Subject subject(RahdarPrincipal me, Row row) {
+        return new OperationSight.Subject(
+                row.id(),
+                row.clusterId(),
+                row.alsoClusterIds(),
+                OperationReaders.owns(me, row.userId(), row.tokenId()),
+                row.held());
     }
 
     private void requireReadable(RahdarPrincipal me, Row row) {
@@ -151,7 +196,7 @@ public class Operations {
         return row == null ? null : new WayBack(row.type(), row.input(), row.note());
     }
 
-    private static Summary summary(Row row) {
+    private Summary summary(RahdarPrincipal me, Row row, List<Place> places) {
         return new Summary(
                 row.id(),
                 row.type(),
@@ -164,7 +209,7 @@ public class Operations {
                 row.askedAt(),
                 row.endedAt(),
                 row.affected(),
-                row.error(),
+                sight.error(me, subject(me, row), places, row.error()),
                 row.held());
     }
 

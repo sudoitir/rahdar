@@ -131,6 +131,19 @@ describe('an operation', () => {
     expect(within(steps).getByText('Reset group offsets')).toBeInTheDocument();
   });
 
+  it('says how many steps are where the reader has no access, also when that is all of them', async () => {
+    serveOne(operationDetail({ stepsElsewhere: 2 }));
+    const some = renderAppAt(`/operations/${OPERATION_ID}`);
+    expect(await screen.findByText('2 more steps are where you have no access.')).toBeInTheDocument();
+    expect(screen.getByRole('table', { name: 'Steps' })).toBeInTheDocument();
+    some.unmount();
+
+    serveOne(operationDetail({ steps: [], stepsElsewhere: 1 }));
+    renderAppAt(`/operations/${OPERATION_ID}`);
+    expect(await screen.findByText('1 step is where you have no access.')).toBeInTheDocument();
+    expect(screen.queryByRole('table', { name: 'Steps' })).not.toBeInTheDocument();
+  });
+
   it('says a partial result is partial, with its cause', async () => {
     serveOne(operationDetail({}, { state: 'PARTIAL', error: 'The coordinator moved.' }));
     renderAppAt(`/operations/${OPERATION_ID}`);

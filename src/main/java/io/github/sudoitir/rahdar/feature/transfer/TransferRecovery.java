@@ -85,11 +85,15 @@ class TransferRecovery {
         runs.saveAndFlush(run);
         // In a transaction of their own, and last: were they after the commit, a crash between the two would leave them
         // open.
-        for (Long event : new Long[] {run.getAuditEventId(), run.getTargetAuditEventId()}) {
-            if (event != null) {
-                audit.byId(event).ifPresent(e -> audit.fail(e, why));
-            }
-        }
+        boolean across = !run.getSourceClusterId().equals(run.getTargetClusterId());
+        fail(run.getAuditEventId(), CauseOf.NEITHER.onSource(why, across));
+        fail(run.getTargetAuditEventId(), CauseOf.NEITHER.onTarget(why, across));
         log.warn("Transfer {} marked interrupted: {}", id, why);
+    }
+
+    private void fail(Long event, String why) {
+        if (event != null) {
+            audit.byId(event).ifPresent(e -> audit.fail(e, why));
+        }
     }
 }
