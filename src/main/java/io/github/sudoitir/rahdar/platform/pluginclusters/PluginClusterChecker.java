@@ -4,6 +4,7 @@ import io.github.sudoitir.rahdar.platform.broker.EndpointPolicy;
 import io.github.sudoitir.rahdar.platform.outbound.OutboundException.Reason;
 import io.github.sudoitir.rahdar.platform.pluginclusters.ServedKinds.Served;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -22,12 +23,14 @@ class PluginClusterChecker {
     /** @param failure null when it passed; its text may be shown */
     record Outcome(ClusterStatus status, String identity, String reason, String failure) {}
 
-    Outcome check(Served served, StoredCluster draft, Map<String, String> addresses, UUID user) {
-        addresses.forEach(policy::require);
+    Outcome check(Served served, StoredCluster draft, Map<String, List<String>> addresses, UUID user) {
+        limits.count(user); // first, as what the policy answers tells which names resolve
+        addresses.forEach((field, servers) -> servers.forEach(server -> policy.require(field, server)));
         CheckLimits.Attempt attempt = limits.begin(
                 user,
                 draft.kind(),
                 addresses.values().stream()
+                        .flatMap(List::stream)
                         .map(EnteredValues::origin)
                         .distinct()
                         .toList());

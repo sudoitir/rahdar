@@ -10,13 +10,17 @@ import java.net.URISyntaxException;
 import java.time.Duration;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
@@ -33,16 +37,18 @@ final class EnteredValues {
     private static final int LONGEST_LINE = 2_000;
     private static final int LONGEST_TEXT = 50_000;
     private static final Pattern HEADER_NAME = Pattern.compile("[A-Za-z0-9!#$%&'*+.^_`|~-]{1,100}");
+    private static final Pattern HOST =
+            Pattern.compile("(?:[A-Za-z0-9_.-]{1,253}|\\[[0-9A-Fa-f:.]{2,45}])(?::(\\d{1,5}))?");
     private static final Pattern CONTROL = Pattern.compile("\\p{Cntrl}");
 
-    /** @param addresses the {@code url} fields that have a value, by name */
-    record Read(ClusterConfig config, Map<String, String> addresses) {}
+    /** @param addresses the servers in the {@code url} and {@code hosts} fields that have a value, by field */
+    record Read(ClusterConfig config, Map<String, List<String>> addresses) {}
 
     private final ObjectMapper mapper;
     private final List<Mistake> mistakes = new ArrayList<>();
     private final Map<String, Object> values = new HashMap<>();
     private final Map<String, String> secrets = new HashMap<>();
-    private final Map<String, String> addresses = new LinkedHashMap<>();
+    private final Map<String, List<String>> addresses = new LinkedHashMap<>();
 
     private EnteredValues(ObjectMapper mapper) {
         this.mapper = mapper;
@@ -137,9 +143,20 @@ final class EnteredValues {
         }
         Object kept = value instanceof String text && !"textarea".equals(field.type()) ? text.strip() : value;
         values.put(field.name(), kept);
-        if ("url".equals(field.type())) {
-            addresses.put(field.name(), (String) kept);
+        if (isAddress(field)) {
+            addresses.put(field.name(), servers((String) kept));
         }
+    }
+
+    private static boolean isAddress(Field field) {
+        return "url".equals(field.type()) || "hosts".equals(field.type());
+    }
+
+    /** One URL, or the hosts of a list. */
+    private static List<String> servers(String address) {
+        return address.contains("://")
+                ? List.of(address)
+                : Arrays.stream(address.split(",")).map(String::strip).toList();
     }
 
     /** What is wrong with the value, or null. */
@@ -174,6 +191,10 @@ final class EnteredValues {
     private String wrong(Field field, String text) {
         return switch (field.type()) {
             case "url" -> wrongAddress(field.name(), text);
+            case "hosts" ->
+                Arrays.stream(text.split(",", -1)).map(String::strip).allMatch(EnteredValues::isHost)
+                        ? null
+                        : "Enter a host, or host:port, and separate several with commas.";
             case "select" ->
                 field.options().stream().map(Option::value).anyMatch(text::equals)
                         ? null
@@ -197,6 +218,11 @@ final class EnteredValues {
         }
         boolean http = address.getScheme().toLowerCase(Locale.ROOT).matches("https?");
         return SignIn.TOKEN_URL.equals(name) && !http ? "It has to begin with https:// or http://." : null;
+    }
+
+    private static boolean isHost(String text) {
+        Matcher host = HOST.matcher(text);
+        return host.matches() && (host.group(1) == null || Integer.parseInt(host.group(1)) <= 65_535);
     }
 
     private static String wrongDuration(String text) {
@@ -243,14 +269,29 @@ final class EnteredValues {
         }
     }
 
+    /**
+     * Whether a server is new. A kind without an address field may keep its server in any of its fields, so there every
+     * change counts.
+     */
     private boolean pointsElsewhere(ClusterConfig before) {
-        return addresses.entrySet().stream()
-                .anyMatch(now -> !origin(now.getValue()).equals(origin(before.text(now.getKey()))));
+        if (addresses.isEmpty()) {
+            return !values.equals(before.values());
+        }
+        return addresses.entrySet().stream().anyMatch(now -> {
+            String then = before.text(now.getKey());
+            Set<String> known = then == null
+                    ? Set.of()
+                    : servers(then).stream().map(EnteredValues::origin).collect(Collectors.toSet());
+            return !now.getValue().stream().map(EnteredValues::origin).allMatch(known::contains);
+        });
     }
 
     /** The scheme, host and port: whom a secret is sent to, and whether it is encrypted on the way. */
     static String origin(String address) {
-        URI uri = address == null ? null : parsed(address);
+        if (!address.contains("://")) {
+            return address.toLowerCase(Locale.ROOT);
+        }
+        URI uri = parsed(address);
         if (uri == null || uri.getScheme() == null || uri.getHost() == null) {
             return "";
         }

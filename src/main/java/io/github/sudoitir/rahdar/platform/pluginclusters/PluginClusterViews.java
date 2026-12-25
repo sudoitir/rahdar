@@ -28,38 +28,48 @@ public final class PluginClusterViews {
     }
 
     /** The field is shown while an earlier one has this value. */
-    public record ShownWhen(
+    public record PluginClusterShownWhen(
             @Schema(requiredMode = REQUIRED) String field,
             @Schema(requiredMode = REQUIRED) Object equals) {}
 
-    public record Choice(
+    public record PluginClusterChoice(
             @Schema(requiredMode = REQUIRED) String value,
             @Schema(requiredMode = REQUIRED) String label) {}
 
     /** One value an operator enters. A secret goes under {@code secrets}, any other under {@code config}. */
-    public record FieldView(
+    public record PluginClusterFieldView(
             @Schema(requiredMode = REQUIRED) String name,
             @Schema(requiredMode = REQUIRED) String label,
 
             @Schema(
                     requiredMode = REQUIRED,
-                    allowableValues = {"text", "textarea", "url", "number", "boolean", "select", "duration", "json"})
+                    allowableValues = {
+                        "text",
+                        "textarea",
+                        "url",
+                        "hosts",
+                        "number",
+                        "boolean",
+                        "select",
+                        "duration",
+                        "json"
+                    })
             String type,
 
             @Schema(requiredMode = REQUIRED) boolean required,
             @Schema(requiredMode = REQUIRED) boolean secret,
-            @Schema(requiredMode = REQUIRED) List<Choice> options,
+            @Schema(requiredMode = REQUIRED) List<PluginClusterChoice> options,
             @Schema(nullable = true) Object defaultValue,
             @Schema(nullable = true) String help,
-            @Schema(nullable = true) ShownWhen showWhen) {}
+            @Schema(nullable = true) PluginClusterShownWhen showWhen) {}
 
     /** A sign-in the kind takes, with its fields. */
-    public record AuthView(
+    public record PluginClusterSignInView(
             @Schema(requiredMode = REQUIRED) String type,
-            @Schema(requiredMode = REQUIRED) List<FieldView> fields) {}
+            @Schema(requiredMode = REQUIRED) List<PluginClusterFieldView> fields) {}
 
     /** @param registration who draws the form: {@code fields} Rahdar, {@code form} the plugin in Rahdar's page, {@code plugin} its own page */
-    public record KindView(
+    public record PluginClusterKindView(
             @Schema(requiredMode = REQUIRED) String kind,
             @Schema(requiredMode = REQUIRED) String pluginId,
             @Schema(requiredMode = REQUIRED) String label,
@@ -72,10 +82,10 @@ public final class PluginClusterViews {
             String registration,
 
             @Schema(requiredMode = REQUIRED) boolean tls,
-            @Schema(requiredMode = REQUIRED) List<AuthView> auth,
-            @Schema(requiredMode = REQUIRED) List<FieldView> fields) {}
+            @Schema(requiredMode = REQUIRED) List<PluginClusterSignInView> auth,
+            @Schema(requiredMode = REQUIRED) List<PluginClusterFieldView> fields) {}
 
-    public record FactView(
+    public record PluginClusterFactView(
             @Schema(requiredMode = REQUIRED) String label,
             @Schema(requiredMode = REQUIRED) String value) {}
 
@@ -104,7 +114,7 @@ public final class PluginClusterViews {
             @Schema(requiredMode = REQUIRED) Map<String, Object> config,
             @Schema(nullable = true) List<String> secretsSet,
             @Schema(nullable = true) String certificate,
-            @Schema(requiredMode = REQUIRED) List<FactView> facts,
+            @Schema(requiredMode = REQUIRED) List<PluginClusterFactView> facts,
             @Schema(nullable = true) Double checkMillis,
             @Schema(nullable = true) Instant healthChangedAt,
             @Schema(requiredMode = REQUIRED) Instant createdAt) {}
@@ -119,7 +129,7 @@ public final class PluginClusterViews {
             @Schema(nullable = true) String message,
             @Schema(nullable = true) ClusterStatus.Health health,
             @Schema(nullable = true) String version,
-            @Schema(requiredMode = REQUIRED) List<FactView> facts) {}
+            @Schema(requiredMode = REQUIRED) List<PluginClusterFactView> facts) {}
 
     /** What removing the cluster takes with it. */
     public record PluginClusterRemoval(
@@ -129,8 +139,8 @@ public final class PluginClusterViews {
 
     private PluginClusterViews() {}
 
-    static KindView kind(String pluginId, ClusterKind kind) {
-        return new KindView(
+    static PluginClusterKindView kind(String pluginId, ClusterKind kind) {
+        return new PluginClusterKindView(
                 kind.id(),
                 pluginId,
                 kind.label(),
@@ -139,32 +149,34 @@ public final class PluginClusterViews {
                 kind.registration(),
                 kind.tls(),
                 kind.auth().stream()
-                        .map(type -> new AuthView(type, fields(SignIn.fields(type))))
+                        .map(type -> new PluginClusterSignInView(type, fields(SignIn.fields(type))))
                         .toList(),
                 fields(kind.fields()));
     }
 
-    private static List<FieldView> fields(List<Field> fields) {
+    private static List<PluginClusterFieldView> fields(List<Field> fields) {
         return fields.stream()
-                .map(f -> new FieldView(
+                .map(f -> new PluginClusterFieldView(
                         f.name(),
                         f.label(),
                         f.type(),
                         f.required(),
                         f.secret(),
                         f.options().stream()
-                                .map(o -> new Choice(o.value(), o.label()))
+                                .map(o -> new PluginClusterChoice(o.value(), o.label()))
                                 .toList(),
                         f.defaultValue(),
                         f.help(),
                         f.showWhen() == null
                                 ? null
-                                : new ShownWhen(
+                                : new PluginClusterShownWhen(
                                         f.showWhen().field(), f.showWhen().equals())))
                 .toList();
     }
 
-    static List<FactView> facts(List<ClusterStatus.Fact> facts) {
-        return facts.stream().map(f -> new FactView(f.label(), f.value())).toList();
+    static List<PluginClusterFactView> facts(List<ClusterStatus.Fact> facts) {
+        return facts.stream()
+                .map(f -> new PluginClusterFactView(f.label(), f.value()))
+                .toList();
     }
 }

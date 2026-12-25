@@ -62,7 +62,12 @@ class PluginClusterStore implements ClusterSource, EnvironmentMembers, Certifica
     @Override
     public Map<String, List<String>> byCertificate() {
         Map<String, List<String>> users = new HashMap<>();
-        jdbc.query("SELECT certificate, name FROM plugin_cluster WHERE certificate IS NOT NULL", rs -> {
+        jdbc.query("""
+                SELECT certificate, name FROM plugin_cluster WHERE certificate IS NOT NULL
+                UNION
+                SELECT config ->> 'auth.tokenCertificate', name FROM plugin_cluster
+                WHERE config ->> 'auth.tokenCertificate' IS NOT NULL
+                """, rs -> {
             users.computeIfAbsent(rs.getString("certificate"), _ -> new ArrayList<>())
                     .add(rs.getString("name"));
         });

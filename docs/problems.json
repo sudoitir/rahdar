@@ -325,6 +325,24 @@
     "statuses" : [ 409 ],
     "title" : "These brokers are already registered"
   }, {
+    "description" : "Rahdar could not reach the service with what was entered, or the service refused the sign-in. The detail says why. Nothing was saved.",
+    "module" : "platform.pluginclusters",
+    "slug" : "cluster-check-failed",
+    "statuses" : [ 409 ],
+    "title" : "The cluster did not pass the check"
+  }, {
+    "description" : "What was entered does not fit the fields of this kind of cluster. The errors property lists each field with its reason.",
+    "module" : "platform.pluginclusters",
+    "slug" : "cluster-config-invalid",
+    "statuses" : [ 400 ],
+    "title" : "Some fields are not right"
+  }, {
+    "description" : "The running version of the plugin is older than the one that saved the cluster, so it cannot read it. Update the plugin.",
+    "module" : "platform.pluginclusters",
+    "slug" : "cluster-config-newer",
+    "statuses" : [ 409 ],
+    "title" : "The cluster was saved by a newer version of its plugin"
+  }, {
     "description" : "The server's clusters file declares this cluster, so its connection is not changed and it is not removed here. Change the file, or take the cluster out of it first.",
     "module" : "platform.clusters",
     "slug" : "cluster-declared",
@@ -336,6 +354,18 @@
     "slug" : "cluster-identity-unknown",
     "statuses" : [ 409 ],
     "title" : "Conflict"
+  }, {
+    "description" : "The kind belongs to a plugin that is not installed, is turned off or did not start. The clusters stay registered. Turn the plugin on and retry.",
+    "module" : "platform.pluginclusters",
+    "slug" : "cluster-kind-unavailable",
+    "statuses" : [ 409 ],
+    "title" : "The plugin of this kind of cluster does not run"
+  }, {
+    "description" : "Another cluster in the environment has this name. Choose another one.",
+    "module" : "platform.pluginclusters",
+    "slug" : "cluster-name-taken",
+    "statuses" : [ 409 ],
+    "title" : "The name is taken"
   }, {
     "description" : "The cluster is in split-brain, so which node is authoritative is not settled and a setting could land on the member that loses. Resolve the split first.",
     "module" : "feature.brokerconfig",
@@ -883,6 +913,12 @@
     "statuses" : [ 409 ],
     "title" : "Conflict"
   }, {
+    "description" : "The request is for a message broker, and a plugin added this cluster. Use /plugin-clusters or the plugin's own API.",
+    "module" : "platform.pluginclusters",
+    "slug" : "not-a-broker-cluster",
+    "statuses" : [ 409 ],
+    "title" : "The cluster is not a message broker"
+  }, {
     "description" : "The resource is not a log (a partitioned topic), or the cluster's system has no logs. Choose a topic.",
     "module" : "feature.messages",
     "slug" : "not-a-log",
@@ -936,6 +972,12 @@
     "slug" : "nothing-to-declare",
     "statuses" : [ 409 ],
     "title" : "Conflict"
+  }, {
+    "description" : "A replica that does not know this kind of cluster still runs, as during an upgrade. Retry when every replica runs the new release.",
+    "module" : "platform.pluginclusters",
+    "slug" : "older-replica-running",
+    "statuses" : [ 409 ],
+    "title" : "A replica of an older release runs"
   }, {
     "description" : "The approval gate denied the operation outright, for example by policy. The detail gives the reason; the operation cannot be requested as it stands.",
     "module" : "kernel.approval",
@@ -1332,6 +1374,12 @@
     "slug" : "token-inactive",
     "statuses" : [ 409 ],
     "title" : "Conflict"
+  }, {
+    "description" : "Connections were checked too often lately, or the service refused the sign-in too often. Wait as long as Retry-After says.",
+    "module" : "platform.pluginclusters",
+    "slug" : "too-many-cluster-checks",
+    "statuses" : [ 429 ],
+    "title" : "Too many checks"
   }, {
     "description" : "Rahdar limits how many heavy reads run together so a console never loads a broker or the database. Wait Retry-After seconds and retry.",
     "module" : "kernel.core",

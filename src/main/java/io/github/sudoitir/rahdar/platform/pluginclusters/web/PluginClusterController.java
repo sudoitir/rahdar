@@ -6,15 +6,14 @@ import io.github.sudoitir.rahdar.kernel.gate.HeldResponse;
 import io.github.sudoitir.rahdar.platform.pluginclusters.PluginClusterEdit;
 import io.github.sudoitir.rahdar.platform.pluginclusters.PluginClusterRegistration;
 import io.github.sudoitir.rahdar.platform.pluginclusters.PluginClusterService;
-import io.github.sudoitir.rahdar.platform.pluginclusters.PluginClusterViews.KindView;
 import io.github.sudoitir.rahdar.platform.pluginclusters.PluginClusterViews.PluginClusterCheck;
 import io.github.sudoitir.rahdar.platform.pluginclusters.PluginClusterViews.PluginClusterDetail;
+import io.github.sudoitir.rahdar.platform.pluginclusters.PluginClusterViews.PluginClusterKindView;
 import io.github.sudoitir.rahdar.platform.pluginclusters.PluginClusterViews.PluginClusterRemoval;
 import io.github.sudoitir.rahdar.platform.pluginclusters.PluginClusterViews.PluginClusterSummary;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
-import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -44,8 +43,9 @@ public class PluginClusterController {
 
     /** The kinds that can be registered now, with what each asks for. */
     @GetMapping("/kinds")
-    public List<KindView> kinds() {
-        return service.kinds();
+    public PagedView<PluginClusterKindView> kinds(
+            @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
+        return ResourceQuery.ofPage(page, size).paginate(service.kinds(), null);
     }
 
     @GetMapping

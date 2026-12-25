@@ -416,6 +416,7 @@ describe('Administration → Plugins', () => {
           grants: 2,
           settings: 0,
           artifacts: 1,
+          clusters: 0,
         });
       }),
     );

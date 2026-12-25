@@ -25,8 +25,8 @@ final class ClusterKindChecks {
     private static final Set<String> AUTH =
             Set.of("none", "basic", "bearer", "api-key", "oauth2-client-credentials", "client-certificate");
     private static final Set<String> TYPES =
-            Set.of("text", "textarea", "url", "number", "boolean", "select", "duration", "json");
-    private static final Set<String> NOT_SECRET = Set.of("boolean", "select");
+            Set.of("text", "textarea", "url", "hosts", "number", "boolean", "select", "duration", "json");
+    private static final Set<String> NOT_SECRET = Set.of("boolean", "select", "url", "hosts");
 
     private final PluginDescriptor descriptor;
     private final List<Violation> violations;
@@ -175,8 +175,8 @@ final class ClusterKindChecks {
         if (field.secret() && (field.defaultValue() != null || NOT_SECRET.contains(field.type()))) {
             refuse(
                     "cluster-kind-field",
-                    where + "is a secret with a default, or a secret with a fixed set of values.",
-                    "Remove secret, or remove the default and use a text field.");
+                    where + "is a secret with a default, with a fixed set of values, or an address.",
+                    "Remove secret, or remove the default and use a text field. An address has to be seen to be checked.");
         }
         if (field.defaultValue() != null && !fits(field, field.defaultValue())) {
             refuse(

@@ -273,8 +273,8 @@ public record PluginDescriptor(
     /**
      * One value an operator enters.
      *
-     * @param type {@code text}, {@code textarea}, {@code url}, {@code number}, {@code boolean}, {@code select},
-     *     {@code duration} or {@code json}
+     * @param type {@code text}, {@code textarea}, {@code url}, {@code hosts}, {@code number}, {@code boolean},
+     *     {@code select}, {@code duration} or {@code json}
      * @param options what a {@code select} offers
      * @param defaultValue a string, number or boolean, as the type asks
      * @param secret sealed when stored and never returned
