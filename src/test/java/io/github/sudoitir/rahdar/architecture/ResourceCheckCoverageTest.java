@@ -140,6 +140,9 @@ class ResourceCheckCoverageTest {
                     "system.artemis.ArtemisExpiry",
                     "broker primitive behind MessageExpiry; MessageService checks before it calls it"),
             Map.entry(
+                    "system.artemis.ArtemisWholeQueueReads",
+                    "broker primitive behind BrokerMessages; whoever calls that has checked the queue"),
+            Map.entry(
                     "system.artemis.ArtemisQueueCounters",
                     "broker primitive behind QueueCounters; QueueLifecycleService checks before it calls it"),
             Map.entry(
