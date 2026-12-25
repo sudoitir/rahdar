@@ -589,7 +589,8 @@ then subscriptions and capture, then the Core pools.
 ## MCP surface
 
 `POST /mcp` is a second inbound edge onto the same services (ADR-0045), mounted by
-Spring AI's WebMVC starter as a stateless Streamable HTTP transport. The platform
+Spring AI's WebMVC starter as a stateless Streamable HTTP transport. Protocol version
+2026-07-28 is served beside the earlier ones and forwards into the same gate (ADR-0313). The platform
 module owns the server, `rahdar_help`, resources and runbook prompts; each feature
 owns its tools, in its own `mcp` package, and lists them in its descriptor's catalogue.
 A disabled feature's tools are absent from the server and the catalogue, and a runbook
