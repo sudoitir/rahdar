@@ -115,7 +115,9 @@ export function CreateDestinationForm({
               action: CREATE,
               subject,
               reached: `${reached} of ${outcome.nodes.length} nodes`,
-              next: 'Read the per-node result in the dialog, then create it again on the nodes that refused.',
+              next: outcome.nodes.some((n) => n.status === 'IN_DOUBT')
+                ? 'A node did not confirm it, so it may exist there. Check before creating it again.'
+                : 'Read the per-node result in the dialog, then create it again on the nodes that refused.',
             });
           }
         },

@@ -149,6 +149,12 @@ public final class KafkaViews {
             @Schema(requiredMode = REQUIRED, description = "The topics left where they were; empty when all moved.")
             List<String> notMovedTopics,
 
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "The topics the cluster did not confirm: their offsets may have moved. Check before"
+                            + " trying again.")
+            List<String> unconfirmedTopics,
+
             @Schema(nullable = true, description = "Why the reset stopped part way; absent when every topic moved.")
             String failure) {}
 
@@ -352,10 +358,13 @@ public final class KafkaViews {
 
             @Schema(
                     requiredMode = REQUIRED,
-                    allowableValues = {"applied", "failed", "not-attempted"})
+                    allowableValues = {"applied", "failed", "unknown", "not-attempted"},
+                    description = "unknown: the cluster did not confirm it, so it may have been applied.")
             String outcome,
 
-            @Schema(nullable = true, description = "Why it failed, in the broker's words; never a secret.")
+            @Schema(
+                    nullable = true,
+                    description = "Why it failed or is unknown, in the broker's words; never a secret.")
             String cause) {}
 
     // ---- transactions -------------------------------------------------------------------------------------------

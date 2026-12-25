@@ -172,6 +172,81 @@ describe('MessageActions', () => {
     <MessageActions clusterId="c1" subscriptionName="ORDERS" selected={new Set(['1', '2'])} onCleared={() => {}} />
   );
 
+  it('names the ids the broker did not confirm apart from those left undone', async () => {
+    signedInWith(['*']);
+    server.use(
+      http.post('*/api/v1/clusters/c1/resources/artemis.queue/ORDERS/messages:delete', () =>
+        HttpResponse.json({
+          affectedCount: 0,
+          notDone: ['2'],
+          unconfirmed: ['1'],
+          error: 'Nothing answered in time.',
+          partial: true,
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(withToasts(selectTwo()));
+
+    await user.click(await screen.findByRole('button', { name: 'Delete' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Delete 2 messages' });
+    await holdButton(within(dialog).getByRole('button', { name: 'Delete 2 messages' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Not deleted: 2.');
+    expect(alert).toHaveTextContent('Not confirmed, so check them before trying again: 1.');
+  });
+
+  it('says that a delete the broker did not confirm may have happened', async () => {
+    signedInWith(['*']);
+    server.use(
+      http.post('*/api/v1/clusters/c1/resources/artemis.queue/ORDERS/messages:delete', () =>
+        HttpResponse.json({
+          affectedCount: 0,
+          notDone: [],
+          unconfirmed: ['1', '2'],
+          error: 'It may have happened.',
+          partial: true,
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(withToasts(selectTwo()));
+
+    await user.click(await screen.findByRole('button', { name: 'Delete' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Delete 2 messages' });
+    await holdButton(within(dialog).getByRole('button', { name: 'Delete 2 messages' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Not confirmed: deleting 2 messages in subscription "ORDERS"');
+    expect(alert).toHaveTextContent('It may have happened. Messages: 1, 2.');
+  });
+
+  it('does not ask to select messages again when none is named as left', async () => {
+    signedInWith(['*']);
+    server.use(
+      http.post('*/api/v1/clusters/c1/resources/artemis.queue/ORDERS/messages:delete', () =>
+        HttpResponse.json({
+          affectedCount: 1,
+          notDone: [],
+          unconfirmed: [],
+          error: 'More messages may remain.',
+          partial: true,
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(withToasts(selectTwo()));
+
+    await user.click(await screen.findByRole('button', { name: 'Delete' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Delete 2 messages' });
+    await holdButton(within(dialog).getByRole('button', { name: 'Delete 2 messages' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('More messages may remain.');
+    expect(alert).not.toHaveTextContent('Select them again');
+  });
+
   it('reports a by-id operation that stopped part-way, naming the ids left undone', async () => {
     signedInWith(['*']);
     server.use(
@@ -179,6 +254,7 @@ describe('MessageActions', () => {
         HttpResponse.json({
           affectedCount: 1,
           notDone: ['2'],
+          unconfirmed: [],
           error: 'The broker stopped answering.',
           partial: true,
         }),

@@ -114,4 +114,21 @@ describe('NodeOutcomeSummary announcement', () => {
     expect(region).toHaveAttribute('aria-live', 'polite');
     expect(region).toHaveTextContent(/Applied to all 1 nodes/);
   });
+
+  it('leads with a node that did not confirm, over the ones that failed', () => {
+    renderWithProviders(
+      <NodeOutcomeSummary
+        outcome={outcome({
+          partial: true,
+          nodes: [
+            node({ nodeId: 'a', status: 'APPLIED' }),
+            node({ nodeId: 'b', nodeName: 'node-b', status: 'IN_DOUBT', error: 'Nothing answered in time' }),
+            node({ nodeId: 'c', nodeName: 'node-c', status: 'FAILED', error: 'refused' }),
+          ],
+        })}
+      />,
+    );
+    expect(screen.getByText('Not confirmed on 1 of 3 nodes. Check before trying again.')).toBeInTheDocument();
+    expect(screen.getByText('not confirmed')).toBeInTheDocument();
+  });
 });

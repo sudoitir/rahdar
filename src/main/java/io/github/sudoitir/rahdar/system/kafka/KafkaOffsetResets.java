@@ -4,6 +4,7 @@ import io.github.sudoitir.openbroker.ClusterConnection;
 import io.github.sudoitir.openbroker.messaging.Position;
 import io.github.sudoitir.openbroker.model.Scope;
 import io.github.sudoitir.openbroker.operation.Operation.Seek;
+import io.github.sudoitir.openbroker.operation.Operations;
 import io.github.sudoitir.openbroker.operation.Precondition;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
@@ -16,6 +17,7 @@ import io.github.sudoitir.rahdar.kernel.gate.WayBack;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.BrokerProblems;
+import io.github.sudoitir.rahdar.platform.broker.ChangeInDoubtException;
 import io.github.sudoitir.rahdar.system.kafka.KafkaOffsets.Plan;
 import io.github.sudoitir.rahdar.system.kafka.KafkaPublishedOperations.OffsetResetInput;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.OffsetRequest;
@@ -137,7 +139,11 @@ public class KafkaOffsetResets {
             audit.finish(
                     event, false, partitions, null, Map.of(BEFORE, moves(plan, true), "after", moves(plan, false)));
             offerWayBack(p, plan, moved);
-            return new OffsetResult(plan.view().partitions(), partitions, List.copyOf(moved), List.of(), null);
+            return new OffsetResult(
+                    plan.view().partitions(), partitions, List.copyOf(moved), List.of(), List.of(), null);
+        } catch (ChangeInDoubtException e) {
+            audit.inDoubt(event, 0, e.getMessage(), Map.of(BEFORE, moves(plan, true), "after", moves(plan, false)));
+            throw e;
         } catch (RuntimeException e) {
             audit.fail(event, e.getMessage());
             throw e;
@@ -153,8 +159,8 @@ public class KafkaOffsetResets {
             List<String> moved,
             List<String> pending) {
         try {
-            KafkaFailures.call(() -> connection
-                    .operations()
+            Operations operations = connection.operations();
+            KafkaFailures.change(() -> operations
                     .execute(
                             plan.ids().get(topic.getKey()),
                             new Seek(topic.getValue()),
@@ -162,12 +168,21 @@ public class KafkaOffsetResets {
                             Precondition.ifMatch(plan.etags().get(topic.getKey())))
                     .orThrow());
             return null;
+        } catch (ChangeInDoubtException e) {
+            if (plan.positions().size() == 1) {
+                throw e;
+            }
+            if (!moved.isEmpty()) {
+                offerWayBack(p, plan, moved);
+            }
+            pending.remove(topic.getKey());
+            return partial(event, plan, moved, pending, List.of(topic.getKey()), e);
         } catch (RuntimeException e) {
             if (moved.isEmpty()) {
                 throw e;
             }
             offerWayBack(p, plan, moved);
-            return partial(event, plan, moved, pending, e);
+            return partial(event, plan, moved, pending, List.of(), e);
         }
     }
 
@@ -198,27 +213,39 @@ public class KafkaOffsetResets {
 
     /**
      * A reset that stopped after some topics moved: those stay moved, so the audit row records what moved and what did
-     * not, as a failure, and the answer names both with the cause instead of hiding the topics that did move.
+     * not, as a failure, and the answer names both with the cause instead of hiding the topics that did move. A topic the
+     * cluster did not confirm is named apart and leaves the row in doubt.
      */
     private OffsetResult partial(
-            AuditEvent event, Plan plan, List<String> moved, List<String> pending, RuntimeException cause) {
+            AuditEvent event,
+            Plan plan,
+            List<String> moved,
+            List<String> pending,
+            List<String> unconfirmed,
+            RuntimeException cause) {
         String why = cause.getMessage() == null ? cause.getClass().getSimpleName() : cause.getMessage();
         long partitions = partitionsOf(plan, moved);
-        audit.finish(
-                event,
-                true,
-                partitions,
-                why,
-                Map.of(
-                        "movedTopics",
-                        List.copyOf(moved),
-                        "notMovedTopics",
-                        List.copyOf(pending),
-                        BEFORE,
-                        moves(plan, true, moved),
-                        "after",
-                        moves(plan, false, moved)));
-        return new OffsetResult(plan.view().partitions(), partitions, List.copyOf(moved), List.copyOf(pending), why);
+        // What may have moved is recorded too, so that it can be checked and put back by hand.
+        List<String> touched = new ArrayList<>(moved);
+        touched.addAll(unconfirmed);
+        Map<String, Object> detail = Map.of(
+                "movedTopics",
+                List.copyOf(moved),
+                "notMovedTopics",
+                List.copyOf(pending),
+                "unconfirmedTopics",
+                unconfirmed,
+                BEFORE,
+                moves(plan, true, touched),
+                "after",
+                moves(plan, false, touched));
+        if (unconfirmed.isEmpty()) {
+            audit.finish(event, true, partitions, why, detail);
+        } else {
+            audit.inDoubt(event, partitions, why, detail);
+        }
+        return new OffsetResult(
+                plan.view().partitions(), partitions, List.copyOf(moved), List.copyOf(pending), unconfirmed, why);
     }
 
     private static long partitionsOf(Plan plan, List<String> topics) {

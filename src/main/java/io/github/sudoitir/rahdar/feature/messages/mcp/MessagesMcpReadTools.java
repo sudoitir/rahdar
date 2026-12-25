@@ -72,6 +72,9 @@ public class MessagesMcpReadTools {
                 }
                 return body ? topicRecord(id, target.id(), position) : topic(id, target.id(), filter, capped);
             }
+            if (kinds.readAsOne(id)) {
+                messages.requireBrowsable(id, target.id());
+            }
             String name = target.name();
             return body ? messages.detail(id, name, detailId, null, null) : headers(id, name, filter, capped);
         });

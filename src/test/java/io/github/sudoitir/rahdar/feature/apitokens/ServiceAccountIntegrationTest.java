@@ -9,6 +9,7 @@ import io.github.sudoitir.rahdar.kernel.security.ScopeIds;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.UserRoleEntity;
 import io.github.sudoitir.rahdar.support.AccountIntegrationTest;
 import io.github.sudoitir.rahdar.support.Browser;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -72,12 +73,23 @@ class ServiceAccountIntegrationTest extends AccountIntegrationTest {
         create(admin, "sa-nologin");
 
         assertThat(login(browser(), "sa-nologin").statusCode()).isEqualTo(401);
-        assertThat(admin.send("GET", "/api/v1/users?size=500", null).body())
-                .contains("sa-lister")
-                .doesNotContain("sa-nologin");
+        assertThat(usernames(admin)).contains("sa-lister").doesNotContain("sa-nologin");
         String listed = admin.send("GET", ACCOUNTS + "?size=500", null).body();
         assertThat(JsonPath.<List<String>>read(listed, "$..[?(@.name=='sa-nologin')].createdBy"))
                 .containsExactly("sa-lister");
+    }
+
+    /** Of every page: the tests of a run share a database of many users. */
+    private static List<String> usernames(Browser admin) throws Exception {
+        List<String> names = new ArrayList<>();
+        String users;
+        int page = 1;
+        do {
+            users = admin.send("GET", "/api/v1/users?size=500&page=" + page++, null)
+                    .body();
+            names.addAll(JsonPath.<List<String>>read(users, "$.data[*].username"));
+        } while (JsonPath.<Boolean>read(users, "$.hasNext"));
+        return names;
     }
 
     @Test

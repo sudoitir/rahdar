@@ -7,6 +7,7 @@ import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.openbroker.model.Scope;
 import io.github.sudoitir.openbroker.operation.Operation;
 import io.github.sudoitir.openbroker.operation.OperationResult;
+import io.github.sudoitir.openbroker.operation.Operations;
 import io.github.sudoitir.openbroker.operation.Precondition;
 import io.github.sudoitir.openbroker.operation.Preview;
 import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
@@ -19,7 +20,7 @@ import org.springframework.stereotype.Component;
  * Previews and runs an operation on a resource of a cluster read as one, by id, over the whole cluster (ADR-0224).
  * It has no gate and writes no audit row: the feature that calls it owns both. A refusal is the driver's
  * {@link BrokerException}, which the caller translates; a run whose etag no longer matches is a
- * {@link StalePreviewException}, a 412.
+ * {@link StalePreviewException}, a 412; a run the broker did not confirm is a {@link ChangeInDoubtException}.
  */
 @Component
 @RequiredArgsConstructor
@@ -38,17 +39,14 @@ public class WholeClusterOperations {
      */
     public OperationResult execute(UUID clusterId, ResourceId id, Operation operation, String etag) {
         Precondition precondition = etag == null ? Precondition.none() : Precondition.ifMatch(etag);
-        try {
-            return gateway.cluster(clusterId)
-                    .operations()
-                    .execute(id, operation, Scope.whole(), precondition)
-                    .orThrow();
-        } catch (BrokerException e) {
-            if (ErrorReasons.PRECONDITION_FAILED.equals(e.reason()) && etag != null) {
-                throw new StalePreviewException(id.format() + " changed since the preview. Preview again.");
-            }
-            throw e;
-        }
+        Operations operations = gateway.cluster(clusterId).operations();
+        return BrokerFailures.change(
+                () -> operations
+                        .execute(id, operation, Scope.whole(), precondition)
+                        .orThrow(),
+                e -> ErrorReasons.PRECONDITION_FAILED.equals(e.reason()) && etag != null
+                        ? new StalePreviewException(id.format() + " changed since the preview. Preview again.")
+                        : e);
     }
 
     /** What the preview's etag holds. */

@@ -130,6 +130,9 @@ public class MessagesMcpActionTools {
             Attempt<Outcome> attempt;
             if (kind == SubscriptionActionKind.PURGE && log) {
                 attempt = messages.purgeLog(id, found.id(), dry);
+            } else if (kind == SubscriptionActionKind.PURGE && kinds.readAsOne(id)) {
+                // A cluster that answers as one files its queues under no node, so a queue is found by its id only.
+                attempt = messages.purge(id, found.id(), dry, over);
             } else if (kind == SubscriptionActionKind.PURGE) {
                 attempt = messages.purge(id, q, null, dry, over);
             } else {
@@ -300,6 +303,10 @@ public class MessagesMcpActionTools {
         return ids;
     }
 
+    private static String ids(List<String> ids, String said) {
+        return ids.isEmpty() ? "" : " " + ids.size() + " id(s) " + said + ", starting with " + ids.getFirst() + ".";
+    }
+
     /** A broker that could not be reached is a failed operation, not a failed call. */
     private static McpViews.MutationOutcome outcome(String action, String subject, Attempt<Outcome> attempt) {
         return switch (attempt) {
@@ -348,7 +355,7 @@ public class MessagesMcpActionTools {
                     case Outcome.InDoubt(var detail, var node) ->
                         new McpViews.MutationOutcome(
                                 action, subject, false, 0, null, false, String.valueOf(node), "In doubt. " + detail);
-                    case Outcome.Partial(var count, var notDone, var error, var node) ->
+                    case Outcome.Partial(var count, var notDone, var unconfirmed, var error, var node) ->
                         new McpViews.MutationOutcome(
                                 action,
                                 subject,
@@ -357,11 +364,11 @@ public class MessagesMcpActionTools {
                                 null,
                                 false,
                                 String.valueOf(node),
-                                "Partially applied: " + count + " message(s) were acted on before it stopped ("
-                                        + error + "). " + notDone.size()
-                                        + " id(s) were not done, starting with "
-                                        + notDone.getFirst()
-                                        + ".");
+                                (unconfirmed.isEmpty() ? "Partially applied: " : "In doubt: ") + count
+                                        + " message(s) were acted on ("
+                                        + error + ")."
+                                        + ids(unconfirmed, "were not confirmed and may have been done")
+                                        + ids(notDone, "were not done"));
                 };
         };
     }

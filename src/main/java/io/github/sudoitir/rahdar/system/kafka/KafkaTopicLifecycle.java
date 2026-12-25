@@ -1,9 +1,7 @@
 package io.github.sudoitir.rahdar.system.kafka;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import io.github.sudoitir.openbroker.BrokerException;
 import io.github.sudoitir.openbroker.ClusterConnection;
-import io.github.sudoitir.openbroker.Dispatch;
 import io.github.sudoitir.openbroker.kafka.admin.KafkaKinds;
 import io.github.sudoitir.openbroker.messaging.Count;
 import io.github.sudoitir.openbroker.model.Attributes;
@@ -30,6 +28,7 @@ import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.BrokerSettings;
 import io.github.sudoitir.rahdar.platform.broker.BulkCapExceededException;
+import io.github.sudoitir.rahdar.platform.broker.ChangeInDoubtException;
 import io.github.sudoitir.rahdar.platform.broker.ListVisibility;
 import io.github.sudoitir.rahdar.platform.clusters.CreationRules;
 import io.github.sudoitir.rahdar.platform.clusters.ListGaps;
@@ -372,17 +371,13 @@ public class KafkaTopicLifecycle {
     private void execute(
             AuditEvent event, UUID clusterId, ResourceId id, Operation operation, Precondition precondition) {
         try {
-            operations(clusterId)
+            Operations operations = KafkaFailures.call(() -> operations(clusterId));
+            KafkaFailures.change(() -> operations
                     .execute(id, operation, Scope.whole(), precondition)
-                    .orThrow();
-        } catch (BrokerException e) {
-            RuntimeException failure = KafkaFailures.translate(e);
-            if (e.dispatch() == Dispatch.IN_DOUBT) {
-                audit.inDoubt(event, failure.getMessage());
-            } else {
-                audit.fail(event, failure.getMessage());
-            }
-            throw failure;
+                    .orThrow());
+        } catch (ChangeInDoubtException e) {
+            audit.inDoubt(event, e.getMessage());
+            throw e;
         } catch (RuntimeException e) {
             audit.fail(event, e.getMessage());
             throw e;
@@ -460,7 +455,7 @@ public class KafkaTopicLifecycle {
         }
     }
 
-    private static Attributes attributes(CreateRequest request) {
+    static Attributes attributes(CreateRequest request) {
         Attributes.Builder builder = Attributes.builder();
         if (request.partitions() != null) {
             builder.putRaw(KafkaKinds.PARTITIONS, request.partitions().longValue());

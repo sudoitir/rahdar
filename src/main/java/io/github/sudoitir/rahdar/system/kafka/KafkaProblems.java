@@ -27,7 +27,7 @@ public final class KafkaProblems {
     public static final ProblemType KAFKA_ACL_PARTIAL = ProblemType.define(
             "kafka-acl-partial",
             "Only part of the ACL change was applied",
-            "Kafka changes access control lists one at a time, and one of them failed. The ones before it are applied and stay applied; the rest were not attempted. The detail names each one that is missing. Preview the change again to see what is left, then run it again.",
+            "Kafka changes access control lists one at a time, and one of them failed or was not confirmed. The ones before it are applied and stay applied; the rest were not attempted. The detail names each one that is missing. Preview the change again to see what is left, then run it again.",
             BAD_GATEWAY);
 
     public static final ProblemType TRANSACTION_NOT_HANGING = ProblemType.define(

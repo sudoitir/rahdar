@@ -266,6 +266,12 @@ const BY_TYPE: Readonly<Record<string, (problem: Problem) => Reading>> = {
     next: 'Choose another view from the sidebar.',
     retry: false,
   }),
+  'outcome-unknown': ({ detail }) => ({
+    title: 'The broker did not confirm the change',
+    cause: detail ?? 'The change was sent and no answer came back, so it may have happened.',
+    next: 'Check the resource before trying again.',
+    retry: false,
+  }),
   'operation-denied': ({ detail }) => ({
     title: 'The approval policy denied this',
     cause: detail ?? 'The approval policy does not allow this operation.',
@@ -302,6 +308,10 @@ const BY_TYPE: Readonly<Record<string, (problem: Problem) => Reading>> = {
 /** The last segment of a problem's `type` URI, such as `operation-denied`. */
 const slugOf = (type: unknown): string | undefined =>
   typeof type === 'string' ? type.slice(type.lastIndexOf('/') + 1) || undefined : undefined;
+
+/** Whether a change was sent and not confirmed, so that it is neither done nor failed. */
+export const isOutcomeUnknown = (error: unknown): boolean =>
+  isRecord(error) && ['outcome-unknown', 'connector-in-doubt'].includes(slugOf(error.type) ?? '');
 
 /**
  * The reading of an approval gate refusal, or `undefined` for any other error: for a mutation's toast,

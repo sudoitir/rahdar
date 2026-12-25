@@ -4,6 +4,7 @@
 @ApplicationModule(
         displayName = "Alerting",
         allowedDependencies = {
+            "feature.sets",
             "kernel.audit",
             "kernel.auditfeed",
             "kernel.core",

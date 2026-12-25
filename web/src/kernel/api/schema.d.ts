@@ -948,6 +948,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sets/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Compare a set with its clusters
+         * @description Says what applying the set would create or change now, field by field, what stands in the way and whether you may do it. Nothing is stored and nothing is changed. Entries the set leaves out are not mentioned, and fields an entry leaves out are left as they are. When the documents have mistakes the answer is a 422 problem of the type set-invalid, whose property problems lists all of them, each with its document, line, entry, field and message.
+         */
+        post: operations["setPlanSet"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/service-accounts": {
         parameters: {
             query?: never;
@@ -2333,6 +2353,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description Moves a group's offsets, one topic after another. When the cluster does not confirm the only topic, the answer is 502 outcome-unknown; of several topics, it is 200 with the topic in unconfirmedTopics. */
         post: operations["kafkaResetOffsets"];
         delete?: never;
         options?: never;
@@ -8142,6 +8163,206 @@ export interface components {
                 [key: string]: string;
             };
         };
+        PlanSetRequest: {
+            /**
+             * @description The set, as YAML text: the format, a name, the names of its clusters, and a list for each kind of entry. Anchors, aliases, tags and duplicate fields are refused. ${name} as a whole value is replaced from the values document. Write null where that takes away what is there; a blank value is a mistake.
+             * @example format: 1
+             *     set: orders
+             *     clusters: [main]
+             *     topics:
+             *       - cluster: main
+             *         name: orders.created
+             *         partitions: ${partitions}
+             *         replicationFactor: 3
+             *         settings:
+             *           retention.ms: "604800000"
+             *     quotas:
+             *       - cluster: main
+             *         entity: { user: orders-app }
+             *         limits: { producer_byte_rate: 1048576 }
+             *     accessRules:
+             *       - cluster: main
+             *         principal: User:orders-app
+             *         resourceType: topic
+             *         name: orders.
+             *         pattern: prefixed
+             *         operations: [read, write]
+             */
+            document: string;
+            /**
+             * @description What differs between environments, as YAML text: which registered cluster each name of the set is, and the values it refers to. A cluster is found by its name and environment; environment: null finds the one without. Left out for a set that needs neither.
+             * @example format: 1
+             *     clusters:
+             *       main: { environment: production, name: eu-west-kafka }
+             *     values:
+             *       partitions: 12
+             */
+            values?: string | null;
+        };
+        SetChange: {
+            /**
+             * @description The field.
+             * @example settings.retention.ms
+             */
+            field: string;
+            /**
+             * @description What it is now; null when it is not set or does not exist yet.
+             * @example 86400000
+             */
+            before?: string | null;
+            /**
+             * @description What it would be; null when it would not be set. For a secret only that it will be set, and for an address only its host.
+             * @example 604800000
+             */
+            after?: string | null;
+        };
+        SetCluster: {
+            /**
+             * @description What the set calls it.
+             * @example main
+             */
+            alias: string;
+            /**
+             * Format: uuid
+             * @description The id of the cluster.
+             */
+            clusterId: string;
+            /**
+             * @description Its registered name.
+             * @example eu-west-kafka
+             */
+            name: string;
+            /**
+             * @description The name of its environment; null when it has none.
+             * @example production
+             */
+            environment?: string | null;
+        };
+        SetCounts: {
+            /**
+             * Format: int32
+             * @description They do not exist and would be made.
+             * @example 3
+             */
+            create: number;
+            /**
+             * Format: int32
+             * @description They exist and would be changed.
+             * @example 1
+             */
+            change: number;
+            /**
+             * Format: int32
+             * @description They are as declared.
+             * @example 12
+             */
+            unchanged: number;
+            /**
+             * Format: int32
+             * @description The cluster or a rule does not allow them.
+             * @example 0
+             */
+            blocked: number;
+            /**
+             * Format: int32
+             * @description What is there could not be read, or you may not read it.
+             * @example 0
+             */
+            unknown: number;
+        };
+        SetItem: {
+            /**
+             * @description The section it is in.
+             * @example topics
+             */
+            section: string;
+            /**
+             * @description What the set calls its cluster; null for what is on no cluster.
+             * @example main
+             */
+            cluster?: string | null;
+            /**
+             * @description What it is called there.
+             * @example orders.created
+             */
+            name: string;
+            /**
+             * Format: int32
+             * @description Its line in the set, counted from 1.
+             * @example 5
+             */
+            line: number;
+            /**
+             * @description CREATE and CHANGE would be applied, UNCHANGED is as declared. BLOCKED and UNKNOWN stand in the way whoever applies it, and reason says why. More states may be added: treat one you do not know as standing in the way.
+             * @example CHANGE
+             * @enum {string}
+             */
+            state: "CREATE" | "CHANGE" | "UNCHANGED" | "BLOCKED" | "UNKNOWN";
+            /**
+             * @description Whether you may apply this entry; null when that is not known, as what is there is not. An unchanged entry needs no permission.
+             * @example false
+             */
+            allowed?: boolean | null;
+            /**
+             * @description The permission you lack; null when none was found missing.
+             * @example You need destination:update on this topic.
+             */
+            missing?: string | null;
+            /**
+             * @description False when something that could still block the entry was not looked at; notes say what. The host of a channel's address is looked up only for somebody who may change channels, and a cluster is asked whether it would create a topic only for somebody who may create it.
+             * @example true
+             */
+            checked: boolean;
+            /**
+             * @description The types of the operations that would make the change, in order.
+             * @example [
+             *       "destination.update-config"
+             *     ]
+             */
+            operations: string[];
+            /** @description Each declared field that differs. A field the entry leaves out is not compared. */
+            changes: components["schemas"]["SetChange"][];
+            /**
+             * @description Why nobody can apply it as it is, and what to do; null when it can be applied. A permission you lack is in missing.
+             * @example The topic has 12 partitions, and their number cannot be lowered.
+             */
+            reason?: string | null;
+            /**
+             * @description What to know before it is applied.
+             * @example [
+             *       "Records with the same key may then go to another partition."
+             *     ]
+             */
+            notes: string[];
+        };
+        SetPlan: {
+            /**
+             * @description The name of the set.
+             * @example orders
+             */
+            set: string;
+            /**
+             * @description Names this plan: both documents as they were sent, what was found on the clusters and what would change. Permissions are not part of it, so two callers who may see the same get the same.
+             * @example 3b5d5c3712955042212316173ccf37be800a1e3b2a4f6a4c4c1b9ffb9b6b3a55
+             */
+            etag: string;
+            /**
+             * @description Whether the set could be applied by somebody who may: no entry is blocked or unknown, and checked is true for every entry. Whether you may is in allowed.
+             * @example true
+             */
+            ready: boolean;
+            /**
+             * @description Whether you may apply all of it: allowed is true for every entry.
+             * @example false
+             */
+            allowed: boolean;
+            /** @description How many entries are in each state. More states may be added. */
+            counts: components["schemas"]["SetCounts"];
+            /** @description The registered clusters the set's names stand for. */
+            clusters: components["schemas"]["SetCluster"][];
+            /** @description Every entry of the set, by kind in the order they would be applied, then as written. */
+            items: components["schemas"]["SetItem"][];
+        };
         CreateServiceAccountRequest: {
             name: string;
         };
@@ -9530,7 +9751,7 @@ export interface components {
             cap: number;
             /** @description Whether the summed estimate exceeds the cap. */
             overCap: boolean;
-            /** @description Whether some nodes applied the command and others did not. */
+            /** @description Whether some nodes applied the command and others did not, or did not confirm it. */
             partial: boolean;
             /**
              * Format: int64
@@ -9552,10 +9773,10 @@ export interface components {
             nodeId?: string | null;
             nodeName: string;
             /**
-             * @description WOULD_APPLY on a preview; APPLIED when the node was changed; ALREADY when it was already in the requested state; SKIPPED_NOT_LIVE when the node was not live and never received the command; UNSUPPORTED_VERSION when its Artemis release lacks the operation and it was not called; FAILED when it refused.
+             * @description WOULD_APPLY on a preview; APPLIED when the node was changed; ALREADY when it was already in the requested state; SKIPPED_NOT_LIVE when the node was not live and never received the command; UNSUPPORTED_VERSION when its Artemis release lacks the operation and it was not called; FAILED when it refused; IN_DOUBT when it did not confirm the change, which may have been applied.
              * @enum {string}
              */
-            status: "WOULD_APPLY" | "APPLIED" | "ALREADY" | "SKIPPED_NOT_LIVE" | "UNSUPPORTED_VERSION" | "FAILED";
+            status: "WOULD_APPLY" | "APPLIED" | "ALREADY" | "SKIPPED_NOT_LIVE" | "UNSUPPORTED_VERSION" | "FAILED" | "IN_DOUBT";
             /**
              * Format: int64
              * @description Messages destroyed, or that would be destroyed, on this node.
@@ -9815,11 +10036,23 @@ export interface components {
         PartialView: {
             /** Format: int64 */
             affectedCount: number;
+            /** @description Ids that were not acted on: gone, refused by the broker, or never sent. A message that is not acted on does not stop the rest. */
             notDone: string[];
+            /** @description Ids the broker did not confirm: each may have been acted on. Check before trying them again. */
+            unconfirmed: string[];
             error: string;
             partial: boolean;
             /** Format: uuid */
             node: string;
+        };
+        InDoubtView: {
+            inDoubt: boolean;
+            detail: string;
+            /**
+             * Format: uuid
+             * @description The node acted on; null where the system has none.
+             */
+            node?: string | null;
         };
         ConnectionCloseView: {
             /**
@@ -9860,12 +10093,6 @@ export interface components {
                 [key: string]: unknown;
             };
             routingKey?: string;
-        };
-        InDoubtView: {
-            inDoubt: boolean;
-            detail: string;
-            /** Format: uuid */
-            node: string;
         };
         MessageActionRequest: {
             positions?: string[];
@@ -10478,6 +10705,8 @@ export interface components {
             movedTopics: string[];
             /** @description The topics left where they were; empty when all moved. */
             notMovedTopics: string[];
+            /** @description The topics the cluster did not confirm: their offsets may have moved. Check before trying again. */
+            unconfirmedTopics: string[];
             /** @description Why the reset stopped part way; absent when every topic moved. */
             failure?: string | null;
         };
@@ -10688,9 +10917,12 @@ export interface components {
             acl: components["schemas"]["Acl"];
             /** @enum {string} */
             action: "add" | "remove";
-            /** @enum {string} */
-            outcome: "applied" | "failed" | "not-attempted";
-            /** @description Why it failed, in the broker's words; never a secret. */
+            /**
+             * @description unknown: the cluster did not confirm it, so it may have been applied.
+             * @enum {string}
+             */
+            outcome: "applied" | "failed" | "unknown" | "not-attempted";
+            /** @description Why it failed or is unknown, in the broker's words; never a secret. */
             cause?: string | null;
         };
         AclResult: {
@@ -10852,7 +11084,7 @@ export interface components {
             nodeId?: string;
             nodeName?: string;
             /** @enum {string} */
-            status?: "WOULD_APPLY" | "APPLIED" | "ALREADY" | "SKIPPED_NOT_LIVE" | "FAILED";
+            status?: "WOULD_APPLY" | "APPLIED" | "ALREADY" | "SKIPPED_NOT_LIVE" | "FAILED" | "IN_DOUBT";
             /** Format: int64 */
             affected?: number;
             error?: string;
@@ -12681,6 +12913,40 @@ export interface components {
             existingClusterName?: string;
             /** @description That cluster's nodes the request names. */
             overlappingNodes?: string[];
+            /**
+             * Format: int32
+             * @description How many mistakes a set has, which can be more than problems lists.
+             */
+            total?: number;
+            /** @description The mistakes of a set, in the order of its lines. */
+            problems?: {
+                /**
+                 * @description Where it is: set or values.
+                 * @example set
+                 */
+                document?: string;
+                /**
+                 * Format: int32
+                 * @description Its line, counted from 1; null for the whole document.
+                 * @example 7
+                 */
+                line?: number | null;
+                /**
+                 * @description The entry it is about; null for none.
+                 * @example topic orders.created
+                 */
+                entry?: string | null;
+                /**
+                 * @description The field it is about; null for none.
+                 * @example partitions
+                 */
+                field?: string | null;
+                /**
+                 * @description What is wrong and what to do. It may repeat the name of a cluster, an entry or a field, and no other value.
+                 * @example It must be a whole number.
+                 */
+                message?: string;
+            }[];
         };
         /** @description How far the search has got. */
         ProgressView: {
@@ -24383,6 +24649,68 @@ export interface operations {
             };
         };
     };
+    setPlanSet: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanSetRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SetPlan"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     serviceAccountsList: {
         parameters: {
             query?: {
@@ -27742,7 +28070,7 @@ export interface operations {
                     "*/*": components["schemas"]["AffectedView"] | components["schemas"]["DryRunView"] | components["schemas"]["PartialView"];
                 };
             };
-            /** @description Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request. */
+            /** @description The change was sent, and the broker did not confirm it: it may or may not have happened.; or held for approval: the operation has not run */
             202: {
                 headers: {
                     /** @description The held operation's id, when the operation was held. */
@@ -27750,7 +28078,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HeldOutcome"];
+                    "application/json": components["schemas"]["InDoubtView"] | components["schemas"]["HeldOutcome"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -28124,7 +28452,7 @@ export interface operations {
                     "*/*": components["schemas"]["AffectedView"] | components["schemas"]["DryRunView"] | components["schemas"]["PartialView"];
                 };
             };
-            /** @description Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request. */
+            /** @description The change was sent, and the broker did not confirm it: it may or may not have happened. Only for a change that the broker counts itself, by filter or of the whole subscription. A change by ids answers 200 and names the ids in unconfirmed.; or held for approval: the operation has not run */
             202: {
                 headers: {
                     /** @description The held operation's id, when the operation was held. */
@@ -28132,7 +28460,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HeldOutcome"];
+                    "application/json": components["schemas"]["InDoubtView"] | components["schemas"]["HeldOutcome"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */

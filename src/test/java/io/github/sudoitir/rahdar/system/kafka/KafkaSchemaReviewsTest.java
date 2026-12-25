@@ -45,6 +45,7 @@ import io.github.sudoitir.rahdar.kernel.security.Actor;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
+import io.github.sudoitir.rahdar.support.Unanswered;
 import io.github.sudoitir.rahdar.system.kafka.KafkaSchemaReviews.SchemaPreview;
 import io.github.sudoitir.rahdar.system.kafka.KafkaSchemaReviews.SchemaWriteParams;
 import io.github.sudoitir.rahdar.system.kafka.internal.persistence.KafkaConnectionEntity;
@@ -468,5 +469,29 @@ class KafkaSchemaReviewsTest {
                 etag,
                 EtagBasis.CONFIGURATION,
                 PreconditionEnforcement.CHECKED_BEFORE);
+    }
+
+    @Test
+    void aRegisterTheRegistryDidNotConfirmIsRecordedAsInDoubt() {
+        when(catalog.previewRegister(any(), any(), any())).thenReturn(preview("etag-1", "ok"));
+        when(catalog.register(any(), any(), any(), any())).thenThrow(Unanswered.change());
+        String etag = reviews.previewRegister(CLUSTER, "orders-value", SchemaType.AVRO, "{}")
+                .etag();
+
+        assertThatThrownBy(() -> reviews.register(CLUSTER, "orders-value", SchemaType.AVRO, "{}", etag))
+                .hasMessageContaining(Unanswered.ADVICE);
+        verify(audit).inDoubt(any(), any());
+        verify(audit, never()).fail(any(), any());
+    }
+
+    @Test
+    void anUnansweredPermanentDeleteSaysThatTheSoftDeleteMayHaveHappened() {
+        when(catalog.previewDelete("orders-value", true)).thenReturn(preview("etag-1", "gone"));
+        doThrow(Unanswered.change()).when(catalog).delete(any(), anyBoolean(), any());
+        String etag = reviews.previewDelete(CLUSTER, "orders-value", true).etag();
+
+        assertThatThrownBy(() -> reviews.delete(CLUSTER, "orders-value", true, etag))
+                .hasMessageContaining("may already be soft-deleted");
+        verify(audit).inDoubt(any(), any());
     }
 }

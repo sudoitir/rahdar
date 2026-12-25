@@ -55,11 +55,13 @@ class AuditServiceRedactionTest {
 
     @Test
     void anInDoubtReasonAndAPartialFailureAreMasked() {
-        audit.inDoubt(event, "timed out, token=abc123secret");
+        audit.inDoubt(event, 1, "timed out, token=abc123secret", Map.of("cause", "password=hunter2"));
         audit.failPartial(event, 2, "stopped: password=hunter2");
 
         ArgumentCaptor<String> reason = ArgumentCaptor.forClass(String.class);
-        verify(writer).inDoubt(eq(7L), reason.capture());
+        ArgumentCaptor<String> detail = ArgumentCaptor.forClass(String.class);
+        verify(writer).inDoubt(eq(7L), eq(1L), reason.capture(), detail.capture());
+        assertThat(detail.getValue()).contains("cause").doesNotContain("hunter2");
         assertThat(reason.getValue()).doesNotContain("abc123secret");
         ArgumentCaptor<String> error = ArgumentCaptor.forClass(String.class);
         verify(writer).failPartial(eq(7L), anyLong(), error.capture());

@@ -37,6 +37,7 @@ import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.OffsetRequest;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.OffsetResult;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.TopicConfig;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.TransactionRow;
+import io.swagger.v3.oas.annotations.Operation;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -92,6 +93,10 @@ public class KafkaController {
         return offsets.preview(clusterId, group, request);
     }
 
+    @Operation(
+            description = "Moves a group's offsets, one topic after another. When the cluster does not confirm the only"
+                    + " topic, the answer is 502 outcome-unknown; of several topics, it is 200 with the topic in"
+                    + " unconfirmedTopics.")
     @HeldResponse
     @PostMapping("/groups/{group}/offsets:reset")
     public OffsetResult resetOffsets(

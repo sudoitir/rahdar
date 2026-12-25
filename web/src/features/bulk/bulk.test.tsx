@@ -675,6 +675,36 @@ describe('BulkRunView', () => {
     expect(screen.getByRole('link', { name: /audit/i })).toHaveAttribute('href', '/clusters/c1/audit?parentId=7');
   });
 
+  it('counts what the broker did not confirm apart from what failed, and shows its nodes as uneven', async () => {
+    server.use(
+      meHandler(),
+      http.get('*/api/v1/clusters/c1/bulk/runs/r1', () =>
+        HttpResponse.json({
+          run: run({ status: 'PARTIAL', total: 3, succeeded: 1, failed: 2, finishedAt: '2026-09-21T10:02:00Z' }),
+          items: [
+            item({
+              status: 'UNKNOWN',
+              error: 'Nothing answered in time',
+              outcome: [
+                { nodeId: 'n1', nodeName: 'node-a', status: 'APPLIED', affected: 30 },
+                { nodeId: 'n2', nodeName: 'node-b', status: 'IN_DOUBT', error: 'Nothing answered in time' },
+              ],
+            }),
+            item({ ordinal: 1, subscription: 'artemis.queue/orders.b', status: 'FAILED', error: 'refused' }),
+            item({ ordinal: 2, subscription: 'artemis.queue/orders.c', status: 'SUCCEEDED' }),
+          ],
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<BulkRunView />);
+
+    const status = await screen.findByRole('status', { name: 'Run outcome' });
+    await waitFor(() => expect(status).toHaveTextContent('1 succeeded, 1 failed, 1 not confirmed'));
+    await user.click(screen.getByRole('button', { name: 'Show node detail for orders.a' }));
+    expect(await screen.findByText(/Not confirmed on 1 of 2 nodes/)).toBeInTheDocument();
+  });
+
   it('shows each subscription of a mixed run with its own outcome, and a group that began rebalancing as failed', async () => {
     server.use(
       meHandler(),

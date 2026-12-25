@@ -14,6 +14,7 @@ import io.github.sudoitir.rahdar.kernel.gate.Operation;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
+import io.github.sudoitir.rahdar.platform.broker.ChangeInDoubtException;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.Acl;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.AclBindingResult;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.AclChangeRequest;
@@ -43,6 +44,7 @@ public class KafkaAclChanges {
     static final String APPLIED = "applied";
     static final String PARTIAL = "partial";
     static final String FAILED = "failed";
+    static final String UNKNOWN = "unknown";
     static final String NOT_ATTEMPTED = "not-attempted";
 
     /** An ACL change that stopped part way; what was applied stays applied. */
@@ -52,7 +54,7 @@ public class KafkaAclChanges {
             super(
                     KafkaProblems.KAFKA_ACL_PARTIAL,
                     "Only part of the ACL change was applied: " + result.added() + " added and " + result.removed()
-                            + " removed before one failed. "
+                            + " removed before it stopped. "
                             + result.bindings().stream()
                                     .filter(b -> !APPLIED.equals(b.outcome()))
                                     .map(b -> b.action() + " " + b.acl().principal() + " "
@@ -169,15 +171,20 @@ public class KafkaAclChanges {
             Map<String, Object> detail = new LinkedHashMap<>();
             detail.put("added", added);
             detail.put("removed", removed);
-            detail.put("notAdded", without(p.add(), added));
-            detail.put("notRemoved", without(p.remove(), removed));
+            List<Acl> unconfirmed = bindings.stream()
+                    .filter(b -> UNKNOWN.equals(b.outcome()))
+                    .map(AclBindingResult::acl)
+                    .toList();
+            detail.put("notAdded", without(without(p.add(), added), unconfirmed));
+            detail.put("notRemoved", without(without(p.remove(), removed), unconfirmed));
+            detail.put("unconfirmed", unconfirmed);
             detail.put("bindings", bindings);
-            audit.finish(
-                    event,
-                    true,
-                    (long) added.size() + removed.size(),
-                    SecretRedactor.redact(failure.getMessage()),
-                    detail);
+            long done = (long) added.size() + removed.size();
+            if (failure instanceof ChangeInDoubtException) {
+                audit.inDoubt(event, done, failure.getMessage(), detail);
+            } else {
+                audit.finish(event, true, done, SecretRedactor.redact(failure.getMessage()), detail);
+            }
             if (added.isEmpty() && removed.isEmpty()) {
                 throw failure;
             }
@@ -210,8 +217,8 @@ public class KafkaAclChanges {
     }
 
     /**
-     * One binding: skipped once an earlier one failed, otherwise run, and recorded as applied or failed with the
-     * broker's words. Returns the first failure, if any, so the caller stops asking the cluster for more.
+     * One binding: skipped once an earlier one failed, otherwise run, and recorded as applied, failed or, when
+     * the cluster did not confirm it, unknown, with the broker's words. Returns the first failure, if any, so the caller stops asking the cluster for more.
      */
     private static RuntimeException attempt(
             RuntimeException earlier,
@@ -225,7 +232,7 @@ public class KafkaAclChanges {
             return earlier;
         }
         try {
-            KafkaFailures.call(() -> {
+            KafkaFailures.change(() -> {
                 call.run();
                 return null;
             });
@@ -233,8 +240,9 @@ public class KafkaAclChanges {
             bindings.add(new AclBindingResult(acl, action, APPLIED, null));
             return null;
         } catch (RuntimeException e) {
+            String outcome = e instanceof ChangeInDoubtException ? UNKNOWN : FAILED;
             bindings.add(
-                    new AclBindingResult(acl, action, FAILED, SecretRedactor.redact(String.valueOf(e.getMessage()))));
+                    new AclBindingResult(acl, action, outcome, SecretRedactor.redact(String.valueOf(e.getMessage()))));
             return e;
         }
     }

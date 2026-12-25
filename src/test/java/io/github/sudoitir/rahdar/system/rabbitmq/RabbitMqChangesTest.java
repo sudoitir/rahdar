@@ -8,6 +8,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
@@ -24,6 +25,7 @@ import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
+import io.github.sudoitir.rahdar.support.Unanswered;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.AccessRuleClear;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.ExchangeCreate;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.NamespaceCreate;
@@ -220,5 +222,44 @@ class RabbitMqChangesTest {
                 .isEqualTo("topic permission");
         assertThat(RabbitMqChanges.noun(ResourceId.of(RabbitMqIds.POLICY, "v", "p")))
                 .isEqualTo("policy");
+    }
+
+    @Test
+    void aDeleteTheBrokerDidNotConfirmIsInDoubtAndSaysToCheck() {
+        when(ops.preview(eq(CLUSTER), any(), eq(Verb.DELETE), any())).thenReturn(preview(ETAG, 0));
+        when(ops.execute(eq(CLUSTER), any(), eq(Verb.DELETE), any(), eq(ETAG))).thenThrow(Unanswered.change());
+
+        var delete = new NamespaceDelete(CLUSTER, VHOST, Map.of(), ETAG);
+        assertThatThrownBy(() -> changes.apply(delete)).hasMessageContaining(Unanswered.ADVICE);
+
+        verify(audit).inDoubt(any(), contains(Unanswered.WORDS));
+        verify(audit, never()).fail(any(), any());
+    }
+
+    @Test
+    void aCreateTheBrokerDidNotConfirmIsInDoubt() {
+        String exchange = ResourceId.of(RabbitMqIds.EXCHANGE, "/", "events").format();
+        when(ops.execute(eq(CLUSTER), any(), eq(Verb.CREATE), any(), isNull())).thenThrow(Unanswered.change());
+
+        var create = new ExchangeCreate(CLUSTER, exchange, Map.of(), null);
+        assertThatThrownBy(() -> changes.create(create)).hasMessageContaining(Unanswered.ADVICE);
+
+        verify(audit).inDoubt(any(), contains(Unanswered.WORDS));
+        verify(audit, never()).fail(any(), any());
+    }
+
+    @Test
+    void aCreateThatNeverLeftOrWasRefusedIsFailed() {
+        String exchange = ResourceId.of(RabbitMqIds.EXCHANGE, "/", "events").format();
+        when(ops.execute(eq(CLUSTER), any(), eq(Verb.CREATE), any(), isNull()))
+                .thenThrow(Unanswered.notSent(), new IllegalArgumentException("inequivalent arg"));
+
+        var create = new ExchangeCreate(CLUSTER, exchange, Map.of(), null);
+        assertThatThrownBy(() -> changes.create(create)).hasMessage(Unanswered.WORDS);
+        assertThatThrownBy(() -> changes.create(create)).hasMessage("inequivalent arg");
+
+        verify(audit).fail(any(), eq(Unanswered.WORDS));
+        verify(audit).fail(any(), eq("inequivalent arg"));
+        verify(audit, never()).inDoubt(any(), any());
     }
 }

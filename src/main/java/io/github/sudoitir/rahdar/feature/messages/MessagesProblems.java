@@ -86,5 +86,11 @@ public final class MessagesProblems {
             "A mapped dead-letter topic cannot be excluded. Remove the mapping first.",
             CONFLICT);
 
+    public static final ProblemType MESSAGES_PARTLY_DONE = ProblemType.define(
+            "messages-partly-done",
+            "Not every message was reached",
+            "An action on messages that was run by its operation type did not reach them all. What was done stays done, and nothing is in doubt. The detail says how many were done and why the others were not. Look at the queue, then run it again for what is left.",
+            BAD_GATEWAY);
+
     private MessagesProblems() {}
 }

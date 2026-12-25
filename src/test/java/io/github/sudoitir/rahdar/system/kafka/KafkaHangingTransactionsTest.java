@@ -12,6 +12,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.openbroker.ClusterConnection;
+import io.github.sudoitir.openbroker.Dispatch;
 import io.github.sudoitir.openbroker.Partial;
 import io.github.sudoitir.openbroker.messaging.Count;
 import io.github.sudoitir.openbroker.model.Attributes;
@@ -35,6 +36,7 @@ import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
+import io.github.sudoitir.rahdar.support.Unanswered;
 import io.github.sudoitir.rahdar.system.kafka.KafkaAdminReads.TransactionSight;
 import io.github.sudoitir.rahdar.system.kafka.KafkaHangingAborts.HangingAbortParams;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.HangingAbortPreview;
@@ -241,5 +243,16 @@ class KafkaHangingTransactionsTest {
         verify(audit).finish(any(), anyBoolean(), eq(1L), any(), any());
         assertThatThrownBy(() -> aborts.replay(params)).isInstanceOf(IllegalStateException.class);
         verify(audit).fail(any(), any());
+    }
+
+    @Test
+    void anAbortTheClusterDidNotConfirmIsInDoubt() {
+        previewIs(42, "e1");
+        when(operations.execute(any(), any(), any(), any())).thenThrow(Unanswered.timeout(Dispatch.IN_DOUBT));
+
+        assertThatThrownBy(() -> aborts.replay(new HangingAbortParams(CLUSTER, "orders", 0, 4711, "e1")))
+                .hasMessageContaining(Unanswered.ADVICE);
+        verify(audit).inDoubt(any(), any());
+        verify(audit, never()).fail(any(), any());
     }
 }

@@ -160,4 +160,23 @@ class BulkWholeClusterTest extends BulkTestSupport {
                 null,
                 null);
     }
+
+    @Test
+    void aPurgeTheBrokerDidNotConfirmIsUnknown() {
+        when(kinds.readAsOne(clusterId)).thenReturn(true);
+        when(aggregator.allQueues(clusterId)).thenReturn(List.of(view(ID, "orders", 3)));
+        when(messages.purge(clusterId, ResourceId.parse(ID), false, false))
+                .thenReturn(new Attempt.Ok<>(new MessageService.Outcome.InDoubt("It may have happened.", null)));
+
+        BulkRunDetailView preview =
+                bulk.preview(clusterId, new BulkPreviewRequest(BulkOperation.PURGE, List.of(ID), null, false));
+        bulk.execute(
+                clusterId,
+                preview.run().id(),
+                new BulkExecuteRequest(preview.run().planHash(), false, true));
+        BulkRunDetailView run = awaitFinished(preview.run().id());
+
+        assertThat(run.items().getFirst().status()).isEqualTo(BulkItemStatus.UNKNOWN);
+        assertThat(run.items().getFirst().error()).contains("It may have happened.");
+    }
 }

@@ -751,7 +751,7 @@
     "statuses" : [ 409 ],
     "title" : "The job is already running"
   }, {
-    "description" : "Kafka changes access control lists one at a time, and one of them failed. The ones before it are applied and stay applied; the rest were not attempted. The detail names each one that is missing. Preview the change again to see what is left, then run it again.",
+    "description" : "Kafka changes access control lists one at a time, and one of them failed or was not confirmed. The ones before it are applied and stay applied; the rest were not attempted. The detail names each one that is missing. Preview the change again to see what is left, then run it again.",
     "module" : "system.kafka",
     "slug" : "kafka-acl-partial",
     "statuses" : [ 502 ],
@@ -834,6 +834,12 @@
     "slug" : "masked-field-predicate",
     "statuses" : [ 403 ],
     "title" : "The query filters on a masked field"
+  }, {
+    "description" : "An action on messages that was run by its operation type did not reach them all. What was done stays done, and nothing is in doubt. The detail says how many were done and why the others were not. Look at the queue, then run it again for what is left.",
+    "module" : "feature.messages",
+    "slug" : "messages-partly-done",
+    "statuses" : [ 502 ],
+    "title" : "Not every message was reached"
   }, {
     "description" : "The endpoint does not serve this HTTP method. The Allow header lists the ones it does.",
     "module" : "kernel.core",
@@ -984,6 +990,12 @@
     "slug" : "operation-denied",
     "statuses" : [ 403 ],
     "title" : "Not allowed"
+  }, {
+    "description" : "The change was sent and the broker did not confirm it: the answer timed out or the connection was lost. It may have happened, and Rahdar does not repeat it. Check the resource before trying again.",
+    "module" : "platform.broker",
+    "slug" : "outcome-unknown",
+    "statuses" : [ 502 ],
+    "title" : "The broker did not confirm the change"
   }, {
     "description" : "Passkeys are not available on this installation, because no relying party is configured. Use an authenticator app, or ask an administrator to configure passkeys.",
     "module" : "feature.identitylocal",
@@ -1272,6 +1284,18 @@
     "slug" : "session-required",
     "statuses" : [ 403 ],
     "title" : "Sign in to do this"
+  }, {
+    "description" : "The set or its values have mistakes, so nothing was planned. The property problems lists them, each with its document, line, entry, field and what to do. Correct them and send the set again.",
+    "module" : "feature.sets",
+    "slug" : "set-invalid",
+    "statuses" : [ 422 ],
+    "title" : "The set cannot be read"
+  }, {
+    "description" : "The request body is over 8388608 bytes, so it was not read. A set and its values may have 1048576 characters each. Split the set into several.",
+    "module" : "feature.sets",
+    "slug" : "set-too-large",
+    "statuses" : [ 413 ],
+    "title" : "The set is too large"
   }, {
     "description" : "The pattern to share lies outside the patterns the owning team has on the cluster. Share a pattern inside one of them.",
     "module" : "kernel.security",

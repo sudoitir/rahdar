@@ -42,8 +42,11 @@ type BindingResult = AclBindingResult;
 const OUTCOME_WORDS: Record<BindingResult['outcome'], string> = {
   applied: 'Done',
   failed: 'Failed',
+  unknown: 'Not confirmed',
   'not-attempted': 'Not attempted',
 };
+
+const UNCONFIRMED = 'Kafka did not confirm it, so it may have happened. Review again to see.';
 
 /** What each binding of a partly applied change came to, so what to redo is read, not guessed. */
 const RESULT_COLUMNS: Column<BindingResult>[] = [
@@ -59,9 +62,13 @@ const RESULT_COLUMNS: Column<BindingResult>[] = [
   {
     id: 'cause',
     header: 'Why',
-    accessor: (b) => (b.outcome === 'failed' ? `Kafka refused: ${causeOf(b.cause ?? '').plain}` : ''),
+    accessor: (b) => {
+      if (b.outcome === 'unknown') return UNCONFIRMED;
+      return b.outcome === 'failed' ? `Kafka refused: ${causeOf(b.cause ?? '').plain}` : '';
+    },
     cell: (b) => {
-      if (b.outcome === 'not-attempted') return 'Not run: an earlier change was refused.';
+      if (b.outcome === 'not-attempted') return 'Not run: an earlier change stopped it.';
+      if (b.outcome === 'unknown') return UNCONFIRMED;
       return b.outcome === 'failed' ? <CauseText raw={b.cause ?? 'No reason given.'} prefix="Kafka refused:" /> : '';
     },
     kind: 'text',
@@ -603,8 +610,7 @@ export function AclsView() {
                 title={`Applied ${partial.bindings.filter((b) => b.outcome === 'applied').length} of ${partial.bindings.length} ACL changes`}
                 onReviewAgain={() => reviewLeft(partial)}
               >
-                {partial.added} added and {partial.removed} removed. The rest did not run: the cluster refused them or
-                they were not attempted.
+                {partial.added} added and {partial.removed} removed. The list says what the others came to.
               </OutcomeBanner>
               <DataTable
                 variant="static"

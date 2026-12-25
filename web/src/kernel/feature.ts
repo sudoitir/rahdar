@@ -42,6 +42,7 @@ export const FEATURE_IDS = [
   'transfer',
   'setupreview',
   'unused',
+  'sets',
   'requests',
   'boards',
   'kafka',

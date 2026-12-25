@@ -2,7 +2,6 @@ package io.github.sudoitir.rahdar.platform.broker;
 
 import io.github.sudoitir.openbroker.BrokerException;
 import io.github.sudoitir.openbroker.ClusterConnection;
-import io.github.sudoitir.openbroker.Dispatch;
 import io.github.sudoitir.openbroker.messaging.BrowseRequest;
 import io.github.sudoitir.openbroker.messaging.Message;
 import io.github.sudoitir.openbroker.messaging.OutboundMessage;
@@ -76,7 +75,7 @@ public final class LogLink {
         try {
             return to.messages().send(to0, Scope.whole(), OutboundMessage.copyOf(record));
         } catch (BrokerException e) {
-            if (e.dispatch() == Dispatch.IN_DOUBT) {
+            if (BrokerFailures.unanswered(e)) {
                 throw new SendInDoubtException("The target did not confirm the record, so it may be there.", e);
             }
             throw BrokerFailures.translate(e);

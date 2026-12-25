@@ -69,7 +69,7 @@ import org.springframework.stereotype.Component;
 /**
  * What the broker SDK's neutral model does not carry, read from the connection's own admin client (ADR-0208): a group
  * member's partitions, a setting's source, default and sensitivity, and the broker's validation of a change. The
- * client belongs to the connection; it is never closed here. This is the one class that names a Kafka client type.
+ * client belongs to the connection; it is never closed here. Only this class and {@link KafkaTopicBatches} name what the client answers with.
  */
 @Component
 @RequiredArgsConstructor
@@ -477,7 +477,7 @@ class KafkaAdminReads implements SystemExtension {
         }
     }
 
-    private Admin admin(UUID clusterId) {
+    Admin admin(UUID clusterId) {
         return gateway.cluster(clusterId)
                 .unwrap(Admin.class)
                 .orElseThrow(() -> new IllegalStateException("This cluster offers no Kafka admin client."));
@@ -503,7 +503,7 @@ class KafkaAdminReads implements SystemExtension {
         return assigned.stream().map(TopicPartition::toString).sorted().toList();
     }
 
-    private static Setting setting(ConfigEntry e) {
+    static Setting setting(ConfigEntry e) {
         String fallback = e.synonyms().stream()
                 .filter(s -> s.source() != ConfigEntry.ConfigSource.DYNAMIC_TOPIC_CONFIG)
                 .map(ConfigSynonym::value)
@@ -533,7 +533,7 @@ class KafkaAdminReads implements SystemExtension {
         }
     }
 
-    private static RuntimeException translated(Throwable failure) {
+    static RuntimeException translated(Throwable failure) {
         return KafkaFailures.translate(KafkaErrors.of(failure, null));
     }
 

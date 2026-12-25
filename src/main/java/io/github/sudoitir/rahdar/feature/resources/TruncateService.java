@@ -13,6 +13,7 @@ import io.github.sudoitir.openbroker.model.Scope;
 import io.github.sudoitir.openbroker.model.Shard;
 import io.github.sudoitir.openbroker.operation.Operation;
 import io.github.sudoitir.openbroker.operation.OperationResult;
+import io.github.sudoitir.openbroker.operation.Operations;
 import io.github.sudoitir.openbroker.operation.Precondition;
 import io.github.sudoitir.openbroker.operation.Preview;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
@@ -27,6 +28,7 @@ import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
 import io.github.sudoitir.rahdar.platform.broker.BrokerFailures;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
+import io.github.sudoitir.rahdar.platform.broker.ChangeInDoubtException;
 import io.github.sudoitir.rahdar.platform.broker.ListVisibility;
 import io.github.sudoitir.rahdar.platform.clusters.ListGaps;
 import io.github.sudoitir.rahdar.platform.clusters.ResourceTargets;
@@ -171,13 +173,18 @@ public class TruncateService {
             }
             refuseUnknownPartitions(cut, preview);
             List<Map<String, Object>> starts = logStarts(preview);
-            OperationResult result = gateway.cluster(clusterId)
-                    .operations()
-                    .execute(destination, truncate(cut), Scope.whole(), Precondition.ifMatch(preview.etag()))
-                    .orThrow();
+            Operations operations = gateway.cluster(clusterId).operations();
+            OperationResult result = BrokerFailures.change(
+                    () -> operations
+                            .execute(destination, truncate(cut), Scope.whole(), Precondition.ifMatch(preview.etag()))
+                            .orThrow(),
+                    TruncateService::refused);
             long removed = result.affected().orElse(effect.records() == null ? 0 : effect.records());
             audit.finish(event, false, removed, null, starts);
             return new TruncateEffect(removed, effect.groups(), effect.etag(), hidden);
+        } catch (ChangeInDoubtException e) {
+            audit.inDoubt(event, e.getMessage());
+            throw e;
         } catch (BrokerException e) {
             audit.fail(event, e.getMessage());
             throw refused(e);

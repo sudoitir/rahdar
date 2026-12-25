@@ -23,6 +23,12 @@ public final class BrokerProblems {
             "Rahdar could not open a connection to the broker. Check that the node is running, the address and port are right, and no firewall blocks them.",
             BAD_GATEWAY);
 
+    public static final ProblemType OUTCOME_UNKNOWN = ProblemType.define(
+            "outcome-unknown",
+            "The broker did not confirm the change",
+            "The change was sent and the broker did not confirm it: the answer timed out or the connection was lost. It may have happened, and Rahdar does not repeat it. Check the resource before trying again.",
+            BAD_GATEWAY);
+
     public static final ProblemType BROKER_THROTTLED = ProblemType.define(
             "broker-throttled",
             "Rahdar is throttling calls to this broker",

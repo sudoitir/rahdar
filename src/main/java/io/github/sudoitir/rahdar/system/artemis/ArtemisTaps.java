@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.system.artemis;
 
+import io.github.sudoitir.rahdar.platform.broker.BrokerFailures;
 import io.github.sudoitir.rahdar.platform.broker.ManagementRefusal;
 import io.github.sudoitir.rahdar.platform.broker.MessageTaps;
 import java.util.LinkedHashMap;
@@ -143,8 +144,8 @@ class ArtemisTaps implements MessageTaps {
     public void removeSettings(UUID clusterId, UUID nodeId, String match) {
         ArtemisNode client = nodes.on(clusterId, nodeId);
         String broker = client.resolveBrokerObjectName();
-        client.single(ManagementRequest.exec(broker, "removeAddressSettings(java.lang.String)", match));
-        client.single(ManagementRequest.exec(broker, "removeSecuritySettings(java.lang.String)", match));
+        write(client, ManagementRequest.exec(broker, "removeAddressSettings(java.lang.String)", match));
+        write(client, ManagementRequest.exec(broker, "removeSecuritySettings(java.lang.String)", match));
     }
 
     @Override
@@ -295,8 +296,10 @@ class ArtemisTaps implements MessageTaps {
         settings.put("autoDeleteAddresses", true);
         settings.put("autoCreateQueues", false);
         settings.put("autoDeleteQueues", false);
-        ManagementResponse res = client.single(ManagementRequest.exec(
-                broker, ADD_ADDRESS_SETTINGS, spec.match(), mapper.writeValueAsString(settings)));
+        ManagementResponse res = write(
+                client,
+                ManagementRequest.exec(
+                        broker, ADD_ADDRESS_SETTINGS, spec.match(), mapper.writeValueAsString(settings)));
         if (!res.ok()) {
             throw new TapRefusal(
                     "This broker would not accept the address settings that bound the tap queue: "
@@ -315,22 +318,24 @@ class ArtemisTaps implements MessageTaps {
      */
     private void applySecuritySettings(ArtemisNode client, String broker, TapSpec spec) {
         String role = spec.brokerRole();
-        ManagementResponse res = client.single(ManagementRequest.exec(
-                broker,
-                ADD_SECURITY_SETTINGS,
-                spec.match(),
-                "", // send
-                role, // consume
-                "", // createDurableQueue
-                "", // deleteDurableQueue
-                role, // createNonDurableQueue
-                role, // deleteNonDurableQueue
-                "", // manage
-                role, // browse
-                "", // createAddress
-                "", // deleteAddress
-                "", // view
-                "")); // edit
+        ManagementResponse res = write(
+                client,
+                ManagementRequest.exec(
+                        broker,
+                        ADD_SECURITY_SETTINGS,
+                        spec.match(),
+                        "", // send
+                        role, // consume
+                        "", // createDurableQueue
+                        "", // deleteDurableQueue
+                        role, // createNonDurableQueue
+                        role, // deleteNonDurableQueue
+                        "", // manage
+                        role, // browse
+                        "", // createAddress
+                        "", // deleteAddress
+                        "", // view
+                        "")); // edit
         if (!res.ok()) {
             throw new TapRefusal(
                     "This broker would not let Rahdar restrict the tap queue: " + res.error()
@@ -358,10 +363,20 @@ class ArtemisTaps implements MessageTaps {
         return config;
     }
 
-    /** An object that is already in the requested state is a success, in both directions. */
+    private static ManagementResponse write(ArtemisNode client, ManagementRequest request) {
+        return BrokerFailures.change(() -> client.single(request));
+    }
+
+    /**
+     * An object that is already in the requested state is a success, in both directions. So the pass after a write that
+     * was not confirmed is safe: a divert that was made is found by its name and never made twice.
+     */
     private static void tolerateAlready(Runnable operation) {
         try {
-            operation.run();
+            BrokerFailures.change(() -> {
+                operation.run();
+                return null;
+            });
         } catch (ManagementRefusal e) {
             if (e.kind() != ManagementRefusal.Kind.ALREADY) {
                 throw e;

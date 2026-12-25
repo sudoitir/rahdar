@@ -17,6 +17,7 @@ import io.github.sudoitir.rahdar.kernel.security.Actor;
 import io.github.sudoitir.rahdar.kernel.settings.RahdarInstance;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnections;
 import io.github.sudoitir.rahdar.platform.broker.BrokerMessages;
+import io.github.sudoitir.rahdar.platform.broker.ChangeInDoubtException;
 import io.github.sudoitir.rahdar.platform.broker.MessageTaps.TapSource;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDutyReleased;
@@ -357,6 +358,9 @@ public class PluginMessagingReconciler {
             }
             audit.fail(event, e.getMessage());
             return result(RegistrationState.PENDING, e.getMessage(), null);
+        } catch (ChangeInDoubtException e) {
+            audit.inDoubt(event, reason(e));
+            return result(RegistrationState.PENDING, reason(e), null);
         } catch (RuntimeException e) {
             audit.fail(event, reason(e));
             return result(RegistrationState.PENDING, reason(e), null);
@@ -453,6 +457,8 @@ public class PluginMessagingReconciler {
             tap.remove(clusterId, node.getId(), instance.id(), name);
             refused.remove(node.getId() + "|" + name);
             audit.succeed(event, 1);
+        } catch (ChangeInDoubtException e) {
+            audit.inDoubt(event, reason(e));
         } catch (RuntimeException e) {
             audit.fail(event, reason(e));
         }

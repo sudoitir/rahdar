@@ -1,0 +1,48 @@
+# The estate the agent evals run against: one small broker of each kind and a released Rahdar. See README.md.
+# Everything is on loopback with throwaway credentials.
+name: rahdar-evals
+
+services:
+  postgres:
+    image: postgres:19
+    environment:
+      POSTGRES_DB: rahdar
+      POSTGRES_USER: rahdar
+      POSTGRES_PASSWORD: rahdar
+    volumes:
+      - ../deploy/postgres/postgresql.conf:/etc/postgresql/postgresql.conf:ro
+    command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rahdar -d rahdar"]
+      interval: 5s
+      retries: 20
+
+  artemis-primary:
+    extends: { file: ../deploy/compose/dev/compose.dev.yaml, service: artemis-primary }
+    ports: !override ["127.0.0.1:${EVALS_JOLOKIA_PORT:-18261}:8161", "127.0.0.1:${EVALS_STOMP_PORT:-18262}:61616"]
+
+  kafka:
+    extends: { file: ../deploy/compose/dev/compose.dev.yaml, service: kafka }
+    ports: !reset []
+
+  rabbitmq:
+    extends: { file: ../deploy/compose/dev/compose.dev.yaml, service: rabbitmq }
+    ports: !override ["127.0.0.1:${EVALS_RABBIT_PORT:-18263}:15672"]
+
+  rahdar:
+    image: ${RAHDAR_IMAGE:?set RAHDAR_IMAGE, for example sudoit1/rahdar:2026.12.45}
+    environment:
+      RAHDAR_DB_URL: jdbc:postgresql://postgres:5432/rahdar
+      RAHDAR_DB_USER: rahdar
+      RAHDAR_DB_PASSWORD: rahdar
+      RAHDAR_SECRET_KEY: ${EVALS_SECRET_KEY:?run.py sets it}
+      RAHDAR_CAPTURE_BROKER_ROLE: amq
+      JAVA_OPTS: -Xmx1024m -XX:MaxMetaspaceSize=384m
+    ports: ["127.0.0.1:${EVALS_PORT:-18260}:8080"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/readyz || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 40

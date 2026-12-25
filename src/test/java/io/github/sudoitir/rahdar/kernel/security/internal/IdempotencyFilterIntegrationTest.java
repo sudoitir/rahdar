@@ -2,9 +2,11 @@ package io.github.sudoitir.rahdar.kernel.security.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.sudoitir.rahdar.kernel.core.UnknownOutcome;
 import io.github.sudoitir.rahdar.kernel.security.RahdarPrincipal;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import jakarta.servlet.FilterChain;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.Set;
 import java.util.UUID;
@@ -197,6 +199,30 @@ class IdempotencyFilterIntegrationTest extends PostgresIntegrationTest {
         assertThat(retry.getStatus()).isEqualTo(201);
         assertThat(retry.getHeader("Idempotent-Replayed")).isNull();
         assertThat(applied).hasValue(2);
+    }
+
+    @Test
+    void aChangeThatMayHaveHappenedIsAnsweredAgainAndNotRunAgain() throws Exception {
+        String key = UUID.randomUUID().toString();
+        FilterChain unconfirmed = (req, res) -> {
+            applied.incrementAndGet();
+            UnknownOutcome.mark((HttpServletRequest) req);
+            ((HttpServletResponse) res).setStatus(502);
+            res.setContentType("application/problem+json");
+            res.getWriter().write("{\"title\":\"outcome-unknown\"}");
+        };
+
+        MockHttpServletResponse first = post(alice, key, null, "{}", unconfirmed);
+        MockHttpServletResponse repeat = post(alice, key, null, "{}", create());
+
+        assertThat(first.getStatus()).isEqualTo(502);
+        assertThat(repeat.getStatus()).isEqualTo(502);
+        assertThat(repeat.getContentAsString())
+                .isEqualTo(first.getContentAsString())
+                .contains("outcome-unknown");
+        assertThat(repeat.getContentType()).startsWith("application/problem+json");
+        assertThat(repeat.getHeader("Idempotent-Replayed")).isEqualTo("true");
+        assertThat(applied).hasValue(1);
     }
 
     @Test

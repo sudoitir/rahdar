@@ -77,10 +77,14 @@ public class CreationRules {
 
     /** Refuses creating {@code id} with these attributes when its name or a property breaks a rule. */
     public void require(UUID clusterId, ResourceId id, Attributes attributes) {
-        Rules rules = of(clusterId);
+        refuse(violations(of(clusterId), id, attributes));
+    }
+
+    /** What creating {@code id} with these attributes breaks of rules that were read already. */
+    public List<Violation> violations(Rules rules, ResourceId id, Attributes attributes) {
         List<Violation> found = new ArrayList<>(nameViolations("name", id.name(), rules));
         limits.forEach(system -> found.addAll(system.violations(id, attributes, rules)));
-        refuse(found);
+        return found;
     }
 
     /** Refuses a new name that breaks a rule; {@code field} is the request's field that holds it. */

@@ -9,6 +9,7 @@ import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.security.Actor;
 import io.github.sudoitir.rahdar.kernel.settings.RahdarInstance;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnections;
+import io.github.sudoitir.rahdar.platform.broker.ChangeInDoubtException;
 import io.github.sudoitir.rahdar.platform.broker.ManagementRefusal;
 import io.github.sudoitir.rahdar.platform.broker.MessageTaps;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
@@ -404,6 +405,9 @@ public class CaptureReconciler {
                 state(desired, node, CaptureState.PENDING, reason(e), false);
                 audit.fail(event, reason(e));
             }
+        } catch (ChangeInDoubtException e) {
+            state(desired, node, CaptureState.PENDING, reason(e), false);
+            audit.inDoubt(event, reason(e));
         } catch (RuntimeException e) {
             state(desired, node, CaptureState.PENDING, reason(e), false);
             audit.fail(event, reason(e));
@@ -517,6 +521,9 @@ public class CaptureReconciler {
             }
             audit.succeed(event, 1);
             return true;
+        } catch (ChangeInDoubtException e) {
+            audit.inDoubt(event, reason(e));
+            return false;
         } catch (RuntimeException e) {
             audit.fail(event, reason(e));
             return false;
