@@ -12,6 +12,7 @@ import io.github.sudoitir.openbroker.messaging.Transport;
 import io.github.sudoitir.openbroker.model.ResourceClass;
 import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.openbroker.model.Scope;
+import io.github.sudoitir.rahdar.platform.broker.RelayFailedException.Side;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -39,33 +40,49 @@ public class BrokerRelay {
      * @throws BrokerConnectionException when either node cannot be reached
      */
     public RelayLink link(Endpoint source, Endpoint target, RelayLink.Route route) {
+        ClusterConnection from = open(Side.SOURCE, () -> gateway.cluster(source.clusterId()));
+        ClusterConnection to = open(Side.TARGET, () -> gateway.cluster(target.clusterId()));
+        String owner = "relay " + route.sourceQueue() + " to " + route.targetQueue();
+        ReceiverOptions options = open(
+                Side.SOURCE,
+                () -> route.staged()
+                        ? ReceiverOptions.consume().withGuarantee(Guarantee.TRANSACTED)
+                        : browse(from, route));
+        ResourceId sourceQueue =
+                open(Side.SOURCE, () -> ResourceIds.of(from, ResourceClass.SUBSCRIPTION, route.sourceQueue()));
+        ResourceId targetQueue =
+                open(Side.TARGET, () -> ResourceIds.of(to, ResourceClass.SUBSCRIPTION, route.targetQueue()));
+        Supplier<Receiver> receivers = () -> {
+            Receiver receiver = open(Side.SOURCE, () -> transport(from))
+                    .receiver(sourceQueue, Scope.node(BrokerGateway.idOf(source.nodeId())), options);
+            gateway.label(receiver.id(), owner);
+            return receiver;
+        };
+        Sender sender = open(
+                Side.TARGET,
+                () -> transport(to)
+                        .sender(
+                                SendTarget.subscription(targetQueue),
+                                Scope.node(BrokerGateway.idOf(target.nodeId())),
+                                SenderOptions.defaults().withGuarantee(Guarantee.TRANSACTED)));
+        gateway.label(sender.id(), owner);
+        boolean sameSystem =
+                sourceQueue.kind().system().equals(targetQueue.kind().system());
+        return new RelayLink(receivers, sender, route, sameSystem);
+    }
+
+    private static <T> T open(Side side, Supplier<T> call) {
         try {
-            ClusterConnection from = gateway.cluster(source.clusterId());
-            ClusterConnection to = gateway.cluster(target.clusterId());
-            ReceiverOptions options = route.staged()
-                    ? ReceiverOptions.consume().withGuarantee(Guarantee.TRANSACTED)
-                    : browse(from, route);
-            ResourceId sourceQueue = ResourceIds.of(from, ResourceClass.SUBSCRIPTION, route.sourceQueue());
-            ResourceId targetQueue = ResourceIds.of(to, ResourceClass.SUBSCRIPTION, route.targetQueue());
-            String owner = "relay " + route.sourceQueue() + " to " + route.targetQueue();
-            Supplier<Receiver> receivers = () -> {
-                Receiver receiver =
-                        transport(from).receiver(sourceQueue, Scope.node(BrokerGateway.idOf(source.nodeId())), options);
-                gateway.label(receiver.id(), owner);
-                return receiver;
-            };
-            Sender sender = transport(to)
-                    .sender(
-                            SendTarget.subscription(targetQueue),
-                            Scope.node(BrokerGateway.idOf(target.nodeId())),
-                            SenderOptions.defaults().withGuarantee(Guarantee.TRANSACTED));
-            gateway.label(sender.id(), owner);
-            boolean sameSystem =
-                    sourceQueue.kind().system().equals(targetQueue.kind().system());
-            return new RelayLink(receivers, sender, route, sameSystem);
+            return call.get();
+        } catch (BrokerConnectionException e) {
+            throw new RelayFailedException(side, e);
         } catch (BrokerException e) {
-            throw new BrokerConnectionException(
-                    BrokerConnectionException.Kind.UNREACHABLE, "Could not open a relay session: " + e.getMessage(), e);
+            throw new RelayFailedException(
+                    side,
+                    new BrokerConnectionException(
+                            BrokerConnectionException.Kind.UNREACHABLE,
+                            "Could not open a relay session: " + e.getMessage(),
+                            e));
         }
     }
 

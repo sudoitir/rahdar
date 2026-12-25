@@ -720,6 +720,7 @@ public class TransferService {
         requireRunPermissions(run);
         requireResumable(run);
         Operator operator = handoff.capture();
+        String failure = run.failure();
         claim(run, TransferState.RESUMABLE, TransferState.RUNNING);
         run = reload(runId);
         Long previous = run.getAuditEventId();
@@ -729,6 +730,7 @@ public class TransferService {
                 operator.principal().userId(),
                 replicas.id(),
                 Instant.now());
+        run.resumedAfter(failure);
         TransferRunEntity resumed = run;
         childOf(previous, () -> {
             beginAudit(resumed, operator, AUDIT_ACTION + ".resume", auditParams(resumed));
@@ -816,6 +818,7 @@ public class TransferService {
                     "This transfer changed state meanwhile. Reload it and try again.");
         }
         Operator operator = handoff.capture();
+        String failure = run.failure();
         claim(run, TransferState.RESUMABLE, TransferState.RETURNING);
         run = reload(runId);
         Long previous = run.getAuditEventId();
@@ -825,6 +828,7 @@ public class TransferService {
                 operator.principal().userId(),
                 replicas.id(),
                 Instant.now());
+        run.resumedAfter(failure);
         TransferRunEntity returning = run;
         AuditEvent event = childOf(
                 previous,

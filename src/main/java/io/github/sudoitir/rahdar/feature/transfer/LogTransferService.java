@@ -708,6 +708,7 @@ public class LogTransferService {
                     "Only a run that stopped, was interrupted or failed can be resumed.");
         }
         Operator operator = handoff.capture();
+        String failure = run.failure();
         if (runs.claim(run.getId(), TransferState.RESUMABLE, TransferState.RUNNING, replicas.id()) == 0) {
             throw new ConflictException(TransferProblems.TRANSFER_RUN_NOT_RESUMABLE, "This run was already resumed.");
         }
@@ -718,6 +719,7 @@ public class LogTransferService {
                 operator.principal().userId(),
                 replicas.id(),
                 Instant.now());
+        fresh.resumedAfter(failure);
         fresh = runs.save(fresh);
         runner.start(fresh.getId(), operator);
         return view(fresh);

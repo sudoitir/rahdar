@@ -1148,14 +1148,16 @@ class TransferRunnerTest {
     }
 
     @Test
-    void aFailedSegmentFinishesItsAuditEventsAsAFailureWithTheError() {
+    void aFailedSegmentFinishesItsAuditEventsAsAFailureWithTheError() throws Exception {
         TransferRunEntity run = copyOfAll(0L);
         run.attachAudit(11L, 12L);
         AuditEvent source = mock(AuditEvent.class);
         AuditEvent target = mock(AuditEvent.class);
         when(audit.byId(11L)).thenReturn(Optional.of(source));
         when(audit.byId(12L)).thenReturn(Optional.of(target));
-        when(acceptance.read(any(), any(), any())).thenThrow(new IllegalStateException("bug"));
+        when(ledger.known(any(), any())).thenThrow(new IllegalStateException("bug"));
+        when(link.relay(anyInt(), any()))
+                .thenAnswer(call -> call.<RelayLink.Hooks>getArgument(1).alreadyRelayed(List.of("1")));
 
         execute();
 
@@ -1163,6 +1165,66 @@ class TransferRunnerTest {
         assertThat(run.getLastError()).isEqualTo("The run stopped unexpectedly: bug");
         assertThat(auditedError(source)).contains("transfer").doesNotContain("bug");
         assertThat(auditedError(target)).contains("transfer").doesNotContain("bug");
+    }
+
+    @Test
+    void aResumedTransferKeepsACauseNoAuditEventCouldTell() throws Exception {
+        TransferRunEntity run = copyOfAll(0L);
+        when(link.relay(anyInt(), any())).thenThrow(new IOException("socket closed"));
+        execute();
+
+        String failure = run.failure();
+        run.begin(TransferState.RUNNING, "alice", null, REPLICA, Instant.now());
+        run.resumedAfter(failure);
+        run.waiting("The target is full.", Instant.now());
+        assertThat(run.getLastError()).startsWith("The target is full.").contains("socket closed");
+        run.running(Instant.now());
+        Mockito.reset(link);
+        relaying(empty());
+        execute();
+
+        assertThat(run.getState()).isEqualTo(TransferState.SUCCEEDED);
+        assertThat(run.getLastError()).startsWith("Before it was resumed: ").contains("socket closed");
+
+        String again = run.failure();
+        run.begin(TransferState.RUNNING, "alice", null, REPLICA, Instant.now());
+        run.resumedAfter(again);
+        assertThat(run.getLastError())
+                .containsOnlyOnce("Before it was resumed: ")
+                .contains("socket closed");
+    }
+
+    @Test
+    void aFailureIsAuditedOnTheClusterThatWasAsked() {
+        TransferRunEntity run = copyOfAll(0L);
+        run.attachAudit(11L, 12L);
+        AuditEvent source = mock(AuditEvent.class);
+        AuditEvent target = mock(AuditEvent.class);
+        when(audit.byId(11L)).thenReturn(Optional.of(source));
+        when(audit.byId(12L)).thenReturn(Optional.of(target));
+        when(nodes.serving(eq(SRC_CLUSTER), any(), any()))
+                .thenThrow(new BrokerConnectionException(BrokerConnectionException.Kind.UNREACHABLE, "no endpoint"));
+
+        execute();
+
+        assertThat(auditedError(source)).contains("no endpoint");
+        assertThat(auditedError(target)).contains("source cluster").doesNotContain("no endpoint");
+    }
+
+    @Test
+    void whatTheOperatorDidIsToldOnEachClusterInItsOwnWords() {
+        TransferRunEntity run = copyOfAll(0L);
+        run.attachAudit(11L, 12L);
+        AuditEvent source = mock(AuditEvent.class);
+        AuditEvent target = mock(AuditEvent.class);
+        when(audit.byId(11L)).thenReturn(Optional.of(source));
+        when(audit.byId(12L)).thenReturn(Optional.of(target));
+        when(background.stopRequested(RUN)).thenReturn(true);
+
+        execute();
+
+        assertThat(auditedError(source)).isEqualTo("On the source: Stopped by the operator.");
+        assertThat(auditedError(target)).isEqualTo("On the target: Stopped by the operator.");
     }
 
     @Test
@@ -1232,7 +1294,12 @@ class TransferRunnerTest {
         execute();
 
         verify(audit)
-                .finish(eq(source), eq(true), eq(1L), eq("PARTIAL: 1 delivered, 2 not transferred, 0 expired."), any());
+                .finish(
+                        eq(source),
+                        eq(true),
+                        eq(1L),
+                        eq("On the source: PARTIAL: 1 delivered, 2 not transferred, 0 expired."),
+                        any());
     }
 
     @Test

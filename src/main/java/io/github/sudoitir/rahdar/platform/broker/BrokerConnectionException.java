@@ -53,6 +53,11 @@ public class BrokerConnectionException extends RuntimeException {
         this(kind, message, cause, null, null);
     }
 
+    /** The same failure, said more precisely. */
+    BrokerConnectionException(BrokerConnectionException failure) {
+        this(failure.kind, failure.getMessage(), failure, failure.account, failure.system);
+    }
+
     private BrokerConnectionException(
             Kind kind, String message, Throwable cause, BrokerAccount account, String system) {
         super(message, cause);

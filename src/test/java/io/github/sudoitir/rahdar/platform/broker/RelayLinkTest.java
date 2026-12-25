@@ -1,12 +1,16 @@
 package io.github.sudoitir.rahdar.platform.broker;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.github.sudoitir.openbroker.BrokerException;
 import io.github.sudoitir.openbroker.NodeId;
 import io.github.sudoitir.openbroker.messaging.Blob;
 import io.github.sudoitir.openbroker.messaging.DeduplicationWindow;
@@ -42,8 +46,7 @@ class RelayLinkTest {
     private final Receiver receiver = mock(Receiver.class);
     private final Sender sender = mock(Sender.class);
 
-    private OutboundMessage relayedOneClassicMessage(Optional<DeduplicationWindow> targetWindow, boolean sameSystem)
-            throws IOException {
+    private RelayLink link(Optional<DeduplicationWindow> targetWindow, boolean sameSystem) {
         Message source = new Message(
                 new MessageRef(ResourceId.of("activemq.queue", "q"), Shard.node(NodeId.of("n")), "7"),
                 MessageHeaders.builder().id(CLASSIC_ID).build(),
@@ -53,7 +56,7 @@ class RelayLinkTest {
                 Map.of());
         when(receiver.receive(anyInt(), any(Duration.class))).thenReturn(List.of(source), List.of());
         when(sender.deduplication()).thenReturn(targetWindow);
-        RelayLink link = new RelayLink(
+        return new RelayLink(
                 () -> receiver,
                 sender,
                 new RelayLink.Route(
@@ -64,6 +67,11 @@ class RelayLinkTest {
                         "t",
                         new Provenance(UUID.randomUUID(), UUID.randomUUID(), "node-1", "q", true)),
                 sameSystem);
+    }
+
+    private OutboundMessage relayedOneClassicMessage(Optional<DeduplicationWindow> targetWindow, boolean sameSystem)
+            throws IOException {
+        RelayLink link = link(targetWindow, sameSystem);
 
         link.relay(10, new RelayLink.Hooks() {});
 
@@ -79,6 +87,23 @@ class RelayLinkTest {
 
         assertThat(out.headers().id()).isEmpty();
         assertThat(out.headers().deduplicationId()).isPresent();
+    }
+
+    @Test
+    void aFailureSaysWhichSideFailed() {
+        BrokerException away = mock(BrokerException.class);
+        doThrow(away).when(sender).commit();
+        assertThatThrownBy(() -> link(Optional.empty(), false).relay(10, new RelayLink.Hooks() {}))
+                .isInstanceOfSatisfying(
+                        RelayFailedException.class,
+                        e -> assertThat(e.side()).isEqualTo(RelayFailedException.Side.TARGET));
+
+        doNothing().when(sender).commit();
+        doThrow(away).when(receiver).commit();
+        assertThatThrownBy(() -> link(Optional.empty(), false).relay(10, new RelayLink.Hooks() {}))
+                .isInstanceOfSatisfying(
+                        RelayFailedException.class,
+                        e -> assertThat(e.side()).isEqualTo(RelayFailedException.Side.SOURCE));
     }
 
     @Test

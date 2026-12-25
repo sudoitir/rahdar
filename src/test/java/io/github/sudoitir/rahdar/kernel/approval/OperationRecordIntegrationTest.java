@@ -521,6 +521,31 @@ class OperationRecordIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void whatStandsOnEachClusterInItsOwnWordsIsShownToWhoMayReadOne() {
+        UUID source = cluster("source-");
+        UUID target = cluster("target-");
+        try {
+            service.duringCopy = params -> {
+                audit.fail(beginOn(source, "orders"), "On the source: Stopped by the operator.");
+                audit.fail(beginOn(target, "payroll"), "On the target: Stopped by the operator.");
+            };
+            service.copy(new CopyParams(source, target));
+            UUID id = mine().getFirst().id();
+
+            signInOn(UUID.randomUUID(), "bob", Permissions.CLUSTER_READ, source);
+            Operations.Detail shown = operations.get(id);
+
+            assertThat(shown.operation().error()).isEqualTo("On the source: Stopped by the operator.");
+            assertThat(shown.steps())
+                    .singleElement()
+                    .satisfies(step -> assertThat(step.error()).isEqualTo("On the source: Stopped by the operator."));
+        } finally {
+            clusters.deleteById(source);
+            clusters.deleteById(target);
+        }
+    }
+
+    @Test
     void aCauseIsWithheldWhenNothingSaysWhereTheOperationActed() {
         UUID source = cluster("source-");
         UUID target = cluster("target-");

@@ -413,8 +413,8 @@ class LogCopyRunExecutionTest {
 
         assertThat(run.getState()).isEqualTo(TransferState.FAILED);
         assertThat(run.getLastError()).startsWith("A cluster failed mid-run: boom");
-        assertThat(auditedError(sourceEvent)).contains("transfer").doesNotContain("boom");
-        assertThat(auditedError(targetEvent)).contains("transfer").doesNotContain("boom");
+        assertThat(auditedError(sourceEvent)).contains("boom");
+        assertThat(auditedError(targetEvent)).contains("source cluster").doesNotContain("boom");
     }
 
     private String auditedError(AuditEvent event) {

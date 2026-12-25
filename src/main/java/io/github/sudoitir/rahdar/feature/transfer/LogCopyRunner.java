@@ -148,8 +148,9 @@ class LogCopyRunner {
         LogPlan plan = json.readValue(run.getSelection(), LogPlan.class);
         beginAudit(run, operator, plan);
         End end;
+        CauseOf.Calls calls = new CauseOf.Calls();
         try {
-            end = copy(run, plan, operator);
+            end = copy(run, plan, operator, calls);
         } catch (RunLost e) {
             log.warn("Log transfer {} is no longer executing on this replica ({})", runId, e.getMessage());
             return;
@@ -163,15 +164,15 @@ class LogCopyRunner {
             end = new End(
                     TransferState.FAILED,
                     "A cluster failed mid-run: " + e.getMessage() + " Resume once it answers.",
-                    CauseOf.EITHER);
+                    calls.of(e));
         } catch (RuntimeException e) {
             log.error("Log transfer {} stopped unexpectedly", runId, e);
-            end = new End(TransferState.FAILED, "The run stopped unexpectedly: " + e.getMessage(), CauseOf.EITHER);
+            end = new End(TransferState.FAILED, "The run stopped unexpectedly: " + e.getMessage(), calls.of(e));
         }
         finish(runId, plan, end);
     }
 
-    private End copy(TransferRunEntity run, LogPlan plan, Operator operator) {
+    private End copy(TransferRunEntity run, LogPlan plan, Operator operator, CauseOf.Calls calls) {
         UUID runId = run.getId();
         ResourceId source = ResourceId.parse(plan.source());
         LogLink link = relay.logLink(run.getSourceClusterId(), source, run.getTargetClusterId());
@@ -192,15 +193,17 @@ class LogCopyRunner {
                 if (guard != null) {
                     return guard;
                 }
-                List<Message> page = link.read(cursor.partition(), cursor.next(), (int)
-                        Math.min(BATCH_RECORDS, cursor.until() - cursor.next()));
+                Cursor at = cursor;
+                List<Message> page = calls.source(() ->
+                        link.read(at.partition(), at.next(), (int) Math.min(BATCH_RECORDS, at.until() - at.next())));
                 if (page.isEmpty()) {
-                    long goneUpTo = goneUpTo(run, source, cursor);
+                    long goneUpTo = calls.source(() -> goneUpTo(run, source, at));
                     if (goneUpTo <= cursor.next()) {
                         return new End(
                                 TransferState.INTERRUPTED,
                                 "The source returned no records at offset %d of partition %d, which it still holds. Resume to read again."
-                                        .formatted(cursor.next(), cursor.partition()));
+                                        .formatted(cursor.next(), cursor.partition()),
+                                CauseOf.SOURCE);
                     }
                     // Retention removed this part of the span since the preview.
                     long gone = goneUpTo - cursor.next();
@@ -210,7 +213,7 @@ class LogCopyRunner {
                     cursor = refreshed(runId, cursor.partition());
                     continue;
                 }
-                cursor = batch(run, plan, link, origins, cursor, page);
+                cursor = batch(run, plan, link, origins, cursor, page, calls);
                 save(run);
                 publish(run, plan);
             }
@@ -308,7 +311,8 @@ class LogCopyRunner {
             LogLink link,
             DeadLetterOrigins origins,
             Cursor cursor,
-            List<Message> page) {
+            List<Message> page,
+            CauseOf.Calls calls) {
         UUID runId = run.getId();
         ResourceId source = ResourceId.parse(plan.source());
         Slice slice = slice(plan, cursor, page, origins, source);
@@ -321,7 +325,10 @@ class LogCopyRunner {
         if (!send.isEmpty()) {
             cursors.inDoubt(runId, cursor.partition(), until);
             for (int i = 0; i < send.size(); i++) {
-                link.write(targets.get(i), plan.rule() == PartitionRule.KEEP ? cursor.partition() : null, send.get(i));
+                ResourceId to = targets.get(i);
+                Message record = send.get(i);
+                calls.target(
+                        () -> link.write(to, plan.rule() == PartitionRule.KEEP ? cursor.partition() : null, record));
                 copied++;
             }
         }
@@ -507,17 +514,28 @@ class LogCopyRunner {
         }
         String counts = "copied %d, missing %d, possibly duplicated %d".formatted(copied, missing, run.getInDoubt());
         boolean across = !run.getSourceClusterId().equals(run.getTargetClusterId());
-        finishEvent(run.getAuditEventId(), state, copied, counts, end.cause().onSource(end.error(), across));
+        String reason = end.error();
         finishEvent(
-                run.getTargetAuditEventId(), state, copied, counts, end.cause().onTarget(end.error(), across));
+                run.getAuditEventId(),
+                state,
+                copied,
+                reason == null
+                        ? CauseOf.NEITHER.onSource(counts, across)
+                        : counts + ": " + end.cause().onSource(reason, across));
+        finishEvent(
+                run.getTargetAuditEventId(),
+                state,
+                copied,
+                reason == null
+                        ? CauseOf.NEITHER.onTarget(counts, across)
+                        : counts + ": " + end.cause().onTarget(reason, across));
         publish(run, plan);
     }
 
-    private void finishEvent(Long id, TransferState state, long copied, String counts, String reason) {
+    private void finishEvent(Long id, TransferState state, long copied, String note) {
         if (id == null) {
             return;
         }
-        String note = reason == null ? counts : counts + ": " + reason;
         audit.byId(id).ifPresent(event -> {
             if (state == TransferState.DONE) {
                 audit.succeed(event, copied);
