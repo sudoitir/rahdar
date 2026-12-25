@@ -2,11 +2,13 @@ package io.github.sudoitir.rahdar.system.kafka;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -84,6 +86,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.Supplier;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -1073,7 +1076,9 @@ class KafkaConnectorChangesTest {
                 .thenReturn(new ConnectorPreview(
                         refused.preview(),
                         refused.changes(),
-                        List.of(new ConfigError("db.pwd", "Neither after-example nor before-example is long enough")),
+                        List.of(
+                                new ConfigError("db.pwd", "Neither after-example nor before-example is long enough"),
+                                new ConfigError("topics", "Missing required configuration")),
                         false,
                         refused.tasks(),
                         refused.topics(),
@@ -1085,7 +1090,7 @@ class KafkaConnectorChangesTest {
                         CLUSTER, NAME, new ConnectorConfigRequest(Map.of("db.pwd", "after-example"), List.of(), null));
 
         assertThat(said)
-                .contains("Sign-in refused for", "is long enough")
+                .contains("Sign-in refused for", "Missing required configuration", ConnectWords.NOT_SHOWN)
                 .doesNotContain("before-example")
                 .doesNotContain("other-example")
                 .doesNotContain("after-example");
@@ -1116,8 +1121,127 @@ class KafkaConnectorChangesTest {
 
         assertThatThrownBy(() -> changes.replay(p))
                 .isInstanceOf(KafkaProblemException.class)
-                .hasMessageContaining("Not valid:")
+                .hasMessageContaining(ConnectWords.NOT_SHOWN)
                 .satisfies(e -> assertThat(e.getMessage() + e.getCause()).doesNotContain("-example"));
         verify(audit).fail(any(), argThat((String said) -> !said.contains("-example")));
+    }
+
+    /**
+     * Connect quotes what it refuses, and only what is stored is masked in it: a list of guesses would come back with the
+     * right one marked. The driver does the same, with a mask of its own, to the settings that it knows as secrets.
+     */
+    @Test
+    void whatConnectRefusesDoesNotMarkTheRightGuess() {
+        for (String words : List.of(
+                "Invalid value %s for configuration tasks.max: Not a number of type INT",
+                "Invalid value %s for configuration tasks.max",
+                "The list %s has an entry that is not known",
+                "Entry x%sx is not known",
+                "Invalid value a for configuration tasks.max: %s for configuration tasks.max: no")) {
+            for (String separator : List.of(",", "\n", " for configuration tasks.max: ")) {
+                String wrong = "first-example" + separator + "after-example" + separator + "last-example";
+                String right = wrong.replace("after-example", "before-example");
+                for (String mask : List.of("before-example", "****")) {
+                    assertThat(refusal(words, right, mask)).isEqualTo(refusal(words, wrong, mask));
+                    assertThat(refusal(words, right, mask)).doesNotContain("-example");
+                }
+            }
+        }
+        assertThat(refusal("Invalid value %s for configuration tasks.max: Not a number of type INT", "a-guess", "****"))
+                .contains("Invalid value for configuration tasks.max: Not a number of type INT");
+    }
+
+    /** What the preview and each refusal of the write say to who sends this value; {@code mask} is what the driver leaves of the stored one. */
+    private String refusal(String words, String sent, String mask) {
+        String said = words.formatted(sent).replace("before-example", mask);
+        Map<String, ConfigValue> config = new TreeMap<>();
+        config.put("db.pwd", "****".equals(mask) ? new ConfigValue.Masked() : new ConfigValue.Plain("before-example"));
+        Connector stored = connector(ConnectorState.RUNNING);
+        when(catalog.connector(NAME))
+                .thenReturn(new Connector(
+                        stored.name(),
+                        stored.type(),
+                        stored.plugin(),
+                        stored.state(),
+                        stored.worker(),
+                        stored.trace(),
+                        stored.tasks(),
+                        config,
+                        stored.topics(),
+                        stored.topicsNote(),
+                        stored.etag()));
+        ConnectorPreview fine = preview("e1", true, List.of(plain("tasks.max", "1", "4", Kind.CHANGED)));
+        ConnectorPreview refused = new ConnectorPreview(
+                fine.preview(),
+                fine.changes(),
+                List.of(new ConfigError("tasks.max", said)),
+                false,
+                fine.tasks(),
+                fine.topics(),
+                fine.effects());
+        BrokerException failure = new BrokerException(
+                Status.INVALID_ARGUMENT,
+                new ErrorInfo(ErrorReasons.INVALID_ARGUMENT, ErrorReasons.DOMAIN, Map.of()),
+                Dispatch.REJECTED,
+                null,
+                "The configuration is invalid and contains the following 1 error(s):\n" + said + "\nSee the endpoint.");
+        ConnectorConfigRequest request = new ConnectorConfigRequest(Map.of("tasks.max", sent), List.of(), shown("e1"));
+        StringBuilder all = new StringBuilder();
+        doReturn(refused).when(catalog).previewUpdate(eq(NAME), any());
+        all.append(changes.previewUpdate(CLUSTER, NAME, request).errors());
+        all.append(messageOf(() -> changes.applyUpdate(CLUSTER, NAME, request)));
+        doThrow(failure).when(catalog).previewUpdate(eq(NAME), any());
+        all.append(messageOf(() -> changes.previewUpdate(CLUSTER, NAME, request)));
+        doReturn(fine).when(catalog).previewUpdate(eq(NAME), any());
+        doThrow(failure).when(catalog).update(eq(NAME), any(), any());
+        all.append(messageOf(() -> changes.applyUpdate(CLUSTER, NAME, request)));
+        return all.toString();
+    }
+
+    private static String messageOf(ThrowingCallable call) {
+        Throwable thrown = catchThrowable(call);
+        return " | " + thrown.getMessage() + " " + thrown.getCause();
+    }
+
+    /** An earlier release held a mask like any value, and running it now would write the mask over the secret. */
+    @Test
+    void aHeldChangeWithAMaskInItIsRefusedWhenItRuns() {
+        when(catalog.connector(NAME)).thenReturn(withPlain(Map.of("connection.url", STORED, "note", "[redacted]")));
+        when(catalog.previewUpdate(eq(NAME), any())).thenReturn(updatePreview("e1"));
+        when(catalog.update(eq(NAME), any(), any())).thenReturn(connector(ConnectorState.RUNNING));
+
+        assertThatThrownBy(() -> changes.replay(held(Map.of("connection.url", SHOWN), Map.of())))
+                .isInstanceOf(KafkaProblemException.class)
+                .hasMessageContaining("connection.url");
+        assertThatThrownBy(() -> changes.replay(held(Map.of(), Map.of("password", "[redacted]"))))
+                .isInstanceOf(KafkaProblemException.class)
+                .hasMessageContaining("password");
+        verify(catalog, never()).update(any(), any(), any());
+
+        changes.replay(held(Map.of("note", "[redacted]"), Map.of()));
+        verify(catalog).update(eq(NAME), any(), any());
+    }
+
+    private static ConnectorChangeParams held(Map<String, String> set, Map<String, String> secretSet) {
+        return new ConnectorChangeParams(CLUSTER, "update", NAME, set, secretSet, List.of(), Map.of(), "e1");
+    }
+
+    /** A new connector holds nothing to guess, so what Connect says about it stays readable. */
+    @Test
+    void whatConnectSaysAboutANewConnectorIsShownButForItsSecrets() {
+        when(catalog.previewCreate(any(), any()))
+                .thenThrow(new BrokerException(
+                        Status.INVALID_ARGUMENT,
+                        new ErrorInfo(ErrorReasons.INVALID_ARGUMENT, ErrorReasons.DOMAIN, Map.of()),
+                        Dispatch.REJECTED,
+                        null,
+                        "No class is called org.example.Sink; db.pwd is after-example"));
+
+        assertThatThrownBy(() -> changes.previewCreate(
+                        CLUSTER,
+                        new ConnectorCreateRequest(
+                                NAME, Map.of("connector.class", "org.example.Sink", "db.pwd", "after-example"), null)))
+                .hasMessageContaining("org.example.Sink")
+                .satisfies(e -> assertThat(e.getMessage() + e.getCause()).doesNotContain("after-example"));
     }
 }

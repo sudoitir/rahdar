@@ -50,6 +50,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -160,11 +161,11 @@ public class KafkaConnectors {
 
     /** One call to the facet, with an unreachable or unavailable endpoint and the driver's refusals as problems. */
     <T> T call(UUID clusterId, Function<ConnectCatalog, T> call) {
-        return call(clusterId, _ -> List.of(), call);
+        return call(clusterId, e -> e, call);
     }
 
-    /** The same for a call whose failure may repeat a value: {@code hidden} names those that no message may carry. */
-    <T> T call(UUID clusterId, Function<BrokerException, List<String>> hidden, Function<ConnectCatalog, T> call) {
+    /** The same for a call whose failure may repeat a value: {@code said} gives it with the words that may be shown. */
+    <T> T call(UUID clusterId, UnaryOperator<BrokerException> said, Function<ConnectCatalog, T> call) {
         try {
             ConnectCatalog catalog = open(clusterId);
             Assessment assessment = catalog.capability();
@@ -176,7 +177,7 @@ public class KafkaConnectors {
             lastSeen.put(clusterId, clock.instant());
             return answer;
         } catch (BrokerException e) {
-            throw translate(without(e, hidden.apply(e)));
+            throw translate(said.apply(e));
         }
     }
 
@@ -356,14 +357,15 @@ public class KafkaConnectors {
                         || row.after() == null && !"removed".equals(row.change()));
     }
 
-    /** What a change would do, in rows, words and the etag; no secret value is in it. */
+    /** What a change would do, in rows, words and the etag; no secret value is in it. {@code sent}: see {@link ConnectWords}. */
     ConnectorPreviewView previewView(
-            UUID clusterId, String action, String name, ConnectorPreview p, boolean destructive) {
+            UUID clusterId, String action, String name, List<String> sent, ConnectorPreview p, boolean destructive) {
         List<String> hidden = new ArrayList<>(hiddenIn(p.changes()));
         if (!p.errors().isEmpty() && KafkaConnectorChanges.UPDATE.equals(action)) {
             // Connect checks the settings that stay as well, and may repeat one of them.
             hidden.addAll(hiddenNow(clusterId, name));
         }
+        ConnectWords connect = new ConnectWords(hidden, sent);
         List<ConnectorChangeRow> changes = new ArrayList<>();
         long settings = 0;
         long secrets = 0;
@@ -396,7 +398,7 @@ public class KafkaConnectors {
                 name,
                 changes,
                 p.errors().stream()
-                        .map(e -> new ConnectorErrorRow(e.key(), safe(without(e.message(), hidden), MAX_LINE)))
+                        .map(e -> new ConnectorErrorRow(e.key(), safe(connect.about(e.key(), e.message()), MAX_LINE)))
                         .toList(),
                 p.valid(),
                 p.tasks().stream().map(t -> task(t, hidden)).toList(),
@@ -485,6 +487,13 @@ public class KafkaConnectors {
                 .toList();
     }
 
+    /** The same for settings that were sent and that nobody has classified yet. */
+    static List<String> hiddenOf(Map<String, String> settings) {
+        return settings.entrySet().stream()
+                .flatMap(e -> hiddenIn(e.getKey(), new ConfigValue.Plain(e.getValue())))
+                .toList();
+    }
+
     static List<String> hiddenIn(List<ConfigChange> changes) {
         return changes.stream()
                 .flatMap(c -> Stream.of(c.before(), c.after())
@@ -527,8 +536,12 @@ public class KafkaConnectors {
         return out;
     }
 
-    private static BrokerException without(BrokerException e, List<String> hidden) {
-        String said = without(e.getMessage(), hidden);
+    static BrokerException without(BrokerException e, List<String> hidden) {
+        return saying(e, without(e.getMessage(), hidden));
+    }
+
+    /** The same failure in other words. */
+    static BrokerException saying(BrokerException e, String said) {
         if (Objects.equals(said, e.getMessage())) {
             return e;
         }

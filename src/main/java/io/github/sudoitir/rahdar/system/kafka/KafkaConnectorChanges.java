@@ -36,7 +36,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
-import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -130,25 +130,32 @@ public class KafkaConnectorChanges {
                 throw notAValue(key, "Send the whole value.");
             }
         });
-        ConnectorPreview p = connectors.call(clusterId, c -> c.previewCreate(name, config));
-        return new Previewed(connectors.previewView(clusterId, CREATE, name, p, false), p);
+        ConnectorPreview p = connectors.call(
+                clusterId,
+                e -> KafkaConnectors.without(e, KafkaConnectors.hiddenOf(config)),
+                c -> c.previewCreate(name, config));
+        return new Previewed(connectors.previewView(clusterId, CREATE, name, List.of(), p, false), p);
     }
 
     private Previewed updatePreview(UUID clusterId, String name, ConnectorConfigRequest request) {
         ConfigEdit edit = edit(request.set(), request.remove());
-        ConnectorPreview p = connectors.call(clusterId, c -> c.previewUpdate(name, edit));
-        return new Previewed(connectors.previewView(clusterId, UPDATE, name, p, true), p);
+        List<String> sent = List.copyOf(edit.set().values());
+        ConnectorPreview p = connectors.call(
+                clusterId,
+                e -> new ConnectWords(connectors.hiddenNow(clusterId, name), sent).in(e),
+                c -> c.previewUpdate(name, edit));
+        return new Previewed(connectors.previewView(clusterId, UPDATE, name, sent, p, true), p);
     }
 
     private Previewed actionPreview(UUID clusterId, String name, ConnectorActionRequest request) {
         String action = action(request.action());
         if (DELETE.equals(action)) {
             ConnectorPreview p = connectors.call(clusterId, c -> c.previewDelete(name));
-            return new Previewed(connectors.previewView(clusterId, DELETE, name, p, true), p);
+            return new Previewed(connectors.previewView(clusterId, DELETE, name, List.of(), p, true), p);
         }
         ConnectorControl control = control(action, request.includeTasks(), request.onlyFailed());
         ConnectorPreview p = connectors.call(clusterId, c -> c.previewControl(name, control));
-        return new Previewed(connectors.previewView(clusterId, action, name, p, RESTART.equals(action)), p);
+        return new Previewed(connectors.previewView(clusterId, action, name, List.of(), p, RESTART.equals(action)), p);
     }
 
     // ---- applies ------------------------------------------------------------------------------------------------
@@ -257,8 +264,10 @@ public class KafkaConnectorChanges {
         all.putAll(p.secretSet());
         return switch (p.action()) {
             case CREATE -> createPreview(p.clusterId(), new ConnectorCreateRequest(p.name(), all, p.etag()));
-            case UPDATE ->
-                updatePreview(p.clusterId(), p.name(), new ConnectorConfigRequest(all, p.remove(), p.etag()));
+            case UPDATE -> {
+                requireNoMask(p.clusterId(), p.name(), all);
+                yield updatePreview(p.clusterId(), p.name(), new ConnectorConfigRequest(all, p.remove(), p.etag()));
+            }
             default -> actionPreview(p.clusterId(), p.name(), new ConnectorActionRequest(DELETE, null, null, p.etag()));
         };
     }
@@ -277,23 +286,30 @@ public class KafkaConnectorChanges {
                 null,
                 auditDetail(p.action(), p.name(), previewed.view().changes()),
                 false);
-        Function<BrokerException, List<String>> hidden = e -> hidden(e, p.clusterId(), p.name(), previewed);
+        // A new connector holds nothing that a value could be a guess at.
+        List<String> sent = UPDATE.equals(p.action()) ? List.copyOf(all.values()) : List.of();
+        UnaryOperator<BrokerException> said = e -> {
+            List<String> hidden = hidden(e, p.clusterId(), p.name(), previewed);
+            return DELETE.equals(p.action())
+                    ? KafkaConnectors.without(e, hidden)
+                    : new ConnectWords(hidden, sent).in(e);
+        };
         try {
             Precondition etag = Precondition.ifMatch(p.etag());
             ConnectorDetail detail = null;
             switch (p.action()) {
                 case CREATE ->
                     detail = connectors.view(
-                            p.clusterId(), connectors.call(p.clusterId(), hidden, c -> c.create(p.name(), all, etag)));
+                            p.clusterId(), connectors.call(p.clusterId(), said, c -> c.create(p.name(), all, etag)));
                 case UPDATE ->
                     detail = connectors.view(
                             p.clusterId(),
                             connectors.call(
                                     p.clusterId(),
-                                    hidden,
+                                    said,
                                     c -> c.update(p.name(), new ConfigEdit(all, Set.copyOf(p.remove())), etag)));
                 default ->
-                    connectors.call(p.clusterId(), hidden, c -> {
+                    connectors.call(p.clusterId(), said, c -> {
                         c.delete(p.name(), etag);
                         return Boolean.TRUE;
                     });
@@ -325,7 +341,7 @@ public class KafkaConnectorChanges {
                     p.clusterId(),
                     connectors.call(
                             p.clusterId(),
-                            e -> hidden(e, p.clusterId(), p.name(), previewed),
+                            e -> KafkaConnectors.without(e, hidden(e, p.clusterId(), p.name(), previewed)),
                             c -> c.control(p.name(), control, Precondition.ifMatch(p.etag()))));
             List<String> notes = unsettled(p.action(), detail);
             Map<String, Object> out = outcome(detail);
@@ -416,15 +432,10 @@ public class KafkaConnectorChanges {
         Map<String, String> set = new LinkedHashMap<>();
         given.forEach((key, value) -> {
             ConfigValue now = stored.get(key);
-            boolean hidden = KafkaConnectors.hides(key, now);
-            if (hidden && Objects.equals(value, KafkaConnectors.shown(key, now))) {
+            if (KafkaConnectors.hides(key, now) && Objects.equals(value, KafkaConnectors.shown(key, now))) {
                 return;
             }
-            boolean asStored = !hidden
-                    && now instanceof ConfigValue.Plain plain
-                    && plain.value().equals(value);
-            if (value == null
-                    || !asStored && (hidden && value.contains(SecretRedactor.MASK) || standsForASecret(key, value))) {
+            if (value == null || masks(key, value, now)) {
                 throw notAValue(key, "Send the whole value, or leave the setting out to keep it.");
             }
             set.put(key, value);
@@ -434,6 +445,29 @@ public class KafkaConnectorChanges {
                     "Nothing changes: every value was sent as it is shown, and those keep what is stored.");
         }
         return new ConnectorConfigRequest(set, request.remove(), request.etag());
+    }
+
+    /** For a change that an earlier release held: it took a mask for a value, which would now be written over the secret. */
+    private void requireNoMask(UUID clusterId, String name, Map<String, String> set) {
+        if (set.values().stream().noneMatch(value -> value.contains(SecretRedactor.MASK))) {
+            return;
+        }
+        Map<String, ConfigValue> stored =
+                connectors.call(clusterId, c -> c.connector(name)).config();
+        set.forEach((key, value) -> {
+            if (masks(key, value, stored.get(key))) {
+                throw notAValue(key, "Ask for the change again with the whole value.");
+            }
+        });
+    }
+
+    /** Whether the value has the mask where the setting holds, or would hold, a secret; not when it is what is stored. */
+    private static boolean masks(String key, String value, ConfigValue now) {
+        boolean hidden = KafkaConnectors.hides(key, now);
+        boolean asStored = !hidden
+                && now instanceof ConfigValue.Plain plain
+                && plain.value().equals(value);
+        return !asStored && (hidden && value.contains(SecretRedactor.MASK) || standsForASecret(key, value));
     }
 
     /**
