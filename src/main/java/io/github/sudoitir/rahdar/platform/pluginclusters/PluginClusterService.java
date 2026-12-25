@@ -54,6 +54,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -549,6 +550,7 @@ public class PluginClusterService {
      */
     @EventListener
     @Order(Ordered.HIGHEST_PRECEDENCE)
+    @Transactional
     void onPurged(PluginPurged purged) {
         grants.lock();
         store.holdLeases();
