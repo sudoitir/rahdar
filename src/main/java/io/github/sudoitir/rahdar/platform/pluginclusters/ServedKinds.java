@@ -114,10 +114,11 @@ class ServedKinds implements PluginBridge {
         }
     }
 
-    /** From here on another version or another replica looks after its clusters; its own calls still finish. */
+    /** From here on another version or another replica looks after its clusters; its own calls with an open client still finish. */
     @Override
     public void closing(PluginHandle handle) {
         boolean changed = false;
+        List<String> gone = new ArrayList<>();
         for (PluginDescriptor.ClusterKind kind : handle.descriptor().clusterKinds()) {
             List<Served> before = served.get(kind.id());
             if (before == null || before.stream().noneMatch(s -> s.handle() == handle)) {
@@ -130,9 +131,11 @@ class ServedKinds implements PluginBridge {
                 return others.isEmpty() ? null : others;
             });
             if (left == null) {
-                replicas.withdraw(capability(kind.id()));
+                gone.add(kind.id());
             }
         }
+        gone.forEach(
+                kind -> replicas.withdraw(capability(kind))); // which takes a moment, so after all of them are away
         if (changed) {
             events.publishEvent(new Changed());
         }

@@ -37,6 +37,27 @@ class ClientPool {
         R apply(Object client, ClusterAccess access) throws Exception;
     }
 
+    /** Thrown when nobody waits for a call any more that still runs. */
+    static final class StillRunningException extends TimeoutException {
+        private final transient Runnable end;
+
+        private StillRunningException(String message, Runnable end) {
+            super(message);
+            this.end = end;
+        }
+
+        /** Closes the client under the call if it still has not returned, which usually frees it. The next call gets a new one. */
+        void endClient() {
+            end.run();
+        }
+    }
+
+    /** So many calls to one cluster may hang before it gets no more. */
+    static final int MOST_HANGING = 5;
+
+    /** How long the calls that were told to stop have before their clients are closed under them. */
+    private static final Duration STOP = Duration.ofSeconds(1);
+
     private static final Duration UPGRADE = Duration.ofSeconds(5);
     private static final Duration OPEN = Duration.ofSeconds(20);
     private static final Duration CLOSE = Duration.ofSeconds(5);
@@ -137,8 +158,11 @@ class ClientPool {
     private final class Limited<T> {
         private final CompletableFuture<T> result = new CompletableFuture<>();
         private final Thread thread;
+        private final UUID cluster;
+        private volatile boolean abandoned;
 
-        private Limited(Callable<T> call, Runnable returned) {
+        private Limited(UUID cluster, Callable<T> call, Runnable returned) {
+            this.cluster = cluster;
             thread = Thread.ofVirtual().name("plugin-cluster-call").unstarted(() -> {
                 try {
                     result.complete(handle.runInPlugin(call));
@@ -162,6 +186,7 @@ class ClientPool {
             try {
                 return result.get(limit.toMillis(), TimeUnit.MILLISECONDS);
             } catch (TimeoutException _) {
+                abandoned = true;
                 throw new TimeoutException("It did not answer within " + limit.toSeconds() + " s.");
             } catch (ExecutionException e) {
                 if (e.getCause() instanceof Exception cause) {
@@ -193,24 +218,33 @@ class ClientPool {
     /**
      * Runs {@code body} on a thread of its own and waits {@code limit} for it. The client stays in use until it returns.
      *
-     * @param returned runs when it has returned, or when it could not start
+     * @throws StillRunningException when it has not returned by then
      */
-    <R> R use(Served served, StoredCluster cluster, Duration limit, Body<R> body, Runnable returned) throws Exception {
-        Open open;
+    <R> R use(Served served, StoredCluster cluster, Duration limit, Body<R> body) throws Exception {
+        Open open = enter(served, cluster);
+        Limited<R> call = new Limited<>(cluster.id(), () -> body.apply(open.client, open.access), open::leave);
         try {
-            open = enter(served, cluster);
-        } catch (RuntimeException e) {
-            returned.run();
-            throw e;
+            return call.await(limit);
+        } catch (TimeoutException e) {
+            if (!running.contains(call)) {
+                throw e; // it returned after all, or the plugin's own call timed out
+            }
+            throw new StillRunningException(e.getMessage(), () -> {
+                if (running.contains(call)) {
+                    open.end();
+                }
+            });
         }
-        return new Limited<>(() -> body.apply(open.client, open.access), () -> {
-                    open.leave();
-                    returned.run();
-                })
-                .await(limit);
     }
 
     private Open enter(Served served, StoredCluster stored) {
+        if (running.stream()
+                        .filter(c -> c.abandoned && c.cluster.equals(stored.id()))
+                        .count()
+                >= MOST_HANGING) {
+            throw new PluginClusterUnavailableException(
+                    "Earlier calls to it never returned. Turn the plugin off and on again.", null);
+        }
         try {
             StoredCluster cluster = prepared(served, stored);
             while (true) {
@@ -269,6 +303,7 @@ class ClientPool {
         clients.add(open);
         try {
             return new Limited<>(
+                            cluster.id(),
                             () -> {
                                 Object made = served.code().open(open.access);
                                 if (made == null) {
@@ -297,7 +332,8 @@ class ClientPool {
         }
         ClusterConfig config = cluster.config();
         if (stored < kind.configVersion()) {
-            config = new Limited<>(() -> served.code().upgrade(stored, cluster.config()), () -> {}).await(UPGRADE);
+            config = new Limited<>(cluster.id(), () -> served.code().upgrade(stored, cluster.config()), () -> {})
+                    .await(UPGRADE);
         }
         Map<String, Object> values = new HashMap<>();
         kind.fields().stream()
@@ -332,9 +368,19 @@ class ClientPool {
         clients.forEach(open -> open.access.close());
     }
 
-    /** Closes every client. No call into the plugin runs any more. */
+    /** Closes every client. A call still runs only when the plugin did not start after all, or when it hangs. */
     void closeAll() {
         ended = true;
+        List<Limited<?>> left = List.copyOf(running);
+        left.forEach(Limited::cancel);
+        long stopped = System.nanoTime() + STOP.toNanos();
+        try {
+            for (Limited<?> call : left) {
+                call.thread.join(Duration.ofNanos(Math.max(1, stopped - System.nanoTime())));
+            }
+        } catch (InterruptedException _) {
+            Thread.currentThread().interrupt();
+        }
         clients.forEach(Open::end);
         long until = System.nanoTime() + CLOSED.toNanos();
         try {
@@ -345,6 +391,11 @@ class ClientPool {
             Thread.currentThread().interrupt();
         }
         slots.clear();
+    }
+
+    /** Whether none of the calls with a limit runs, for a test. */
+    boolean idle() {
+        return running.isEmpty();
     }
 
     private Thread closeApart(Runnable close) {

@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.platform.pluginclusters;
 import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
 import io.github.sudoitir.rahdar.kernel.core.ShutdownPhases;
 import io.github.sudoitir.rahdar.platform.outbound.OutboundClients;
+import io.github.sudoitir.rahdar.platform.pluginclusters.ClientPool.StillRunningException;
 import io.github.sudoitir.rahdar.platform.pluginclusters.ClusterStatus.Fact;
 import io.github.sudoitir.rahdar.platform.pluginclusters.PluginClusterStore.Registration;
 import io.github.sudoitir.rahdar.platform.pluginclusters.ServedKinds.Served;
@@ -57,6 +58,9 @@ class PluginClusterPoller implements SmartLifecycle {
 
     private final Map<UUID, Watch> watches = new ConcurrentHashMap<>();
     private final AtomicReference<Thread> thread = new AtomicReference<>();
+    /** Shorter in a test. */
+    Duration statusLimit = STATUS;
+
     private long sweptAt = System.nanoTime();
     private long refreshedAt = System.nanoTime();
 
@@ -68,8 +72,8 @@ class PluginClusterPoller implements SmartLifecycle {
         private volatile boolean looking;
         private volatile long dueAt = System.nanoTime();
         private volatile Basis basis;
-        /** The status call that has not returned, though nobody waits for it any more. */
-        private volatile Object unreturned;
+        /** The last status call, when it did not return in time. */
+        private StillRunningException hanging;
 
         private int failures;
         private ClusterStatus written;
@@ -99,7 +103,7 @@ class PluginClusterPoller implements SmartLifecycle {
         }
         for (UUID id : owned) {
             Watch watch = watches.computeIfAbsent(id, _ -> new Watch());
-            if (!watch.looking && watch.unreturned == null && System.nanoTime() - watch.dueAt >= 0) {
+            if (!watch.looking && System.nanoTime() - watch.dueAt >= 0) {
                 watch.looking = true;
                 Thread.ofVirtual().name("plugin-cluster-look").start(() -> look(id, watch));
             }
@@ -123,10 +127,7 @@ class PluginClusterPoller implements SmartLifecycle {
             kinds.current(now.kind())
                     .map(s -> basis(now, s))
                     .filter(b -> !b.equals(before))
-                    .ifPresent(_ -> {
-                        watch.unreturned = null;
-                        watch.dueAt = System.nanoTime();
-                    });
+                    .ifPresent(_ -> watch.dueAt = System.nanoTime());
         });
     }
 
@@ -196,16 +197,17 @@ class PluginClusterPoller implements SmartLifecycle {
         return next;
     }
 
-    private static ClusterStatus ask(Served served, StoredCluster cluster, Watch watch) throws Exception {
-        Object call = new Object();
-        watch.unreturned = call;
+    private ClusterStatus ask(Served served, StoredCluster cluster, Watch watch) throws Exception {
+        if (watch.hanging != null) {
+            watch.hanging.endClient(); // it had until now, and a new client may get an answer
+            watch.hanging = null;
+        }
         try {
             return served.pool()
-                    .use(served, cluster, STATUS, (client, access) -> status(served.code(), client, access), () -> {
-                        if (watch.unreturned == call) {
-                            watch.unreturned = null;
-                        }
-                    });
+                    .use(served, cluster, statusLimit, (client, access) -> status(served.code(), client, access));
+        } catch (StillRunningException e) {
+            watch.hanging = e;
+            throw e;
         } catch (DataAccessException e) {
             throw new IllegalStateException("The plugin's own database failed.", e);
         }

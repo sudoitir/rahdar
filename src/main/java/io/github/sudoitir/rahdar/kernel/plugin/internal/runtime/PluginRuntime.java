@@ -205,8 +205,8 @@ public final class PluginRuntime implements AutoCloseable {
         if (closed || stuck) {
             return;
         }
-        closed = true;
         tellBridges("told that it closes", PluginBridge::closing);
+        closed = true;
         // Blocks up to CLOSE_TIMEOUT for every call that already holds the read lock (i.e.
         // already reserved via beginCall()) to release it via endCall(); a call that checks
         // `closed` after this point sees true and never reserves one. Teardown below only starts

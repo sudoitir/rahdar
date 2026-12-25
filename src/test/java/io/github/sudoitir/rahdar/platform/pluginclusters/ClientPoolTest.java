@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.platform.pluginclusters;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -11,6 +12,7 @@ import io.github.sudoitir.rahdar.kernel.plugin.internal.descriptor.PluginDescrip
 import io.github.sudoitir.rahdar.platform.outbound.OutboundClients;
 import io.github.sudoitir.rahdar.platform.outbound.OutboundException;
 import io.github.sudoitir.rahdar.platform.outbound.OutboundException.Reason;
+import io.github.sudoitir.rahdar.platform.pluginclusters.ClientPool.StillRunningException;
 import io.github.sudoitir.rahdar.platform.pluginclusters.ServedKinds.Served;
 import java.io.IOException;
 import java.time.Duration;
@@ -21,8 +23,6 @@ import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeoutException;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -119,7 +119,10 @@ class ClientPoolTest {
                 }
             });
             if (i % 2 == 0) {
-                Thread.onSpinWait();
+                int before = opened.get();
+                await().pollInterval(Duration.ofNanos(1000))
+                        .atMost(Duration.ofSeconds(5))
+                        .until(() -> opened.get() > before || caller.isDone());
             }
             if (i % 3 == 0) {
                 racing.letGo();
@@ -129,6 +132,7 @@ class ClientPoolTest {
         }
         await().atMost(Duration.ofSeconds(10))
                 .untilAsserted(() -> assertThat(closed.get()).isEqualTo(opened.get()));
+        assertThat(opened).hasValueGreaterThanOrEqualTo(150);
     }
 
     @Test
@@ -192,28 +196,93 @@ class ClientPoolTest {
         });
     }
 
+    private StillRunningException hang(CountDownLatch release) {
+        return catchThrowableOfType(
+                StillRunningException.class,
+                () -> pool.use(served, cluster(1), Duration.ofMillis(100), (_, _) -> {
+                    sleepThroughInterrupts(release);
+                    return null;
+                }));
+    }
+
     @Test
     void oneIsInUseUntilTheCallNobodyWaitsForReturns() throws Exception {
         CountDownLatch release = new CountDownLatch(1);
-        AtomicBoolean returned = new AtomicBoolean();
-        assertThatThrownBy(() -> pool.use(
-                        served,
-                        cluster(1),
-                        Duration.ofMillis(100),
-                        (_, _) -> {
-                            sleepThroughInterrupts(release);
-                            return null;
-                        },
-                        () -> returned.set(true)))
-                .isInstanceOf(TimeoutException.class);
+        assertThat(hang(release)).isNotNull();
         pool.sweep(Set.of(), Duration.ZERO);
         Thread.sleep(100);
-        assertThat(returned).isFalse();
         assertThat(closed).hasValue(0);
 
         release.countDown();
         awaitAllClosed(1);
-        assertThat(returned).isTrue();
+    }
+
+    @Test
+    void oneWhoseCallHangsIsReplacedWhenAsked() throws Exception {
+        CountDownLatch release = new CountDownLatch(1);
+        Object stuck = client(1);
+        StillRunningException hanging = hang(release);
+        assertThat(client(1)).isSameAs(stuck);
+
+        hanging.endClient();
+        assertThat(client(1)).isNotSameAs(stuck);
+        await().untilAsserted(() -> assertThat(closed).hasValue(1));
+        release.countDown();
+        pool.closeAll();
+        awaitAllClosed(2);
+    }
+
+    @Test
+    void oneWhoseCallReturnedLateIsKept() throws Exception {
+        CountDownLatch release = new CountDownLatch(1);
+        Object slow = client(1);
+        StillRunningException late = hang(release);
+        release.countDown();
+        await().untilAsserted(() -> assertThat(pool.idle()).isTrue());
+
+        late.endClient();
+        assertThat(client(1)).isSameAs(slow);
+    }
+
+    @Test
+    void aClusterWhoseCallsNeverReturnGetsNoMoreOfThem() {
+        CountDownLatch release = new CountDownLatch(1);
+        for (int i = 0; i < ClientPool.MOST_HANGING; i++) {
+            hang(release).endClient();
+        }
+        assertThatThrownBy(() -> client(1))
+                .isInstanceOf(PluginClusterUnavailableException.class)
+                .hasMessageContaining("never returned");
+
+        release.countDown();
+        await().untilAsserted(() -> assertThat(client(1)).isNotNull());
+    }
+
+    /** As when the plugin did not start after all: nobody told its calls to stop before. */
+    @Test
+    void theCallsThatStillRunAreStoppedBeforeTheirClientsAreClosed() throws Exception {
+        CountDownLatch inside = new CountDownLatch(1);
+        AtomicInteger closedWhenStopped = new AtomicInteger(-1);
+        CompletableFuture<Void> look = CompletableFuture.runAsync(() -> {
+            try {
+                pool.use(served, cluster(1), Duration.ofSeconds(30), (_, _) -> {
+                    inside.countDown();
+                    try {
+                        new CountDownLatch(1).await();
+                    } catch (InterruptedException _) {
+                        closedWhenStopped.set(closed.get());
+                    }
+                    return null;
+                });
+            } catch (Exception _) {
+                // it was cut off
+            }
+        });
+        inside.await();
+        pool.closeAll();
+        assertThat(closedWhenStopped).hasValue(0);
+        awaitAllClosed(1);
+        look.join();
     }
 
     @Test
