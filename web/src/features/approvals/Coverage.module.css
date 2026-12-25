@@ -1,0 +1,91 @@
+/* A map more than a table: what is held is filled, what is held in part has a lighter fill and an edge, what runs at once is empty. */
+.grid {
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: var(--mantine-spacing-xs);
+  margin-inline: calc(-1 * var(--mantine-spacing-xs));
+  inline-size: calc(100% + 2 * var(--mantine-spacing-xs));
+}
+
+.grid :is(th, td) {
+  padding: 0;
+  text-align: start;
+  vertical-align: top;
+}
+
+.grid thead th {
+  padding-block-end: var(--mantine-spacing-xs);
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-sm);
+  font-weight: var(--as-font-weight-medium);
+  vertical-align: bottom;
+  overflow-wrap: anywhere;
+}
+
+.grid tbody th {
+  vertical-align: middle;
+  font-size: var(--mantine-font-size-sm);
+  font-weight: var(--as-font-weight-medium);
+}
+
+.grid :is(thead td, tbody th) {
+  inline-size: 10rem;
+}
+
+.cell {
+  block-size: var(--as-border-w);
+}
+
+.inner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mantine-spacing-xxs) var(--mantine-spacing-lg);
+  align-items: baseline;
+  align-content: center;
+  box-sizing: border-box;
+  block-size: 100%;
+  min-block-size: 2.75rem;
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+  border: var(--as-border-w) solid var(--as-border);
+  border-radius: var(--as-radius-surface);
+  font-size: var(--mantine-font-size-sm);
+}
+
+.cell[data-held='all'] .inner {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--as-chart-2) 24%, var(--as-surface-raised));
+}
+
+.cell[data-held='part'] .inner {
+  border-color: transparent;
+  border-inline-start: 0.25rem solid color-mix(in srgb, var(--as-chart-2) 60%, var(--as-surface-raised));
+  background: color-mix(in srgb, var(--as-chart-2) 14%, var(--as-surface-raised));
+}
+
+.word {
+  font-weight: var(--as-font-weight-strong);
+}
+
+.cell[data-held='none'] .word {
+  color: var(--as-text-dimmed);
+  font-weight: var(--as-font-weight-regular);
+}
+
+.by {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--mantine-spacing-sm);
+  align-items: baseline;
+  overflow-wrap: anywhere;
+}
+
+.limit {
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+}
+
+.note {
+  margin: var(--mantine-spacing-xs) 0 0;
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+}

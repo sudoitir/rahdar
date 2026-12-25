@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.kernel.approval;
 
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
+import io.github.sudoitir.rahdar.kernel.gate.HeldState;
 import io.github.sudoitir.rahdar.kernel.gate.Trait;
 import java.nio.charset.StandardCharsets;
 import java.sql.Array;
@@ -105,6 +106,7 @@ class OperationStore {
      * @param traits {@code null} when they were not recorded
      * @param effect {@code null} when it was not recorded; it has no state key
      * @param alsoClusterIds the other clusters it acts on; {@code null} when they were not recorded
+     * @param held how its request stands; {@code null} for a change that ran at once
      */
     record Asked(
             UUID id,
@@ -117,7 +119,20 @@ class OperationStore {
             String summary,
             UUID userId,
             UUID tokenId,
-            Instant at) {}
+            Instant at,
+            String username,
+            Waited held) {}
+
+    /**
+     * A change that waited.
+     *
+     * @param decidedAt {@code null} while nobody has decided
+     * @param policyIds the policies that held it, as {@code PolicyRefs} writes them
+     */
+    record Waited(HeldState state, Instant decidedAt, List<String> policyIds) {}
+
+    /** The requests that wait now, and when the oldest was asked for; null when none waits. */
+    record Open(int count, Instant oldest) {}
 
     /** A run that has not ended, and for how long it has been running. */
     record Running(UUID id, UUID replicaId, Duration age) {}
@@ -289,15 +304,18 @@ class OperationStore {
     static final String ASKED = """
                 (SELECT h.id, h.type, h.traits, (h.effect ->> 'count')::bigint AS effect_count,
                         h.effect ->> 'unit' AS effect_unit, h.cluster_id, h.environment_id, h.also_cluster_ids, h.summary,
-                        h.requester_id AS user_id, h.token_id, h.requested_at AS at
+                        h.requester_id AS user_id, h.token_id, h.requested_at AS at, h.requester_username AS username,
+                        h.state AS held_state, h.decided_at, h.policy ->> 'id' AS policy_ids
                  FROM held_operation h
                  WHERE h.id >= (SELECT uuidv7(make_interval(days => ?))) ORDER BY h.id DESC LIMIT ?)
                 UNION ALL
                 (SELECT r.id, r.type, r.traits, r.effect_count, r.effect_unit, r.cluster_id, r.environment_id,
-                        r.also_cluster_ids, r.summary, r.user_id, r.token_id, r.started_at AS at
+                        r.also_cluster_ids, r.summary, r.user_id, r.token_id, r.started_at AS at, r.username, NULL, NULL,
+                        NULL
                  FROM operation_run r
                  WHERE r.id >= (SELECT uuidv7(make_interval(days => ?))) AND r.origin <> 'SYSTEM' AND NOT EXISTS
-                       (SELECT 1 FROM held_operation h WHERE h.id = r.id)
+                       (SELECT 1 FROM held_operation h WHERE h.id = r.id
+                               AND h.id >= (SELECT uuidv7(make_interval(days => ?))))
                  ORDER BY r.id DESC LIMIT ?)
                 ORDER BY id DESC LIMIT ?""";
 
@@ -306,7 +324,7 @@ class OperationStore {
      * person is left out: nobody could have approved it.
      */
     List<Asked> asked(int days, int limit) {
-        return jdbc.query(ASKED, OperationStore::asked, -days, limit, -days, limit, limit);
+        return jdbc.query(ASKED, OperationStore::asked, -days, limit, -days, -days, limit, limit);
     }
 
     /** When the first change that is still recorded was asked for. */
@@ -317,10 +335,19 @@ class OperationStore {
                 .map(OffsetDateTime::toInstant);
     }
 
+    /** What {@link #open()} reads: a partial index holds the requests that wait, by when they expire. */
+    static final String OPEN = "SELECT count(*) AS waiting, min(requested_at) AS oldest FROM held_operation"
+            + " WHERE state = 'HELD' AND expires_at > now()";
+
+    Open open() {
+        return jdbc.queryForObject(OPEN, (rs, i) -> new Open(rs.getInt("waiting"), instant(rs, "oldest")));
+    }
+
     private static Asked asked(ResultSet rs, int i) throws SQLException {
         Array traits = rs.getArray("traits");
         Array also = rs.getArray("also_cluster_ids");
         String unit = rs.getString("effect_unit");
+        String state = rs.getString("held_state");
         return new Asked(
                 rs.getObject("id", UUID.class),
                 rs.getString("type"),
@@ -336,7 +363,14 @@ class OperationStore {
                 StoredRequest.text(rs.getString("summary")),
                 rs.getObject("user_id", UUID.class),
                 rs.getObject("token_id", UUID.class),
-                instant(rs, "at"));
+                instant(rs, "at"),
+                rs.getString("username"),
+                state == null
+                        ? null
+                        : new Waited(
+                                HeldState.valueOf(state),
+                                instant(rs, "decided_at"),
+                                List.of(rs.getString("policy_ids").split(","))));
     }
 
     /** Newest first, those asked before {@code before} (an id) when it is given. */

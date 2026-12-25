@@ -28,6 +28,7 @@ class SpaRoutingTest extends PostgresIntegrationTest {
         MockMvc mvc = webAppContextSetup(webContext).build();
         mvc.perform(get("/api/v1/no-such-endpoint")).andExpect(status().isNotFound());
         mvc.perform(get("/actuator/no-such-endpoint")).andExpect(status().isNotFound());
+        mvc.perform(get("/.well-known/oauth-protected-resource/mcp")).andExpect(status().isNotFound());
     }
 
     /**
