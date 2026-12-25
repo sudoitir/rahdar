@@ -236,7 +236,8 @@ class GateCoverageTest extends PostgresIntegrationTest {
                     "platform.pluginclusters.web.PluginClusterController.register by PluginClusterService.audited",
                     DRY_RUN),
             Map.entry(
-                    "platform.pluginclusters.web.PluginClusterController.update by PluginClusterService.audited", DRY_RUN),
+                    "platform.pluginclusters.web.PluginClusterController.update by PluginClusterService.audited",
+                    DRY_RUN),
             Map.entry("system.kafka.web.KafkaSchemaController.delete by KafkaSchemaReviews.runDelete", HANDED_OVER),
             Map.entry("system.kafka.web.KafkaSchemaController.register by KafkaSchemaReviews.runRegister", HANDED_OVER),
             Map.entry(
