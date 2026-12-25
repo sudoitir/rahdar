@@ -1,0 +1,9 @@
+[%autowidth.stretch, cols="h,a"]
+|===
+|Base package
+|`io.github.sudoitir.rahdar.platform.outbound`
+|Spring components
+|* `i.g.s.r.p.o.OutboundClients`
+|Bean references
+|* `i.g.s.r.p.b.EndpointPolicy` (in Broker connectivity)
+|===

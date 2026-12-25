@@ -277,7 +277,8 @@ public final class KafkaViews {
                     requiredMode = REQUIRED,
                     example = "read",
                     description = "all, read, write, create, delete, alter, describe, cluster_action, describe_configs,"
-                            + " alter_configs, idempotent_write, create_tokens or describe_tokens.")
+                            + " alter_configs, idempotent_write, create_tokens, describe_tokens or"
+                            + " two_phase_commit.")
             String operation,
 
             @Schema(

@@ -703,7 +703,7 @@ class GateEngine implements OperationGate, PluginScopedBeans {
         return Optional.of(new Requester(principal.userId(), principal.getUsername(), kind, tokenId));
     }
 
-    private static UUID currentUserId() {
+    static UUID currentUserId() {
         return currentRequester().map(Requester::userId).orElse(null);
     }
 

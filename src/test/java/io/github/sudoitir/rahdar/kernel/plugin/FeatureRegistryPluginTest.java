@@ -33,6 +33,7 @@ class FeatureRegistryPluginTest {
                 "com.acme." + id.replace('-', '_'),
                 "com.acme.Config",
                 1,
+                null,
                 new PluginDescriptor.Rahdar("2026.01.0", null),
                 List.of(),
                 false,
@@ -49,6 +50,7 @@ class FeatureRegistryPluginTest {
                         .map(t -> new PluginDescriptor.McpTool(
                                 t, "read", "global", t, null, null, List.of(), t, List.of()))
                         .toList(),
+                List.of(),
                 List.of(),
                 List.of(),
                 List.of(),

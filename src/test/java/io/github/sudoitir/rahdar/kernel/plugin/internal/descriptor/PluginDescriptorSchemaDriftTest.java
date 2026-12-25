@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.kernel.plugin.internal.descriptor;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.networknt.schema.InputFormat;
 import com.networknt.schema.SchemaRegistry;
 import com.networknt.schema.SpecificationVersion;
@@ -50,7 +51,7 @@ class PluginDescriptorSchemaDriftTest {
     private static void compare(String path, JsonNode schema, Class<?> type) {
         Set<String> documented = new LinkedHashSet<>(schema.get("properties").propertyNames());
         Set<String> parsed = Stream.of(type.getRecordComponents())
-                .map(RecordComponent::getName)
+                .map(PluginDescriptorSchemaDriftTest::jsonName)
                 .filter(name -> !RETIRED.contains(path + name))
                 .collect(Collectors.toSet());
         assertThat(documented)
@@ -58,7 +59,7 @@ class PluginDescriptorSchemaDriftTest {
                 .containsExactlyInAnyOrderElementsOf(parsed);
 
         for (RecordComponent component : type.getRecordComponents()) {
-            JsonNode property = schema.get("properties").get(component.getName());
+            JsonNode property = schema.get("properties").get(jsonName(component));
             Type item = component.getGenericType() instanceof ParameterizedType list
                     ? list.getActualTypeArguments()[0]
                     : component.getType();
@@ -69,6 +70,11 @@ class PluginDescriptorSchemaDriftTest {
                         nested);
             }
         }
+    }
+
+    private static String jsonName(RecordComponent component) {
+        JsonProperty named = component.getAccessor().getAnnotation(JsonProperty.class);
+        return named == null ? component.getName() : named.value();
     }
 
     private static String schemaText() throws Exception {

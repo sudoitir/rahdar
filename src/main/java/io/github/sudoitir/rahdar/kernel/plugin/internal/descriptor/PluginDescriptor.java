@@ -1,5 +1,7 @@
 package io.github.sudoitir.rahdar.kernel.plugin.internal.descriptor;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import io.github.sudoitir.rahdar.kernel.plugin.McpToolDef;
 import io.github.sudoitir.rahdar.kernel.plugin.PermissionDef;
 import io.github.sudoitir.rahdar.kernel.plugin.PermissionScope;
@@ -25,7 +27,8 @@ public record PluginDescriptor(
         String changeNotes,
         String basePackage,
         String configuration,
-        int contract,
+        @JsonInclude(JsonInclude.Include.NON_NULL) Integer contract,
+        @JsonInclude(JsonInclude.Include.NON_NULL) Integer api,
         Rahdar rahdar,
         List<String> requires,
         boolean ui,
@@ -39,6 +42,7 @@ public record PluginDescriptor(
         List<McpTool> mcpTools,
         List<Metric> metrics,
         List<AlertRule> alertRules,
+        @JsonInclude(JsonInclude.Include.NON_EMPTY) List<ClusterKind> clusterKinds,
         List<IdentityProvider> identityProviders,
         ApprovalProvider approvalProvider,
         AuditAccess audit) {
@@ -51,6 +55,7 @@ public record PluginDescriptor(
         mcpTools = mcpTools == null ? List.of() : List.copyOf(mcpTools);
         metrics = metrics == null ? List.of() : List.copyOf(metrics);
         alertRules = alertRules == null ? List.of() : List.copyOf(alertRules);
+        clusterKinds = clusterKinds == null ? List.of() : List.copyOf(clusterKinds);
         identityProviders = identityProviders == null ? List.of() : List.copyOf(identityProviders);
         audit = audit == null ? new AuditAccess(false, false) : audit;
     }
@@ -211,10 +216,96 @@ public record PluginDescriptor(
      * @param unit {@code count}, {@code per_second}, {@code ms} or {@code ratio}
      * @param subject what the values are keyed by, for example "job"
      * @param permission the plugin permission that reads the metric's series
+     * @param of what is measured: {@code broker} for each broker cluster, {@code installation}, or one of the plugin's
+     *     own cluster kinds; absent means {@code broker}
      */
-    public record Metric(String name, String description, String unit, String subject, String permission) {}
+    public record Metric(
+            String name,
+            String description,
+            String unit,
+            String subject,
+            String permission,
+            @JsonInclude(JsonInclude.Include.NON_NULL) String of) {
 
-    /** A default threshold rule on one of the plugin's metrics, seeded once per cluster (ADR-0113). */
+        public static final String BROKER = "broker";
+        public static final String INSTALLATION = "installation";
+
+        /** {@link #of()}, or {@link #BROKER} when the manifest does not say. */
+        public String target() {
+            return of == null ? BROKER : of;
+        }
+    }
+
+    /**
+     * A kind of cluster the plugin adds. Rahdar registers, stores and checks clusters of it beside the brokers.
+     *
+     * @param id {@code <plugin id>:<name>}
+     * @param label what one is called, for example "HTTP service"
+     * @param registration who draws the registration: {@code fields} for Rahdar, from {@code auth} and {@code fields};
+     *     {@code form} for the plugin inside Rahdar's page; {@code plugin} for a page of the plugin's own
+     * @param configVersion raised when the meaning of stored values changes; absent means 1
+     * @param pollSeconds how often Rahdar asks for the status; absent means 30
+     * @param auth the sign-ins the service takes, which Rahdar draws, seals and applies; absent means {@code none}
+     * @param tls whether an operator may choose a certificate for it
+     */
+    public record ClusterKind(
+            String id,
+            String label,
+            String labelPlural,
+            String description,
+            String registration,
+            Integer configVersion,
+            Integer pollSeconds,
+            List<String> auth,
+            Boolean tls,
+            List<Field> fields) {
+
+        public ClusterKind {
+            registration = registration == null ? "fields" : registration;
+            configVersion = configVersion == null ? 1 : configVersion;
+            pollSeconds = pollSeconds == null ? 30 : pollSeconds;
+            auth = auth == null || auth.isEmpty() ? List.of("none") : List.copyOf(auth);
+            tls = Boolean.TRUE.equals(tls);
+            fields = fields == null ? List.of() : List.copyOf(fields);
+        }
+    }
+
+    /**
+     * One value an operator enters.
+     *
+     * @param type {@code text}, {@code textarea}, {@code url}, {@code number}, {@code boolean}, {@code select},
+     *     {@code duration} or {@code json}
+     * @param options what a {@code select} offers
+     * @param defaultValue a string, number or boolean, as the type asks
+     * @param secret sealed when stored and never returned
+     * @param showWhen shows the field only while an earlier one has a value
+     */
+    public record Field(
+            String name,
+            String label,
+            String type,
+            Boolean required,
+            List<Option> options,
+            @JsonProperty("default") Object defaultValue,
+            String help,
+            Boolean secret,
+            ShowWhen showWhen) {
+
+        public Field {
+            required = Boolean.TRUE.equals(required);
+            options = options == null ? List.of() : List.copyOf(options);
+            secret = Boolean.TRUE.equals(secret);
+        }
+    }
+
+    public record Option(String value, String label) {}
+
+    /** @param equals the value, a string or a boolean */
+    public record ShowWhen(String field, Object equals) {}
+
+    /**
+     * A default threshold rule on one of the plugin's metrics, seeded once for each target of that metric (ADR-0113).
+     */
     public record AlertRule(
             String key,
             String name,

@@ -455,7 +455,7 @@ public class KafkaTopicLifecycle {
         }
     }
 
-    private static Attributes attributes(CreateRequest request) {
+    static Attributes attributes(CreateRequest request) {
         Attributes.Builder builder = Attributes.builder();
         if (request.partitions() != null) {
             builder.putRaw(KafkaKinds.PARTITIONS, request.partitions().longValue());

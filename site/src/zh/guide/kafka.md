@@ -188,6 +188,18 @@ Rahdar 的做法是询问一个没有人使用的随机名称，这不会创建�
 
 有两种情况 Rahdar 无法发现：账号无权读取 ACL 时，某条规则隐藏了部分 topic；以及自定义 authorizer 在没有规则的情况下隐藏的名称。
 
+## 用脚本做修改 {#changes-from-a-script}
+
+以下修改可以作为[操作](/zh/guide/api#operations)通过 API 预览和执行，权限、审批和审计与各自页面上的相同。
+
+| 修改 | 操作 |
+| --- | --- |
+| Broker 配置 | `broker.update-config` |
+| Leader 选举与副本迁移 | `kafka.partition.elect`, `kafka.partition.reassign`, `kafka.partition.cancel-reassignment` |
+| 未结束和挂起的事务 | `transaction.abort`, `transaction.abort-hanging` |
+| Connector | `kafka.connector.change`, `kafka.connector.control` |
+| Schema，以及 topic 的解码方式 | `schema.write`, `schema.binding` |
+
 ## 权限 {#permissions}
 
 | 权限 | 允许的操作 |

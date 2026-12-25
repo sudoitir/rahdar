@@ -57,6 +57,9 @@ public final class PluginRuntime implements AutoCloseable {
      */
     private static final Duration CLOSE_TIMEOUT = Duration.ofSeconds(10);
 
+    /** For the calls to return once the bridges ended what they waited for. */
+    private static final Duration LET_GO_TIMEOUT = Duration.ofSeconds(3);
+
     private final String id;
     private final PluginDescriptor descriptor;
     private final URLClassLoader classLoader;
@@ -209,6 +212,10 @@ public final class PluginRuntime implements AutoCloseable {
         boolean acquired;
         try {
             acquired = lock.writeLock().tryLock(CLOSE_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
+            if (!acquired) {
+                letGo();
+                acquired = lock.writeLock().tryLock(LET_GO_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
+            }
         } catch (InterruptedException _) {
             Thread.currentThread().interrupt();
             acquired = false;
@@ -231,6 +238,16 @@ public final class PluginRuntime implements AutoCloseable {
         } finally {
             lock.writeLock().unlock();
         }
+    }
+
+    private void letGo() {
+        mainContext.getBeanProvider(PluginBridge.class).orderedStream().forEach(bridge -> {
+            try {
+                bridge.letGo(handle);
+            } catch (RuntimeException e) {
+                log.warn("Plugin bridge {} threw while plugin '{}' was made to let go.", bridge, id, e);
+            }
+        });
     }
 
     private void teardown() {

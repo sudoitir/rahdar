@@ -3,7 +3,6 @@ package io.github.sudoitir.rahdar.kernel.plugin.internal.validation;
 import io.github.sudoitir.openbroker.BrokerDrivers;
 import io.github.sudoitir.openbroker.BrokerSystem;
 import io.github.sudoitir.rahdar.kernel.plugin.CalVer;
-import io.github.sudoitir.rahdar.kernel.plugin.Contract;
 import io.github.sudoitir.rahdar.kernel.plugin.RahdarVersion;
 import io.github.sudoitir.rahdar.kernel.plugin.internal.descriptor.PluginDescriptor;
 import io.github.sudoitir.rahdar.kernel.plugin.internal.descriptor.PluginDescriptorException;
@@ -166,7 +165,17 @@ public class PluginValidator {
         }
         checkAllowlist(entryNames, descriptor, violations);
         checkDescriptorFields(descriptor, otherBasePackages, violations);
-        new BytecodeChecks(descriptor).check(jar, entryNames, violations);
+        try {
+            new BytecodeChecks(descriptor).check(jar, entryNames, violations);
+            ApiCompatibility.link(jar, entryNames, violations);
+        } catch (RuntimeException | StackOverflowError e) {
+            // The class file API throws both on a file that is damaged, or newer than this Java.
+            violations.add(new Violation(
+                    "class-unreadable",
+                    "A class in the jar could not be read: " + e.getMessage(),
+                    "Compile for Java %d or older and rebuild the jar."
+                            .formatted(Runtime.version().feature())));
+        }
         List<ChangesetInfo> changesets = new LiquibasePreflight(descriptor).check(jar, entryNames, violations);
         return new ValidationReport(descriptor, violations, changesets, signer);
     }
@@ -385,18 +394,12 @@ public class PluginValidator {
         checkId(descriptor.id(), violations);
         checkBasePackage(descriptor.basePackage(), otherBasePackages, violations);
 
-        if (descriptor.contract() != Contract.VERSION) {
-            violations.add(new Violation(
-                    "contract-mismatch",
-                    "This plugin was built against contract %d; Rahdar is at contract %d."
-                            .formatted(descriptor.contract(), Contract.VERSION),
-                    "Rebuild the plugin against the current rahdar API."));
-        }
-
+        ApiCompatibility.versionProblem(descriptor).ifPresent(violations::add);
         checkRahdarRange(descriptor, violations);
         checkNamespaces(descriptor, violations);
         checkPermissionScopes(descriptor, violations);
         checkMetrics(descriptor, violations);
+        new ClusterKindChecks(descriptor, violations).check();
         checkIdentityProviders(descriptor, violations);
         checkApprovalProvider(descriptor, violations);
     }

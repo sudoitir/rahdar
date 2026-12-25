@@ -13,10 +13,17 @@ import io.github.sudoitir.rahdar.kernel.plugin.internal.descriptor.PluginDescrip
 import io.github.sudoitir.rahdar.kernel.plugin.support.PluginJarBuilder;
 import io.github.sudoitir.rahdar.kernel.security.Grant;
 import io.github.sudoitir.rahdar.kernel.security.RahdarPrincipal;
+import io.github.sudoitir.rahdar.platform.outbound.HttpSpec;
+import io.github.sudoitir.rahdar.platform.outbound.OutboundException;
+import io.github.sudoitir.rahdar.platform.outbound.OutboundHttp;
+import io.github.sudoitir.rahdar.platform.outbound.PluginOutbound;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import java.io.File;
 import java.lang.management.ManagementFactory;
 import java.lang.ref.WeakReference;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -235,6 +242,30 @@ class PluginRuntimeIntegrationTest extends PostgresIntegrationTest {
                                         .SecurityMockMvcRequestPostProcessors.csrf())
                                 .param("text", "hi"))
                 .andExpect(MockMvcResultMatchers.status().isOk());
+    }
+
+    /** Without this a server that never answers would leave the plugin loaded until Rahdar restarts. */
+    @Test
+    void aCallThatWaitsForASilentServerIsEndedSoThePluginUnloads() throws Exception {
+        Path jar = notesJar("1.0.0").build();
+        PluginRuntime runtime = runtimeFactory.activate(descriptorOf(jar), jar, webContext.getServletContext());
+        activeRuntime = runtime;
+        try (ServerSocket silent = new ServerSocket(0, 50, InetAddress.getLoopbackAddress());
+                ExecutorService callers = Executors.newVirtualThreadPerTaskExecutor()) {
+            OutboundHttp http = runtime.handle()
+                    .applicationContext()
+                    .getBean(PluginOutbound.class)
+                    .http(HttpSpec.to("http://127.0.0.1:" + silent.getLocalPort())
+                            .withTimeout(Duration.ofMinutes(2)));
+            Future<?> call = callers.submit(() -> runtime.runInPlugin(() -> http.send(OutboundHttp.Request.get("/"))));
+            try (Socket _ = silent.accept()) {
+                runtime.close();
+            }
+            assertThat(runtime.stuck()).isFalse();
+            assertThatThrownBy(() -> call.get(5, TimeUnit.SECONDS))
+                    .hasCauseInstanceOf(OutboundException.class)
+                    .hasMessageContaining("closed");
+        }
     }
 
     @Test

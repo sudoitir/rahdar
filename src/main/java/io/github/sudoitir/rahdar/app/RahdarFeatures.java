@@ -40,6 +40,8 @@ import io.github.sudoitir.rahdar.feature.routing.RoutingFeature;
 import io.github.sudoitir.rahdar.feature.routing.RoutingModule;
 import io.github.sudoitir.rahdar.feature.rr.RrFeature;
 import io.github.sudoitir.rahdar.feature.rr.RrModule;
+import io.github.sudoitir.rahdar.feature.sets.SetsFeature;
+import io.github.sudoitir.rahdar.feature.sets.SetsModule;
 import io.github.sudoitir.rahdar.feature.setupreview.SetupReviewFeature;
 import io.github.sudoitir.rahdar.feature.setupreview.SetupReviewModule;
 import io.github.sudoitir.rahdar.feature.sql.SqlFeature;
@@ -100,6 +102,7 @@ import org.springframework.context.annotation.Import;
     TransferFeature.class,
     SetupReviewFeature.class,
     UnusedFeature.class,
+    SetsFeature.class,
     RequestsFeature.class,
     BoardsFeature.class,
     DiagnosticsFeature.class,
@@ -150,6 +153,7 @@ public class RahdarFeatures {
                 TransferModule.DESCRIPTOR,
                 SetupReviewModule.DESCRIPTOR,
                 UnusedModule.DESCRIPTOR,
+                SetsModule.DESCRIPTOR,
                 RequestsModule.DESCRIPTOR,
                 BoardsModule.DESCRIPTOR,
                 DiagnosticsModule.DESCRIPTOR,

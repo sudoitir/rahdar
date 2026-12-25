@@ -14,6 +14,12 @@ spring:
   application:
     name: rahdar
 
+  http:
+    clients:
+      imperative:
+        # Apache's client is here for platform.outbound, and Boot would otherwise give it to every RestClient.
+        factory: jdk
+
   lifecycle:
     # Each shutdown phase (ShutdownPhases) gets this long; the web server's graceful shutdown and the
     # drain wait share it with the other steps.
@@ -342,3 +348,6 @@ logging:
       customizer: io.github.sudoitir.rahdar.kernel.core.internal.RedactingJsonMembers
   level:
     io.github.sudoitir.rahdar: INFO
+    # They print credentials and bodies, whatever the root level is.
+    org.apache.hc.client5.http.headers: "OFF"
+    org.apache.hc.client5.http.wire: "OFF"

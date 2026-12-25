@@ -41,8 +41,8 @@ jobs:
 
   # The plugin API (ADR-0102): the plain jar of the release, with its sources and javadoc, signed. Only
   # when the backend changed since the newest version on Central, so a release whose backend is
-  # unchanged publishes nothing here. japicmp refuses an incompatible change to @PluginApi types
-  # first, unless this release raised Contract.VERSION: that is a deliberate break (ADR-0102, ADR-0112).
+  # unchanged publishes nothing here. Every pull request compared the plugin API with the newest release
+  # (scripts/plugin-api-compat.sh, ADR-0316).
   publish-api:
     needs: check
     runs-on: ubuntu-26.04
@@ -57,7 +57,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.version }}
-          # Every tag: the last published version and the contract of the release before this one.
+          # Every tag: the last published version.
           fetch-depth: 0
           persist-credentials: false
       # This workflow's own scripts, beside the release: the tag may be older than they are.
@@ -71,33 +71,6 @@ jobs:
       - name: Does Central need this release's API?
         id: needed
         run: .ci-tools/scripts/ci/central-needed.sh rahdar "$VERSION" src/main pom.xml
-      # japicmp compares with the newest version on Central (`RELEASE`), so the contract is compared with
-      # that version too, not with the previous tag: after a publish that failed, the previous tag may
-      # already carry the raised contract while Central still has the old one.
-      - name: Compare the contract version with the newest on Central
-        id: contract
-        if: steps.needed.outputs.publish == 'true'
-        env:
-          LAST: ${{ steps.needed.outputs.last }}
-        run: |
-          V="$VERSION"
-          if [ -n "$LAST" ] && git rev-parse -q --verify "refs/tags/$LAST" >/dev/null; then
-            PREV="$LAST"
-          else
-            PREV=$(git tag -l | grep -E '^[0-9]{4}\.[0-9]{2}\.[0-9]+$' | sort -V | awk -v v="$V" '$0 == v { print p; exit } { p = $0 }')
-          fi
-          FILE=src/main/java/io/github/sudoitir/rahdar/kernel/plugin/Contract.java
-          contract() { git show "$1:$FILE" | sed -n 's/.*int VERSION = \([0-9]*\);.*/\1/p'; }
-          NOW=$(contract "$V")
-          [ -n "$NOW" ] || { echo "::error::no Contract.VERSION in $FILE at $V"; exit 1; }
-          BEFORE=$([ -n "$PREV" ] && contract "$PREV" || true)
-          if [ -n "$BEFORE" ] && [ "$NOW" != "$BEFORE" ]; then
-            echo "Contract $BEFORE -> $NOW since $PREV: a deliberate API break, so japicmp is skipped."
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "Contract $NOW, unchanged since ${PREV:-the first release}: japicmp checks the API."
-            echo "skip=false" >> "$GITHUB_OUTPUT"
-          fi
       - name: Check the publishing secrets are set
         if: steps.needed.outputs.publish == 'true'
         env:
@@ -122,7 +95,6 @@ jobs:
       - name: Publish io.github.sudoitir:rahdar:${{ inputs.version }}
         if: steps.needed.outputs.publish == 'true'
         env:
-          JAPICMP_SKIP: ${{ steps.contract.outputs.skip }}
           MAVEN_USERNAME: ${{ secrets.SONATYPE_USERNAME }}
           MAVEN_PASSWORD: ${{ secrets.SONATYPE_PASSWORD }}
           MAVEN_GPG_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
@@ -130,12 +102,10 @@ jobs:
         run: |
           retry=.ci-tools/scripts/ci/retry-resolution.sh
           $retry ./mvnw -B versions:set -DnewVersion="$VERSION" -DgenerateBackupPoms=false
-          # Everything but the signature and the upload first: a download that fails, or a broken API, fails here and
+          # Everything but the signature and the upload first: a failed download shows up here and
           # is safe to run again. `deploy` is never retried.
-          $retry ./mvnw -B -Prelease,api-check -DskipTests -Dspring-boot.repackage.skip=true -Dgpg.skip \
-            -Djapicmp.skip="$JAPICMP_SKIP" verify
-          ./mvnw -B -Prelease,api-check -DskipTests -Dspring-boot.repackage.skip=true -Dgpg.signer=bc \
-            -Djapicmp.skip="$JAPICMP_SKIP" deploy
+          $retry ./mvnw -B -Prelease -DskipTests -Dspring-boot.repackage.skip=true -Dgpg.skip verify
+          ./mvnw -B -Prelease -DskipTests -Dspring-boot.repackage.skip=true -Dgpg.signer=bc deploy
       # The bytes Central serves: the plain, sources and javadoc jars and the pom.
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         if: steps.needed.outputs.publish == 'true'

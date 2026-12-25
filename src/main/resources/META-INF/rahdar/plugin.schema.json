@@ -5,9 +5,13 @@
   "description": "The descriptor every plugin jar carries at META-INF/rahdar/plugin.json (ADR-0099, ADR-0102). This schema is documentation for plugin authors; PluginDescriptorParser is the code path that actually enforces it, and a test asserts the two never drift apart.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schemaVersion", "id", "name", "version", "vendor", "basePackage", "configuration", "contract", "rahdar", "ui", "activation", "title"],
+  "required": ["schemaVersion", "id", "name", "version", "vendor", "basePackage", "configuration", "rahdar", "ui", "activation", "title"],
+  "oneOf": [
+    { "properties": { "schemaVersion": { "const": 1 }, "api": false, "clusterKinds": false }, "required": ["contract"] },
+    { "properties": { "schemaVersion": { "const": 2 }, "contract": false }, "required": ["api"] }
+  ],
   "properties": {
-    "schemaVersion": { "type": "integer", "minimum": 1 },
+    "schemaVersion": { "enum": [1, 2], "description": "2 names an api. 1 names a contract, and has no clusterKinds and no of in metrics." },
     "id": {
       "type": "string",
       "description": "vendor-name, at least two kebab-case segments, at most 50 characters, never identity-*.",
@@ -35,7 +39,8 @@
     "changeNotes": { "type": "string", "description": "Rendered as plain text." },
     "basePackage": { "type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$" },
     "configuration": { "type": "string", "description": "The root @Configuration FQCN." },
-    "contract": { "type": "integer", "minimum": 1, "description": "Must equal the extension contract this build compiled against." },
+    "contract": { "type": "integer", "minimum": 1, "description": "schemaVersion 1 only: the extension contract the plugin was built for." },
+    "api": { "type": "integer", "minimum": 1, "description": "schemaVersion 2 only: the plugin API the plugin was built for, Contract.API." },
     "rahdar": {
       "type": "object",
       "additionalProperties": false,
@@ -94,7 +99,8 @@
           "description": { "type": "string" },
           "unit": { "enum": ["count", "per_second", "ms", "ratio"] },
           "subject": { "type": "string", "description": "What the values are keyed by, e.g. job." },
-          "permission": { "type": "string", "description": "A declared permission that reads the series." }
+          "permission": { "type": "string", "description": "A declared permission that reads the series." },
+          "of": { "type": "string", "default": "broker", "description": "What is measured: broker, installation, or the id of one of clusterKinds. An installation metric needs a global permission." }
         }
       }
     },
@@ -112,6 +118,67 @@
           "threshold": { "type": "number" },
           "forSeconds": { "type": "integer", "minimum": 0 },
           "severity": { "enum": ["INFO", "WARNING", "CRITICAL"] }
+        }
+      }
+    },
+    "clusterKinds": {
+      "type": "array",
+      "maxItems": 8,
+      "description": "Kinds of cluster the plugin adds. Rahdar registers, stores and checks them beside the brokers.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "label", "labelPlural"],
+        "properties": {
+          "id": { "type": "string", "description": "<id>:<name>." },
+          "label": { "type": "string", "minLength": 1, "description": "What one is called, for example HTTP service." },
+          "labelPlural": { "type": "string", "minLength": 1 },
+          "description": { "type": "string" },
+          "registration": { "enum": ["fields", "form", "plugin"], "default": "fields", "description": "Who draws the registration: Rahdar, from auth and fields; the plugin inside Rahdar's page; or a page of the plugin's own. The last two need ui." },
+          "configVersion": { "type": "integer", "minimum": 1, "default": 1, "description": "Raise it when the meaning of stored values changes." },
+          "pollSeconds": { "type": "integer", "minimum": 10, "maximum": 3600, "default": 30 },
+          "auth": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "enum": ["none", "basic", "bearer", "api-key", "oauth2-client-credentials", "client-certificate"] },
+            "description": "The sign-ins the service takes. Rahdar asks for them, seals them and applies them. Absent means none; client-certificate needs tls."
+          },
+          "tls": { "type": "boolean", "default": false, "description": "An operator may choose a certificate for it." },
+          "fields": {
+            "type": "array",
+            "maxItems": 40,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["name", "label", "type"],
+              "properties": {
+                "name": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]{0,40}$" },
+                "label": { "type": "string", "minLength": 1 },
+                "type": { "enum": ["text", "textarea", "url", "number", "boolean", "select", "duration", "json"], "description": "json is for the registrations form and plugin only." },
+                "required": { "type": "boolean", "default": false },
+                "options": {
+                  "type": "array",
+                  "description": "What a select offers.",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["value", "label"],
+                    "properties": { "value": { "type": "string", "minLength": 1 }, "label": { "type": "string", "minLength": 1 } }
+                  }
+                },
+                "default": { "type": ["string", "number", "boolean"], "description": "A value of the field's type. A secret has none." },
+                "help": { "type": "string" },
+                "secret": { "type": "boolean", "default": false, "description": "Sealed when stored and never returned." },
+                "showWhen": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["field", "equals"],
+                  "description": "Shows the field only while an earlier one has this value.",
+                  "properties": { "field": { "type": "string" }, "equals": { "type": ["string", "number", "boolean"] } }
+                }
+              }
+            }
+          }
         }
       }
     },

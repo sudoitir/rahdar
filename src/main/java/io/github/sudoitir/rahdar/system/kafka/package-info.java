@@ -8,6 +8,7 @@
         allowedDependencies = {
             "feature.resources",
             "feature.resources::web",
+            "feature.sets",
             "kernel.audit",
             "kernel.core",
             "kernel.gate",
