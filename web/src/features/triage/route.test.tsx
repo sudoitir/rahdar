@@ -11,7 +11,17 @@ import { paged } from '../../kernel/api/paging.ts';
 function shell() {
   return [
     http.get('*/api/v1/clusters', () =>
-      HttpResponse.json(paged([{ id: 'c1', name: 'prod', health: 'OK', nodeCount: 1 }])),
+      HttpResponse.json(
+        paged([
+          {
+            id: 'c1',
+            name: 'prod',
+            system: { id: 'artemis', name: 'Apache ActiveMQ Artemis' },
+            health: 'OK',
+            nodeCount: 1,
+          },
+        ]),
+      ),
     ),
     http.get('*/api/v1/environments', () => HttpResponse.json(paged([]))),
     http.get('*/api/v1/auth/me', () =>

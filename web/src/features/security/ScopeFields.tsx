@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import { Select } from '@mantine/core';
 
 import { FieldRow } from '../../ui/FieldRow.tsx';
-import { useClusters, useEnvironments } from '../clusters/index.ts';
+import { useEstateClusters } from '../../kernel/clusters/estateClusters.ts';
+import { useEnvironments } from '../clusters/index.ts';
 import { GLOBAL_SCOPE, type GrantScope, type ScopeType } from './scope.ts';
 
 const SCOPE_OPTIONS = [
@@ -30,7 +31,7 @@ export function ScopeFields({
   'data-path'?: string;
 }>) {
   const environments = useEnvironments();
-  const clusters = useClusters();
+  const clusters = useEstateClusters();
   const environment = value.scopeType === 'ENVIRONMENT';
   const source = environment ? environments : clusters;
   const noun = environment ? 'an environment' : 'a cluster';

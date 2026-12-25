@@ -265,7 +265,15 @@ describe('a cluster that could not be read', () => {
       http.get('*/api/v1/clusters', () =>
         HttpResponse.json(
           paged([
-            { id: 'c1', name: 'prod', health: 'OK', nodeCount: 2, system: ARTEMIS_SYSTEM, kinds: [], features: {} },
+            {
+              id: 'c1',
+              name: 'prod',
+              health: 'OK',
+              nodeCount: 2,
+              system: ARTEMIS_SYSTEM,
+              kinds: [],
+              features: {},
+            },
           ]),
         ),
       ),

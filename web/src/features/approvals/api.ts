@@ -21,7 +21,8 @@ import {
 } from '../../kernel/approvals/api.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import type { OperationPlan } from '../../kernel/operations/api.ts';
-import { useClusters, useEnvironments } from '../clusters/index.ts';
+import { useEstateClusters } from '../../kernel/clusters/estateClusters.ts';
+import { useEnvironments } from '../clusters/index.ts';
 
 type Schemas = components['schemas'];
 
@@ -162,7 +163,9 @@ interface Reading {
   retry: () => void;
 }
 
-function readingOf(queries: readonly Pick<UseQueryResult, 'data' | 'error' | 'isLoading' | 'refetch'>[]): Reading {
+function readingOf(
+  queries: readonly (Pick<UseQueryResult, 'data' | 'error' | 'isLoading'> & { refetch: () => unknown })[],
+): Reading {
   const failed = queries.filter(({ data, error }) => data === undefined && error);
   return {
     loading: queries.some(({ isLoading }) => isLoading),
@@ -335,7 +338,7 @@ export interface Places extends Partial<Reading> {
 export function usePlaces(): Places {
   const { can, loading } = useCan();
   const environments = useEnvironments();
-  const clusters = useClusters();
+  const clusters = useEstateClusters();
   const reading = readingOf([environments, clusters]);
   const named = (list: { id: string; name: string }[] | undefined, id: string, unknown: string) =>
     list?.find((place) => place.id === id)?.name ?? `${unknown} ${id.slice(-6)}`;

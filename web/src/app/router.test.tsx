@@ -21,7 +21,17 @@ function mockShell() {
       }),
     ),
     http.get('*/api/v1/clusters', () =>
-      HttpResponse.json(paged([{ id: 'c1', name: 'prod-eu', health: 'OK', nodeCount: 2 }])),
+      HttpResponse.json(
+        paged([
+          {
+            id: 'c1',
+            name: 'prod-eu',
+            system: { id: 'artemis', name: 'Apache ActiveMQ Artemis' },
+            health: 'OK',
+            nodeCount: 2,
+          },
+        ]),
+      ),
     ),
     http.get('*/api/v1/environments', () => HttpResponse.json(paged([]))),
     http.get('*/api/v1/alerts/firing/counts', () => HttpResponse.json(paged([]))),

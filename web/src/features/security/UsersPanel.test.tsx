@@ -42,6 +42,7 @@ const user = (username: string, lockedUntil: string | null): UserView => ({
 const CLUSTER = {
   id: 'c-prod',
   name: 'prod',
+  system: { id: 'artemis', name: 'Apache ActiveMQ Artemis' },
   health: 'OK',
   nodeCount: 2,
   updatedAt: '2026-10-01T00:00:00Z',

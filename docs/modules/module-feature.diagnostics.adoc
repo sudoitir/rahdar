@@ -19,6 +19,7 @@ _Others_
 * `i.g.s.r.k.s.SettingsService` (in Settings)
 * `i.g.s.r.k.s.SecretRotationService` (in Settings)
 * `i.g.s.r.p.c.ClusterService` (in Clusters)
+* `i.g.s.r.p.p.PluginClusterService` (in Plugin clusters)
 * `i.g.s.r.k.p.FeatureRegistry` (in Plugin contract)
 * `i.g.s.r.k.p.internal.host.PluginHost` (in Plugin contract)
 * `i.g.s.r.k.s.ActorResolver` (in Security)

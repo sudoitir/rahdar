@@ -15,20 +15,17 @@ import {
 import { useLocation, useNavigate } from '@tanstack/react-router';
 
 import { useCan } from '../../kernel/auth/useCan.ts';
+import { missingWords, useEstateClusters, type EstateCluster } from '../../kernel/clusters/estateClusters.ts';
+import { useFeatures } from '../../kernel/features.ts';
+import { viewsOf } from '../../kernel/registry.ts';
 import { sameViewOn, useCurrentView } from '../../kernel/nav/currentView.ts';
 import { useLastPlace } from '../../kernel/shell/lastPlace.ts';
 import { useTitleParts } from '../../kernel/shell/pageTitle.ts';
 import { NodeGlyph } from '../../ui/lane/NodeGlyph.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { useTruncated } from '../../ui/useTruncated.ts';
-import {
-  clusterOptions,
-  useCluster,
-  useClusters,
-  useEnvironments,
-  type ClusterSummary,
-  type EnvironmentView,
-} from './api.ts';
+import { clusterOptions, useCluster, useEnvironments, type EnvironmentView } from './api.ts';
+import { pluginClusterOptions } from './kinds/api.ts';
 import { HEALTH_WORD } from './clusterHealth.ts';
 import styles from './ClusterSwitcher.module.css';
 
@@ -39,19 +36,25 @@ const ALL = 'all';
 type IconType = ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
 
 /** Health in words, with an icon that says it again; colour only emphasises a fault. */
-const HEALTH: Record<ClusterSummary['health'], { word: string; Icon: IconType; tone?: 'warning' | 'danger' }> = {
+const HEALTH: Record<EstateCluster['health'], { word: string; Icon: IconType; tone?: 'warning' | 'danger' }> = {
   OK: { word: HEALTH_WORD.OK, Icon: IconCircleCheck },
   DEGRADED: { word: HEALTH_WORD.DEGRADED, Icon: IconAlertTriangle, tone: 'warning' },
   CRITICAL: { word: HEALTH_WORD.CRITICAL, Icon: IconAlertOctagon, tone: 'danger' },
+  UNREACHABLE: { word: 'Not answering', Icon: IconAlertOctagon, tone: 'danger' },
   UNKNOWN: { word: 'Not yet contacted', Icon: IconHelpCircle },
 };
 
 interface Entry {
-  cluster: ClusterSummary;
+  cluster: EstateCluster;
   environment: EnvironmentView | null;
 }
 
-const nodes = (count: number) => `${count} node${count === 1 ? '' : 's'}`;
+/** What the cluster is made of: its nodes, or its kind when it has none to count. */
+const sizeOf = ({ nodeCount, system }: EstateCluster) =>
+  nodeCount === null ? system : `${nodeCount} node${nodeCount === 1 ? '' : 's'}`;
+
+/** A plugin's cluster of unknown health says why: its plugin is off, or has not looked yet. */
+const wordOf = (cluster: EstateCluster) => (cluster.place === 'plugin' ? cluster.healthWord : undefined);
 
 /** The environment's colour is the administrator's own mark; the name beside it carries the meaning. */
 const colourOf = (environment: EnvironmentView) => environment.colour ?? 'var(--as-border)';
@@ -65,7 +68,7 @@ function Health({
   word: said,
   silent = false,
   compact = false,
-}: Readonly<{ level: ClusterSummary['health']; word?: string; silent?: boolean; compact?: boolean }>) {
+}: Readonly<{ level: EstateCluster['health']; word?: string; silent?: boolean; compact?: boolean }>) {
   const { word, Icon, tone } = HEALTH[level];
   // The page under the trigger says in words which node is silent; here its mark is enough, and the label says the rest.
   if (silent && compact) return <NodeGlyph state="silent" />;
@@ -96,13 +99,15 @@ function Name({ text, className }: Readonly<{ text: string; className?: string }
 }
 
 /** The environments in their order, each with the entries matching `query`; clusters of no environment last. */
-function grouped(clusters: ClusterSummary[], environments: EnvironmentView[], query: string) {
+function grouped(clusters: EstateCluster[], environments: EnvironmentView[], query: string) {
   const byId = new Map(environments.map((environment) => [environment.id, environment]));
   const needle = query.trim().toLowerCase();
   const entries: Entry[] = clusters
     .map((cluster) => ({ cluster, environment: byId.get(cluster.environmentId ?? '') ?? null }))
     .filter(({ cluster, environment }) =>
-      `${cluster.name} ${environment?.name ?? ''} ${HEALTH[cluster.health].word}`.toLowerCase().includes(needle),
+      `${cluster.name} ${environment?.name ?? ''} ${wordOf(cluster) ?? HEALTH[cluster.health].word}`
+        .toLowerCase()
+        .includes(needle),
     )
     .sort((a, b) => a.cluster.name.localeCompare(b.cluster.name, undefined, { numeric: true }));
   const ordered = [...environments].sort((a, b) => a.sortOrder - b.sortOrder);
@@ -125,7 +130,7 @@ const ENVIRONMENT_WORDS = 16;
 
 /** The health the trigger says: the cluster's own read when there is one, so it agrees with the notices under it. */
 export interface FaceHealth {
-  level: ClusterSummary['health'];
+  level: EstateCluster['health'];
   word?: string;
   /** A node does not answer, which is red on every screen whatever level the cluster is at. */
   silent?: boolean;
@@ -133,7 +138,7 @@ export interface FaceHealth {
 
 function clusterFace({ cluster, environment }: Entry, health: FaceHealth): Face {
   const word = health.word ?? `${HEALTH[health.level].word}${health.silent ? ', a node does not answer' : ''}`;
-  const parts = [`Cluster ${cluster.name}`, environment?.name, nodes(cluster.nodeCount), word];
+  const parts = [`Cluster ${cluster.name}`, environment?.name, sizeOf(cluster), word];
   const showEnvironment = environment !== null && environment.name.length <= ENVIRONMENT_WORDS;
   return {
     label: `${parts.filter(Boolean).join(', ')}. Switch cluster`,
@@ -163,7 +168,8 @@ const ESTATE_NAME = <span className={styles.name}>All clusters</span>;
  * estate, or the list failed, so nothing beside it moves when the clusters arrive.
  */
 export function ClusterSwitcher() {
-  const clusters = useClusters();
+  const clusters = useEstateClusters();
+  const features = useFeatures();
   const environments = useEnvironments();
   const view = useCurrentView();
   const location = useLocation();
@@ -175,6 +181,7 @@ export function ClusterSwitcher() {
   const { can, loading: grantsLoading } = useCan();
   // The open cluster's own read: the same one its notices and views read, so the trigger's health agrees with them,
   // names the cluster while the list loads, and says the health is unknown when the read failed.
+  // A plugin's cluster has no such read, and the list says how it is.
   const detail = useCluster(view?.clusterId ?? null);
   const [search, setSearch] = useState('');
   const combobox = useCombobox({
@@ -222,16 +229,17 @@ export function ClusterSwitcher() {
   };
 
   // A split brain is the most severe health there is, whatever level the read gives.
-  const detailLevel = (): ClusterSummary['health'] | undefined => {
+  const detailLevel = (): EstateCluster['health'] | undefined => {
     if (!detail.data) return undefined;
     if (detail.data.health.splitBrain === 'CRITICAL') return 'CRITICAL';
     const level = detail.data.health.level;
-    return level in HEALTH ? (level as ClusterSummary['health']) : undefined;
+    return level in HEALTH ? (level as EstateCluster['health']) : undefined;
   };
   let health: FaceHealth | undefined;
   if (entry) {
-    if (detail.isError) health = { level: 'UNKNOWN', word: 'Health unknown' };
-    else health = { level: detailLevel() ?? entry.cluster.health, silent: entry.cluster.reachability === 'PARTIAL' };
+    if (entry.cluster.place === 'plugin') health = { level: entry.cluster.health, word: entry.cluster.healthWord };
+    else if (detail.isError) health = { level: 'UNKNOWN', word: 'Health unknown' };
+    else health = { level: detailLevel() ?? entry.cluster.health, silent: entry.cluster.silent };
   }
 
   let face: Face = { label: 'All clusters. Switch cluster', content: ESTATE_NAME };
@@ -285,14 +293,17 @@ export function ClusterSwitcher() {
     else if (!view && place?.clusterId === value) void navigate({ to: place.to, search: place.search as never });
     else {
       const target = all.find((c) => c.id === value);
-      const { to, search } = sameViewOn(value, view, location.search, target?.features);
+      const only = target?.place === 'plugin' ? viewsOf(features, 'plugin') : undefined;
+      const { to, search } = sameViewOn(value, view, location.search, target?.features, only);
       void navigate({ to, search: search as never });
     }
   }
 
   // Entering a cluster paints at once when its detail is already in the cache (ADR-0270).
   const prefetch = (clusterId: string | null | undefined) => {
-    if (clusterId) void queryClient.prefetchQuery(clusterOptions(clusterId));
+    const target = all.find((cluster) => cluster.id === clusterId);
+    if (target?.place === 'plugin') void queryClient.prefetchQuery(pluginClusterOptions(target.id));
+    else if (clusterId) void queryClient.prefetchQuery(clusterOptions(clusterId));
   };
   const prefetchCursor = () =>
     setTimeout(() => {
@@ -302,9 +313,10 @@ export function ClusterSwitcher() {
 
   let empty: string | null = null;
   // One sentence: the server's own cause when it gave one.
-  if (clusters.isError) empty = clusters.error.message.trim() || 'The clusters could not be loaded.';
+  if (clusters.isError) empty = clusters.error?.message.trim() || 'The clusters could not be loaded.';
   else if (all.length === 0) empty = 'No clusters are registered yet.';
   else if (groups.length === 0) empty = `No cluster matches "${search.trim()}".`;
+  if (!empty && clusters.missing) empty = missingWords(clusters.missing);
   const denied = !grantsLoading && !can('cluster:write');
 
   return (
@@ -384,16 +396,16 @@ export function ClusterSwitcher() {
                     <span className={styles.line}>
                       <span className={`${styles.name} ${styles.ellipsis}`}>{cluster.name}</span>
                       {cluster.id === current?.id ? <IconCheck className={styles.icon} aria-hidden /> : null}
-                      <span className={`${styles.dim} ${styles.count}`}>{nodes(cluster.nodeCount)}</span>
+                      <span className={`${styles.dim} ${styles.count}`}>{sizeOf(cluster)}</span>
                     </span>
-                    <Health level={cluster.health} silent={cluster.reachability === 'PARTIAL'} />
+                    <Health level={cluster.health} word={wordOf(cluster)} silent={cluster.silent} />
                   </span>
                 </Combobox.Option>
               ))}
             </Combobox.Group>
           ))}
           {empty ? <Combobox.Empty>{empty}</Combobox.Empty> : null}
-          {clusters.isError ? (
+          {clusters.isError || clusters.missing ? (
             <Combobox.Option value={RETRY} className={styles.retry}>
               <IconRefresh className={styles.icon} aria-hidden />
               <span className={styles.name}>Try again</span>

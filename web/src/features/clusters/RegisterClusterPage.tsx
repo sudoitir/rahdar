@@ -1,6 +1,7 @@
 import { Group, Radio, Text } from '@mantine/core';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 
+import { branding } from '../../branding.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
@@ -13,6 +14,8 @@ import classes from './Clusters.module.css';
 import { versionRangeWords } from './versionRange.ts';
 import type { RegisterSearch } from './registration/draft.ts';
 import { RegisterClusterForm } from './registration/RegisterClusterForm.tsx';
+import { useClusterKindList } from './kinds/api.ts';
+import { RegisterKind } from './kinds/RegisterKind.tsx';
 
 /** The system the address names, or the only loaded one when the address names none. */
 function chosenSystem(list: LoadedSystem[], chosen: string | undefined): LoadedSystem | undefined {
@@ -34,14 +37,22 @@ export function RegisterClusterPage() {
   const navigate = useNavigate();
 
   const list = systems.data ?? [];
-  const selected = chosenSystem(list, chosen);
+  const kinds = useClusterKindList();
+  // Those whose fields the plugin only declares: the page draws the form.
+  const added = (kinds.data ?? []).filter((candidate) => candidate.registration === 'fields');
+  const kind = added.find((candidate) => candidate.kind === chosen);
+  // The only choice is taken without asking, and with a plugin's kind beside it there are two.
+  const selected = chosen || added.length === 0 ? chosenSystem(list, chosen) : undefined;
+  const selectedId = kind?.kind ?? selected?.id ?? '';
 
   let body;
   if (systems.isError) {
     body = <ErrorState error={systems.error} onRetry={() => void systems.refetch()} />;
   } else if (!systems.data) {
     body = <LoadingState label="Loading the broker systems" blockSize="12rem" />;
-  } else if (list.length === 0) {
+  } else if (kinds.isPending) {
+    body = <LoadingState label="Loading the kinds of cluster" blockSize="12rem" />;
+  } else if (list.length === 0 && added.length === 0) {
     body = (
       <EmptyState
         kind="empty"
@@ -52,11 +63,11 @@ export function RegisterClusterPage() {
   } else {
     body = (
       <>
-        <Section title="Broker system">
+        <Section title="System">
           <Radio.Group
-            value={selected?.id ?? ''}
+            value={selectedId}
             onChange={(id) => void navigate({ to: '.', search: { system: id }, replace: true })}
-            aria-label="Broker system"
+            aria-label="System"
           >
             <div className={classes.systems}>
               {list.map((s) => (
@@ -72,13 +83,36 @@ export function RegisterClusterPage() {
                   </Text>
                 </Radio.Card>
               ))}
+              {added.map((k) => (
+                <Radio.Card key={k.kind} value={k.kind} className={classes.systemCard}>
+                  <Group gap="xs" wrap="nowrap">
+                    <Radio.Indicator checked={k.kind === selectedId} />
+                    <Text size="sm" fw="medium">
+                      {k.label}
+                    </Text>
+                  </Group>
+                  <Text size="xs" c="dimmed" mt="xs">
+                    {k.description ?? 'Added by a plugin'}
+                  </Text>
+                </Radio.Card>
+              ))}
             </div>
           </Radio.Group>
         </Section>
-        {chosen && !selected ? (
-          <Notice title="That system is not loaded" tone="warning">
-            {`Rahdar has no driver for "${chosen}". It supports ${list.map((s) => s.name).join(', ')}.`}
+        {kinds.isError ? (
+          <Notice title="Some kinds are missing here" tone="warning">
+            {`${branding.productShortName} could not read the kinds of cluster that plugins add. Reload the page to try again.`}
           </Notice>
+        ) : null}
+        {chosen && !selected && !kind ? (
+          <Notice title="That system is not loaded" tone="warning">
+            {`Neither a driver nor a running plugin offers "${chosen}". Choose one of ${[...list.map((s) => s.name), ...added.map((k) => k.label)].join(', ')}.`}
+          </Notice>
+        ) : null}
+        {kind ? (
+          <Section title={`${kind.label} connection`} key={kind.kind}>
+            <RegisterKind kind={kind} />
+          </Section>
         ) : null}
         {selected ? (
           <Section title={`${selected.name} connection`} key={selected.id}>

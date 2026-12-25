@@ -1,16 +1,17 @@
-import { IconServer2, IconSettings, IconSitemap } from '@tabler/icons-react';
+import { IconLayoutDashboard, IconServer2, IconSettings, IconSitemap } from '@tabler/icons-react';
 import { createRoute } from '@tanstack/react-router';
 
 import { CONTRACT, defineFeature } from '../../kernel/feature.ts';
 import { clusterKey } from '../../kernel/api/request.ts';
 import { clusterRoute, rootRoute } from '../../kernel/routing/roots.ts';
-import { lazyFeatureView } from '../../kernel/routing/lazy.tsx';
+import { lazyFeatureView, lazySlot } from '../../kernel/routing/lazy.tsx';
 import { keys } from './api.ts';
 import { ClusterHeader } from './ClusterHeader.tsx';
 import { ClusterPalette } from './ClusterPalette.tsx';
 import { registerSearch } from './registration/draft.ts';
 import { RemoveClusterSection } from './RemoveClusterSection.tsx';
 import { ClusterSwitcher } from './ClusterSwitcher.tsx';
+import { KindClusterRows } from './kinds/KindClusterRows.tsx';
 import { ConnectionSection } from './ClusterSettings.tsx';
 import { SupportedFeatures } from './SupportedFeatures.tsx';
 import { CertificatesPanel } from './CertificatesPanel.tsx';
@@ -95,10 +96,33 @@ export const clustersFeature = defineFeature({
       permission: 'cluster:read',
     },
   ],
+  kindPages: [
+    {
+      group: 'observe',
+      order: 1,
+      label: 'Overview',
+      icon: IconLayoutDashboard,
+      path: '',
+      hotkey: 'g',
+      permission: 'cluster:read',
+      View: lazySlot(() => import('./kinds/KindOverview.tsx'), 'KindOverview', '24rem'),
+    },
+    {
+      group: 'configuration',
+      order: 30,
+      label: 'Settings',
+      icon: IconSettings,
+      path: 'settings',
+      permission: 'cluster:read',
+      View: lazySlot(() => import('./kinds/KindSettings.tsx'), 'KindSettings', '32rem'),
+    },
+  ],
   estateNav: [{ group: 'overview', order: 10, label: 'Clusters', icon: IconServer2, path: 'clusters', hotkey: 'c' }],
   palette: ClusterPalette,
   slots: {
     'shell.context': [{ id: 'clusters-switcher', order: 10, Component: ClusterSwitcher }],
+    // Over the brokers' own dashboard: nothing while every one of them is well.
+    'estate.dashboard': [{ id: 'clusters-of-plugins', order: 5, Component: KindClusterRows }],
     'cluster.header': [{ id: 'clusters-header', order: 10, Component: ClusterHeader }],
     'settings.sections': [
       {

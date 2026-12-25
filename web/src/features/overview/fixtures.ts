@@ -32,7 +32,7 @@ export function shellWith(body: () => Response | ClusterOverviewView, system = A
   const { metrics } = lists;
   server.use(
     http.get('*/api/v1/clusters', () =>
-      HttpResponse.json(paged([{ id: CLUSTER, name: 'prod', health: 'OK', nodeCount: 2 }])),
+      HttpResponse.json(paged([{ id: CLUSTER, name: 'prod', system, health: 'OK', nodeCount: 2 }])),
     ),
     http.get('*/api/v1/environments', () => HttpResponse.json(paged([]))),
     http.get('*/api/v1/auth/me', () =>

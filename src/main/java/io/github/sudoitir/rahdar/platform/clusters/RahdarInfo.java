@@ -2,10 +2,13 @@ package io.github.sudoitir.rahdar.platform.clusters;
 
 import io.github.sudoitir.rahdar.kernel.plugin.PluginApi;
 import io.github.sudoitir.rahdar.kernel.plugin.RahdarVersion;
+import io.github.sudoitir.rahdar.kernel.security.ClusterSource;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -25,6 +28,7 @@ public class RahdarInfo {
     private final RahdarVersion rahdarVersion;
     private final ClusterDirectory clusters;
     private final PermissionResolver perm;
+    private final List<ClusterSource> others;
 
     /** The running Rahdar version, such as {@code 2026.10.1}; empty for a development build. */
     public Optional<String> version() {
@@ -42,17 +46,22 @@ public class RahdarInfo {
 
     /**
      * The cluster's display name, when the current caller may see it: they hold {@code cluster:read} on
-     * it, or a team of theirs has queues or addresses on it.
+     * it, or a team of theirs has queues or addresses on it. A cluster whose kind a plugin adds has one too.
      */
     public Optional<String> clusterName(UUID clusterId) {
         if (clusterId == null || !perm.canSeeCluster(clusterId)) {
             return Optional.empty();
         }
-        return clusters.cluster(clusterId).map(RegisteredCluster::getName);
+        return clusters.cluster(clusterId)
+                .map(RegisteredCluster::getName)
+                .or(() -> others.stream()
+                        .map(source -> source.name(clusterId))
+                        .filter(Objects::nonNull)
+                        .findFirst());
     }
 
     /**
-     * The clusters the current caller may see (as {@link #clusterName}), by id, with their display
+     * The message-broker clusters the current caller may see (as {@link #clusterName}), by id, with their display
      * names, ordered by name. Names are not unique, so a plugin that accepts a name must say when
      * it matches more than one cluster.
      */
@@ -61,7 +70,7 @@ public class RahdarInfo {
     }
 
     /**
-     * The clusters on which the current caller holds {@code permission}, by id, with their display names,
+     * The message-broker clusters on which the current caller holds {@code permission}, by id, with their display names,
      * ordered by name (ADR-0237), so a plugin never filters the cluster list by hand. For a permission that
      * acts on queues or addresses, a cluster is listed only where a grant reaches the whole cluster, never for
      * what a team's patterns or shares give on some of its queues: every cluster listed may be acted on as a

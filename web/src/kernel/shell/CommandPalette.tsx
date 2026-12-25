@@ -9,6 +9,7 @@ import { isPollingPaused, setPollingPaused, usePollingPaused } from '../api/poll
 import { useCan } from '../auth/useCan.ts';
 import type { EstateNavContribution, ModuleId, PaletteGroup, PaletteSource } from '../feature.ts';
 import { useFeatures } from '../features.ts';
+import { useClusterPlace } from '../clusters/pluginClusters.ts';
 import { useClusterKinds } from './useClusterSystem.ts';
 import { featureStatus, supportedFeaturesLink } from './useClusterFeature.ts';
 import { navGroups } from '../registry.ts';
@@ -88,6 +89,9 @@ export function CommandPalette() {
   const navigate = useNavigate();
   const params = useParams({ strict: false }) as { clusterId?: string };
   const clusterId = params.clusterId;
+  const place = useClusterPlace(clusterId);
+  // What the features find, and the views people saved, are a broker's.
+  const brokerId = place === 'plugin' ? undefined : clusterId;
   const paused = usePollingPaused();
   const scheme = useColorSchemeToggle();
   const [density, setDensity] = useDensity();
@@ -115,7 +119,7 @@ export function CommandPalette() {
 
   const { data: views } = useSavedViews();
   const [singleKey] = useSingleKeyShortcuts();
-  const viewLetters = useMemo(() => viewHotkeys(features), [features]);
+  const viewLetters = useMemo(() => viewHotkeys(features, place), [features, place]);
   const estateLetters = useMemo(() => estateHotkeys(features), [features]);
   const shortcuts = useActiveShortcuts();
   // A hidden feature is offered from two characters on, and named in its own sidebar group.
@@ -157,7 +161,7 @@ export function CommandPalette() {
 
     // A cluster's views open on the open cluster, so outside one only the estate's are offered.
     const openable = (views ?? []).flatMap((view) => {
-      const to = addressOf(view.page, clusterId);
+      const to = addressOf(view.page, brokerId);
       const pageLabel = to && matchViewPage(to, features)?.label;
       return to && pageLabel ? [{ view, to, pageLabel }] : [];
     });
@@ -200,7 +204,7 @@ export function CommandPalette() {
             })
         : [];
       for (const navGroup of NAV_GROUPS) {
-        const shown = navGroups(features, ledger).find((g) => g.id === navGroup.id)?.items ?? [];
+        const shown = navGroups(features, ledger, place).find((g) => g.id === navGroup.id)?.items ?? [];
         const missing = hidden.filter((item) => item.group === navGroup.id);
         if (shown.length === 0 && missing.length === 0) continue;
         out.push({
@@ -293,6 +297,8 @@ export function CommandPalette() {
     return out;
   }, [
     clusterId,
+    brokerId,
+    place,
     navigate,
     paused,
     scheme,
@@ -348,7 +354,7 @@ export function CommandPalette() {
             key={feature.id}
             feature={feature.id}
             Palette={feature.palette}
-            clusterId={clusterId}
+            clusterId={brokerId}
             query={debounced}
             opened={opened}
             onReport={onReport}
@@ -369,7 +375,7 @@ export function CommandPalette() {
         nothingFound={
           query.trim().length === 1
             ? 'Type one more character to search subscriptions and features.'
-            : `Nothing matches "${query.trim()}".${clusterId ? ' To act on a subscription, type the action, then its name.' : ''}`
+            : `Nothing matches "${query.trim()}".${brokerId ? ' To act on a subscription, type the action, then its name.' : ''}`
         }
         highlightQuery
         classNames={PALETTE_CLASSES}
@@ -382,7 +388,7 @@ export function CommandPalette() {
           onKeyDown: (event) => {
             if (event.key === 'ArrowDown' || event.key === 'ArrowUp') moved.current = true;
           },
-          placeholder: clusterId
+          placeholder: brokerId
             ? 'Jump to a view, or type an action: pause orders'
             : 'Jump to a view, cluster or subscription…',
           'aria-label': 'Search views, clusters and subscriptions',

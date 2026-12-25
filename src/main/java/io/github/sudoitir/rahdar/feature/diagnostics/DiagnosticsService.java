@@ -12,6 +12,7 @@ import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.settings.SecretRotationService;
 import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterService;
+import io.github.sudoitir.rahdar.platform.pluginclusters.PluginClusterService;
 import java.lang.management.ManagementFactory;
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
@@ -56,6 +57,7 @@ public class DiagnosticsService {
     private final SettingsService settings;
     private final SecretRotationService secrets;
     private final ClusterService clusters;
+    private final PluginClusterService pluginClusters;
     private final FeatureRegistry features;
     private final PluginHost plugins;
     private final HealthContributorRegistry health;
@@ -71,6 +73,7 @@ public class DiagnosticsService {
             SettingsService settings,
             SecretRotationService secrets,
             ClusterService clusters,
+            PluginClusterService pluginClusters,
             FeatureRegistry features,
             PluginHost plugins,
             HealthContributorRegistry health,
@@ -84,6 +87,7 @@ public class DiagnosticsService {
         this.settings = settings;
         this.secrets = secrets;
         this.clusters = clusters;
+        this.pluginClusters = pluginClusters;
         this.features = features;
         this.plugins = plugins;
         this.health = health;
@@ -232,6 +236,19 @@ public class DiagnosticsService {
                 "clusters",
                 clusters.list().stream()
                         .map(c -> Map.of("name", c.name(), "health", c.health(), "nodes", c.nodeCount()))
+                        .toList());
+        about.put(
+                "pluginClusters",
+                pluginClusters.list(null, null).stream()
+                        .map(c -> Map.of(
+                                "name",
+                                c.name(),
+                                "kind",
+                                c.kind(),
+                                "plugin",
+                                c.pluginState(),
+                                "health",
+                                c.health() == null ? "never looked at" : c.health()))
                         .toList());
         return about;
     }

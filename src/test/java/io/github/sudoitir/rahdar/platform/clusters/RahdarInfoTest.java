@@ -6,6 +6,7 @@ import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.rahdar.kernel.plugin.PluginProperties;
 import io.github.sudoitir.rahdar.kernel.plugin.RahdarVersion;
+import io.github.sudoitir.rahdar.kernel.security.ClusterSource;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import java.util.List;
 import java.util.Map;
@@ -21,6 +22,7 @@ class RahdarInfoTest {
 
     private final ClusterDirectory clusters = mock(ClusterDirectory.class);
     private final PermissionResolver perm = mock(PermissionResolver.class);
+    private final ClusterSource others = mock(ClusterSource.class);
 
     @SuppressWarnings("unchecked")
     private RahdarInfo info(String version) {
@@ -28,7 +30,7 @@ class RahdarInfoTest {
         when(noBuildInfo.getIfAvailable()).thenReturn(null);
         var rahdarVersion =
                 new RahdarVersion(noBuildInfo, new PluginProperties(version, false, null, null, null, null, null));
-        return new RahdarInfo(rahdarVersion, clusters, perm);
+        return new RahdarInfo(rahdarVersion, clusters, perm, List.of(others));
     }
 
     @Test
@@ -69,6 +71,15 @@ class RahdarInfoTest {
         when(perm.canSeeCluster(CLUSTER)).thenReturn(true);
 
         assertThat(info(null).clusterName(CLUSTER)).contains("payments");
+    }
+
+    @Test
+    void namesAClusterOfAPluginsKindOnlyToWhoCanSeeIt() {
+        when(others.name(CLUSTER)).thenReturn("invoices-notes");
+        assertThat(info(null).clusterName(CLUSTER)).isEmpty();
+
+        when(perm.canSeeCluster(CLUSTER)).thenReturn(true);
+        assertThat(info(null).clusterName(CLUSTER)).contains("invoices-notes");
     }
 
     @Test

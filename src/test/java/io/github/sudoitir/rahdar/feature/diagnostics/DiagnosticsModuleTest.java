@@ -10,6 +10,7 @@ import io.github.sudoitir.rahdar.platform.broker.EndpointPolicy;
 import io.github.sudoitir.rahdar.platform.broker.NodeCallLimiter;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
+import io.github.sudoitir.rahdar.platform.outbound.OutboundClients;
 import io.github.sudoitir.rahdar.support.ModuleIntegrationTest;
 import io.github.sudoitir.rahdar.system.artemis.ArtemisNodes;
 import org.springframework.modulith.test.ApplicationModuleTest;
@@ -58,4 +59,8 @@ class DiagnosticsModuleTest extends ModuleIntegrationTest {
     /** The clusters module, a direct dependency, names each cluster's kinds. */
     @MockitoBean
     ClusterKinds clusterKinds;
+
+    /** The plugin clusters module, a direct dependency, reaches what a plugin's cluster is through it. */
+    @MockitoBean
+    OutboundClients outboundClients;
 }

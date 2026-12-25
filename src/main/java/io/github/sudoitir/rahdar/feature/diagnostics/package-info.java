@@ -17,7 +17,8 @@
             "kernel.settings",
             "kernel.settings::web",
             "platform.clusters",
-            "platform.clusters::web"
+            "platform.clusters::web",
+            "platform.pluginclusters"
         })
 package io.github.sudoitir.rahdar.feature.diagnostics;
 

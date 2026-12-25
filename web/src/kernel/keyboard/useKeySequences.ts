@@ -1,11 +1,13 @@
 import { useEffect, useRef } from 'react';
 import { useNavigate, useParams } from '@tanstack/react-router';
 
-import { FEATURE_IDS, type EstateNavContribution, type NavContribution } from '../feature.ts';
+import { FEATURE_IDS, type EstateNavContribution, type NavContribution, type RahdarFeature } from '../feature.ts';
 import { KERNEL_ESTATE_NAV } from '../nav/estateNav.ts';
 import { clusterViewPath } from '../nav/viewPath.ts';
 import { useFeatures } from '../features.ts';
 import { featureStatus, supportedFeaturesLink, type ClusterFeatures } from '../shell/useClusterFeature.ts';
+import { viewsOf } from '../registry.ts';
+import { useClusterPlace, type ClusterPlace } from '../clusters/pluginClusters.ts';
 import { notify } from '../../ui/notify.ts';
 import { useClusterKinds } from '../shell/useClusterSystem.ts';
 import { focusFilter } from './filterShortcut.ts';
@@ -30,13 +32,16 @@ const BUILT_IN = new Set<string>(FEATURE_IDS);
  * can never take a letter an operator already relies on (ADR-0109). A letter whose view the cluster cannot do still
  * answers, with why it is off here (ADR-0258), so it never goes to a page that is not there.
  */
-export function viewHotkeys(features: { id: string; nav?: NavContribution[] }[]): Map<string, NavContribution> {
+export function viewHotkeys(
+  features: Pick<RahdarFeature, 'id' | 'nav' | 'kindPages'>[],
+  place: ClusterPlace = 'broker',
+): Map<string, NavContribution> {
   const out = new Map<string, NavContribution>();
-  for (const feature of features) {
-    if (!BUILT_IN.has(feature.id)) continue;
-    for (const item of feature.nav ?? []) {
-      if (item.hotkey && !out.has(item.hotkey)) out.set(item.hotkey, item);
-    }
+  for (const item of viewsOf(
+    features.filter((feature) => BUILT_IN.has(feature.id)),
+    place,
+  )) {
+    if (item.hotkey && !out.has(item.hotkey)) out.set(item.hotkey, item);
   }
   return out;
 }
@@ -139,10 +144,12 @@ export function useKeySequences(toggleNav: () => void) {
   const features = useFeatures();
   const cluster = useClusterKinds(clusterId);
   const ledger = cluster?.features;
+  const place = useClusterPlace(clusterId);
+  const hotkeys = viewHotkeys(features, place);
   const pendingUntil = useRef(0);
   const estate = estateHotkeys(features);
-  const state = useRef({ navigate, clusterId, hotkeys: viewHotkeys(features), estate, ledger });
-  state.current = { navigate, clusterId, hotkeys: viewHotkeys(features), estate, ledger };
+  const state = useRef({ navigate, clusterId, hotkeys, estate, ledger });
+  state.current = { navigate, clusterId, hotkeys, estate, ledger };
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
