@@ -13028,7 +13028,8 @@ export interface components {
             required: boolean;
             secret: boolean;
             options: components["schemas"]["PluginClusterChoice"][];
-            defaultValue?: null;
+            /** @description A text, a number or a boolean; null when the field starts empty. */
+            defaultValue?: unknown;
             help?: string | null;
             showWhen?: components["schemas"]["PluginClusterShownWhen"] | null;
         };
@@ -13046,7 +13047,8 @@ export interface components {
         };
         PluginClusterShownWhen: {
             field: string;
-            equals: unknown;
+            /** @description A text, a number or a boolean. */
+            value: unknown;
         };
         PluginClusterSignInView: {
             type: string;

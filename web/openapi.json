@@ -68858,7 +68858,7 @@
             }
           },
           "defaultValue" : {
-            "type" : "null"
+            "description" : "A text, a number or a boolean; null when the field starts empty."
           },
           "help" : {
             "type" : [ "string", "null" ]
@@ -68919,9 +68919,11 @@
           "field" : {
             "type" : "string"
           },
-          "equals" : { }
+          "value" : {
+            "description" : "A text, a number or a boolean."
+          }
         },
-        "required" : [ "equals", "field" ]
+        "required" : [ "field", "value" ]
       },
       "PluginClusterSignInView" : {
         "type" : "object",

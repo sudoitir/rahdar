@@ -30,7 +30,9 @@ public final class PluginClusterViews {
     /** The field is shown while an earlier one has this value. */
     public record PluginClusterShownWhen(
             @Schema(requiredMode = REQUIRED) String field,
-            @Schema(requiredMode = REQUIRED) Object equals) {}
+
+            @Schema(requiredMode = REQUIRED, description = "A text, a number or a boolean.")
+            Object value) {}
 
     public record PluginClusterChoice(
             @Schema(requiredMode = REQUIRED) String value,
@@ -59,7 +61,10 @@ public final class PluginClusterViews {
             @Schema(requiredMode = REQUIRED) boolean required,
             @Schema(requiredMode = REQUIRED) boolean secret,
             @Schema(requiredMode = REQUIRED) List<PluginClusterChoice> options,
-            @Schema(nullable = true) Object defaultValue,
+            // Not "nullable": of a value of any type that leaves the type null alone.
+            @Schema(description = "A text, a number or a boolean; null when the field starts empty.")
+            Object defaultValue,
+
             @Schema(nullable = true) String help,
             @Schema(nullable = true) PluginClusterShownWhen showWhen) {}
 
