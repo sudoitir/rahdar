@@ -17,12 +17,14 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** Two fake replicas that tick by hand: only one that runs the plugin looks after its clusters. */
 class PluginClusterOwnershipTest extends PostgresIntegrationTest {
@@ -87,6 +89,25 @@ class PluginClusterOwnershipTest extends PostgresIntegrationTest {
 
         assertThat(without.owned()).isEmpty();
         assertThat(with.owned()).hasSize(12);
+    }
+
+    @Test
+    void givingOneUpDoesNotWaitForWhoeverDeletesIt() {
+        PluginClusterOwnership first = replica(one);
+        serving.add(one);
+        first.tick();
+        serving.clear();
+
+        new TransactionTemplate(transactions).executeWithoutResult(_ -> {
+            jdbc.queryForList("SELECT id FROM plugin_cluster WHERE kind = ? FOR UPDATE", kind);
+            assertThat(CompletableFuture.runAsync(first::tick)).succeedsWithin(Duration.ofSeconds(5));
+        });
+        assertThat(jdbc.queryForObject(
+                        "SELECT count(*) FROM plugin_cluster_lease l JOIN plugin_cluster c ON c.id = l.cluster_id"
+                                + " WHERE c.kind = ? AND l.expires_at > now()",
+                        Integer.class,
+                        kind))
+                .isZero();
     }
 
     @Test
