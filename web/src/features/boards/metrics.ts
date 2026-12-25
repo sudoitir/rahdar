@@ -1,29 +1,25 @@
 import { formatCount, formatExact, formatRate } from '../../kernel/metrics/axis.ts';
+import { METRICS, metricById, type CatalogueMetric } from '../../kernel/metrics/catalogue.ts';
 import type { Panel } from './api.ts';
 
 export interface BoardMetric {
   id: string;
-  /** As a title and in the picker. */
   label: string;
   /** Written after a figure; empty for a count. */
   unit: string;
-  /** Fewer is worse, so a limit is reached from above. */
   fewerIsWorse?: boolean;
 }
 
-export const BOARD_METRICS: readonly BoardMetric[] = [
-  { id: 'openbroker.backlog', label: 'Messages waiting', unit: '' },
-  { id: 'openbroker.enqueued', label: 'Messages in', unit: '/s' },
-  { id: 'openbroker.acknowledged', label: 'Messages out', unit: '/s' },
-  { id: 'openbroker.expired', label: 'Messages expired', unit: '/s' },
-  { id: 'openbroker.in_flight', label: 'Messages in flight', unit: '' },
-  { id: 'openbroker.scheduled', label: 'Messages scheduled', unit: '' },
-  { id: 'openbroker.consumer.count', label: 'Consumers', unit: '', fewerIsWorse: true },
-];
+const boardMetric = (m: CatalogueMetric): BoardMetric => ({ ...m, unit: m.unit === 'per_second' ? '/s' : '' });
+
+/** What a panel can draw. */
+export const BOARD_METRICS: readonly BoardMetric[] = METRICS.filter((m) => m.history).map(boardMetric);
 
 /** A metric of a newer release is shown by its id. */
-export const metricOf = (id: string | null | undefined): BoardMetric =>
-  BOARD_METRICS.find((m) => m.id === id) ?? { id: id ?? '', label: id ?? '', unit: '' };
+export const metricOf = (id: string | null | undefined): BoardMetric => {
+  const known = metricById(id);
+  return known ? boardMetric(known) : { id: id ?? '', label: id ?? '', unit: '' };
+};
 
 /** On an axis and at a line's end. */
 export const short = (metric: BoardMetric) => (value: number) => {

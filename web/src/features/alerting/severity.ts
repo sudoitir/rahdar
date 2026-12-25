@@ -1,17 +1,11 @@
+import { metricById } from '../../kernel/metrics/catalogue.ts';
+
 /** A severity in a word, and how much attention it needs: only a warning or a critical alert is marked. */
 export function severityTone(severity: string): { word: string; tone: 'neutral' | 'warning' | 'danger' } {
   if (severity === 'CRITICAL') return { word: 'critical', tone: 'danger' };
   if (severity === 'WARNING') return { word: 'warning', tone: 'warning' };
   return { word: 'info', tone: 'neutral' };
 }
-
-export const GAUGE_METRICS = [
-  'openbroker.backlog',
-  'openbroker.consumer.count',
-  'openbroker.in_flight',
-  'openbroker.scheduled',
-] as const;
-export const RATE_METRICS = ['openbroker.enqueued', 'openbroker.acknowledged', 'openbroker.expired'] as const;
 
 /**
  * Derived metrics are computed from more than one reading (ADR-0044). Their
@@ -22,17 +16,10 @@ export const DERIVED_METRICS = ['oldestWaiting', 'ackRatePerConsumer', 'consumer
 
 export function metricKind(metric: string): 'gauge' | 'rate' | 'derived' {
   if ((DERIVED_METRICS as readonly string[]).includes(metric)) return 'derived';
-  return (RATE_METRICS as readonly string[]).includes(metric) ? 'rate' : 'gauge';
+  return metricById(metric)?.unit === 'per_second' ? 'rate' : 'gauge';
 }
 
-const METRIC_LABELS: Record<string, string> = {
-  'openbroker.backlog': 'openbroker.backlog: messages waiting',
-  'openbroker.consumer.count': 'openbroker.consumer.count: consumers attached',
-  'openbroker.in_flight': 'openbroker.in_flight: delivered, not yet acknowledged',
-  'openbroker.scheduled': 'openbroker.scheduled: held for later delivery',
-  'openbroker.enqueued': 'openbroker.enqueued: messages in per second',
-  'openbroker.acknowledged': 'openbroker.acknowledged: messages acknowledged per second',
-  'openbroker.expired': 'openbroker.expired: messages expired per second',
+const DERIVED_LABELS: Record<string, string> = {
   oldestWaiting: 'oldestWaiting: seconds the oldest message has waited',
   ackRatePerConsumer: 'ackRatePerConsumer: slow consumers',
   consumerHealth: 'consumerHealth: consumer health verdict',
@@ -55,7 +42,8 @@ export function isVerdictMetric(metric: string): boolean {
 }
 
 export function metricLabel(metric: string): string {
-  return METRIC_LABELS[metric] ?? metric;
+  const known = metricById(metric);
+  return known ? `${metric}: ${known.description}` : (DERIVED_LABELS[metric] ?? metric);
 }
 
 /**

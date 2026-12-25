@@ -27,7 +27,6 @@ import io.github.sudoitir.rahdar.platform.broker.BrokerConnections;
 import io.github.sudoitir.rahdar.platform.broker.BrokerFailures;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.BrokerNotifications;
-import io.github.sudoitir.rahdar.platform.broker.BrokerProblems;
 import io.github.sudoitir.rahdar.platform.broker.BrokerTarget;
 import io.github.sudoitir.rahdar.platform.broker.BrokerVersion;
 import io.github.sudoitir.rahdar.platform.broker.CoreConnectionSettings;
@@ -777,10 +776,20 @@ public class ClusterService {
         return healthEvaluators.stream()
                 .filter(e -> e.system().equals(system))
                 .findFirst()
-                .orElseThrow(() -> new ConflictException(
-                        BrokerProblems.UNSUPPORTED_ON_SYSTEM,
-                        "Rahdar cannot judge the health of a " + system + " cluster."))
-                .evaluate(clusterId, logical, coreRejected);
+                .map(e -> e.evaluate(clusterId, logical, coreRejected))
+                .orElseGet(() -> notJudged(clusterId, system));
+    }
+
+    /** One cluster nobody can judge is unknown; it never takes the list of all the others with it. */
+    private static ClusterHealth notJudged(UUID clusterId, String system) {
+        return new ClusterHealth(
+                clusterId,
+                ClusterHealth.Level.UNKNOWN,
+                List.of(),
+                SplitBrainStatus.NONE,
+                false,
+                List.of("Rahdar cannot judge the health of a " + system + " cluster."),
+                List.of());
     }
 
     /**

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { assistant, close, cluster, header, hero, hold, no, systems } from './content';
-import { QUICKSTART, TRY } from './quickstart';
+import { AGENT, QUICKSTART, TRY } from './quickstart';
 import SiteHeader from './chrome/SiteHeader.vue';
 import SiteFooter from './chrome/SiteFooter.vue';
 import CodeBlock from './parts/CodeBlock.vue';
@@ -39,6 +39,9 @@ onBeforeUnmount(() => head?.disconnect());
           <h2 class="rd-trylabel">{{ hero.tryLabel }}</h2>
           <CodeBlock :lines="[TRY]" :copy="hero.copy" :copied="hero.copied" />
           <p class="rd-note">{{ hero.needs }}</p>
+          <h2 class="rd-trylabel">{{ hero.agentLabel }}</h2>
+          <CodeBlock :lines="[AGENT]" :copy="hero.copy" :copied="hero.copied" />
+          <p class="rd-note">{{ hero.agentNote }}</p>
         </div>
         <figure>
           <ShotFrame :id="hero.shot.id" :alt="hero.shot.alt" />
@@ -139,6 +142,7 @@ onBeforeUnmount(() => head?.disconnect());
         <p class="rd-links rd-actions">
           <a class="rd-btn" href="https://github.com/sudoitir/rahdar">{{ close.star }}</a>
           <a class="rd-link" :href="close.quickstart.href">{{ close.quickstart.text }}</a>
+          <a class="rd-link" :href="close.kubernetes.href">{{ close.kubernetes.text }}</a>
           <a class="rd-link" :href="close.trust.href">{{ close.trust.text }}</a>
         </p>
       </section>

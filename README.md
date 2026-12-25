@@ -39,6 +39,18 @@ When it is ready it prints the address, the user name and the password. The firs
 it takes about a minute. It needs Docker with Compose 2.23.1 or later and about 3 GB of memory, answers on your computer
 only, and keeps nothing: press Ctrl+C to stop it, and `docker compose -p rahdar-try down -v` removes it.
 
+## Let your coding agent install it
+
+Paste this into Claude Code, Codex, Cursor or another agent that can run commands:
+
+```text
+Read and follow https://rahdar.dev/deploy/SKILL.md
+```
+
+It asks what you need (a trial, Docker or Kubernetes, a new database or yours), shows what it will do, and installs it. In
+Claude Code you can also add it as a plugin: `/plugin marketplace add sudoitir/rahdar`, then `/plugin install rahdar@rahdar`.
+To do it yourself, read on.
+
 ## Quickstart
 
 To install it for your own brokers: Rahdar and its Postgres, from the published image. Your brokers stay as they are: you

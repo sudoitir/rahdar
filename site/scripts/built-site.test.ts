@@ -63,6 +63,7 @@ function site(overrides: Record<string, string | null> = {}): Dist {
     'fa/llms.txt': llms,
     'zh/llms.txt': llms,
     'llms-full.txt': '# Rahdar\n',
+    'deploy/SKILL.md': '---\nname: deploy-rahdar\n---\n',
     'fa/reference/adr/0001-x.html': redirectStub(ORIGIN, '/reference/adr/0001-x'),
     'zh/reference/adr/0001-x.html': redirectStub(ORIGIN, '/reference/adr/0001-x'),
     'fa/problems/stale-preview.html': redirectStub(ORIGIN, '/problems/stale-preview'),
@@ -201,6 +202,10 @@ test('a Markdown copy starts with its title, names its source and links nothing 
   has(run(site({ 'guide/kafka.md': 'Kafka\n\nSource: ' + ORIGIN + 'guide/kafka\n' })), /must start with the title/);
   has(run(site({ 'guide/kafka.md': '# Kafka\n\nSource: elsewhere\n' })), /must name its source/);
   has(run(site({ 'guide/kafka.md': '# Kafka\n\nSource: ' + ORIGIN + 'guide/kafka\n\n[q](/guide/quickstart)\n' })), /root-relative/);
+});
+
+test('the skill for coding agents is there, although it has no page', () => {
+  has(run(site({ 'deploy/SKILL.md': null })), /deploy\/SKILL.md.*missing/);
 });
 
 test('a noindex page, the home and an orphan have no Markdown copy', () => {

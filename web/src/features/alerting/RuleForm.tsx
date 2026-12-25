@@ -2,6 +2,7 @@ import { Button, Checkbox, MultiSelect, NumberInput, Select, Text, TextInput } f
 import { useForm } from '@mantine/form';
 import type { ReactNode } from 'react';
 
+import { METRICS } from '../../kernel/metrics/catalogue.ts';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
 
 import type { AlertRuleRequest, AlertRuleView, NotificationChannelView, PluginMetricView } from './api.ts';
@@ -10,9 +11,7 @@ import {
   CLUSTER_DEGRADED_TEMPLATE,
   COMPARATORS,
   DERIVED_METRICS,
-  GAUGE_METRICS,
   METRIC_NOTES,
-  RATE_METRICS,
   CONFIG_DRIFT_TEMPLATE,
   INSTALLATION_CONDITIONS,
   SETUP_RISK_TEMPLATE,
@@ -28,7 +27,7 @@ import classes from './Alerting.module.css';
 
 /** Rahdar's own metrics; one the cluster's system cannot answer stays listed, disabled, with its system named. */
 function rahdarMetricOptions(system: string | undefined) {
-  return [...GAUGE_METRICS, ...RATE_METRICS, ...DERIVED_METRICS].map((m) => {
+  return [...METRICS.map((m) => m.id), ...DERIVED_METRICS].map((m) => {
     const unavailable = unavailableOn(system, m);
     return {
       value: m,

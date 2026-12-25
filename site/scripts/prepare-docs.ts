@@ -288,6 +288,10 @@ await cp(join(REPO, 'docs/img'), join(SRC, 'public/img'), { recursive: true });
 // The product's mark has one home, the app's own public folder; the site and the README use it.
 await cp(join(REPO, 'web/public/favicon.svg'), join(SRC, 'public/favicon.svg'));
 
+// The skill an agent is told to read is the plugin's own file, at an address that keeps answering.
+await mkdir(join(SRC, 'public/deploy'), { recursive: true });
+await cp(join(REPO, 'agent-plugins/rahdar/skills/deploy-rahdar/SKILL.md'), join(SRC, 'public/deploy/SKILL.md'));
+
 // The lockups are never retyped: the home's header takes them from the brand folder (ADR-0246).
 for (const name of ['rahdar-horizontal-light.svg', 'rahdar-horizontal-dark.svg']) {
   await cp(join(REPO, 'brand', name), join(SRC, 'public/brand', name));
