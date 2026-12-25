@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
 # Breaking-change gate for the plugin API (ADR-0315): compares docs/plugin-api.txt, which PluginApiSurfaceTest
-# writes, with the same file of the newest release. A line that is gone, or a new abstract method on a type that
-# was already there, breaks a plugin built for that release. It passes only when Contract.VERSION was raised since.
+# writes, with the same file of the newest release. A line that is gone, or one more method to implement on a type
+# that was already there, breaks a plugin built for that release. It passes only when Contract.VERSION was raised since.
 #
 #   scripts/plugin-api-compat.sh [RELEASE]     RELEASE defaults to the newest release tag
 #
@@ -14,8 +14,9 @@ CONTRACT=src/main/java/io/github/sudoitir/rahdar/kernel/plugin/Contract.java
 TAB=$(printf '\t')
 
 # Read the tags whole: with pipefail, a reader that stops early would fail the pipeline.
-tags=$(git tag -l | grep -E '^[0-9]{4}\.[0-9]{2}\.[0-9]+$' | sort -t. -k1,1n -k2,2n -k3,3n)
+tags=$(git tag -l | grep -E '^[0-9]{4}\.[0-9]{2}\.[0-9]+$' | sort -t. -k1,1n -k2,2n -k3,3n) || true
 RELEASE=${1:-$(tail -n 1 <<<"$tags")}
+[ -n "$RELEASE" ] || { echo "::error::no release tag here (fetch the tags)" >&2; exit 2; }
 
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
@@ -27,10 +28,11 @@ fi
 
 LC_ALL=C sort "$dir/base" > "$dir/old"
 LC_ALL=C sort "$FILE" > "$dir/new"
-LC_ALL=C comm -23 "$dir/old" "$dir/new" > "$dir/gone"
+# A method that no longer has to be implemented breaks nobody.
+LC_ALL=C comm -23 "$dir/old" "$dir/new" | grep -v "${TAB}must implement " > "$dir/gone" || true
 cut -f1 "$dir/old" | LC_ALL=C sort -u > "$dir/types"
 LC_ALL=C comm -13 "$dir/old" "$dir/new" \
-  | awk -F"$TAB" 'NR == FNR { known[$1] = 1; next } ($1 in known) && $2 ~ / abstract .*\(/' "$dir/types" - > "$dir/owed"
+  | awk -F"$TAB" 'NR == FNR { known[$1] = 1; next } ($1 in known) && $2 ~ /^must implement /' "$dir/types" - > "$dir/owed"
 
 if [ ! -s "$dir/gone" ] && [ ! -s "$dir/owed" ]; then
   echo "The plugin API of $RELEASE is intact."

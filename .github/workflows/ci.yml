@@ -75,6 +75,9 @@ jobs:
               - '.mvn/**'
               # ObservabilityAssetsIntegrationTest reads the dashboards and rules.
               - 'deploy/observability/**'
+              # The plugin API and what compares it (ADR-0315).
+              - 'docs/plugin-api.txt'
+              - 'scripts/plugin-api-compat.sh'
             web:
               - *ci
               - 'web/**'

@@ -25,8 +25,8 @@ also refuses every older plugin whenever any part of the API breaks.
    what it is `of`: `broker`, a kind, or `installation`. One replica owns each cluster and polls it, and metrics and
    alerts follow that poll.
 4. **What a plugin can compile against is a committed file**, `docs/plugin-api.txt`, written by a test. Every pull request is
-   compared with the newest release: a member that is gone, or a new method that an existing implementation lacks, needs
-   a raised contract. japicmp compares with Maven Central only when a version is published there, which is too late, and
+   compared with the newest release: a member that is gone, a constant with another value, or one more method to
+   implement needs a raised contract. japicmp compares with Maven Central only when a version is published there, which is too late, and
    stays until the contract number itself is replaced.
 
 ## Consequences
@@ -34,7 +34,9 @@ also refuses every older plugin whenever any part of the API breaks.
 - The estate has two collections in the API, and one list on the screen.
 - A type becomes plugin API by `@PluginApi` alone. `kernel.core` depends on no module, so its two exceptions that the
   guards throw are named in `PluginApiTypes`.
-- A member linked to one of Rahdar's own types is left out of the file, and so is a bean's constructor: neither is for a plugin.
+- A member that needs or hands out one of Rahdar's own types is left out of the file, and so is a bean's constructor:
+  neither is for a plugin.
+- Point 4 comes with this record. Points 1 to 3 are the direction, and are built after it.
 
 ## Alternatives considered
 

@@ -5,7 +5,7 @@ import io.github.sudoitir.rahdar.kernel.core.ResourceForbiddenException;
 import io.github.sudoitir.rahdar.kernel.plugin.PluginApi;
 import java.util.Set;
 
-/** Which of Rahdar's types a plugin may use: the one rule behind the published surface (ADR-0315). */
+/** Which of Rahdar's types a plugin may use: the rule behind {@code docs/plugin-api.txt} (ADR-0315). */
 public final class PluginApiTypes {
 
     /** What the API's own guards throw. {@code kernel.core} depends on no module, so it cannot carry the annotation. */

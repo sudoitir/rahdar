@@ -1,58 +1,66 @@
+feature.alerting.ChannelSummary	is a java.lang.Record
 feature.alerting.ChannelSummary	public boolean feature.alerting.ChannelSummary.enabled()
 feature.alerting.ChannelSummary	public feature.alerting.ChannelSummary(java.util.UUID,java.lang.String,java.lang.String,boolean)
 feature.alerting.ChannelSummary	public final boolean feature.alerting.ChannelSummary.equals(java.lang.Object)
 feature.alerting.ChannelSummary	public final int feature.alerting.ChannelSummary.hashCode()
 feature.alerting.ChannelSummary	public final java.lang.String feature.alerting.ChannelSummary.toString()
-feature.alerting.ChannelSummary	public final record feature.alerting.ChannelSummary : java.lang.Record
+feature.alerting.ChannelSummary	public final record feature.alerting.ChannelSummary
 feature.alerting.ChannelSummary	public java.lang.String feature.alerting.ChannelSummary.kind()
 feature.alerting.ChannelSummary	public java.lang.String feature.alerting.ChannelSummary.name()
 feature.alerting.ChannelSummary	public java.util.UUID feature.alerting.ChannelSummary.id()
+feature.alerting.NoticeMessage	is a java.lang.Record
 feature.alerting.NoticeMessage	public feature.alerting.NoticeMessage$Severity feature.alerting.NoticeMessage.severity()
 feature.alerting.NoticeMessage	public feature.alerting.NoticeMessage(java.lang.String,java.lang.String,feature.alerting.NoticeMessage$Severity,java.util.List<feature.alerting.NoticeMessage$Fact>,java.lang.String)
 feature.alerting.NoticeMessage	public final boolean feature.alerting.NoticeMessage.equals(java.lang.Object)
 feature.alerting.NoticeMessage	public final int feature.alerting.NoticeMessage.hashCode()
 feature.alerting.NoticeMessage	public final java.lang.String feature.alerting.NoticeMessage.toString()
-feature.alerting.NoticeMessage	public final record feature.alerting.NoticeMessage : java.lang.Record
+feature.alerting.NoticeMessage	public final record feature.alerting.NoticeMessage
 feature.alerting.NoticeMessage	public java.lang.String feature.alerting.NoticeMessage.summary()
 feature.alerting.NoticeMessage	public java.lang.String feature.alerting.NoticeMessage.title()
 feature.alerting.NoticeMessage	public java.lang.String feature.alerting.NoticeMessage.url()
 feature.alerting.NoticeMessage	public java.util.List<feature.alerting.NoticeMessage$Fact> feature.alerting.NoticeMessage.facts()
-feature.alerting.NoticeMessage	public static final int feature.alerting.NoticeMessage.MAX_FACTS
-feature.alerting.NoticeMessage	public static final int feature.alerting.NoticeMessage.MAX_LABEL
-feature.alerting.NoticeMessage	public static final int feature.alerting.NoticeMessage.MAX_SUMMARY
-feature.alerting.NoticeMessage	public static final int feature.alerting.NoticeMessage.MAX_TITLE
-feature.alerting.NoticeMessage	public static final int feature.alerting.NoticeMessage.MAX_VALUE
+feature.alerting.NoticeMessage	public static final int feature.alerting.NoticeMessage.MAX_FACTS = 10
+feature.alerting.NoticeMessage	public static final int feature.alerting.NoticeMessage.MAX_LABEL = 100
+feature.alerting.NoticeMessage	public static final int feature.alerting.NoticeMessage.MAX_SUMMARY = 2000
+feature.alerting.NoticeMessage	public static final int feature.alerting.NoticeMessage.MAX_TITLE = 200
+feature.alerting.NoticeMessage	public static final int feature.alerting.NoticeMessage.MAX_VALUE = 500
+feature.alerting.NoticeMessage$Fact	is a java.lang.Record
 feature.alerting.NoticeMessage$Fact	public feature.alerting.NoticeMessage$Fact(java.lang.String,java.lang.String)
 feature.alerting.NoticeMessage$Fact	public final boolean feature.alerting.NoticeMessage$Fact.equals(java.lang.Object)
 feature.alerting.NoticeMessage$Fact	public final int feature.alerting.NoticeMessage$Fact.hashCode()
 feature.alerting.NoticeMessage$Fact	public final java.lang.String feature.alerting.NoticeMessage$Fact.toString()
 feature.alerting.NoticeMessage$Fact	public java.lang.String feature.alerting.NoticeMessage$Fact.label()
 feature.alerting.NoticeMessage$Fact	public java.lang.String feature.alerting.NoticeMessage$Fact.value()
-feature.alerting.NoticeMessage$Fact	public static final record feature.alerting.NoticeMessage$Fact : java.lang.Record
+feature.alerting.NoticeMessage$Fact	public static final record feature.alerting.NoticeMessage$Fact
+feature.alerting.NoticeMessage$Severity	is a java.lang.Enum<feature.alerting.NoticeMessage$Severity>
 feature.alerting.NoticeMessage$Severity	public static feature.alerting.NoticeMessage$Severity feature.alerting.NoticeMessage$Severity.valueOf(java.lang.String)
 feature.alerting.NoticeMessage$Severity	public static feature.alerting.NoticeMessage$Severity[] feature.alerting.NoticeMessage$Severity.values()
-feature.alerting.NoticeMessage$Severity	public static final enum feature.alerting.NoticeMessage$Severity : java.lang.Enum<feature.alerting.NoticeMessage$Severity>
+feature.alerting.NoticeMessage$Severity	public static final enum feature.alerting.NoticeMessage$Severity
 feature.alerting.NoticeMessage$Severity	public static final feature.alerting.NoticeMessage$Severity feature.alerting.NoticeMessage$Severity.CRITICAL
 feature.alerting.NoticeMessage$Severity	public static final feature.alerting.NoticeMessage$Severity feature.alerting.NoticeMessage$Severity.INFO
 feature.alerting.NoticeMessage$Severity	public static final feature.alerting.NoticeMessage$Severity feature.alerting.NoticeMessage$Severity.WARNING
-feature.alerting.NotificationChannelDirectory	public class feature.alerting.NotificationChannelDirectory : feature.alerting.NotificationChannels
+feature.alerting.NotificationChannelDirectory	is a feature.alerting.NotificationChannels
+feature.alerting.NotificationChannelDirectory	public class feature.alerting.NotificationChannelDirectory
 feature.alerting.NotificationChannelDirectory	public java.util.List<feature.alerting.ChannelSummary> feature.alerting.NotificationChannelDirectory.list()
+feature.alerting.NotificationChannels	must implement public java.util.List<feature.alerting.ChannelSummary> feature.alerting.NotificationChannels.list()
 feature.alerting.NotificationChannels	public abstract interface feature.alerting.NotificationChannels
-feature.alerting.NotificationChannels	public abstract java.util.List<feature.alerting.ChannelSummary> feature.alerting.NotificationChannels.list()
+feature.alerting.NotificationChannels	public java.util.List<feature.alerting.ChannelSummary> feature.alerting.NotificationChannels.list()
+feature.alerting.OutboundNotices	must implement public void feature.alerting.OutboundNotices.enqueue(java.util.UUID,feature.alerting.NoticeMessage,java.lang.String)
 feature.alerting.OutboundNotices	public abstract interface feature.alerting.OutboundNotices
-feature.alerting.OutboundNotices	public abstract void feature.alerting.OutboundNotices.enqueue(java.util.UUID,feature.alerting.NoticeMessage,java.lang.String)
-feature.alerting.OutboundNotices	public static final int feature.alerting.OutboundNotices.MAX_BYTES
-feature.alerting.OutboundNotices	public static final int feature.alerting.OutboundNotices.MAX_DEDUPE_KEY
-feature.alerting.OutboundNotices	public static final int feature.alerting.OutboundNotices.MAX_PER_HOUR
+feature.alerting.OutboundNotices	public static final int feature.alerting.OutboundNotices.MAX_BYTES = 8192
+feature.alerting.OutboundNotices	public static final int feature.alerting.OutboundNotices.MAX_DEDUPE_KEY = 200
+feature.alerting.OutboundNotices	public static final int feature.alerting.OutboundNotices.MAX_PER_HOUR = 600
+feature.alerting.OutboundNotices	public void feature.alerting.OutboundNotices.enqueue(java.util.UUID,feature.alerting.NoticeMessage,java.lang.String)
 feature.metrics.MetricHistory	public class feature.metrics.MetricHistory
 feature.metrics.MetricHistory	public feature.metrics.web.MetricViews$MetricSeriesResponse feature.metrics.MetricHistory.read(java.util.UUID,java.util.UUID,feature.metrics.MetricQuery)
 feature.metrics.MetricHistory	public feature.metrics.web.MetricViews$MetricSeriesResponse feature.metrics.MetricHistory.readPluginMetric(java.util.UUID,java.util.UUID,java.lang.String,java.lang.String,java.time.Instant,java.time.Instant,java.time.Duration)
+feature.metrics.MetricQuery	is a java.lang.Record
 feature.metrics.MetricQuery	public feature.metrics.MetricQuery(java.util.List<java.lang.String>,kernel.security.ResourceRef,java.lang.String,java.time.Instant,java.time.Instant,java.time.Duration,java.lang.String)
 feature.metrics.MetricQuery	public feature.metrics.MetricQuery(java.util.List<java.lang.String>,kernel.security.ResourceRef,java.time.Instant,java.time.Instant,java.time.Duration,java.lang.String)
 feature.metrics.MetricQuery	public final boolean feature.metrics.MetricQuery.equals(java.lang.Object)
 feature.metrics.MetricQuery	public final int feature.metrics.MetricQuery.hashCode()
 feature.metrics.MetricQuery	public final java.lang.String feature.metrics.MetricQuery.toString()
-feature.metrics.MetricQuery	public final record feature.metrics.MetricQuery : java.lang.Record
+feature.metrics.MetricQuery	public final record feature.metrics.MetricQuery
 feature.metrics.MetricQuery	public java.lang.String feature.metrics.MetricQuery.splitBy()
 feature.metrics.MetricQuery	public java.lang.String feature.metrics.MetricQuery.subject()
 feature.metrics.MetricQuery	public java.time.Duration feature.metrics.MetricQuery.requestedStep()
@@ -60,6 +68,7 @@ feature.metrics.MetricQuery	public java.time.Instant feature.metrics.MetricQuery
 feature.metrics.MetricQuery	public java.time.Instant feature.metrics.MetricQuery.to()
 feature.metrics.MetricQuery	public java.util.List<java.lang.String> feature.metrics.MetricQuery.metrics()
 feature.metrics.MetricQuery	public kernel.security.ResourceRef feature.metrics.MetricQuery.resource()
+feature.metrics.web.MetricViews$MetricNodeSeries	is a java.lang.Record
 feature.metrics.web.MetricViews$MetricNodeSeries	public boolean feature.metrics.web.MetricViews$MetricNodeSeries.sampled()
 feature.metrics.web.MetricViews$MetricNodeSeries	public feature.metrics.web.MetricViews$MetricNodeSeries(java.lang.String,java.lang.String,boolean,java.util.List<feature.metrics.web.MetricViews$MetricSeries>)
 feature.metrics.web.MetricViews$MetricNodeSeries	public final boolean feature.metrics.web.MetricViews$MetricNodeSeries.equals(java.lang.Object)
@@ -68,7 +77,8 @@ feature.metrics.web.MetricViews$MetricNodeSeries	public final java.lang.String f
 feature.metrics.web.MetricViews$MetricNodeSeries	public java.lang.String feature.metrics.web.MetricViews$MetricNodeSeries.nodeId()
 feature.metrics.web.MetricViews$MetricNodeSeries	public java.lang.String feature.metrics.web.MetricViews$MetricNodeSeries.nodeName()
 feature.metrics.web.MetricViews$MetricNodeSeries	public java.util.List<feature.metrics.web.MetricViews$MetricSeries> feature.metrics.web.MetricViews$MetricNodeSeries.series()
-feature.metrics.web.MetricViews$MetricNodeSeries	public static final record feature.metrics.web.MetricViews$MetricNodeSeries : java.lang.Record
+feature.metrics.web.MetricViews$MetricNodeSeries	public static final record feature.metrics.web.MetricViews$MetricNodeSeries
+feature.metrics.web.MetricViews$MetricPoint	is a java.lang.Record
 feature.metrics.web.MetricViews$MetricPoint	public double feature.metrics.web.MetricViews$MetricPoint.value()
 feature.metrics.web.MetricViews$MetricPoint	public feature.metrics.web.MetricViews$MetricPoint(java.time.Instant,double,java.lang.Double)
 feature.metrics.web.MetricViews$MetricPoint	public final boolean feature.metrics.web.MetricViews$MetricPoint.equals(java.lang.Object)
@@ -76,7 +86,8 @@ feature.metrics.web.MetricViews$MetricPoint	public final int feature.metrics.web
 feature.metrics.web.MetricViews$MetricPoint	public final java.lang.String feature.metrics.web.MetricViews$MetricPoint.toString()
 feature.metrics.web.MetricViews$MetricPoint	public java.lang.Double feature.metrics.web.MetricViews$MetricPoint.peak()
 feature.metrics.web.MetricViews$MetricPoint	public java.time.Instant feature.metrics.web.MetricViews$MetricPoint.ts()
-feature.metrics.web.MetricViews$MetricPoint	public static final record feature.metrics.web.MetricViews$MetricPoint : java.lang.Record
+feature.metrics.web.MetricViews$MetricPoint	public static final record feature.metrics.web.MetricViews$MetricPoint
+feature.metrics.web.MetricViews$MetricSeries	is a java.lang.Record
 feature.metrics.web.MetricViews$MetricSeries	public feature.metrics.web.MetricViews$MetricSeries(java.lang.String,java.lang.String,java.lang.String,java.util.List<feature.metrics.web.MetricViews$MetricPoint>)
 feature.metrics.web.MetricViews$MetricSeries	public final boolean feature.metrics.web.MetricViews$MetricSeries.equals(java.lang.Object)
 feature.metrics.web.MetricViews$MetricSeries	public final int feature.metrics.web.MetricViews$MetricSeries.hashCode()
@@ -85,7 +96,8 @@ feature.metrics.web.MetricViews$MetricSeries	public java.lang.String feature.met
 feature.metrics.web.MetricViews$MetricSeries	public java.lang.String feature.metrics.web.MetricViews$MetricSeries.metric()
 feature.metrics.web.MetricViews$MetricSeries	public java.lang.String feature.metrics.web.MetricViews$MetricSeries.unit()
 feature.metrics.web.MetricViews$MetricSeries	public java.util.List<feature.metrics.web.MetricViews$MetricPoint> feature.metrics.web.MetricViews$MetricSeries.points()
-feature.metrics.web.MetricViews$MetricSeries	public static final record feature.metrics.web.MetricViews$MetricSeries : java.lang.Record
+feature.metrics.web.MetricViews$MetricSeries	public static final record feature.metrics.web.MetricViews$MetricSeries
+feature.metrics.web.MetricViews$MetricSeriesResponse	is a java.lang.Record
 feature.metrics.web.MetricViews$MetricSeriesResponse	public boolean feature.metrics.web.MetricViews$MetricSeriesResponse.truncated()
 feature.metrics.web.MetricViews$MetricSeriesResponse	public feature.metrics.web.MetricViews$MetricSeriesResponse(java.time.Instant,java.time.Instant,java.lang.String,boolean,java.util.List<feature.metrics.web.MetricViews$MetricSeries>)
 feature.metrics.web.MetricViews$MetricSeriesResponse	public feature.metrics.web.MetricViews$MetricSeriesResponse(java.time.Instant,java.time.Instant,java.lang.String,boolean,java.util.List<feature.metrics.web.MetricViews$MetricSeries>,java.lang.String,java.util.List<feature.metrics.web.MetricViews$MetricNodeSeries>)
@@ -98,22 +110,26 @@ feature.metrics.web.MetricViews$MetricSeriesResponse	public java.time.Instant fe
 feature.metrics.web.MetricViews$MetricSeriesResponse	public java.time.Instant feature.metrics.web.MetricViews$MetricSeriesResponse.to()
 feature.metrics.web.MetricViews$MetricSeriesResponse	public java.util.List<feature.metrics.web.MetricViews$MetricNodeSeries> feature.metrics.web.MetricViews$MetricSeriesResponse.byNode()
 feature.metrics.web.MetricViews$MetricSeriesResponse	public java.util.List<feature.metrics.web.MetricViews$MetricSeries> feature.metrics.web.MetricViews$MetricSeriesResponse.series()
-feature.metrics.web.MetricViews$MetricSeriesResponse	public static final record feature.metrics.web.MetricViews$MetricSeriesResponse : java.lang.Record
-feature.plugins.messaging.Disposition	public final enum feature.plugins.messaging.Disposition : java.lang.Enum<feature.plugins.messaging.Disposition>
+feature.metrics.web.MetricViews$MetricSeriesResponse	public static final record feature.metrics.web.MetricViews$MetricSeriesResponse
+feature.plugins.messaging.Disposition	is a java.lang.Enum<feature.plugins.messaging.Disposition>
+feature.plugins.messaging.Disposition	public final enum feature.plugins.messaging.Disposition
 feature.plugins.messaging.Disposition	public static feature.plugins.messaging.Disposition feature.plugins.messaging.Disposition.valueOf(java.lang.String)
 feature.plugins.messaging.Disposition	public static feature.plugins.messaging.Disposition[] feature.plugins.messaging.Disposition.values()
 feature.plugins.messaging.Disposition	public static final feature.plugins.messaging.Disposition feature.plugins.messaging.Disposition.ACCEPT
 feature.plugins.messaging.Disposition	public static final feature.plugins.messaging.Disposition feature.plugins.messaging.Disposition.REJECT
 feature.plugins.messaging.Disposition	public static final feature.plugins.messaging.Disposition feature.plugins.messaging.Disposition.RELEASE
-feature.plugins.messaging.MessageInDoubtException	public class feature.plugins.messaging.MessageInDoubtException : java.lang.RuntimeException
+feature.plugins.messaging.MessageInDoubtException	is a java.lang.RuntimeException
+feature.plugins.messaging.MessageInDoubtException	public class feature.plugins.messaging.MessageInDoubtException
 feature.plugins.messaging.MessageInDoubtException	public feature.plugins.messaging.MessageInDoubtException(java.lang.String)
+feature.plugins.messaging.MessageRef	is a java.lang.Record
 feature.plugins.messaging.MessageRef	public feature.plugins.messaging.MessageRef(java.util.UUID,java.lang.String)
 feature.plugins.messaging.MessageRef	public final boolean feature.plugins.messaging.MessageRef.equals(java.lang.Object)
 feature.plugins.messaging.MessageRef	public final int feature.plugins.messaging.MessageRef.hashCode()
 feature.plugins.messaging.MessageRef	public final java.lang.String feature.plugins.messaging.MessageRef.toString()
-feature.plugins.messaging.MessageRef	public final record feature.plugins.messaging.MessageRef : java.lang.Record
+feature.plugins.messaging.MessageRef	public final record feature.plugins.messaging.MessageRef
 feature.plugins.messaging.MessageRef	public java.lang.String feature.plugins.messaging.MessageRef.position()
 feature.plugins.messaging.MessageRef	public java.util.UUID feature.plugins.messaging.MessageRef.nodeId()
+feature.plugins.messaging.MessageRegistration	is a java.lang.Record
 feature.plugins.messaging.MessageRegistration	public boolean feature.plugins.messaging.MessageRegistration.releasesCounted()
 feature.plugins.messaging.MessageRegistration	public feature.plugins.messaging.MessageRegistration(java.lang.String,java.util.UUID,feature.plugins.messaging.SubscriptionId,feature.plugins.messaging.RegistrationMode,int,java.util.UUID,feature.plugins.messaging.RegistrationState,java.lang.String,java.lang.Long,boolean,java.util.List<feature.plugins.messaging.MessageRegistration$NodeState>,java.time.Instant)
 feature.plugins.messaging.MessageRegistration	public feature.plugins.messaging.RegistrationMode feature.plugins.messaging.MessageRegistration.mode()
@@ -122,7 +138,7 @@ feature.plugins.messaging.MessageRegistration	public feature.plugins.messaging.S
 feature.plugins.messaging.MessageRegistration	public final boolean feature.plugins.messaging.MessageRegistration.equals(java.lang.Object)
 feature.plugins.messaging.MessageRegistration	public final int feature.plugins.messaging.MessageRegistration.hashCode()
 feature.plugins.messaging.MessageRegistration	public final java.lang.String feature.plugins.messaging.MessageRegistration.toString()
-feature.plugins.messaging.MessageRegistration	public final record feature.plugins.messaging.MessageRegistration : java.lang.Record
+feature.plugins.messaging.MessageRegistration	public final record feature.plugins.messaging.MessageRegistration
 feature.plugins.messaging.MessageRegistration	public int feature.plugins.messaging.MessageRegistration.concurrency()
 feature.plugins.messaging.MessageRegistration	public java.lang.Long feature.plugins.messaging.MessageRegistration.droppedCopies()
 feature.plugins.messaging.MessageRegistration	public java.lang.String feature.plugins.messaging.MessageRegistration.detail()
@@ -131,6 +147,7 @@ feature.plugins.messaging.MessageRegistration	public java.time.Instant feature.p
 feature.plugins.messaging.MessageRegistration	public java.util.List<feature.plugins.messaging.MessageRegistration$NodeState> feature.plugins.messaging.MessageRegistration.nodes()
 feature.plugins.messaging.MessageRegistration	public java.util.UUID feature.plugins.messaging.MessageRegistration.actingUserId()
 feature.plugins.messaging.MessageRegistration	public java.util.UUID feature.plugins.messaging.MessageRegistration.clusterId()
+feature.plugins.messaging.MessageRegistration$NodeState	is a java.lang.Record
 feature.plugins.messaging.MessageRegistration$NodeState	public feature.plugins.messaging.MessageRegistration$NodeState(java.util.UUID,java.lang.String,feature.plugins.messaging.RegistrationState,java.lang.String,java.lang.Long)
 feature.plugins.messaging.MessageRegistration$NodeState	public feature.plugins.messaging.RegistrationState feature.plugins.messaging.MessageRegistration$NodeState.state()
 feature.plugins.messaging.MessageRegistration$NodeState	public final boolean feature.plugins.messaging.MessageRegistration$NodeState.equals(java.lang.Object)
@@ -140,13 +157,14 @@ feature.plugins.messaging.MessageRegistration$NodeState	public java.lang.Long fe
 feature.plugins.messaging.MessageRegistration$NodeState	public java.lang.String feature.plugins.messaging.MessageRegistration$NodeState.detail()
 feature.plugins.messaging.MessageRegistration$NodeState	public java.lang.String feature.plugins.messaging.MessageRegistration$NodeState.nodeName()
 feature.plugins.messaging.MessageRegistration$NodeState	public java.util.UUID feature.plugins.messaging.MessageRegistration$NodeState.nodeId()
-feature.plugins.messaging.MessageRegistration$NodeState	public static final record feature.plugins.messaging.MessageRegistration$NodeState : java.lang.Record
+feature.plugins.messaging.MessageRegistration$NodeState	public static final record feature.plugins.messaging.MessageRegistration$NodeState
+feature.plugins.messaging.OutboundMessage	is a java.lang.Record
 feature.plugins.messaging.OutboundMessage	public boolean feature.plugins.messaging.OutboundMessage.durable()
 feature.plugins.messaging.OutboundMessage	public boolean feature.plugins.messaging.OutboundMessage.equals(java.lang.Object)
 feature.plugins.messaging.OutboundMessage	public boolean feature.plugins.messaging.OutboundMessage.text()
 feature.plugins.messaging.OutboundMessage	public byte[] feature.plugins.messaging.OutboundMessage.body()
 feature.plugins.messaging.OutboundMessage	public feature.plugins.messaging.OutboundMessage(java.util.UUID,kernel.security.ResourceRef,byte[],boolean,java.util.Map<java.lang.String, java.lang.String>,java.util.Map<java.lang.String, java.lang.Object>,boolean,java.util.UUID)
-feature.plugins.messaging.OutboundMessage	public final record feature.plugins.messaging.OutboundMessage : java.lang.Record
+feature.plugins.messaging.OutboundMessage	public final record feature.plugins.messaging.OutboundMessage
 feature.plugins.messaging.OutboundMessage	public int feature.plugins.messaging.OutboundMessage.hashCode()
 feature.plugins.messaging.OutboundMessage	public java.lang.String feature.plugins.messaging.OutboundMessage.toString()
 feature.plugins.messaging.OutboundMessage	public java.util.Map<java.lang.String, java.lang.Object> feature.plugins.messaging.OutboundMessage.properties()
@@ -154,13 +172,14 @@ feature.plugins.messaging.OutboundMessage	public java.util.Map<java.lang.String,
 feature.plugins.messaging.OutboundMessage	public java.util.UUID feature.plugins.messaging.OutboundMessage.actingUserId()
 feature.plugins.messaging.OutboundMessage	public java.util.UUID feature.plugins.messaging.OutboundMessage.clusterId()
 feature.plugins.messaging.OutboundMessage	public kernel.security.ResourceRef feature.plugins.messaging.OutboundMessage.target()
+feature.plugins.messaging.PluginMessage	is a java.lang.Record
 feature.plugins.messaging.PluginMessage	public boolean feature.plugins.messaging.PluginMessage.equals(java.lang.Object)
 feature.plugins.messaging.PluginMessage	public boolean feature.plugins.messaging.PluginMessage.text()
 feature.plugins.messaging.PluginMessage	public byte[] feature.plugins.messaging.PluginMessage.body()
 feature.plugins.messaging.PluginMessage	public feature.plugins.messaging.MessageRef feature.plugins.messaging.PluginMessage.message()
 feature.plugins.messaging.PluginMessage	public feature.plugins.messaging.PluginMessage(java.lang.String,java.util.UUID,feature.plugins.messaging.SubscriptionId,feature.plugins.messaging.MessageRef,byte[],boolean,java.util.Map<java.lang.String, java.lang.Object>,java.util.Map<java.lang.String, java.lang.Object>,int)
 feature.plugins.messaging.PluginMessage	public feature.plugins.messaging.SubscriptionId feature.plugins.messaging.PluginMessage.source()
-feature.plugins.messaging.PluginMessage	public final record feature.plugins.messaging.PluginMessage : java.lang.Record
+feature.plugins.messaging.PluginMessage	public final record feature.plugins.messaging.PluginMessage
 feature.plugins.messaging.PluginMessage	public int feature.plugins.messaging.PluginMessage.deliveryCount()
 feature.plugins.messaging.PluginMessage	public int feature.plugins.messaging.PluginMessage.hashCode()
 feature.plugins.messaging.PluginMessage	public java.lang.String feature.plugins.messaging.PluginMessage.bodyText()
@@ -169,8 +188,9 @@ feature.plugins.messaging.PluginMessage	public java.lang.String feature.plugins.
 feature.plugins.messaging.PluginMessage	public java.util.Map<java.lang.String, java.lang.Object> feature.plugins.messaging.PluginMessage.headers()
 feature.plugins.messaging.PluginMessage	public java.util.Map<java.lang.String, java.lang.Object> feature.plugins.messaging.PluginMessage.properties()
 feature.plugins.messaging.PluginMessage	public java.util.UUID feature.plugins.messaging.PluginMessage.clusterId()
-feature.plugins.messaging.PluginMessageHandler	public abstract feature.plugins.messaging.Disposition feature.plugins.messaging.PluginMessageHandler.onMessage(feature.plugins.messaging.PluginMessage)
+feature.plugins.messaging.PluginMessageHandler	must implement public feature.plugins.messaging.Disposition feature.plugins.messaging.PluginMessageHandler.onMessage(feature.plugins.messaging.PluginMessage)
 feature.plugins.messaging.PluginMessageHandler	public abstract interface feature.plugins.messaging.PluginMessageHandler
+feature.plugins.messaging.PluginMessageHandler	public feature.plugins.messaging.Disposition feature.plugins.messaging.PluginMessageHandler.onMessage(feature.plugins.messaging.PluginMessage)
 feature.plugins.messaging.PluginMessaging	public boolean feature.plugins.messaging.PluginMessaging.unregister(java.lang.String)
 feature.plugins.messaging.PluginMessaging	public feature.plugins.messaging.MessageRegistration feature.plugins.messaging.PluginMessaging.register(feature.plugins.messaging.RegistrationSpec)
 feature.plugins.messaging.PluginMessaging	public final class feature.plugins.messaging.PluginMessaging
@@ -178,25 +198,29 @@ feature.plugins.messaging.PluginMessaging	public java.util.List<feature.plugins.
 feature.plugins.messaging.PluginMessaging	public java.util.Optional<feature.plugins.messaging.MessageRegistration> feature.plugins.messaging.PluginMessaging.registration(java.lang.String)
 feature.plugins.messaging.PluginMessaging	public java.util.Optional<java.lang.String> feature.plugins.messaging.PluginMessaging.checkSend(java.util.UUID,kernel.security.ResourceRef,java.util.UUID)
 feature.plugins.messaging.PluginMessaging	public void feature.plugins.messaging.PluginMessaging.send(feature.plugins.messaging.OutboundMessage)
-feature.plugins.messaging.RegistrationMode	public final enum feature.plugins.messaging.RegistrationMode : java.lang.Enum<feature.plugins.messaging.RegistrationMode>
+feature.plugins.messaging.RegistrationMode	is a java.lang.Enum<feature.plugins.messaging.RegistrationMode>
+feature.plugins.messaging.RegistrationMode	public final enum feature.plugins.messaging.RegistrationMode
 feature.plugins.messaging.RegistrationMode	public static feature.plugins.messaging.RegistrationMode feature.plugins.messaging.RegistrationMode.valueOf(java.lang.String)
 feature.plugins.messaging.RegistrationMode	public static feature.plugins.messaging.RegistrationMode[] feature.plugins.messaging.RegistrationMode.values()
 feature.plugins.messaging.RegistrationMode	public static final feature.plugins.messaging.RegistrationMode feature.plugins.messaging.RegistrationMode.CONSUME
 feature.plugins.messaging.RegistrationMode	public static final feature.plugins.messaging.RegistrationMode feature.plugins.messaging.RegistrationMode.TAP
-feature.plugins.messaging.RegistrationRefusedException	public class feature.plugins.messaging.RegistrationRefusedException : java.lang.RuntimeException
+feature.plugins.messaging.RegistrationRefusedException	is a java.lang.RuntimeException
+feature.plugins.messaging.RegistrationRefusedException	public class feature.plugins.messaging.RegistrationRefusedException
 feature.plugins.messaging.RegistrationRefusedException	public feature.plugins.messaging.RegistrationRefusedException(java.lang.String)
+feature.plugins.messaging.RegistrationSpec	is a java.lang.Record
 feature.plugins.messaging.RegistrationSpec	public feature.plugins.messaging.RegistrationMode feature.plugins.messaging.RegistrationSpec.mode()
 feature.plugins.messaging.RegistrationSpec	public feature.plugins.messaging.RegistrationSpec(java.lang.String,java.util.UUID,feature.plugins.messaging.SubscriptionId,feature.plugins.messaging.RegistrationMode,int,java.util.UUID)
 feature.plugins.messaging.RegistrationSpec	public feature.plugins.messaging.SubscriptionId feature.plugins.messaging.RegistrationSpec.source()
 feature.plugins.messaging.RegistrationSpec	public final boolean feature.plugins.messaging.RegistrationSpec.equals(java.lang.Object)
 feature.plugins.messaging.RegistrationSpec	public final int feature.plugins.messaging.RegistrationSpec.hashCode()
 feature.plugins.messaging.RegistrationSpec	public final java.lang.String feature.plugins.messaging.RegistrationSpec.toString()
-feature.plugins.messaging.RegistrationSpec	public final record feature.plugins.messaging.RegistrationSpec : java.lang.Record
+feature.plugins.messaging.RegistrationSpec	public final record feature.plugins.messaging.RegistrationSpec
 feature.plugins.messaging.RegistrationSpec	public int feature.plugins.messaging.RegistrationSpec.concurrency()
 feature.plugins.messaging.RegistrationSpec	public java.lang.String feature.plugins.messaging.RegistrationSpec.key()
 feature.plugins.messaging.RegistrationSpec	public java.util.UUID feature.plugins.messaging.RegistrationSpec.actingUserId()
 feature.plugins.messaging.RegistrationSpec	public java.util.UUID feature.plugins.messaging.RegistrationSpec.clusterId()
-feature.plugins.messaging.RegistrationState	public final enum feature.plugins.messaging.RegistrationState : java.lang.Enum<feature.plugins.messaging.RegistrationState>
+feature.plugins.messaging.RegistrationState	is a java.lang.Enum<feature.plugins.messaging.RegistrationState>
+feature.plugins.messaging.RegistrationState	public final enum feature.plugins.messaging.RegistrationState
 feature.plugins.messaging.RegistrationState	public static feature.plugins.messaging.RegistrationState feature.plugins.messaging.RegistrationState.valueOf(java.lang.String)
 feature.plugins.messaging.RegistrationState	public static feature.plugins.messaging.RegistrationState[] feature.plugins.messaging.RegistrationState.values()
 feature.plugins.messaging.RegistrationState	public static final feature.plugins.messaging.RegistrationState feature.plugins.messaging.RegistrationState.ACTIVE
@@ -205,11 +229,12 @@ feature.plugins.messaging.RegistrationState	public static final feature.plugins.
 feature.plugins.messaging.RegistrationState	public static final feature.plugins.messaging.RegistrationState feature.plugins.messaging.RegistrationState.PENDING
 feature.plugins.messaging.RegistrationState	public static final feature.plugins.messaging.RegistrationState feature.plugins.messaging.RegistrationState.SERVED_ELSEWHERE
 feature.plugins.messaging.RegistrationState	public static final feature.plugins.messaging.RegistrationState feature.plugins.messaging.RegistrationState.SUSPENDED
+feature.plugins.messaging.SubscriptionId	is a java.lang.Record
 feature.plugins.messaging.SubscriptionId	public feature.plugins.messaging.SubscriptionId(java.lang.String,java.lang.String)
 feature.plugins.messaging.SubscriptionId	public final boolean feature.plugins.messaging.SubscriptionId.equals(java.lang.Object)
 feature.plugins.messaging.SubscriptionId	public final int feature.plugins.messaging.SubscriptionId.hashCode()
 feature.plugins.messaging.SubscriptionId	public final java.lang.String feature.plugins.messaging.SubscriptionId.toString()
-feature.plugins.messaging.SubscriptionId	public final record feature.plugins.messaging.SubscriptionId : java.lang.Record
+feature.plugins.messaging.SubscriptionId	public final record feature.plugins.messaging.SubscriptionId
 feature.plugins.messaging.SubscriptionId	public java.lang.String feature.plugins.messaging.SubscriptionId.id()
 feature.plugins.messaging.SubscriptionId	public java.lang.String feature.plugins.messaging.SubscriptionId.kind()
 feature.plugins.messaging.SubscriptionId	public java.lang.String feature.plugins.messaging.SubscriptionId.path()
@@ -223,67 +248,79 @@ feature.plugins.work.OwnerWork	public feature.plugins.work.WorkStatus feature.pl
 feature.plugins.work.OwnerWork	public final class feature.plugins.work.OwnerWork
 feature.plugins.work.OwnerWork	public java.util.List<feature.plugins.work.WorkStatus> feature.plugins.work.OwnerWork.all()
 feature.plugins.work.OwnerWork	public java.util.Optional<feature.plugins.work.WorkStatus> feature.plugins.work.OwnerWork.status(java.lang.String)
+feature.plugins.work.WorkNeed	is a java.lang.Record
 feature.plugins.work.WorkNeed	public feature.plugins.work.WorkNeed(java.util.UUID,kernel.security.ResourceRef,java.lang.String)
 feature.plugins.work.WorkNeed	public final boolean feature.plugins.work.WorkNeed.equals(java.lang.Object)
 feature.plugins.work.WorkNeed	public final int feature.plugins.work.WorkNeed.hashCode()
 feature.plugins.work.WorkNeed	public final java.lang.String feature.plugins.work.WorkNeed.toString()
-feature.plugins.work.WorkNeed	public final record feature.plugins.work.WorkNeed : java.lang.Record
+feature.plugins.work.WorkNeed	public final record feature.plugins.work.WorkNeed
 feature.plugins.work.WorkNeed	public java.lang.String feature.plugins.work.WorkNeed.permission()
 feature.plugins.work.WorkNeed	public java.util.UUID feature.plugins.work.WorkNeed.clusterId()
 feature.plugins.work.WorkNeed	public kernel.security.ResourceRef feature.plugins.work.WorkNeed.resource()
 feature.plugins.work.WorkNeed	public static feature.plugins.work.WorkNeed feature.plugins.work.WorkNeed.global(java.lang.String)
 feature.plugins.work.WorkNeed	public static feature.plugins.work.WorkNeed feature.plugins.work.WorkNeed.on(java.util.UUID,kernel.security.ResourceRef,java.lang.String)
 feature.plugins.work.WorkNeed	public static feature.plugins.work.WorkNeed feature.plugins.work.WorkNeed.onCluster(java.util.UUID,java.lang.String)
-feature.plugins.work.WorkRefusedException	public class feature.plugins.work.WorkRefusedException : java.lang.RuntimeException
+feature.plugins.work.WorkRefusedException	is a java.lang.RuntimeException
+feature.plugins.work.WorkRefusedException	public class feature.plugins.work.WorkRefusedException
 feature.plugins.work.WorkRefusedException	public feature.plugins.work.WorkRefusedException(java.lang.String)
-feature.plugins.work.WorkState	public final enum feature.plugins.work.WorkState : java.lang.Enum<feature.plugins.work.WorkState>
+feature.plugins.work.WorkState	is a java.lang.Enum<feature.plugins.work.WorkState>
+feature.plugins.work.WorkState	public final enum feature.plugins.work.WorkState
 feature.plugins.work.WorkState	public static feature.plugins.work.WorkState feature.plugins.work.WorkState.valueOf(java.lang.String)
 feature.plugins.work.WorkState	public static feature.plugins.work.WorkState[] feature.plugins.work.WorkState.values()
 feature.plugins.work.WorkState	public static final feature.plugins.work.WorkState feature.plugins.work.WorkState.ACTIVE
 feature.plugins.work.WorkState	public static final feature.plugins.work.WorkState feature.plugins.work.WorkState.SUSPENDED
+feature.plugins.work.WorkStatus	is a java.lang.Record
 feature.plugins.work.WorkStatus	public boolean feature.plugins.work.WorkStatus.runnable()
 feature.plugins.work.WorkStatus	public feature.plugins.work.WorkState feature.plugins.work.WorkStatus.state()
 feature.plugins.work.WorkStatus	public feature.plugins.work.WorkStatus(java.lang.String,java.util.UUID,java.util.List<feature.plugins.work.WorkNeed>,feature.plugins.work.WorkState,java.lang.String,java.time.Instant)
 feature.plugins.work.WorkStatus	public final boolean feature.plugins.work.WorkStatus.equals(java.lang.Object)
 feature.plugins.work.WorkStatus	public final int feature.plugins.work.WorkStatus.hashCode()
 feature.plugins.work.WorkStatus	public final java.lang.String feature.plugins.work.WorkStatus.toString()
-feature.plugins.work.WorkStatus	public final record feature.plugins.work.WorkStatus : java.lang.Record
+feature.plugins.work.WorkStatus	public final record feature.plugins.work.WorkStatus
 feature.plugins.work.WorkStatus	public java.lang.String feature.plugins.work.WorkStatus.key()
 feature.plugins.work.WorkStatus	public java.lang.String feature.plugins.work.WorkStatus.reason()
 feature.plugins.work.WorkStatus	public java.time.Instant feature.plugins.work.WorkStatus.updatedAt()
 feature.plugins.work.WorkStatus	public java.util.List<feature.plugins.work.WorkNeed> feature.plugins.work.WorkStatus.needs()
 feature.plugins.work.WorkStatus	public java.util.UUID feature.plugins.work.WorkStatus.ownerUserId()
+kernel.audit.AuditDelivery	is a java.lang.Record
 kernel.audit.AuditDelivery	public final boolean kernel.audit.AuditDelivery.equals(java.lang.Object)
 kernel.audit.AuditDelivery	public final int kernel.audit.AuditDelivery.hashCode()
 kernel.audit.AuditDelivery	public final java.lang.String kernel.audit.AuditDelivery.toString()
-kernel.audit.AuditDelivery	public final record kernel.audit.AuditDelivery : java.lang.Record
+kernel.audit.AuditDelivery	public final record kernel.audit.AuditDelivery
 kernel.audit.AuditDelivery	public java.util.List<kernel.audit.AuditRecord> kernel.audit.AuditDelivery.records()
 kernel.audit.AuditDelivery	public kernel.audit.AuditDelivery(java.util.List<kernel.audit.AuditRecord>,kernel.audit.AuditGap)
 kernel.audit.AuditDelivery	public kernel.audit.AuditGap kernel.audit.AuditDelivery.gap()
+kernel.audit.AuditEvent	must implement public java.lang.Long kernel.audit.AuditEvent.getId()
+kernel.audit.AuditEvent	must implement public java.lang.String kernel.audit.AuditEvent.getAction()
+kernel.audit.AuditEvent	must implement public java.lang.String kernel.audit.AuditEvent.getOutcome()
+kernel.audit.AuditEvent	must implement public java.lang.String kernel.audit.AuditEvent.getTargetName()
 kernel.audit.AuditEvent	public abstract interface kernel.audit.AuditEvent
-kernel.audit.AuditEvent	public abstract java.lang.Long kernel.audit.AuditEvent.getId()
-kernel.audit.AuditEvent	public abstract java.lang.String kernel.audit.AuditEvent.getAction()
-kernel.audit.AuditEvent	public abstract java.lang.String kernel.audit.AuditEvent.getOutcome()
-kernel.audit.AuditEvent	public abstract java.lang.String kernel.audit.AuditEvent.getTargetName()
+kernel.audit.AuditEvent	public java.lang.Long kernel.audit.AuditEvent.getId()
+kernel.audit.AuditEvent	public java.lang.String kernel.audit.AuditEvent.getAction()
+kernel.audit.AuditEvent	public java.lang.String kernel.audit.AuditEvent.getOutcome()
+kernel.audit.AuditEvent	public java.lang.String kernel.audit.AuditEvent.getTargetName()
 kernel.audit.AuditFeed	public class kernel.audit.AuditFeed
 kernel.audit.AuditFeed	public java.util.List<kernel.audit.AuditRecord> kernel.audit.AuditFeed.after(kernel.audit.AuditPosition,int)
 kernel.audit.AuditFeed	public java.util.List<kernel.audit.AuditRecord> kernel.audit.AuditFeed.byId(long,int)
 kernel.audit.AuditFeed	public java.util.Optional<java.time.Instant> kernel.audit.AuditFeed.retainedFrom()
-kernel.audit.AuditFeed	public static final int kernel.audit.AuditFeed.MAX_LIMIT
+kernel.audit.AuditFeed	public static final int kernel.audit.AuditFeed.MAX_LIMIT = 1000
+kernel.audit.AuditGap	is a java.lang.Record
 kernel.audit.AuditGap	public final boolean kernel.audit.AuditGap.equals(java.lang.Object)
 kernel.audit.AuditGap	public final int kernel.audit.AuditGap.hashCode()
 kernel.audit.AuditGap	public final java.lang.String kernel.audit.AuditGap.toString()
-kernel.audit.AuditGap	public final record kernel.audit.AuditGap : java.lang.Record
+kernel.audit.AuditGap	public final record kernel.audit.AuditGap
 kernel.audit.AuditGap	public java.time.Instant kernel.audit.AuditGap.from()
 kernel.audit.AuditGap	public java.time.Instant kernel.audit.AuditGap.to()
 kernel.audit.AuditGap	public kernel.audit.AuditGap(long,java.time.Instant,java.time.Instant)
 kernel.audit.AuditGap	public long kernel.audit.AuditGap.count()
-kernel.audit.AuditHandOver	public abstract boolean kernel.audit.AuditHandOver.handedOver()
+kernel.audit.AuditHandOver	must implement public boolean kernel.audit.AuditHandOver.handedOver()
 kernel.audit.AuditHandOver	public abstract interface kernel.audit.AuditHandOver
+kernel.audit.AuditHandOver	public boolean kernel.audit.AuditHandOver.handedOver()
+kernel.audit.AuditHold	is a java.lang.Record
 kernel.audit.AuditHold	public final boolean kernel.audit.AuditHold.equals(java.lang.Object)
 kernel.audit.AuditHold	public final int kernel.audit.AuditHold.hashCode()
 kernel.audit.AuditHold	public final java.lang.String kernel.audit.AuditHold.toString()
-kernel.audit.AuditHold	public final record kernel.audit.AuditHold : java.lang.Record
+kernel.audit.AuditHold	public final record kernel.audit.AuditHold
 kernel.audit.AuditHold	public java.lang.String kernel.audit.AuditHold.action()
 kernel.audit.AuditHold	public java.lang.String kernel.audit.AuditHold.targetName()
 kernel.audit.AuditHold	public java.lang.String kernel.audit.AuditHold.targetType()
@@ -292,12 +329,18 @@ kernel.audit.AuditHold	public java.time.Instant kernel.audit.AuditHold.from()
 kernel.audit.AuditHold	public java.time.Instant kernel.audit.AuditHold.to()
 kernel.audit.AuditHold	public java.util.UUID kernel.audit.AuditHold.clusterId()
 kernel.audit.AuditHold	public kernel.audit.AuditHold(java.time.Instant,java.time.Instant,java.util.UUID,java.lang.String,java.lang.String,java.lang.String,java.lang.String)
+kernel.audit.AuditKeeper	must implement public java.util.List<kernel.audit.AuditKeeper$Destination> kernel.audit.AuditKeeper.destinations()
+kernel.audit.AuditKeeper	must implement public java.util.List<kernel.audit.AuditKeeper$Entry> kernel.audit.AuditKeeper.entries(long,int)
+kernel.audit.AuditKeeper	must implement public java.util.List<kernel.audit.AuditKeeper$Hold> kernel.audit.AuditKeeper.holds()
+kernel.audit.AuditKeeper	must implement public kernel.audit.AuditKeeper$Keeping kernel.audit.AuditKeeper.keeping()
+kernel.audit.AuditKeeper	must implement public kernel.audit.AuditKeeper$Stopped kernel.audit.AuditKeeper.stop(java.time.Duration)
 kernel.audit.AuditKeeper	public abstract interface kernel.audit.AuditKeeper
-kernel.audit.AuditKeeper	public abstract java.util.List<kernel.audit.AuditKeeper$Destination> kernel.audit.AuditKeeper.destinations()
-kernel.audit.AuditKeeper	public abstract java.util.List<kernel.audit.AuditKeeper$Entry> kernel.audit.AuditKeeper.entries(long,int)
-kernel.audit.AuditKeeper	public abstract java.util.List<kernel.audit.AuditKeeper$Hold> kernel.audit.AuditKeeper.holds()
-kernel.audit.AuditKeeper	public abstract kernel.audit.AuditKeeper$Keeping kernel.audit.AuditKeeper.keeping()
-kernel.audit.AuditKeeper	public abstract kernel.audit.AuditKeeper$Stopped kernel.audit.AuditKeeper.stop(java.time.Duration)
+kernel.audit.AuditKeeper	public java.util.List<kernel.audit.AuditKeeper$Destination> kernel.audit.AuditKeeper.destinations()
+kernel.audit.AuditKeeper	public java.util.List<kernel.audit.AuditKeeper$Entry> kernel.audit.AuditKeeper.entries(long,int)
+kernel.audit.AuditKeeper	public java.util.List<kernel.audit.AuditKeeper$Hold> kernel.audit.AuditKeeper.holds()
+kernel.audit.AuditKeeper	public kernel.audit.AuditKeeper$Keeping kernel.audit.AuditKeeper.keeping()
+kernel.audit.AuditKeeper	public kernel.audit.AuditKeeper$Stopped kernel.audit.AuditKeeper.stop(java.time.Duration)
+kernel.audit.AuditKeeper$Chain	is a java.lang.Record
 kernel.audit.AuditKeeper$Chain	public final boolean kernel.audit.AuditKeeper$Chain.equals(java.lang.Object)
 kernel.audit.AuditKeeper$Chain	public final int kernel.audit.AuditKeeper$Chain.hashCode()
 kernel.audit.AuditKeeper$Chain	public final java.lang.String kernel.audit.AuditKeeper$Chain.toString()
@@ -308,7 +351,8 @@ kernel.audit.AuditKeeper$Chain	public kernel.audit.AuditKeeper$Chain(long,java.l
 kernel.audit.AuditKeeper$Chain	public kernel.audit.AuditPosition kernel.audit.AuditKeeper$Chain.purged()
 kernel.audit.AuditKeeper$Chain	public long kernel.audit.AuditKeeper$Chain.firstSeq()
 kernel.audit.AuditKeeper$Chain	public long kernel.audit.AuditKeeper$Chain.headSeq()
-kernel.audit.AuditKeeper$Chain	public static final record kernel.audit.AuditKeeper$Chain : java.lang.Record
+kernel.audit.AuditKeeper$Chain	public static final record kernel.audit.AuditKeeper$Chain
+kernel.audit.AuditKeeper$Destination	is a java.lang.Record
 kernel.audit.AuditKeeper$Destination	public boolean kernel.audit.AuditKeeper$Destination.enabled()
 kernel.audit.AuditKeeper$Destination	public final boolean kernel.audit.AuditKeeper$Destination.equals(java.lang.Object)
 kernel.audit.AuditKeeper$Destination	public final int kernel.audit.AuditKeeper$Destination.hashCode()
@@ -322,14 +366,16 @@ kernel.audit.AuditKeeper$Destination	public kernel.audit.AuditKeeper$Destination
 kernel.audit.AuditKeeper$Destination	public kernel.audit.AuditKeeper$DestinationKind kernel.audit.AuditKeeper$Destination.kind()
 kernel.audit.AuditKeeper$Destination	public kernel.audit.AuditPosition kernel.audit.AuditKeeper$Destination.lastPosition()
 kernel.audit.AuditKeeper$Destination	public long kernel.audit.AuditKeeper$Destination.lastEntry()
-kernel.audit.AuditKeeper$Destination	public static final record kernel.audit.AuditKeeper$Destination : java.lang.Record
-kernel.audit.AuditKeeper$DestinationKind	public static final enum kernel.audit.AuditKeeper$DestinationKind : java.lang.Enum<kernel.audit.AuditKeeper$DestinationKind>
+kernel.audit.AuditKeeper$Destination	public static final record kernel.audit.AuditKeeper$Destination
+kernel.audit.AuditKeeper$DestinationKind	is a java.lang.Enum<kernel.audit.AuditKeeper$DestinationKind>
+kernel.audit.AuditKeeper$DestinationKind	public static final enum kernel.audit.AuditKeeper$DestinationKind
 kernel.audit.AuditKeeper$DestinationKind	public static final kernel.audit.AuditKeeper$DestinationKind kernel.audit.AuditKeeper$DestinationKind.ELASTIC
 kernel.audit.AuditKeeper$DestinationKind	public static final kernel.audit.AuditKeeper$DestinationKind kernel.audit.AuditKeeper$DestinationKind.SPLUNK_HEC
 kernel.audit.AuditKeeper$DestinationKind	public static final kernel.audit.AuditKeeper$DestinationKind kernel.audit.AuditKeeper$DestinationKind.SYSLOG
 kernel.audit.AuditKeeper$DestinationKind	public static final kernel.audit.AuditKeeper$DestinationKind kernel.audit.AuditKeeper$DestinationKind.WEBHOOK
 kernel.audit.AuditKeeper$DestinationKind	public static kernel.audit.AuditKeeper$DestinationKind kernel.audit.AuditKeeper$DestinationKind.valueOf(java.lang.String)
 kernel.audit.AuditKeeper$DestinationKind	public static kernel.audit.AuditKeeper$DestinationKind[] kernel.audit.AuditKeeper$DestinationKind.values()
+kernel.audit.AuditKeeper$Entry	is a java.lang.Record
 kernel.audit.AuditKeeper$Entry	public final boolean kernel.audit.AuditKeeper$Entry.equals(java.lang.Object)
 kernel.audit.AuditKeeper$Entry	public final int kernel.audit.AuditKeeper$Entry.hashCode()
 kernel.audit.AuditKeeper$Entry	public java.lang.Long kernel.audit.AuditKeeper$Entry.eventId()
@@ -342,13 +388,15 @@ kernel.audit.AuditKeeper$Entry	public kernel.audit.AuditKeeper$Entry(long,kernel
 kernel.audit.AuditKeeper$Entry	public kernel.audit.AuditKeeper$EntryKind kernel.audit.AuditKeeper$Entry.kind()
 kernel.audit.AuditKeeper$Entry	public kernel.audit.AuditPosition kernel.audit.AuditKeeper$Entry.position()
 kernel.audit.AuditKeeper$Entry	public long kernel.audit.AuditKeeper$Entry.seq()
-kernel.audit.AuditKeeper$Entry	public static final record kernel.audit.AuditKeeper$Entry : java.lang.Record
-kernel.audit.AuditKeeper$EntryKind	public static final enum kernel.audit.AuditKeeper$EntryKind : java.lang.Enum<kernel.audit.AuditKeeper$EntryKind>
+kernel.audit.AuditKeeper$Entry	public static final record kernel.audit.AuditKeeper$Entry
+kernel.audit.AuditKeeper$EntryKind	is a java.lang.Enum<kernel.audit.AuditKeeper$EntryKind>
+kernel.audit.AuditKeeper$EntryKind	public static final enum kernel.audit.AuditKeeper$EntryKind
 kernel.audit.AuditKeeper$EntryKind	public static final kernel.audit.AuditKeeper$EntryKind kernel.audit.AuditKeeper$EntryKind.ANCHOR
 kernel.audit.AuditKeeper$EntryKind	public static final kernel.audit.AuditKeeper$EntryKind kernel.audit.AuditKeeper$EntryKind.EVENT
 kernel.audit.AuditKeeper$EntryKind	public static final kernel.audit.AuditKeeper$EntryKind kernel.audit.AuditKeeper$EntryKind.GAP
 kernel.audit.AuditKeeper$EntryKind	public static kernel.audit.AuditKeeper$EntryKind kernel.audit.AuditKeeper$EntryKind.valueOf(java.lang.String)
 kernel.audit.AuditKeeper$EntryKind	public static kernel.audit.AuditKeeper$EntryKind[] kernel.audit.AuditKeeper$EntryKind.values()
+kernel.audit.AuditKeeper$Hold	is a java.lang.Record
 kernel.audit.AuditKeeper$Hold	public final boolean kernel.audit.AuditKeeper$Hold.equals(java.lang.Object)
 kernel.audit.AuditKeeper$Hold	public final int kernel.audit.AuditKeeper$Hold.hashCode()
 kernel.audit.AuditKeeper$Hold	public java.lang.String kernel.audit.AuditKeeper$Hold.placedBy()
@@ -363,7 +411,8 @@ kernel.audit.AuditKeeper$Hold	public java.util.UUID kernel.audit.AuditKeeper$Hol
 kernel.audit.AuditKeeper$Hold	public java.util.UUID kernel.audit.AuditKeeper$Hold.releasedById()
 kernel.audit.AuditKeeper$Hold	public kernel.audit.AuditHold kernel.audit.AuditKeeper$Hold.records()
 kernel.audit.AuditKeeper$Hold	public kernel.audit.AuditKeeper$Hold(java.util.UUID,java.lang.String,kernel.audit.AuditHold,java.util.UUID,java.lang.String,java.time.Instant,java.util.UUID,java.lang.String,java.time.Instant,java.lang.String)
-kernel.audit.AuditKeeper$Hold	public static final record kernel.audit.AuditKeeper$Hold : java.lang.Record
+kernel.audit.AuditKeeper$Hold	public static final record kernel.audit.AuditKeeper$Hold
+kernel.audit.AuditKeeper$Keeping	is a java.lang.Record
 kernel.audit.AuditKeeper$Keeping	public final boolean kernel.audit.AuditKeeper$Keeping.equals(java.lang.Object)
 kernel.audit.AuditKeeper$Keeping	public final int kernel.audit.AuditKeeper$Keeping.hashCode()
 kernel.audit.AuditKeeper$Keeping	public final java.lang.String kernel.audit.AuditKeeper$Keeping.toString()
@@ -375,29 +424,39 @@ kernel.audit.AuditKeeper$Keeping	public java.util.List<java.lang.String> kernel.
 kernel.audit.AuditKeeper$Keeping	public java.util.Map<java.lang.String, java.lang.String> kernel.audit.AuditKeeper$Keeping.operationTypes()
 kernel.audit.AuditKeeper$Keeping	public kernel.audit.AuditKeeper$Chain kernel.audit.AuditKeeper$Keeping.chain()
 kernel.audit.AuditKeeper$Keeping	public kernel.audit.AuditKeeper$Keeping(kernel.audit.AuditKeeper$Chain,java.time.Duration,java.lang.String,java.lang.String,java.util.Map<java.lang.String, java.lang.String>,java.util.List<java.lang.String>,java.util.List<java.lang.String>)
-kernel.audit.AuditKeeper$Keeping	public static final record kernel.audit.AuditKeeper$Keeping : java.lang.Record
-kernel.audit.AuditKeeper$Stopped	public abstract java.util.List<kernel.audit.AuditKeeper$Destination> kernel.audit.AuditKeeper$Stopped.destinations()
-kernel.audit.AuditKeeper$Stopped	public abstract java.util.List<kernel.audit.AuditKeeper$Hold> kernel.audit.AuditKeeper$Stopped.holds()
-kernel.audit.AuditKeeper$Stopped	public abstract java.util.Map<java.lang.String, java.lang.String> kernel.audit.AuditKeeper$Stopped.credentials(java.util.UUID)
-kernel.audit.AuditKeeper$Stopped	public abstract kernel.audit.AuditKeeper$Chain kernel.audit.AuditKeeper$Stopped.chain()
-kernel.audit.AuditKeeper$Stopped	public abstract static interface kernel.audit.AuditKeeper$Stopped : java.lang.AutoCloseable
-kernel.audit.AuditKeeper$Stopped	public abstract void kernel.audit.AuditKeeper$Stopped.close()
+kernel.audit.AuditKeeper$Keeping	public static final record kernel.audit.AuditKeeper$Keeping
+kernel.audit.AuditKeeper$Stopped	is a java.lang.AutoCloseable
+kernel.audit.AuditKeeper$Stopped	must implement public java.util.List<kernel.audit.AuditKeeper$Destination> kernel.audit.AuditKeeper$Stopped.destinations()
+kernel.audit.AuditKeeper$Stopped	must implement public java.util.List<kernel.audit.AuditKeeper$Hold> kernel.audit.AuditKeeper$Stopped.holds()
+kernel.audit.AuditKeeper$Stopped	must implement public java.util.Map<java.lang.String, java.lang.String> kernel.audit.AuditKeeper$Stopped.credentials(java.util.UUID)
+kernel.audit.AuditKeeper$Stopped	must implement public kernel.audit.AuditKeeper$Chain kernel.audit.AuditKeeper$Stopped.chain()
+kernel.audit.AuditKeeper$Stopped	must implement public void kernel.audit.AuditKeeper$Stopped.close()
+kernel.audit.AuditKeeper$Stopped	public abstract static interface kernel.audit.AuditKeeper$Stopped
+kernel.audit.AuditKeeper$Stopped	public java.util.List<kernel.audit.AuditKeeper$Destination> kernel.audit.AuditKeeper$Stopped.destinations()
+kernel.audit.AuditKeeper$Stopped	public java.util.List<kernel.audit.AuditKeeper$Hold> kernel.audit.AuditKeeper$Stopped.holds()
+kernel.audit.AuditKeeper$Stopped	public java.util.Map<java.lang.String, java.lang.String> kernel.audit.AuditKeeper$Stopped.credentials(java.util.UUID)
+kernel.audit.AuditKeeper$Stopped	public kernel.audit.AuditKeeper$Chain kernel.audit.AuditKeeper$Stopped.chain()
+kernel.audit.AuditKeeper$Stopped	public void kernel.audit.AuditKeeper$Stopped.close()
+kernel.audit.AuditPosition	is a java.lang.Comparable<kernel.audit.AuditPosition>
+kernel.audit.AuditPosition	is a java.lang.Record
 kernel.audit.AuditPosition	public final boolean kernel.audit.AuditPosition.equals(java.lang.Object)
 kernel.audit.AuditPosition	public final int kernel.audit.AuditPosition.hashCode()
 kernel.audit.AuditPosition	public final java.lang.String kernel.audit.AuditPosition.toString()
-kernel.audit.AuditPosition	public final record kernel.audit.AuditPosition : java.lang.Comparable<kernel.audit.AuditPosition>, java.lang.Record
+kernel.audit.AuditPosition	public final record kernel.audit.AuditPosition
 kernel.audit.AuditPosition	public int kernel.audit.AuditPosition.compareTo(kernel.audit.AuditPosition)
 kernel.audit.AuditPosition	public kernel.audit.AuditPosition(long,long)
 kernel.audit.AuditPosition	public long kernel.audit.AuditPosition.seq()
 kernel.audit.AuditPosition	public long kernel.audit.AuditPosition.txid()
 kernel.audit.AuditPosition	public static final kernel.audit.AuditPosition kernel.audit.AuditPosition.START
+kernel.audit.AuditReceiver	must implement public void kernel.audit.AuditReceiver.receive(kernel.audit.AuditDelivery)
 kernel.audit.AuditReceiver	public abstract interface kernel.audit.AuditReceiver
-kernel.audit.AuditReceiver	public abstract void kernel.audit.AuditReceiver.receive(kernel.audit.AuditDelivery)
+kernel.audit.AuditReceiver	public void kernel.audit.AuditReceiver.receive(kernel.audit.AuditDelivery)
+kernel.audit.AuditRecord	is a java.lang.Record
 kernel.audit.AuditRecord	public boolean kernel.audit.AuditRecord.dryRun()
 kernel.audit.AuditRecord	public final boolean kernel.audit.AuditRecord.equals(java.lang.Object)
 kernel.audit.AuditRecord	public final int kernel.audit.AuditRecord.hashCode()
 kernel.audit.AuditRecord	public final java.lang.String kernel.audit.AuditRecord.toString()
-kernel.audit.AuditRecord	public final record kernel.audit.AuditRecord : java.lang.Record
+kernel.audit.AuditRecord	public final record kernel.audit.AuditRecord
 kernel.audit.AuditRecord	public java.lang.Long kernel.audit.AuditRecord.affectedCount()
 kernel.audit.AuditRecord	public java.lang.Long kernel.audit.AuditRecord.parentId()
 kernel.audit.AuditRecord	public java.lang.String kernel.audit.AuditRecord.action()
@@ -418,8 +477,9 @@ kernel.audit.AuditRecord	public java.util.UUID kernel.audit.AuditRecord.userId()
 kernel.audit.AuditRecord	public kernel.audit.AuditPosition kernel.audit.AuditRecord.position()
 kernel.audit.AuditRecord	public kernel.audit.AuditRecord(long,java.time.Instant,java.lang.String,java.lang.String,java.lang.String,java.util.UUID,java.lang.String,java.util.UUID,java.lang.String,java.lang.String,java.lang.String,java.lang.Long,java.lang.String,java.lang.String,java.lang.String,java.util.UUID,boolean,java.lang.String,java.lang.Long,kernel.audit.AuditPosition)
 kernel.audit.AuditRecord	public long kernel.audit.AuditRecord.id()
+kernel.audit.AuditRetentionHold	must implement public java.util.List<kernel.audit.AuditHold> kernel.audit.AuditRetentionHold.holds()
 kernel.audit.AuditRetentionHold	public abstract interface kernel.audit.AuditRetentionHold
-kernel.audit.AuditRetentionHold	public abstract java.util.List<kernel.audit.AuditHold> kernel.audit.AuditRetentionHold.holds()
+kernel.audit.AuditRetentionHold	public java.util.List<kernel.audit.AuditHold> kernel.audit.AuditRetentionHold.holds()
 kernel.audit.AuditService	public class kernel.audit.AuditService
 kernel.audit.AuditService	public java.util.Optional<kernel.audit.AuditEvent> kernel.audit.AuditService.byId(java.lang.Long)
 kernel.audit.AuditService	public java.util.Set<java.lang.String> kernel.audit.AuditService.ownedTargetNames(java.util.UUID,java.lang.String,java.lang.String,java.lang.String)
@@ -432,20 +492,26 @@ kernel.audit.AuditService	public void kernel.audit.AuditService.inDoubt(kernel.a
 kernel.audit.AuditService	public void kernel.audit.AuditService.recount(kernel.audit.AuditEvent,long)
 kernel.audit.AuditService	public void kernel.audit.AuditService.refuse(kernel.audit.AuditEvent,java.lang.String)
 kernel.audit.AuditService	public void kernel.audit.AuditService.succeed(kernel.audit.AuditEvent,long)
-kernel.core.NotFoundException	public class kernel.core.NotFoundException : java.lang.RuntimeException
+kernel.core.NotFoundException	is a java.lang.RuntimeException
+kernel.core.NotFoundException	public class kernel.core.NotFoundException
 kernel.core.NotFoundException	public kernel.core.NotFoundException(java.lang.String)
 kernel.core.NotFoundException	public kernel.core.NotFoundException(java.lang.String,java.lang.Object)
-kernel.core.ResourceForbiddenException	public class kernel.core.ResourceForbiddenException : org.springframework.security.access.AccessDeniedException
+kernel.core.ResourceForbiddenException	is a org.springframework.security.access.AccessDeniedException
+kernel.core.ResourceForbiddenException	public class kernel.core.ResourceForbiddenException
 kernel.core.ResourceForbiddenException	public java.lang.String kernel.core.ResourceForbiddenException.kind()
 kernel.core.ResourceForbiddenException	public java.lang.String kernel.core.ResourceForbiddenException.name()
 kernel.core.ResourceForbiddenException	public java.lang.String kernel.core.ResourceForbiddenException.permission()
 kernel.core.ResourceForbiddenException	public kernel.core.ResourceForbiddenException(java.lang.String,java.lang.String,java.lang.String)
 kernel.core.ResourceForbiddenException	public kernel.core.ResourceForbiddenException(java.lang.String,java.lang.String,java.lang.String,java.lang.String)
+kernel.gate.ApprovalHandOver	must implement public kernel.gate.ApprovalHandOver$Result kernel.gate.ApprovalHandOver.preview(kernel.gate.ApprovalHandOver$Policies)
+kernel.gate.ApprovalHandOver	must implement public kernel.gate.ApprovalHandOver$Result kernel.gate.ApprovalHandOver.stage(kernel.gate.ApprovalHandOver$Policies)
+kernel.gate.ApprovalHandOver	must implement public void kernel.gate.ApprovalHandOver.withdraw()
 kernel.gate.ApprovalHandOver	public abstract interface kernel.gate.ApprovalHandOver
-kernel.gate.ApprovalHandOver	public abstract kernel.gate.ApprovalHandOver$Result kernel.gate.ApprovalHandOver.preview(kernel.gate.ApprovalHandOver$Policies)
-kernel.gate.ApprovalHandOver	public abstract kernel.gate.ApprovalHandOver$Result kernel.gate.ApprovalHandOver.stage(kernel.gate.ApprovalHandOver$Policies)
-kernel.gate.ApprovalHandOver	public abstract void kernel.gate.ApprovalHandOver.withdraw()
-kernel.gate.ApprovalHandOver$HandOverOutcome	public static final enum kernel.gate.ApprovalHandOver$HandOverOutcome : java.lang.Enum<kernel.gate.ApprovalHandOver$HandOverOutcome>
+kernel.gate.ApprovalHandOver	public kernel.gate.ApprovalHandOver$Result kernel.gate.ApprovalHandOver.preview(kernel.gate.ApprovalHandOver$Policies)
+kernel.gate.ApprovalHandOver	public kernel.gate.ApprovalHandOver$Result kernel.gate.ApprovalHandOver.stage(kernel.gate.ApprovalHandOver$Policies)
+kernel.gate.ApprovalHandOver	public void kernel.gate.ApprovalHandOver.withdraw()
+kernel.gate.ApprovalHandOver$HandOverOutcome	is a java.lang.Enum<kernel.gate.ApprovalHandOver$HandOverOutcome>
+kernel.gate.ApprovalHandOver$HandOverOutcome	public static final enum kernel.gate.ApprovalHandOver$HandOverOutcome
 kernel.gate.ApprovalHandOver$HandOverOutcome	public static final kernel.gate.ApprovalHandOver$HandOverOutcome kernel.gate.ApprovalHandOver$HandOverOutcome.EXTENDED
 kernel.gate.ApprovalHandOver$HandOverOutcome	public static final kernel.gate.ApprovalHandOver$HandOverOutcome kernel.gate.ApprovalHandOver$HandOverOutcome.LEFT_OUT
 kernel.gate.ApprovalHandOver$HandOverOutcome	public static final kernel.gate.ApprovalHandOver$HandOverOutcome kernel.gate.ApprovalHandOver$HandOverOutcome.NEW
@@ -453,6 +519,7 @@ kernel.gate.ApprovalHandOver$HandOverOutcome	public static final kernel.gate.App
 kernel.gate.ApprovalHandOver$HandOverOutcome	public static final kernel.gate.ApprovalHandOver$HandOverOutcome kernel.gate.ApprovalHandOver$HandOverOutcome.UNCHANGED
 kernel.gate.ApprovalHandOver$HandOverOutcome	public static kernel.gate.ApprovalHandOver$HandOverOutcome kernel.gate.ApprovalHandOver$HandOverOutcome.valueOf(java.lang.String)
 kernel.gate.ApprovalHandOver$HandOverOutcome	public static kernel.gate.ApprovalHandOver$HandOverOutcome[] kernel.gate.ApprovalHandOver$HandOverOutcome.values()
+kernel.gate.ApprovalHandOver$NoticeRoute	is a java.lang.Record
 kernel.gate.ApprovalHandOver$NoticeRoute	public boolean kernel.gate.ApprovalHandOver$NoticeRoute.minimal()
 kernel.gate.ApprovalHandOver$NoticeRoute	public final boolean kernel.gate.ApprovalHandOver$NoticeRoute.equals(java.lang.Object)
 kernel.gate.ApprovalHandOver$NoticeRoute	public final int kernel.gate.ApprovalHandOver$NoticeRoute.hashCode()
@@ -462,7 +529,8 @@ kernel.gate.ApprovalHandOver$NoticeRoute	public java.util.List<java.util.UUID> k
 kernel.gate.ApprovalHandOver$NoticeRoute	public java.util.List<kernel.gate.HeldEvent$Kind> kernel.gate.ApprovalHandOver$NoticeRoute.events()
 kernel.gate.ApprovalHandOver$NoticeRoute	public java.util.UUID kernel.gate.ApprovalHandOver$NoticeRoute.channelId()
 kernel.gate.ApprovalHandOver$NoticeRoute	public kernel.gate.ApprovalHandOver$NoticeRoute(java.util.UUID,java.util.List<kernel.gate.HeldEvent$Kind>,boolean,java.util.List<java.util.UUID>,java.util.List<java.util.UUID>)
-kernel.gate.ApprovalHandOver$NoticeRoute	public static final record kernel.gate.ApprovalHandOver$NoticeRoute : java.lang.Record
+kernel.gate.ApprovalHandOver$NoticeRoute	public static final record kernel.gate.ApprovalHandOver$NoticeRoute
+kernel.gate.ApprovalHandOver$Policies	is a java.lang.Record
 kernel.gate.ApprovalHandOver$Policies	public boolean kernel.gate.ApprovalHandOver$Policies.leaveOutInvalid()
 kernel.gate.ApprovalHandOver$Policies	public final boolean kernel.gate.ApprovalHandOver$Policies.equals(java.lang.Object)
 kernel.gate.ApprovalHandOver$Policies	public final int kernel.gate.ApprovalHandOver$Policies.hashCode()
@@ -473,14 +541,16 @@ kernel.gate.ApprovalHandOver$Policies	public java.util.List<kernel.gate.Approval
 kernel.gate.ApprovalHandOver$Policies	public java.util.Map<java.lang.String, java.lang.String> kernel.gate.ApprovalHandOver$Policies.operationTypes()
 kernel.gate.ApprovalHandOver$Policies	public kernel.gate.ApprovalHandOver$Policies(java.util.List<kernel.gate.ApprovalHandOver$Policy>,java.util.Map<java.lang.String, java.lang.String>,java.lang.String,boolean)
 kernel.gate.ApprovalHandOver$Policies	public kernel.gate.ApprovalHandOver$Policies(java.util.List<kernel.gate.ApprovalHandOver$Policy>,java.util.Map<java.lang.String, java.lang.String>,java.lang.String,boolean,java.util.List<kernel.gate.ApprovalHandOver$NoticeRoute>)
-kernel.gate.ApprovalHandOver$Policies	public static final record kernel.gate.ApprovalHandOver$Policies : java.lang.Record
+kernel.gate.ApprovalHandOver$Policies	public static final record kernel.gate.ApprovalHandOver$Policies
+kernel.gate.ApprovalHandOver$Policy	is a java.lang.Record
 kernel.gate.ApprovalHandOver$Policy	public final boolean kernel.gate.ApprovalHandOver$Policy.equals(java.lang.Object)
 kernel.gate.ApprovalHandOver$Policy	public final int kernel.gate.ApprovalHandOver$Policy.hashCode()
 kernel.gate.ApprovalHandOver$Policy	public final java.lang.String kernel.gate.ApprovalHandOver$Policy.toString()
 kernel.gate.ApprovalHandOver$Policy	public java.util.List<kernel.gate.ApprovalHandOver$Version> kernel.gate.ApprovalHandOver$Policy.versions()
 kernel.gate.ApprovalHandOver$Policy	public java.util.UUID kernel.gate.ApprovalHandOver$Policy.id()
 kernel.gate.ApprovalHandOver$Policy	public kernel.gate.ApprovalHandOver$Policy(java.util.UUID,java.util.List<kernel.gate.ApprovalHandOver$Version>)
-kernel.gate.ApprovalHandOver$Policy	public static final record kernel.gate.ApprovalHandOver$Policy : java.lang.Record
+kernel.gate.ApprovalHandOver$Policy	public static final record kernel.gate.ApprovalHandOver$Policy
+kernel.gate.ApprovalHandOver$PolicyResult	is a java.lang.Record
 kernel.gate.ApprovalHandOver$PolicyResult	public final boolean kernel.gate.ApprovalHandOver$PolicyResult.equals(java.lang.Object)
 kernel.gate.ApprovalHandOver$PolicyResult	public final int kernel.gate.ApprovalHandOver$PolicyResult.hashCode()
 kernel.gate.ApprovalHandOver$PolicyResult	public final java.lang.String kernel.gate.ApprovalHandOver$PolicyResult.toString()
@@ -491,7 +561,8 @@ kernel.gate.ApprovalHandOver$PolicyResult	public java.lang.String kernel.gate.Ap
 kernel.gate.ApprovalHandOver$PolicyResult	public java.util.UUID kernel.gate.ApprovalHandOver$PolicyResult.id()
 kernel.gate.ApprovalHandOver$PolicyResult	public kernel.gate.ApprovalHandOver$HandOverOutcome kernel.gate.ApprovalHandOver$PolicyResult.outcome()
 kernel.gate.ApprovalHandOver$PolicyResult	public kernel.gate.ApprovalHandOver$PolicyResult(java.util.UUID,java.lang.String,int,kernel.gate.ApprovalHandOver$HandOverOutcome,int,java.lang.String)
-kernel.gate.ApprovalHandOver$PolicyResult	public static final record kernel.gate.ApprovalHandOver$PolicyResult : java.lang.Record
+kernel.gate.ApprovalHandOver$PolicyResult	public static final record kernel.gate.ApprovalHandOver$PolicyResult
+kernel.gate.ApprovalHandOver$Result	is a java.lang.Record
 kernel.gate.ApprovalHandOver$Result	public boolean kernel.gate.ApprovalHandOver$Result.stored()
 kernel.gate.ApprovalHandOver$Result	public final boolean kernel.gate.ApprovalHandOver$Result.equals(java.lang.Object)
 kernel.gate.ApprovalHandOver$Result	public final int kernel.gate.ApprovalHandOver$Result.hashCode()
@@ -502,7 +573,8 @@ kernel.gate.ApprovalHandOver$Result	public java.util.List<kernel.gate.ApprovalHa
 kernel.gate.ApprovalHandOver$Result	public java.util.List<kernel.gate.ApprovalHandOver$RouteResult> kernel.gate.ApprovalHandOver$Result.noticeRoutes()
 kernel.gate.ApprovalHandOver$Result	public java.util.List<kernel.gate.ApprovalHandOver$SwitchObstacle> kernel.gate.ApprovalHandOver$Result.obstacles()
 kernel.gate.ApprovalHandOver$Result	public kernel.gate.ApprovalHandOver$Result(boolean,java.util.List<kernel.gate.ApprovalHandOver$PolicyResult>,java.util.List<kernel.gate.ApprovalHandOver$RoleGrant>,java.util.List<kernel.gate.ApprovalHandOver$RoleGrant>,java.util.List<kernel.gate.ApprovalHandOver$RouteResult>,java.util.List<kernel.gate.ApprovalHandOver$SwitchObstacle>)
-kernel.gate.ApprovalHandOver$Result	public static final record kernel.gate.ApprovalHandOver$Result : java.lang.Record
+kernel.gate.ApprovalHandOver$Result	public static final record kernel.gate.ApprovalHandOver$Result
+kernel.gate.ApprovalHandOver$RoleGrant	is a java.lang.Record
 kernel.gate.ApprovalHandOver$RoleGrant	public final boolean kernel.gate.ApprovalHandOver$RoleGrant.equals(java.lang.Object)
 kernel.gate.ApprovalHandOver$RoleGrant	public final int kernel.gate.ApprovalHandOver$RoleGrant.hashCode()
 kernel.gate.ApprovalHandOver$RoleGrant	public final java.lang.String kernel.gate.ApprovalHandOver$RoleGrant.toString()
@@ -512,8 +584,9 @@ kernel.gate.ApprovalHandOver$RoleGrant	public java.lang.String kernel.gate.Appro
 kernel.gate.ApprovalHandOver$RoleGrant	public java.lang.String kernel.gate.ApprovalHandOver$RoleGrant.role()
 kernel.gate.ApprovalHandOver$RoleGrant	public java.util.UUID kernel.gate.ApprovalHandOver$RoleGrant.roleId()
 kernel.gate.ApprovalHandOver$RoleGrant	public kernel.gate.ApprovalHandOver$RoleGrant(java.util.UUID,java.lang.String,java.lang.String,java.lang.String,int)
-kernel.gate.ApprovalHandOver$RoleGrant	public static final record kernel.gate.ApprovalHandOver$RoleGrant : java.lang.Record
-kernel.gate.ApprovalHandOver$RouteOutcome	public static final enum kernel.gate.ApprovalHandOver$RouteOutcome : java.lang.Enum<kernel.gate.ApprovalHandOver$RouteOutcome>
+kernel.gate.ApprovalHandOver$RoleGrant	public static final record kernel.gate.ApprovalHandOver$RoleGrant
+kernel.gate.ApprovalHandOver$RouteOutcome	is a java.lang.Enum<kernel.gate.ApprovalHandOver$RouteOutcome>
+kernel.gate.ApprovalHandOver$RouteOutcome	public static final enum kernel.gate.ApprovalHandOver$RouteOutcome
 kernel.gate.ApprovalHandOver$RouteOutcome	public static final kernel.gate.ApprovalHandOver$RouteOutcome kernel.gate.ApprovalHandOver$RouteOutcome.CHANGED
 kernel.gate.ApprovalHandOver$RouteOutcome	public static final kernel.gate.ApprovalHandOver$RouteOutcome kernel.gate.ApprovalHandOver$RouteOutcome.KEPT_HERE
 kernel.gate.ApprovalHandOver$RouteOutcome	public static final kernel.gate.ApprovalHandOver$RouteOutcome kernel.gate.ApprovalHandOver$RouteOutcome.LEFT_OUT
@@ -522,6 +595,7 @@ kernel.gate.ApprovalHandOver$RouteOutcome	public static final kernel.gate.Approv
 kernel.gate.ApprovalHandOver$RouteOutcome	public static final kernel.gate.ApprovalHandOver$RouteOutcome kernel.gate.ApprovalHandOver$RouteOutcome.UNCHANGED
 kernel.gate.ApprovalHandOver$RouteOutcome	public static kernel.gate.ApprovalHandOver$RouteOutcome kernel.gate.ApprovalHandOver$RouteOutcome.valueOf(java.lang.String)
 kernel.gate.ApprovalHandOver$RouteOutcome	public static kernel.gate.ApprovalHandOver$RouteOutcome[] kernel.gate.ApprovalHandOver$RouteOutcome.values()
+kernel.gate.ApprovalHandOver$RouteResult	is a java.lang.Record
 kernel.gate.ApprovalHandOver$RouteResult	public final boolean kernel.gate.ApprovalHandOver$RouteResult.equals(java.lang.Object)
 kernel.gate.ApprovalHandOver$RouteResult	public final int kernel.gate.ApprovalHandOver$RouteResult.hashCode()
 kernel.gate.ApprovalHandOver$RouteResult	public final java.lang.String kernel.gate.ApprovalHandOver$RouteResult.toString()
@@ -530,14 +604,16 @@ kernel.gate.ApprovalHandOver$RouteResult	public java.lang.String kernel.gate.App
 kernel.gate.ApprovalHandOver$RouteResult	public java.util.UUID kernel.gate.ApprovalHandOver$RouteResult.channelId()
 kernel.gate.ApprovalHandOver$RouteResult	public kernel.gate.ApprovalHandOver$RouteOutcome kernel.gate.ApprovalHandOver$RouteResult.outcome()
 kernel.gate.ApprovalHandOver$RouteResult	public kernel.gate.ApprovalHandOver$RouteResult(java.util.UUID,java.lang.String,kernel.gate.ApprovalHandOver$RouteOutcome,java.lang.String)
-kernel.gate.ApprovalHandOver$RouteResult	public static final record kernel.gate.ApprovalHandOver$RouteResult : java.lang.Record
+kernel.gate.ApprovalHandOver$RouteResult	public static final record kernel.gate.ApprovalHandOver$RouteResult
+kernel.gate.ApprovalHandOver$SwitchObstacle	is a java.lang.Record
 kernel.gate.ApprovalHandOver$SwitchObstacle	public final boolean kernel.gate.ApprovalHandOver$SwitchObstacle.equals(java.lang.Object)
 kernel.gate.ApprovalHandOver$SwitchObstacle	public final int kernel.gate.ApprovalHandOver$SwitchObstacle.hashCode()
 kernel.gate.ApprovalHandOver$SwitchObstacle	public final java.lang.String kernel.gate.ApprovalHandOver$SwitchObstacle.toString()
 kernel.gate.ApprovalHandOver$SwitchObstacle	public java.lang.String kernel.gate.ApprovalHandOver$SwitchObstacle.code()
 kernel.gate.ApprovalHandOver$SwitchObstacle	public java.lang.String kernel.gate.ApprovalHandOver$SwitchObstacle.message()
 kernel.gate.ApprovalHandOver$SwitchObstacle	public kernel.gate.ApprovalHandOver$SwitchObstacle(java.lang.String,java.lang.String)
-kernel.gate.ApprovalHandOver$SwitchObstacle	public static final record kernel.gate.ApprovalHandOver$SwitchObstacle : java.lang.Record
+kernel.gate.ApprovalHandOver$SwitchObstacle	public static final record kernel.gate.ApprovalHandOver$SwitchObstacle
+kernel.gate.ApprovalHandOver$Version	is a java.lang.Record
 kernel.gate.ApprovalHandOver$Version	public boolean kernel.gate.ApprovalHandOver$Version.deleted()
 kernel.gate.ApprovalHandOver$Version	public boolean kernel.gate.ApprovalHandOver$Version.mfaRequired()
 kernel.gate.ApprovalHandOver$Version	public final boolean kernel.gate.ApprovalHandOver$Version.equals(java.lang.Object)
@@ -556,30 +632,37 @@ kernel.gate.ApprovalHandOver$Version	public java.util.List<kernel.gate.Trait> ke
 kernel.gate.ApprovalHandOver$Version	public java.util.UUID kernel.gate.ApprovalHandOver$Version.changedById()
 kernel.gate.ApprovalHandOver$Version	public kernel.gate.ApprovalHandOver$Version(int,boolean,java.time.Instant,java.util.UUID,java.lang.String,java.lang.String,java.util.List<java.lang.String>,java.util.List<kernel.gate.Trait>,java.util.List<java.util.UUID>,java.util.List<java.util.UUID>,long,int,int,boolean)
 kernel.gate.ApprovalHandOver$Version	public long kernel.gate.ApprovalHandOver$Version.minCount()
-kernel.gate.ApprovalHandOver$Version	public static final record kernel.gate.ApprovalHandOver$Version : java.lang.Record
+kernel.gate.ApprovalHandOver$Version	public static final record kernel.gate.ApprovalHandOver$Version
+kernel.gate.ApprovalProvider	must implement public kernel.gate.GateDecision kernel.gate.ApprovalProvider.decide(kernel.gate.GateRequest)
+kernel.gate.ApprovalProvider	must implement public kernel.gate.RunCheck kernel.gate.ApprovalProvider.checkRun(kernel.gate.HeldOperationView,kernel.gate.Effect)
+kernel.gate.ApprovalProvider	must implement public kernel.gate.VoteCheck kernel.gate.ApprovalProvider.checkVote(kernel.gate.HeldOperationView,kernel.gate.Approver,kernel.gate.Vote)
 kernel.gate.ApprovalProvider	public abstract interface kernel.gate.ApprovalProvider
-kernel.gate.ApprovalProvider	public abstract kernel.gate.GateDecision kernel.gate.ApprovalProvider.decide(kernel.gate.GateRequest)
-kernel.gate.ApprovalProvider	public abstract kernel.gate.RunCheck kernel.gate.ApprovalProvider.checkRun(kernel.gate.HeldOperationView,kernel.gate.Effect)
-kernel.gate.ApprovalProvider	public abstract kernel.gate.VoteCheck kernel.gate.ApprovalProvider.checkVote(kernel.gate.HeldOperationView,kernel.gate.Approver,kernel.gate.Vote)
-kernel.gate.ApprovalProvider	public default boolean kernel.gate.ApprovalProvider.enforcing()
-kernel.gate.ApprovalUnavailableException	public class kernel.gate.ApprovalUnavailableException : java.lang.RuntimeException
+kernel.gate.ApprovalProvider	public boolean kernel.gate.ApprovalProvider.enforcing()
+kernel.gate.ApprovalProvider	public kernel.gate.GateDecision kernel.gate.ApprovalProvider.decide(kernel.gate.GateRequest)
+kernel.gate.ApprovalProvider	public kernel.gate.RunCheck kernel.gate.ApprovalProvider.checkRun(kernel.gate.HeldOperationView,kernel.gate.Effect)
+kernel.gate.ApprovalProvider	public kernel.gate.VoteCheck kernel.gate.ApprovalProvider.checkVote(kernel.gate.HeldOperationView,kernel.gate.Approver,kernel.gate.Vote)
+kernel.gate.ApprovalUnavailableException	is a java.lang.RuntimeException
+kernel.gate.ApprovalUnavailableException	public class kernel.gate.ApprovalUnavailableException
 kernel.gate.ApprovalUnavailableException	public kernel.gate.ApprovalUnavailableException(java.lang.String)
 kernel.gate.ApprovalUnavailableException	public kernel.gate.ApprovalUnavailableException(java.lang.String,java.lang.Throwable)
+kernel.gate.Approver	is a java.lang.Record
 kernel.gate.Approver	public final boolean kernel.gate.Approver.equals(java.lang.Object)
 kernel.gate.Approver	public final int kernel.gate.Approver.hashCode()
 kernel.gate.Approver	public final java.lang.String kernel.gate.Approver.toString()
-kernel.gate.Approver	public final record kernel.gate.Approver : java.lang.Record
+kernel.gate.Approver	public final record kernel.gate.Approver
 kernel.gate.Approver	public java.lang.String kernel.gate.Approver.mfaMethod()
 kernel.gate.Approver	public java.lang.String kernel.gate.Approver.username()
 kernel.gate.Approver	public java.time.Instant kernel.gate.Approver.authenticatedAt()
 kernel.gate.Approver	public java.time.Instant kernel.gate.Approver.mfaVerifiedAt()
 kernel.gate.Approver	public java.util.UUID kernel.gate.Approver.userId()
 kernel.gate.Approver	public kernel.gate.Approver(java.util.UUID,java.lang.String,java.time.Instant,java.time.Instant,java.lang.String)
-kernel.gate.ApproverPool	public abstract int kernel.gate.ApproverPool.size()
+kernel.gate.ApproverPool	must implement public int kernel.gate.ApproverPool.size()
 kernel.gate.ApproverPool	public abstract interface kernel.gate.ApproverPool
-kernel.gate.ApproverPool	public default boolean kernel.gate.ApproverPool.quorate()
-kernel.gate.ApproverPool	public static final int kernel.gate.ApproverPool.QUORUM
-kernel.gate.AuthKind	public final enum kernel.gate.AuthKind : java.lang.Enum<kernel.gate.AuthKind>
+kernel.gate.ApproverPool	public boolean kernel.gate.ApproverPool.quorate()
+kernel.gate.ApproverPool	public int kernel.gate.ApproverPool.size()
+kernel.gate.ApproverPool	public static final int kernel.gate.ApproverPool.QUORUM = 2
+kernel.gate.AuthKind	is a java.lang.Enum<kernel.gate.AuthKind>
+kernel.gate.AuthKind	public final enum kernel.gate.AuthKind
 kernel.gate.AuthKind	public static final kernel.gate.AuthKind kernel.gate.AuthKind.AGENT
 kernel.gate.AuthKind	public static final kernel.gate.AuthKind kernel.gate.AuthKind.SESSION
 kernel.gate.AuthKind	public static final kernel.gate.AuthKind kernel.gate.AuthKind.TOKEN
@@ -587,58 +670,69 @@ kernel.gate.AuthKind	public static kernel.gate.AuthKind kernel.gate.AuthKind.val
 kernel.gate.AuthKind	public static kernel.gate.AuthKind[] kernel.gate.AuthKind.values()
 kernel.gate.CanonicalJson	public final class kernel.gate.CanonicalJson
 kernel.gate.CanonicalJson	public static byte[] kernel.gate.CanonicalJson.hash(java.lang.String,int,java.lang.String)
-kernel.gate.CanonicalJson	public static final int kernel.gate.CanonicalJson.MAX_BYTES
+kernel.gate.CanonicalJson	public static final int kernel.gate.CanonicalJson.MAX_BYTES = 65536
 kernel.gate.CanonicalJson	public static java.lang.String kernel.gate.CanonicalJson.write(java.lang.Object)
 kernel.gate.CanonicalJson	public static java.lang.String kernel.gate.CanonicalJson.writeAnySize(java.lang.Object)
+kernel.gate.DisplayRow	is a java.lang.Record
 kernel.gate.DisplayRow	public final boolean kernel.gate.DisplayRow.equals(java.lang.Object)
 kernel.gate.DisplayRow	public final int kernel.gate.DisplayRow.hashCode()
 kernel.gate.DisplayRow	public final java.lang.String kernel.gate.DisplayRow.toString()
-kernel.gate.DisplayRow	public final record kernel.gate.DisplayRow : java.lang.Record
+kernel.gate.DisplayRow	public final record kernel.gate.DisplayRow
 kernel.gate.DisplayRow	public java.lang.String kernel.gate.DisplayRow.from()
 kernel.gate.DisplayRow	public java.lang.String kernel.gate.DisplayRow.label()
 kernel.gate.DisplayRow	public java.lang.String kernel.gate.DisplayRow.to()
 kernel.gate.DisplayRow	public kernel.gate.DisplayRow(java.lang.String,java.lang.String,java.lang.String)
 kernel.gate.DisplayRow	public static kernel.gate.DisplayRow kernel.gate.DisplayRow.of(java.lang.String,java.lang.String)
+kernel.gate.Effect	is a java.lang.Record
 kernel.gate.Effect	public final boolean kernel.gate.Effect.equals(java.lang.Object)
 kernel.gate.Effect	public final int kernel.gate.Effect.hashCode()
 kernel.gate.Effect	public final java.lang.String kernel.gate.Effect.toString()
-kernel.gate.Effect	public final record kernel.gate.Effect : java.lang.Record
+kernel.gate.Effect	public final record kernel.gate.Effect
 kernel.gate.Effect	public java.lang.String kernel.gate.Effect.detail()
 kernel.gate.Effect	public java.lang.String kernel.gate.Effect.etag()
 kernel.gate.Effect	public java.lang.String kernel.gate.Effect.unit()
 kernel.gate.Effect	public kernel.gate.Effect(long,java.lang.String,java.lang.String,java.lang.String)
 kernel.gate.Effect	public long kernel.gate.Effect.count()
+kernel.gate.EventCursor	is a java.lang.Comparable<kernel.gate.EventCursor>
+kernel.gate.EventCursor	is a java.lang.Record
 kernel.gate.EventCursor	public final boolean kernel.gate.EventCursor.equals(java.lang.Object)
 kernel.gate.EventCursor	public final int kernel.gate.EventCursor.hashCode()
 kernel.gate.EventCursor	public final java.lang.String kernel.gate.EventCursor.toString()
-kernel.gate.EventCursor	public final record kernel.gate.EventCursor : java.lang.Comparable<kernel.gate.EventCursor>, java.lang.Record
+kernel.gate.EventCursor	public final record kernel.gate.EventCursor
 kernel.gate.EventCursor	public int kernel.gate.EventCursor.compareTo(kernel.gate.EventCursor)
 kernel.gate.EventCursor	public kernel.gate.EventCursor(long,long)
 kernel.gate.EventCursor	public long kernel.gate.EventCursor.seq()
 kernel.gate.EventCursor	public long kernel.gate.EventCursor.txid()
 kernel.gate.EventCursor	public static final kernel.gate.EventCursor kernel.gate.EventCursor.START
-kernel.gate.ExecutionMode	public final enum kernel.gate.ExecutionMode : java.lang.Enum<kernel.gate.ExecutionMode>
+kernel.gate.ExecutionMode	is a java.lang.Enum<kernel.gate.ExecutionMode>
+kernel.gate.ExecutionMode	public final enum kernel.gate.ExecutionMode
 kernel.gate.ExecutionMode	public static final kernel.gate.ExecutionMode kernel.gate.ExecutionMode.BY_REQUESTER
 kernel.gate.ExecutionMode	public static final kernel.gate.ExecutionMode kernel.gate.ExecutionMode.ON_APPROVAL
 kernel.gate.ExecutionMode	public static kernel.gate.ExecutionMode kernel.gate.ExecutionMode.valueOf(java.lang.String)
 kernel.gate.ExecutionMode	public static kernel.gate.ExecutionMode[] kernel.gate.ExecutionMode.values()
 kernel.gate.GateContext	public final class kernel.gate.GateContext
 kernel.gate.GateContext	public static final java.lang.ScopedValue<kernel.gate.AuthKind> kernel.gate.GateContext.ORIGIN
-kernel.gate.GateContext	public static final java.lang.String kernel.gate.GateContext.HELD_HEADER
-kernel.gate.GateContext	public static final java.lang.String kernel.gate.GateContext.OPERATION_HEADER
+kernel.gate.GateContext	public static final java.lang.String kernel.gate.GateContext.HELD_HEADER = X-Rahdar-Held-Operation
+kernel.gate.GateContext	public static final java.lang.String kernel.gate.GateContext.OPERATION_HEADER = X-Rahdar-Operation
 kernel.gate.GateDecision	public abstract sealed interface kernel.gate.GateDecision
+kernel.gate.GateDecision$Allow	is a java.lang.Record
+kernel.gate.GateDecision$Allow	is a kernel.gate.GateDecision
 kernel.gate.GateDecision$Allow	public final boolean kernel.gate.GateDecision$Allow.equals(java.lang.Object)
 kernel.gate.GateDecision$Allow	public final int kernel.gate.GateDecision$Allow.hashCode()
 kernel.gate.GateDecision$Allow	public final java.lang.String kernel.gate.GateDecision$Allow.toString()
 kernel.gate.GateDecision$Allow	public kernel.gate.GateDecision$Allow(kernel.gate.PolicyRef)
 kernel.gate.GateDecision$Allow	public kernel.gate.PolicyRef kernel.gate.GateDecision$Allow.policy()
-kernel.gate.GateDecision$Allow	public static final record kernel.gate.GateDecision$Allow : kernel.gate.GateDecision, java.lang.Record
+kernel.gate.GateDecision$Allow	public static final record kernel.gate.GateDecision$Allow
+kernel.gate.GateDecision$Deny	is a java.lang.Record
+kernel.gate.GateDecision$Deny	is a kernel.gate.GateDecision
 kernel.gate.GateDecision$Deny	public final boolean kernel.gate.GateDecision$Deny.equals(java.lang.Object)
 kernel.gate.GateDecision$Deny	public final int kernel.gate.GateDecision$Deny.hashCode()
 kernel.gate.GateDecision$Deny	public final java.lang.String kernel.gate.GateDecision$Deny.toString()
 kernel.gate.GateDecision$Deny	public java.lang.String kernel.gate.GateDecision$Deny.reason()
 kernel.gate.GateDecision$Deny	public kernel.gate.GateDecision$Deny(java.lang.String)
-kernel.gate.GateDecision$Deny	public static final record kernel.gate.GateDecision$Deny : kernel.gate.GateDecision, java.lang.Record
+kernel.gate.GateDecision$Deny	public static final record kernel.gate.GateDecision$Deny
+kernel.gate.GateDecision$Hold	is a java.lang.Record
+kernel.gate.GateDecision$Hold	is a kernel.gate.GateDecision
 kernel.gate.GateDecision$Hold	public final boolean kernel.gate.GateDecision$Hold.equals(java.lang.Object)
 kernel.gate.GateDecision$Hold	public final int kernel.gate.GateDecision$Hold.hashCode()
 kernel.gate.GateDecision$Hold	public final java.lang.String kernel.gate.GateDecision$Hold.toString()
@@ -646,26 +740,29 @@ kernel.gate.GateDecision$Hold	public java.lang.String kernel.gate.GateDecision$H
 kernel.gate.GateDecision$Hold	public java.time.Duration kernel.gate.GateDecision$Hold.ttl()
 kernel.gate.GateDecision$Hold	public kernel.gate.GateDecision$Hold(kernel.gate.PolicyRef,java.time.Duration,java.lang.String)
 kernel.gate.GateDecision$Hold	public kernel.gate.PolicyRef kernel.gate.GateDecision$Hold.policy()
-kernel.gate.GateDecision$Hold	public static final record kernel.gate.GateDecision$Hold : kernel.gate.GateDecision, java.lang.Record
+kernel.gate.GateDecision$Hold	public static final record kernel.gate.GateDecision$Hold
+kernel.gate.GatePreview	is a java.lang.Record
 kernel.gate.GatePreview	public final boolean kernel.gate.GatePreview.equals(java.lang.Object)
 kernel.gate.GatePreview	public final int kernel.gate.GatePreview.hashCode()
 kernel.gate.GatePreview	public final java.lang.String kernel.gate.GatePreview.toString()
-kernel.gate.GatePreview	public final record kernel.gate.GatePreview : java.lang.Record
+kernel.gate.GatePreview	public final record kernel.gate.GatePreview
 kernel.gate.GatePreview	public java.lang.String kernel.gate.GatePreview.reason()
 kernel.gate.GatePreview	public kernel.gate.Effect kernel.gate.GatePreview.effect()
 kernel.gate.GatePreview	public kernel.gate.GatePreview$Outcome kernel.gate.GatePreview.outcome()
 kernel.gate.GatePreview	public kernel.gate.GatePreview(kernel.gate.GatePreview$Outcome,kernel.gate.PolicyRef,kernel.gate.Effect,java.lang.String)
 kernel.gate.GatePreview	public kernel.gate.PolicyRef kernel.gate.GatePreview.policy()
-kernel.gate.GatePreview$Outcome	public static final enum kernel.gate.GatePreview$Outcome : java.lang.Enum<kernel.gate.GatePreview$Outcome>
+kernel.gate.GatePreview$Outcome	is a java.lang.Enum<kernel.gate.GatePreview$Outcome>
+kernel.gate.GatePreview$Outcome	public static final enum kernel.gate.GatePreview$Outcome
 kernel.gate.GatePreview$Outcome	public static final kernel.gate.GatePreview$Outcome kernel.gate.GatePreview$Outcome.DENY
 kernel.gate.GatePreview$Outcome	public static final kernel.gate.GatePreview$Outcome kernel.gate.GatePreview$Outcome.HOLD
 kernel.gate.GatePreview$Outcome	public static final kernel.gate.GatePreview$Outcome kernel.gate.GatePreview$Outcome.RUN
 kernel.gate.GatePreview$Outcome	public static kernel.gate.GatePreview$Outcome kernel.gate.GatePreview$Outcome.valueOf(java.lang.String)
 kernel.gate.GatePreview$Outcome	public static kernel.gate.GatePreview$Outcome[] kernel.gate.GatePreview$Outcome.values()
+kernel.gate.GateRequest	is a java.lang.Record
 kernel.gate.GateRequest	public final boolean kernel.gate.GateRequest.equals(java.lang.Object)
 kernel.gate.GateRequest	public final int kernel.gate.GateRequest.hashCode()
 kernel.gate.GateRequest	public final java.lang.String kernel.gate.GateRequest.toString()
-kernel.gate.GateRequest	public final record kernel.gate.GateRequest : java.lang.Record
+kernel.gate.GateRequest	public final record kernel.gate.GateRequest
 kernel.gate.GateRequest	public int kernel.gate.GateRequest.typeVersion()
 kernel.gate.GateRequest	public java.lang.String kernel.gate.GateRequest.params()
 kernel.gate.GateRequest	public java.lang.String kernel.gate.GateRequest.paramsHash()
@@ -679,40 +776,57 @@ kernel.gate.GateRequest	public kernel.gate.GateRequest$Mode kernel.gate.GateRequ
 kernel.gate.GateRequest	public kernel.gate.GateRequest(kernel.gate.GateRequest$Mode,java.lang.String,int,java.util.Set<kernel.gate.Trait>,kernel.gate.ExecutionMode,kernel.gate.OperationScope,java.lang.String,java.util.List<kernel.gate.DisplayRow>,java.lang.String,java.lang.String,kernel.gate.Effect,kernel.gate.Requester)
 kernel.gate.GateRequest	public kernel.gate.OperationScope kernel.gate.GateRequest.scope()
 kernel.gate.GateRequest	public kernel.gate.Requester kernel.gate.GateRequest.requester()
-kernel.gate.GateRequest$Mode	public static final enum kernel.gate.GateRequest$Mode : java.lang.Enum<kernel.gate.GateRequest$Mode>
+kernel.gate.GateRequest$Mode	is a java.lang.Enum<kernel.gate.GateRequest$Mode>
+kernel.gate.GateRequest$Mode	public static final enum kernel.gate.GateRequest$Mode
 kernel.gate.GateRequest$Mode	public static final kernel.gate.GateRequest$Mode kernel.gate.GateRequest$Mode.PREVIEW
 kernel.gate.GateRequest$Mode	public static final kernel.gate.GateRequest$Mode kernel.gate.GateRequest$Mode.SUBMIT
 kernel.gate.GateRequest$Mode	public static kernel.gate.GateRequest$Mode kernel.gate.GateRequest$Mode.valueOf(java.lang.String)
 kernel.gate.GateRequest$Mode	public static kernel.gate.GateRequest$Mode[] kernel.gate.GateRequest$Mode.values()
-kernel.gate.Gated	public abstract @interface kernel.gate.Gated : java.lang.annotation.Annotation
-kernel.gate.Gated	public abstract java.lang.String kernel.gate.Gated.value()
-kernel.gate.GatedOperation	public abstract int kernel.gate.GatedOperation.version()
+kernel.gate.Gated	is a java.lang.annotation.Annotation
+kernel.gate.Gated	must implement public java.lang.String kernel.gate.Gated.value()
+kernel.gate.Gated	public abstract @interface kernel.gate.Gated
+kernel.gate.Gated	public java.lang.String kernel.gate.Gated.value()
+kernel.gate.GatedOperation	must implement public int kernel.gate.GatedOperation.version()
+kernel.gate.GatedOperation	must implement public java.lang.Class<P> kernel.gate.GatedOperation.paramsType()
+kernel.gate.GatedOperation	must implement public java.lang.String kernel.gate.GatedOperation.summary(P)
+kernel.gate.GatedOperation	must implement public java.lang.String kernel.gate.GatedOperation.type()
+kernel.gate.GatedOperation	must implement public java.util.List<kernel.gate.DisplayRow> kernel.gate.GatedOperation.display(P)
+kernel.gate.GatedOperation	must implement public java.util.Set<java.lang.String> kernel.gate.GatedOperation.redactedPaths()
+kernel.gate.GatedOperation	must implement public java.util.Set<kernel.gate.Trait> kernel.gate.GatedOperation.traits(P)
+kernel.gate.GatedOperation	must implement public kernel.gate.Effect kernel.gate.GatedOperation.estimate(P)
+kernel.gate.GatedOperation	must implement public kernel.gate.ExecutionMode kernel.gate.GatedOperation.mode()
+kernel.gate.GatedOperation	must implement public kernel.gate.OperationScope kernel.gate.GatedOperation.scope(P)
+kernel.gate.GatedOperation	must implement public void kernel.gate.GatedOperation.replay(P)
 kernel.gate.GatedOperation	public abstract interface kernel.gate.GatedOperation<P extends java.lang.Record>
-kernel.gate.GatedOperation	public abstract java.lang.Class<P> kernel.gate.GatedOperation.paramsType()
-kernel.gate.GatedOperation	public abstract java.lang.String kernel.gate.GatedOperation.summary(P)
-kernel.gate.GatedOperation	public abstract java.lang.String kernel.gate.GatedOperation.type()
-kernel.gate.GatedOperation	public abstract java.util.List<kernel.gate.DisplayRow> kernel.gate.GatedOperation.display(P)
-kernel.gate.GatedOperation	public abstract java.util.Set<java.lang.String> kernel.gate.GatedOperation.redactedPaths()
-kernel.gate.GatedOperation	public abstract java.util.Set<kernel.gate.Trait> kernel.gate.GatedOperation.traits(P)
-kernel.gate.GatedOperation	public abstract kernel.gate.Effect kernel.gate.GatedOperation.estimate(P)
-kernel.gate.GatedOperation	public abstract kernel.gate.ExecutionMode kernel.gate.GatedOperation.mode()
-kernel.gate.GatedOperation	public abstract kernel.gate.OperationScope kernel.gate.GatedOperation.scope(P)
-kernel.gate.GatedOperation	public abstract void kernel.gate.GatedOperation.replay(P)
-kernel.gate.GatedOperation	public default java.util.Set<kernel.gate.OperationScope> kernel.gate.GatedOperation.alsoActsOn(P)
+kernel.gate.GatedOperation	public int kernel.gate.GatedOperation.version()
+kernel.gate.GatedOperation	public java.lang.Class<P> kernel.gate.GatedOperation.paramsType()
+kernel.gate.GatedOperation	public java.lang.String kernel.gate.GatedOperation.summary(P)
+kernel.gate.GatedOperation	public java.lang.String kernel.gate.GatedOperation.type()
+kernel.gate.GatedOperation	public java.util.List<kernel.gate.DisplayRow> kernel.gate.GatedOperation.display(P)
+kernel.gate.GatedOperation	public java.util.Set<java.lang.String> kernel.gate.GatedOperation.redactedPaths()
+kernel.gate.GatedOperation	public java.util.Set<kernel.gate.OperationScope> kernel.gate.GatedOperation.alsoActsOn(P)
+kernel.gate.GatedOperation	public java.util.Set<kernel.gate.Trait> kernel.gate.GatedOperation.traits(P)
+kernel.gate.GatedOperation	public kernel.gate.Effect kernel.gate.GatedOperation.estimate(P)
+kernel.gate.GatedOperation	public kernel.gate.ExecutionMode kernel.gate.GatedOperation.mode()
+kernel.gate.GatedOperation	public kernel.gate.OperationScope kernel.gate.GatedOperation.scope(P)
+kernel.gate.GatedOperation	public void kernel.gate.GatedOperation.replay(P)
+kernel.gate.GatedOperationCatalogue	must implement public java.util.List<kernel.gate.GatedOperationInfo> kernel.gate.GatedOperationCatalogue.list()
 kernel.gate.GatedOperationCatalogue	public abstract interface kernel.gate.GatedOperationCatalogue
-kernel.gate.GatedOperationCatalogue	public abstract java.util.List<kernel.gate.GatedOperationInfo> kernel.gate.GatedOperationCatalogue.list()
+kernel.gate.GatedOperationCatalogue	public java.util.List<kernel.gate.GatedOperationInfo> kernel.gate.GatedOperationCatalogue.list()
+kernel.gate.GatedOperationInfo	is a java.lang.Record
 kernel.gate.GatedOperationInfo	public final boolean kernel.gate.GatedOperationInfo.equals(java.lang.Object)
 kernel.gate.GatedOperationInfo	public final int kernel.gate.GatedOperationInfo.hashCode()
 kernel.gate.GatedOperationInfo	public final java.lang.String kernel.gate.GatedOperationInfo.toString()
-kernel.gate.GatedOperationInfo	public final record kernel.gate.GatedOperationInfo : java.lang.Record
+kernel.gate.GatedOperationInfo	public final record kernel.gate.GatedOperationInfo
 kernel.gate.GatedOperationInfo	public int kernel.gate.GatedOperationInfo.version()
 kernel.gate.GatedOperationInfo	public java.lang.String kernel.gate.GatedOperationInfo.type()
 kernel.gate.GatedOperationInfo	public kernel.gate.ExecutionMode kernel.gate.GatedOperationInfo.mode()
 kernel.gate.GatedOperationInfo	public kernel.gate.GatedOperationInfo(java.lang.String,int,kernel.gate.ExecutionMode)
+kernel.gate.HeldEvent	is a java.lang.Record
 kernel.gate.HeldEvent	public final boolean kernel.gate.HeldEvent.equals(java.lang.Object)
 kernel.gate.HeldEvent	public final int kernel.gate.HeldEvent.hashCode()
 kernel.gate.HeldEvent	public final java.lang.String kernel.gate.HeldEvent.toString()
-kernel.gate.HeldEvent	public final record kernel.gate.HeldEvent : java.lang.Record
+kernel.gate.HeldEvent	public final record kernel.gate.HeldEvent
 kernel.gate.HeldEvent	public java.lang.String kernel.gate.HeldEvent.actorUsername()
 kernel.gate.HeldEvent	public java.lang.String kernel.gate.HeldEvent.detail()
 kernel.gate.HeldEvent	public java.time.Instant kernel.gate.HeldEvent.at()
@@ -721,7 +835,8 @@ kernel.gate.HeldEvent	public java.util.UUID kernel.gate.HeldEvent.heldId()
 kernel.gate.HeldEvent	public kernel.gate.EventCursor kernel.gate.HeldEvent.cursor()
 kernel.gate.HeldEvent	public kernel.gate.HeldEvent$Kind kernel.gate.HeldEvent.kind()
 kernel.gate.HeldEvent	public kernel.gate.HeldEvent(kernel.gate.EventCursor,java.util.UUID,kernel.gate.HeldEvent$Kind,java.util.UUID,java.lang.String,java.lang.String,java.time.Instant)
-kernel.gate.HeldEvent$Kind	public static final enum kernel.gate.HeldEvent$Kind : java.lang.Enum<kernel.gate.HeldEvent$Kind>
+kernel.gate.HeldEvent$Kind	is a java.lang.Enum<kernel.gate.HeldEvent$Kind>
+kernel.gate.HeldEvent$Kind	public static final enum kernel.gate.HeldEvent$Kind
 kernel.gate.HeldEvent$Kind	public static final kernel.gate.HeldEvent$Kind kernel.gate.HeldEvent$Kind.APPROVED
 kernel.gate.HeldEvent$Kind	public static final kernel.gate.HeldEvent$Kind kernel.gate.HeldEvent$Kind.CANCELLED
 kernel.gate.HeldEvent$Kind	public static final kernel.gate.HeldEvent$Kind kernel.gate.HeldEvent$Kind.EXECUTING
@@ -735,20 +850,22 @@ kernel.gate.HeldEvent$Kind	public static final kernel.gate.HeldEvent$Kind kernel
 kernel.gate.HeldEvent$Kind	public static final kernel.gate.HeldEvent$Kind kernel.gate.HeldEvent$Kind.VOTE_REFUSED
 kernel.gate.HeldEvent$Kind	public static kernel.gate.HeldEvent$Kind kernel.gate.HeldEvent$Kind.valueOf(java.lang.String)
 kernel.gate.HeldEvent$Kind	public static kernel.gate.HeldEvent$Kind[] kernel.gate.HeldEvent$Kind.values()
+kernel.gate.HeldFilter	is a java.lang.Record
 kernel.gate.HeldFilter	public final boolean kernel.gate.HeldFilter.equals(java.lang.Object)
 kernel.gate.HeldFilter	public final int kernel.gate.HeldFilter.hashCode()
 kernel.gate.HeldFilter	public final java.lang.String kernel.gate.HeldFilter.toString()
-kernel.gate.HeldFilter	public final record kernel.gate.HeldFilter : java.lang.Record
+kernel.gate.HeldFilter	public final record kernel.gate.HeldFilter
 kernel.gate.HeldFilter	public int kernel.gate.HeldFilter.limit()
 kernel.gate.HeldFilter	public java.util.Set<kernel.gate.HeldState> kernel.gate.HeldFilter.states()
 kernel.gate.HeldFilter	public java.util.UUID kernel.gate.HeldFilter.clusterId()
 kernel.gate.HeldFilter	public java.util.UUID kernel.gate.HeldFilter.requesterId()
 kernel.gate.HeldFilter	public kernel.gate.HeldFilter(java.util.Set<kernel.gate.HeldState>,java.util.UUID,java.util.UUID,int)
 kernel.gate.HeldFilter	public static kernel.gate.HeldFilter kernel.gate.HeldFilter.open(int)
+kernel.gate.HeldOperationView	is a java.lang.Record
 kernel.gate.HeldOperationView	public final boolean kernel.gate.HeldOperationView.equals(java.lang.Object)
 kernel.gate.HeldOperationView	public final int kernel.gate.HeldOperationView.hashCode()
 kernel.gate.HeldOperationView	public final java.lang.String kernel.gate.HeldOperationView.toString()
-kernel.gate.HeldOperationView	public final record kernel.gate.HeldOperationView : java.lang.Record
+kernel.gate.HeldOperationView	public final record kernel.gate.HeldOperationView
 kernel.gate.HeldOperationView	public int kernel.gate.HeldOperationView.typeVersion()
 kernel.gate.HeldOperationView	public java.lang.String kernel.gate.HeldOperationView.approverUsername()
 kernel.gate.HeldOperationView	public java.lang.String kernel.gate.HeldOperationView.decisionReason()
@@ -772,14 +889,20 @@ kernel.gate.HeldOperationView	public kernel.gate.HeldState kernel.gate.HeldOpera
 kernel.gate.HeldOperationView	public kernel.gate.OperationScope kernel.gate.HeldOperationView.scope()
 kernel.gate.HeldOperationView	public kernel.gate.PolicyRef kernel.gate.HeldOperationView.policy()
 kernel.gate.HeldOperationView	public kernel.gate.Requester kernel.gate.HeldOperationView.requester()
-kernel.gate.HeldOperations	public abstract boolean kernel.gate.HeldOperations.expire(java.util.UUID,java.lang.String)
+kernel.gate.HeldOperations	must implement public boolean kernel.gate.HeldOperations.expire(java.util.UUID,java.lang.String)
+kernel.gate.HeldOperations	must implement public java.util.List<kernel.gate.HeldEvent> kernel.gate.HeldOperations.eventsAfter(kernel.gate.EventCursor,int)
+kernel.gate.HeldOperations	must implement public java.util.List<kernel.gate.HeldOperationView> kernel.gate.HeldOperations.list(kernel.gate.HeldFilter)
+kernel.gate.HeldOperations	must implement public java.util.Optional<kernel.gate.HeldOperationView> kernel.gate.HeldOperations.get(java.util.UUID)
 kernel.gate.HeldOperations	public abstract interface kernel.gate.HeldOperations
-kernel.gate.HeldOperations	public abstract java.util.List<kernel.gate.HeldEvent> kernel.gate.HeldOperations.eventsAfter(kernel.gate.EventCursor,int)
-kernel.gate.HeldOperations	public abstract java.util.List<kernel.gate.HeldOperationView> kernel.gate.HeldOperations.list(kernel.gate.HeldFilter)
-kernel.gate.HeldOperations	public abstract java.util.Optional<kernel.gate.HeldOperationView> kernel.gate.HeldOperations.get(java.util.UUID)
-kernel.gate.HeldResponse	public abstract @interface kernel.gate.HeldResponse : java.lang.annotation.Annotation
+kernel.gate.HeldOperations	public boolean kernel.gate.HeldOperations.expire(java.util.UUID,java.lang.String)
+kernel.gate.HeldOperations	public java.util.List<kernel.gate.HeldEvent> kernel.gate.HeldOperations.eventsAfter(kernel.gate.EventCursor,int)
+kernel.gate.HeldOperations	public java.util.List<kernel.gate.HeldOperationView> kernel.gate.HeldOperations.list(kernel.gate.HeldFilter)
+kernel.gate.HeldOperations	public java.util.Optional<kernel.gate.HeldOperationView> kernel.gate.HeldOperations.get(java.util.UUID)
+kernel.gate.HeldResponse	is a java.lang.annotation.Annotation
+kernel.gate.HeldResponse	public abstract @interface kernel.gate.HeldResponse
+kernel.gate.HeldState	is a java.lang.Enum<kernel.gate.HeldState>
 kernel.gate.HeldState	public boolean kernel.gate.HeldState.open()
-kernel.gate.HeldState	public final enum kernel.gate.HeldState : java.lang.Enum<kernel.gate.HeldState>
+kernel.gate.HeldState	public final enum kernel.gate.HeldState
 kernel.gate.HeldState	public static final kernel.gate.HeldState kernel.gate.HeldState.APPROVED
 kernel.gate.HeldState	public static final kernel.gate.HeldState kernel.gate.HeldState.CANCELLED
 kernel.gate.HeldState	public static final kernel.gate.HeldState kernel.gate.HeldState.EXECUTING
@@ -792,66 +915,80 @@ kernel.gate.HeldState	public static final kernel.gate.HeldState kernel.gate.Held
 kernel.gate.HeldState	public static final kernel.gate.HeldState kernel.gate.HeldState.SUCCEEDED
 kernel.gate.HeldState	public static kernel.gate.HeldState kernel.gate.HeldState.valueOf(java.lang.String)
 kernel.gate.HeldState	public static kernel.gate.HeldState[] kernel.gate.HeldState.values()
+kernel.gate.Operation	is a java.lang.Record
 kernel.gate.Operation	public final boolean kernel.gate.Operation.equals(java.lang.Object)
 kernel.gate.Operation	public final int kernel.gate.Operation.hashCode()
 kernel.gate.Operation	public final java.lang.String kernel.gate.Operation.toString()
-kernel.gate.Operation	public final record kernel.gate.Operation : java.lang.Record
+kernel.gate.Operation	public final record kernel.gate.Operation
 kernel.gate.Operation	public java.lang.Record kernel.gate.Operation.params()
 kernel.gate.Operation	public kernel.gate.Operation(java.lang.Record)
 kernel.gate.Operation	public static kernel.gate.Operation kernel.gate.Operation.of(java.lang.Record)
-kernel.gate.OperationDeniedException	public class kernel.gate.OperationDeniedException : java.lang.RuntimeException
+kernel.gate.OperationDeniedException	is a java.lang.RuntimeException
+kernel.gate.OperationDeniedException	public class kernel.gate.OperationDeniedException
 kernel.gate.OperationDeniedException	public kernel.gate.OperationDeniedException(java.lang.String)
-kernel.gate.OperationGate	public abstract <R> R kernel.gate.OperationGate.run(kernel.gate.Operation,java.util.function.Supplier<R>)
+kernel.gate.OperationGate	must implement public <R> R kernel.gate.OperationGate.run(kernel.gate.Operation,java.util.function.Supplier<R>)
+kernel.gate.OperationGate	must implement public kernel.gate.GatePreview kernel.gate.OperationGate.preview(kernel.gate.Operation)
+kernel.gate.OperationGate	public <R> R kernel.gate.OperationGate.run(kernel.gate.Operation,java.util.function.Supplier<R>)
 kernel.gate.OperationGate	public abstract interface kernel.gate.OperationGate
-kernel.gate.OperationGate	public abstract kernel.gate.GatePreview kernel.gate.OperationGate.preview(kernel.gate.Operation)
-kernel.gate.OperationHeldException	public class kernel.gate.OperationHeldException : java.lang.RuntimeException
+kernel.gate.OperationGate	public kernel.gate.GatePreview kernel.gate.OperationGate.preview(kernel.gate.Operation)
+kernel.gate.OperationHeldException	is a java.lang.RuntimeException
+kernel.gate.OperationHeldException	public class kernel.gate.OperationHeldException
 kernel.gate.OperationHeldException	public java.lang.String kernel.gate.OperationHeldException.link()
 kernel.gate.OperationHeldException	public java.lang.String kernel.gate.OperationHeldException.summary()
 kernel.gate.OperationHeldException	public java.time.Instant kernel.gate.OperationHeldException.expiresAt()
 kernel.gate.OperationHeldException	public java.util.UUID kernel.gate.OperationHeldException.heldId()
 kernel.gate.OperationHeldException	public kernel.gate.OperationHeldException(java.util.UUID,java.lang.String,java.time.Instant)
+kernel.gate.OperationScope	is a java.lang.Record
 kernel.gate.OperationScope	public final boolean kernel.gate.OperationScope.equals(java.lang.Object)
 kernel.gate.OperationScope	public final int kernel.gate.OperationScope.hashCode()
 kernel.gate.OperationScope	public final java.lang.String kernel.gate.OperationScope.toString()
-kernel.gate.OperationScope	public final record kernel.gate.OperationScope : java.lang.Record
+kernel.gate.OperationScope	public final record kernel.gate.OperationScope
 kernel.gate.OperationScope	public java.util.UUID kernel.gate.OperationScope.clusterId()
 kernel.gate.OperationScope	public java.util.UUID kernel.gate.OperationScope.environmentId()
 kernel.gate.OperationScope	public kernel.gate.OperationScope(java.util.UUID,java.util.UUID)
 kernel.gate.OperationScope	public static final kernel.gate.OperationScope kernel.gate.OperationScope.GLOBAL
 kernel.gate.OperationScope	public static kernel.gate.OperationScope kernel.gate.OperationScope.cluster(java.util.UUID,java.util.UUID)
+kernel.gate.PolicyRef	is a java.lang.Record
 kernel.gate.PolicyRef	public final boolean kernel.gate.PolicyRef.equals(java.lang.Object)
 kernel.gate.PolicyRef	public final int kernel.gate.PolicyRef.hashCode()
 kernel.gate.PolicyRef	public final java.lang.String kernel.gate.PolicyRef.toString()
-kernel.gate.PolicyRef	public final record kernel.gate.PolicyRef : java.lang.Record
+kernel.gate.PolicyRef	public final record kernel.gate.PolicyRef
 kernel.gate.PolicyRef	public java.lang.String kernel.gate.PolicyRef.id()
 kernel.gate.PolicyRef	public java.lang.String kernel.gate.PolicyRef.name()
 kernel.gate.PolicyRef	public java.lang.String kernel.gate.PolicyRef.version()
 kernel.gate.PolicyRef	public kernel.gate.PolicyRef(java.lang.String,java.lang.String,java.lang.String)
-kernel.gate.PublishedOperation	public abstract P kernel.gate.PublishedOperation.resolve(I)
+kernel.gate.PublishedOperation	must implement public P kernel.gate.PublishedOperation.resolve(I)
+kernel.gate.PublishedOperation	must implement public java.lang.Class<I> kernel.gate.PublishedOperation.inputType()
+kernel.gate.PublishedOperation	must implement public java.lang.Class<P> kernel.gate.PublishedOperation.paramsType()
+kernel.gate.PublishedOperation	must implement public java.lang.String kernel.gate.PublishedOperation.description()
+kernel.gate.PublishedOperation	public P kernel.gate.PublishedOperation.resolve(I)
 kernel.gate.PublishedOperation	public abstract interface kernel.gate.PublishedOperation<I extends java.lang.Record,P extends java.lang.Record>
-kernel.gate.PublishedOperation	public abstract java.lang.Class<I> kernel.gate.PublishedOperation.inputType()
-kernel.gate.PublishedOperation	public abstract java.lang.Class<P> kernel.gate.PublishedOperation.paramsType()
-kernel.gate.PublishedOperation	public abstract java.lang.String kernel.gate.PublishedOperation.description()
-kernel.gate.PublishedOperation	public default boolean kernel.gate.PublishedOperation.reversible()
+kernel.gate.PublishedOperation	public boolean kernel.gate.PublishedOperation.reversible()
+kernel.gate.PublishedOperation	public java.lang.Class<I> kernel.gate.PublishedOperation.inputType()
+kernel.gate.PublishedOperation	public java.lang.Class<P> kernel.gate.PublishedOperation.paramsType()
+kernel.gate.PublishedOperation	public java.lang.String kernel.gate.PublishedOperation.description()
+kernel.gate.Requester	is a java.lang.Record
 kernel.gate.Requester	public final boolean kernel.gate.Requester.equals(java.lang.Object)
 kernel.gate.Requester	public final int kernel.gate.Requester.hashCode()
 kernel.gate.Requester	public final java.lang.String kernel.gate.Requester.toString()
-kernel.gate.Requester	public final record kernel.gate.Requester : java.lang.Record
+kernel.gate.Requester	public final record kernel.gate.Requester
 kernel.gate.Requester	public java.lang.String kernel.gate.Requester.username()
 kernel.gate.Requester	public java.util.UUID kernel.gate.Requester.tokenId()
 kernel.gate.Requester	public java.util.UUID kernel.gate.Requester.userId()
 kernel.gate.Requester	public kernel.gate.AuthKind kernel.gate.Requester.authKind()
 kernel.gate.Requester	public kernel.gate.Requester(java.util.UUID,java.lang.String,kernel.gate.AuthKind,java.util.UUID)
+kernel.gate.RunCheck	is a java.lang.Record
 kernel.gate.RunCheck	public boolean kernel.gate.RunCheck.allowed()
 kernel.gate.RunCheck	public final boolean kernel.gate.RunCheck.equals(java.lang.Object)
 kernel.gate.RunCheck	public final int kernel.gate.RunCheck.hashCode()
 kernel.gate.RunCheck	public final java.lang.String kernel.gate.RunCheck.toString()
-kernel.gate.RunCheck	public final record kernel.gate.RunCheck : java.lang.Record
+kernel.gate.RunCheck	public final record kernel.gate.RunCheck
 kernel.gate.RunCheck	public java.lang.String kernel.gate.RunCheck.reason()
 kernel.gate.RunCheck	public kernel.gate.RunCheck(boolean,java.lang.String)
 kernel.gate.RunCheck	public static kernel.gate.RunCheck kernel.gate.RunCheck.allow()
 kernel.gate.RunCheck	public static kernel.gate.RunCheck kernel.gate.RunCheck.refuse(java.lang.String)
-kernel.gate.Trait	public final enum kernel.gate.Trait : java.lang.Enum<kernel.gate.Trait>
+kernel.gate.Trait	is a java.lang.Enum<kernel.gate.Trait>
+kernel.gate.Trait	public final enum kernel.gate.Trait
 kernel.gate.Trait	public static final kernel.gate.Trait kernel.gate.Trait.ACCESS_CONTROL
 kernel.gate.Trait	public static final kernel.gate.Trait kernel.gate.Trait.BULK
 kernel.gate.Trait	public static final kernel.gate.Trait kernel.gate.Trait.DESTRUCTIVE
@@ -859,29 +996,35 @@ kernel.gate.Trait	public static final kernel.gate.Trait kernel.gate.Trait.GATE_I
 kernel.gate.Trait	public static final kernel.gate.Trait kernel.gate.Trait.SETTINGS
 kernel.gate.Trait	public static kernel.gate.Trait kernel.gate.Trait.valueOf(java.lang.String)
 kernel.gate.Trait	public static kernel.gate.Trait[] kernel.gate.Trait.values()
-kernel.gate.Vote	public final enum kernel.gate.Vote : java.lang.Enum<kernel.gate.Vote>
+kernel.gate.Vote	is a java.lang.Enum<kernel.gate.Vote>
+kernel.gate.Vote	public final enum kernel.gate.Vote
 kernel.gate.Vote	public static final kernel.gate.Vote kernel.gate.Vote.APPROVE
 kernel.gate.Vote	public static final kernel.gate.Vote kernel.gate.Vote.REJECT
 kernel.gate.Vote	public static kernel.gate.Vote kernel.gate.Vote.valueOf(java.lang.String)
 kernel.gate.Vote	public static kernel.gate.Vote[] kernel.gate.Vote.values()
+kernel.gate.VoteCheck	is a java.lang.Record
 kernel.gate.VoteCheck	public boolean kernel.gate.VoteCheck.allowed()
 kernel.gate.VoteCheck	public final boolean kernel.gate.VoteCheck.equals(java.lang.Object)
 kernel.gate.VoteCheck	public final int kernel.gate.VoteCheck.hashCode()
 kernel.gate.VoteCheck	public final java.lang.String kernel.gate.VoteCheck.toString()
-kernel.gate.VoteCheck	public final record kernel.gate.VoteCheck : java.lang.Record
+kernel.gate.VoteCheck	public final record kernel.gate.VoteCheck
 kernel.gate.VoteCheck	public java.lang.String kernel.gate.VoteCheck.reason()
 kernel.gate.VoteCheck	public kernel.gate.VoteCheck(boolean,java.lang.String)
 kernel.gate.VoteCheck	public static kernel.gate.VoteCheck kernel.gate.VoteCheck.allow()
 kernel.gate.VoteCheck	public static kernel.gate.VoteCheck kernel.gate.VoteCheck.refuse(java.lang.String)
-kernel.inbox.Inbox	public abstract int kernel.inbox.Inbox.post(kernel.inbox.Notice,java.util.Collection<java.util.UUID>)
-kernel.inbox.Inbox	public abstract int kernel.inbox.Inbox.postToHolders(kernel.inbox.Notice,java.lang.String,java.util.UUID,java.util.Collection<java.util.UUID>)
-kernel.inbox.Inbox	public abstract int kernel.inbox.Inbox.resolve(java.lang.String,java.lang.String)
+kernel.inbox.Inbox	must implement public int kernel.inbox.Inbox.post(kernel.inbox.Notice,java.util.Collection<java.util.UUID>)
+kernel.inbox.Inbox	must implement public int kernel.inbox.Inbox.postToHolders(kernel.inbox.Notice,java.lang.String,java.util.UUID,java.util.Collection<java.util.UUID>)
+kernel.inbox.Inbox	must implement public int kernel.inbox.Inbox.resolve(java.lang.String,java.lang.String)
 kernel.inbox.Inbox	public abstract interface kernel.inbox.Inbox
-kernel.inbox.Inbox	public static final int kernel.inbox.Inbox.MAX_RECIPIENTS
+kernel.inbox.Inbox	public int kernel.inbox.Inbox.post(kernel.inbox.Notice,java.util.Collection<java.util.UUID>)
+kernel.inbox.Inbox	public int kernel.inbox.Inbox.postToHolders(kernel.inbox.Notice,java.lang.String,java.util.UUID,java.util.Collection<java.util.UUID>)
+kernel.inbox.Inbox	public int kernel.inbox.Inbox.resolve(java.lang.String,java.lang.String)
+kernel.inbox.Inbox	public static final int kernel.inbox.Inbox.MAX_RECIPIENTS = 500
+kernel.inbox.Notice	is a java.lang.Record
 kernel.inbox.Notice	public final boolean kernel.inbox.Notice.equals(java.lang.Object)
 kernel.inbox.Notice	public final int kernel.inbox.Notice.hashCode()
 kernel.inbox.Notice	public final java.lang.String kernel.inbox.Notice.toString()
-kernel.inbox.Notice	public final record kernel.inbox.Notice : java.lang.Record
+kernel.inbox.Notice	public final record kernel.inbox.Notice
 kernel.inbox.Notice	public java.lang.String kernel.inbox.Notice.body()
 kernel.inbox.Notice	public java.lang.String kernel.inbox.Notice.dedupeKey()
 kernel.inbox.Notice	public java.lang.String kernel.inbox.Notice.kind()
@@ -891,11 +1034,12 @@ kernel.inbox.Notice	public java.time.Duration kernel.inbox.Notice.ttl()
 kernel.inbox.Notice	public java.util.Map<java.lang.String, java.lang.String> kernel.inbox.Notice.data()
 kernel.inbox.Notice	public kernel.inbox.Notice$Severity kernel.inbox.Notice.severity()
 kernel.inbox.Notice	public kernel.inbox.Notice(java.lang.String,kernel.inbox.Notice$Severity,java.lang.String,java.lang.String,java.lang.String,java.lang.String,java.util.Map<java.lang.String, java.lang.String>,java.time.Duration)
-kernel.inbox.Notice	public static final int kernel.inbox.Notice.MAX_BODY
-kernel.inbox.Notice	public static final int kernel.inbox.Notice.MAX_DATA_BYTES
-kernel.inbox.Notice	public static final int kernel.inbox.Notice.MAX_TITLE
+kernel.inbox.Notice	public static final int kernel.inbox.Notice.MAX_BODY = 2000
+kernel.inbox.Notice	public static final int kernel.inbox.Notice.MAX_DATA_BYTES = 4096
+kernel.inbox.Notice	public static final int kernel.inbox.Notice.MAX_TITLE = 200
+kernel.inbox.Notice$Severity	is a java.lang.Enum<kernel.inbox.Notice$Severity>
 kernel.inbox.Notice$Severity	public java.lang.String kernel.inbox.Notice$Severity.wire()
-kernel.inbox.Notice$Severity	public static final enum kernel.inbox.Notice$Severity : java.lang.Enum<kernel.inbox.Notice$Severity>
+kernel.inbox.Notice$Severity	public static final enum kernel.inbox.Notice$Severity
 kernel.inbox.Notice$Severity	public static final kernel.inbox.Notice$Severity kernel.inbox.Notice$Severity.DANGER
 kernel.inbox.Notice$Severity	public static final kernel.inbox.Notice$Severity kernel.inbox.Notice$Severity.INFO
 kernel.inbox.Notice$Severity	public static final kernel.inbox.Notice$Severity kernel.inbox.Notice$Severity.SUCCESS
@@ -903,11 +1047,11 @@ kernel.inbox.Notice$Severity	public static final kernel.inbox.Notice$Severity ke
 kernel.inbox.Notice$Severity	public static kernel.inbox.Notice$Severity kernel.inbox.Notice$Severity.valueOf(java.lang.String)
 kernel.inbox.Notice$Severity	public static kernel.inbox.Notice$Severity[] kernel.inbox.Notice$Severity.values()
 kernel.jobs.JobStatuses	public class kernel.jobs.JobStatuses
-kernel.jobs.JobStatuses	public java.util.List<kernel.jobs.JobStatus> kernel.jobs.JobStatuses.all()
+kernel.jobs.ScheduledJob	is a java.lang.Record
 kernel.jobs.ScheduledJob	public final boolean kernel.jobs.ScheduledJob.equals(java.lang.Object)
 kernel.jobs.ScheduledJob	public final int kernel.jobs.ScheduledJob.hashCode()
 kernel.jobs.ScheduledJob	public final java.lang.String kernel.jobs.ScheduledJob.toString()
-kernel.jobs.ScheduledJob	public final record kernel.jobs.ScheduledJob : java.lang.Record
+kernel.jobs.ScheduledJob	public final record kernel.jobs.ScheduledJob
 kernel.jobs.ScheduledJob	public java.lang.Runnable kernel.jobs.ScheduledJob.task()
 kernel.jobs.ScheduledJob	public java.lang.String kernel.jobs.ScheduledJob.featureId()
 kernel.jobs.ScheduledJob	public java.lang.String kernel.jobs.ScheduledJob.id()
@@ -920,38 +1064,46 @@ kernel.jobs.ScheduledJob	public kernel.jobs.ScheduledJob(java.lang.String,java.l
 kernel.jobs.ScheduledJob	public org.springframework.scheduling.Trigger kernel.jobs.ScheduledJob.trigger()
 kernel.jobs.ScheduledJob	public static kernel.jobs.ScheduledJob kernel.jobs.ScheduledJob.cron(java.lang.String,java.lang.String,kernel.jobs.ScheduledJob$Scope,java.util.function.Supplier<java.lang.String>,java.lang.Runnable)
 kernel.jobs.ScheduledJob	public static kernel.jobs.ScheduledJob kernel.jobs.ScheduledJob.fixedDelay(java.lang.String,java.lang.String,kernel.jobs.ScheduledJob$Scope,java.util.function.Supplier<java.time.Duration>,java.lang.Runnable)
-kernel.jobs.ScheduledJob$Scope	public static final enum kernel.jobs.ScheduledJob$Scope : java.lang.Enum<kernel.jobs.ScheduledJob$Scope>
+kernel.jobs.ScheduledJob$Scope	is a java.lang.Enum<kernel.jobs.ScheduledJob$Scope>
+kernel.jobs.ScheduledJob$Scope	public static final enum kernel.jobs.ScheduledJob$Scope
 kernel.jobs.ScheduledJob$Scope	public static final kernel.jobs.ScheduledJob$Scope kernel.jobs.ScheduledJob$Scope.INSTALLATION
 kernel.jobs.ScheduledJob$Scope	public static final kernel.jobs.ScheduledJob$Scope kernel.jobs.ScheduledJob$Scope.INSTANCE
 kernel.jobs.ScheduledJob$Scope	public static kernel.jobs.ScheduledJob$Scope kernel.jobs.ScheduledJob$Scope.valueOf(java.lang.String)
 kernel.jobs.ScheduledJob$Scope	public static kernel.jobs.ScheduledJob$Scope[] kernel.jobs.ScheduledJob$Scope.values()
+kernel.lifecycle.HousekeepingContributor	must implement public java.util.List<kernel.lifecycle.ManagedStore> kernel.lifecycle.HousekeepingContributor.stores()
 kernel.lifecycle.HousekeepingContributor	public abstract interface kernel.lifecycle.HousekeepingContributor
-kernel.lifecycle.HousekeepingContributor	public abstract java.util.List<kernel.lifecycle.ManagedStore> kernel.lifecycle.HousekeepingContributor.stores()
+kernel.lifecycle.HousekeepingContributor	public java.util.List<kernel.lifecycle.ManagedStore> kernel.lifecycle.HousekeepingContributor.stores()
 kernel.lifecycle.LifecycleSql	public final class kernel.lifecycle.LifecycleSql
 kernel.lifecycle.LifecycleSql	public static kernel.lifecycle.PurgeEstimate kernel.lifecycle.LifecycleSql.estimate(org.springframework.jdbc.core.JdbcTemplate,java.lang.String,java.lang.String,java.time.Instant)
 kernel.lifecycle.LifecycleSql	public static kernel.lifecycle.StoreUsage kernel.lifecycle.LifecycleSql.usage(org.springframework.jdbc.core.JdbcTemplate,java.util.Collection<java.lang.String>)
 kernel.lifecycle.LifecycleSql	public static long kernel.lifecycle.LifecycleSql.deleteBatch(org.springframework.jdbc.core.JdbcTemplate,java.lang.String,java.lang.String,java.time.Instant,int)
 kernel.lifecycle.LifecycleSql	public static void kernel.lifecycle.LifecycleSql.deleteChildren(org.springframework.jdbc.core.JdbcTemplate,java.lang.String,java.lang.String,java.lang.String,java.lang.String,java.time.Instant,int)
+kernel.lifecycle.ManagedStore	must implement public kernel.lifecycle.PurgeEstimate kernel.lifecycle.ManagedStore.preview(java.time.Instant)
+kernel.lifecycle.ManagedStore	must implement public kernel.lifecycle.StoreDef kernel.lifecycle.ManagedStore.def()
+kernel.lifecycle.ManagedStore	must implement public kernel.lifecycle.StoreUsage kernel.lifecycle.ManagedStore.usage()
+kernel.lifecycle.ManagedStore	must implement public long kernel.lifecycle.ManagedStore.purgeBatch(java.time.Instant,int)
 kernel.lifecycle.ManagedStore	public abstract interface kernel.lifecycle.ManagedStore
-kernel.lifecycle.ManagedStore	public abstract kernel.lifecycle.PurgeEstimate kernel.lifecycle.ManagedStore.preview(java.time.Instant)
-kernel.lifecycle.ManagedStore	public abstract kernel.lifecycle.StoreDef kernel.lifecycle.ManagedStore.def()
-kernel.lifecycle.ManagedStore	public abstract kernel.lifecycle.StoreUsage kernel.lifecycle.ManagedStore.usage()
-kernel.lifecycle.ManagedStore	public abstract long kernel.lifecycle.ManagedStore.purgeBatch(java.time.Instant,int)
-kernel.lifecycle.ManagedStore	public default int kernel.lifecycle.ManagedStore.defaultQuota()
-kernel.lifecycle.ManagedStore	public default int kernel.lifecycle.ManagedStore.reclaimOrder()
-kernel.lifecycle.ManagedStore	public default long kernel.lifecycle.ManagedStore.trimOldest(long,int)
-kernel.lifecycle.ManagedStore	public default long kernel.lifecycle.ManagedStore.trimOldestBytes(long,int)
+kernel.lifecycle.ManagedStore	public int kernel.lifecycle.ManagedStore.defaultQuota()
+kernel.lifecycle.ManagedStore	public int kernel.lifecycle.ManagedStore.reclaimOrder()
+kernel.lifecycle.ManagedStore	public kernel.lifecycle.PurgeEstimate kernel.lifecycle.ManagedStore.preview(java.time.Instant)
+kernel.lifecycle.ManagedStore	public kernel.lifecycle.StoreDef kernel.lifecycle.ManagedStore.def()
+kernel.lifecycle.ManagedStore	public kernel.lifecycle.StoreUsage kernel.lifecycle.ManagedStore.usage()
+kernel.lifecycle.ManagedStore	public long kernel.lifecycle.ManagedStore.purgeBatch(java.time.Instant,int)
+kernel.lifecycle.ManagedStore	public long kernel.lifecycle.ManagedStore.trimOldest(long,int)
+kernel.lifecycle.ManagedStore	public long kernel.lifecycle.ManagedStore.trimOldestBytes(long,int)
+kernel.lifecycle.PurgeEstimate	is a java.lang.Record
 kernel.lifecycle.PurgeEstimate	public final boolean kernel.lifecycle.PurgeEstimate.equals(java.lang.Object)
 kernel.lifecycle.PurgeEstimate	public final int kernel.lifecycle.PurgeEstimate.hashCode()
 kernel.lifecycle.PurgeEstimate	public final java.lang.String kernel.lifecycle.PurgeEstimate.toString()
-kernel.lifecycle.PurgeEstimate	public final record kernel.lifecycle.PurgeEstimate : java.lang.Record
+kernel.lifecycle.PurgeEstimate	public final record kernel.lifecycle.PurgeEstimate
 kernel.lifecycle.PurgeEstimate	public kernel.lifecycle.PurgeEstimate(long,long)
 kernel.lifecycle.PurgeEstimate	public long kernel.lifecycle.PurgeEstimate.bytes()
 kernel.lifecycle.PurgeEstimate	public long kernel.lifecycle.PurgeEstimate.rows()
+kernel.lifecycle.StoreDef	is a java.lang.Record
 kernel.lifecycle.StoreDef	public final boolean kernel.lifecycle.StoreDef.equals(java.lang.Object)
 kernel.lifecycle.StoreDef	public final int kernel.lifecycle.StoreDef.hashCode()
 kernel.lifecycle.StoreDef	public final java.lang.String kernel.lifecycle.StoreDef.toString()
-kernel.lifecycle.StoreDef	public final record kernel.lifecycle.StoreDef : java.lang.Record
+kernel.lifecycle.StoreDef	public final record kernel.lifecycle.StoreDef
 kernel.lifecycle.StoreDef	public java.lang.String kernel.lifecycle.StoreDef.id()
 kernel.lifecycle.StoreDef	public java.lang.String kernel.lifecycle.StoreDef.label()
 kernel.lifecycle.StoreDef	public java.time.Duration kernel.lifecycle.StoreDef.defaultRetention()
@@ -960,21 +1112,24 @@ kernel.lifecycle.StoreDef	public java.time.Duration kernel.lifecycle.StoreDef.mi
 kernel.lifecycle.StoreDef	public java.util.List<java.lang.String> kernel.lifecycle.StoreDef.tables()
 kernel.lifecycle.StoreDef	public kernel.lifecycle.StoreDef$QuotaUnit kernel.lifecycle.StoreDef.quotaUnit()
 kernel.lifecycle.StoreDef	public kernel.lifecycle.StoreDef(java.lang.String,java.lang.String,java.util.List<java.lang.String>,kernel.lifecycle.StoreDef$QuotaUnit,java.time.Duration,java.time.Duration,java.time.Duration)
-kernel.lifecycle.StoreDef$QuotaUnit	public static final enum kernel.lifecycle.StoreDef$QuotaUnit : java.lang.Enum<kernel.lifecycle.StoreDef$QuotaUnit>
+kernel.lifecycle.StoreDef$QuotaUnit	is a java.lang.Enum<kernel.lifecycle.StoreDef$QuotaUnit>
+kernel.lifecycle.StoreDef$QuotaUnit	public static final enum kernel.lifecycle.StoreDef$QuotaUnit
 kernel.lifecycle.StoreDef$QuotaUnit	public static final kernel.lifecycle.StoreDef$QuotaUnit kernel.lifecycle.StoreDef$QuotaUnit.BYTES
 kernel.lifecycle.StoreDef$QuotaUnit	public static final kernel.lifecycle.StoreDef$QuotaUnit kernel.lifecycle.StoreDef$QuotaUnit.ROWS
 kernel.lifecycle.StoreDef$QuotaUnit	public static kernel.lifecycle.StoreDef$QuotaUnit kernel.lifecycle.StoreDef$QuotaUnit.valueOf(java.lang.String)
 kernel.lifecycle.StoreDef$QuotaUnit	public static kernel.lifecycle.StoreDef$QuotaUnit[] kernel.lifecycle.StoreDef$QuotaUnit.values()
+kernel.lifecycle.StoreUsage	is a java.lang.Record
 kernel.lifecycle.StoreUsage	public final boolean kernel.lifecycle.StoreUsage.equals(java.lang.Object)
 kernel.lifecycle.StoreUsage	public final int kernel.lifecycle.StoreUsage.hashCode()
 kernel.lifecycle.StoreUsage	public final java.lang.String kernel.lifecycle.StoreUsage.toString()
-kernel.lifecycle.StoreUsage	public final record kernel.lifecycle.StoreUsage : java.lang.Record
+kernel.lifecycle.StoreUsage	public final record kernel.lifecycle.StoreUsage
 kernel.lifecycle.StoreUsage	public kernel.lifecycle.StoreUsage(long,long)
 kernel.lifecycle.StoreUsage	public long kernel.lifecycle.StoreUsage.bytes()
 kernel.lifecycle.StoreUsage	public long kernel.lifecycle.StoreUsage.rows()
 kernel.plugin.PluginLicense	public final class kernel.plugin.PluginLicense
 kernel.plugin.PluginLicense	public java.util.Optional<kernel.plugin.PluginLicense$LicenseFile> kernel.plugin.PluginLicense.file()
 kernel.plugin.PluginLicense	public void kernel.plugin.PluginLicense.report(java.lang.String,kernel.plugin.PluginLicense$Verdict)
+kernel.plugin.PluginLicense$LicenseFile	is a java.lang.Record
 kernel.plugin.PluginLicense$LicenseFile	public boolean kernel.plugin.PluginLicense$LicenseFile.equals(java.lang.Object)
 kernel.plugin.PluginLicense$LicenseFile	public byte[] kernel.plugin.PluginLicense$LicenseFile.content()
 kernel.plugin.PluginLicense$LicenseFile	public int kernel.plugin.PluginLicense$LicenseFile.hashCode()
@@ -982,14 +1137,16 @@ kernel.plugin.PluginLicense$LicenseFile	public java.lang.String kernel.plugin.Pl
 kernel.plugin.PluginLicense$LicenseFile	public java.lang.String kernel.plugin.PluginLicense$LicenseFile.toString()
 kernel.plugin.PluginLicense$LicenseFile	public java.time.Instant kernel.plugin.PluginLicense$LicenseFile.uploadedAt()
 kernel.plugin.PluginLicense$LicenseFile	public kernel.plugin.PluginLicense$LicenseFile(byte[],java.lang.String,java.time.Instant)
-kernel.plugin.PluginLicense$LicenseFile	public static final record kernel.plugin.PluginLicense$LicenseFile : java.lang.Record
-kernel.plugin.PluginLicense$Status	public static final enum kernel.plugin.PluginLicense$Status : java.lang.Enum<kernel.plugin.PluginLicense$Status>
+kernel.plugin.PluginLicense$LicenseFile	public static final record kernel.plugin.PluginLicense$LicenseFile
+kernel.plugin.PluginLicense$Status	is a java.lang.Enum<kernel.plugin.PluginLicense$Status>
+kernel.plugin.PluginLicense$Status	public static final enum kernel.plugin.PluginLicense$Status
 kernel.plugin.PluginLicense$Status	public static final kernel.plugin.PluginLicense$Status kernel.plugin.PluginLicense$Status.EXPIRED
 kernel.plugin.PluginLicense$Status	public static final kernel.plugin.PluginLicense$Status kernel.plugin.PluginLicense$Status.INVALID
 kernel.plugin.PluginLicense$Status	public static final kernel.plugin.PluginLicense$Status kernel.plugin.PluginLicense$Status.OVER_LIMIT
 kernel.plugin.PluginLicense$Status	public static final kernel.plugin.PluginLicense$Status kernel.plugin.PluginLicense$Status.VALID
 kernel.plugin.PluginLicense$Status	public static kernel.plugin.PluginLicense$Status kernel.plugin.PluginLicense$Status.valueOf(java.lang.String)
 kernel.plugin.PluginLicense$Status	public static kernel.plugin.PluginLicense$Status[] kernel.plugin.PluginLicense$Status.values()
+kernel.plugin.PluginLicense$Verdict	is a java.lang.Record
 kernel.plugin.PluginLicense$Verdict	public final boolean kernel.plugin.PluginLicense$Verdict.equals(java.lang.Object)
 kernel.plugin.PluginLicense$Verdict	public final int kernel.plugin.PluginLicense$Verdict.hashCode()
 kernel.plugin.PluginLicense$Verdict	public final java.lang.String kernel.plugin.PluginLicense$Verdict.toString()
@@ -998,26 +1155,29 @@ kernel.plugin.PluginLicense$Verdict	public java.lang.String kernel.plugin.Plugin
 kernel.plugin.PluginLicense$Verdict	public java.time.Instant kernel.plugin.PluginLicense$Verdict.expiresAt()
 kernel.plugin.PluginLicense$Verdict	public kernel.plugin.PluginLicense$Status kernel.plugin.PluginLicense$Verdict.status()
 kernel.plugin.PluginLicense$Verdict	public kernel.plugin.PluginLicense$Verdict(kernel.plugin.PluginLicense$Status,java.time.Instant,java.lang.String,java.lang.String)
-kernel.plugin.PluginLicense$Verdict	public static final record kernel.plugin.PluginLicense$Verdict : java.lang.Record
+kernel.plugin.PluginLicense$Verdict	public static final record kernel.plugin.PluginLicense$Verdict
+kernel.plugin.PluginLicenseChanged	is a java.lang.Record
 kernel.plugin.PluginLicenseChanged	public final boolean kernel.plugin.PluginLicenseChanged.equals(java.lang.Object)
 kernel.plugin.PluginLicenseChanged	public final int kernel.plugin.PluginLicenseChanged.hashCode()
 kernel.plugin.PluginLicenseChanged	public final java.lang.String kernel.plugin.PluginLicenseChanged.toString()
-kernel.plugin.PluginLicenseChanged	public final record kernel.plugin.PluginLicenseChanged : java.lang.Record
+kernel.plugin.PluginLicenseChanged	public final record kernel.plugin.PluginLicenseChanged
 kernel.plugin.PluginLicenseChanged	public java.lang.String kernel.plugin.PluginLicenseChanged.pluginId()
 kernel.plugin.PluginLicenseChanged	public kernel.plugin.PluginLicenseChanged(java.lang.String)
 kernel.plugin.PluginVerifier	public final class kernel.plugin.PluginVerifier
 kernel.plugin.PluginVerifier	public static int kernel.plugin.PluginVerifier.verify(java.nio.file.Path,java.lang.String,java.io.PrintStream) throws java.io.IOException
 kernel.plugin.PluginVerifier	public static int kernel.plugin.PluginVerifier.verify(java.nio.file.Path,java.lang.String,java.nio.file.Path,java.io.PrintStream) throws java.io.IOException
 kernel.plugin.PluginVerifier	public static void kernel.plugin.PluginVerifier.main(java.lang.String[]) throws java.io.IOException
-kernel.plugin.ResourceType	public final enum kernel.plugin.ResourceType : java.lang.Enum<kernel.plugin.ResourceType>
+kernel.plugin.ResourceType	is a java.lang.Enum<kernel.plugin.ResourceType>
+kernel.plugin.ResourceType	public final enum kernel.plugin.ResourceType
 kernel.plugin.ResourceType	public static final kernel.plugin.ResourceType kernel.plugin.ResourceType.DESTINATION
 kernel.plugin.ResourceType	public static final kernel.plugin.ResourceType kernel.plugin.ResourceType.SUBSCRIPTION
 kernel.plugin.ResourceType	public static kernel.plugin.ResourceType kernel.plugin.ResourceType.valueOf(java.lang.String)
 kernel.plugin.ResourceType	public static kernel.plugin.ResourceType[] kernel.plugin.ResourceType.values()
+kernel.security.Actor	is a java.lang.Record
 kernel.security.Actor	public final boolean kernel.security.Actor.equals(java.lang.Object)
 kernel.security.Actor	public final int kernel.security.Actor.hashCode()
 kernel.security.Actor	public final java.lang.String kernel.security.Actor.toString()
-kernel.security.Actor	public final record kernel.security.Actor : java.lang.Record
+kernel.security.Actor	public final record kernel.security.Actor
 kernel.security.Actor	public java.lang.String kernel.security.Actor.displayName()
 kernel.security.Actor	public java.lang.String kernel.security.Actor.requestId()
 kernel.security.Actor	public java.lang.String kernel.security.Actor.sourceIp()
@@ -1026,8 +1186,8 @@ kernel.security.Actor	public java.lang.String kernel.security.Actor.username()
 kernel.security.Actor	public java.util.UUID kernel.security.Actor.userId()
 kernel.security.Actor	public kernel.security.Actor(java.lang.String,java.lang.String,java.lang.String,java.util.UUID)
 kernel.security.Actor	public kernel.security.Actor(java.lang.String,java.lang.String,java.lang.String,java.util.UUID,java.lang.String)
-kernel.security.Actor	public static final java.lang.String kernel.security.Actor.ANONYMOUS
-kernel.security.Actor	public static final java.lang.String kernel.security.Actor.SYSTEM
+kernel.security.Actor	public static final java.lang.String kernel.security.Actor.ANONYMOUS = anonymous
+kernel.security.Actor	public static final java.lang.String kernel.security.Actor.SYSTEM = system
 kernel.security.Actor	public static kernel.security.Actor kernel.security.Actor.ofSystem()
 kernel.security.ActorResolver	public class kernel.security.ActorResolver
 kernel.security.ActorResolver	public kernel.security.Actor kernel.security.ActorResolver.resolve()
@@ -1047,6 +1207,7 @@ kernel.security.ClusterAccessGuard	public void kernel.security.ClusterAccessGuar
 kernel.security.ClusterAccessGuard	public void kernel.security.ClusterAccessGuard.requireReadableByAll(java.util.UUID,kernel.security.ResourceRef)
 kernel.security.ClusterAccessGuard	public void kernel.security.ClusterAccessGuard.requireResource(java.util.UUID,kernel.security.ResourceRef,java.lang.String)
 kernel.security.ClusterAccessGuard	public void kernel.security.ClusterAccessGuard.requireVisible(java.util.UUID)
+kernel.security.ClusterAccessGuard$ClusterRequirement	is a java.lang.Record
 kernel.security.ClusterAccessGuard$ClusterRequirement	public final boolean kernel.security.ClusterAccessGuard$ClusterRequirement.equals(java.lang.Object)
 kernel.security.ClusterAccessGuard$ClusterRequirement	public final int kernel.security.ClusterAccessGuard$ClusterRequirement.hashCode()
 kernel.security.ClusterAccessGuard$ClusterRequirement	public final java.lang.String kernel.security.ClusterAccessGuard$ClusterRequirement.toString()
@@ -1054,16 +1215,17 @@ kernel.security.ClusterAccessGuard$ClusterRequirement	public java.lang.String ke
 kernel.security.ClusterAccessGuard$ClusterRequirement	public java.util.UUID kernel.security.ClusterAccessGuard$ClusterRequirement.clusterId()
 kernel.security.ClusterAccessGuard$ClusterRequirement	public kernel.security.ClusterAccessGuard$ClusterRequirement(java.util.UUID,java.lang.String,kernel.security.ResourceRef)
 kernel.security.ClusterAccessGuard$ClusterRequirement	public kernel.security.ResourceRef kernel.security.ClusterAccessGuard$ClusterRequirement.resource()
-kernel.security.ClusterAccessGuard$ClusterRequirement	public static final record kernel.security.ClusterAccessGuard$ClusterRequirement : java.lang.Record
+kernel.security.ClusterAccessGuard$ClusterRequirement	public static final record kernel.security.ClusterAccessGuard$ClusterRequirement
 kernel.security.ClusterAccessGuard$ClusterRequirement	public static kernel.security.ClusterAccessGuard$ClusterRequirement kernel.security.ClusterAccessGuard$ClusterRequirement.on(java.util.UUID,kernel.security.ResourceRef,java.lang.String)
 kernel.security.ClusterAccessGuard$ClusterRequirement	public static kernel.security.ClusterAccessGuard$ClusterRequirement kernel.security.ClusterAccessGuard$ClusterRequirement.onCluster(java.util.UUID,java.lang.String)
+kernel.security.ClusterAccessGuard$Requirement	is a java.lang.Record
 kernel.security.ClusterAccessGuard$Requirement	public final boolean kernel.security.ClusterAccessGuard$Requirement.equals(java.lang.Object)
 kernel.security.ClusterAccessGuard$Requirement	public final int kernel.security.ClusterAccessGuard$Requirement.hashCode()
 kernel.security.ClusterAccessGuard$Requirement	public final java.lang.String kernel.security.ClusterAccessGuard$Requirement.toString()
 kernel.security.ClusterAccessGuard$Requirement	public java.lang.String kernel.security.ClusterAccessGuard$Requirement.permission()
 kernel.security.ClusterAccessGuard$Requirement	public kernel.security.ClusterAccessGuard$Requirement(kernel.security.ResourceRef,java.lang.String)
 kernel.security.ClusterAccessGuard$Requirement	public kernel.security.ResourceRef kernel.security.ClusterAccessGuard$Requirement.resource()
-kernel.security.ClusterAccessGuard$Requirement	public static final record kernel.security.ClusterAccessGuard$Requirement : java.lang.Record
+kernel.security.ClusterAccessGuard$Requirement	public static final record kernel.security.ClusterAccessGuard$Requirement
 kernel.security.PermissionResolver	public boolean kernel.security.PermissionResolver.can(java.lang.String)
 kernel.security.PermissionResolver	public boolean kernel.security.PermissionResolver.can(java.util.UUID,java.lang.String)
 kernel.security.PermissionResolver	public boolean kernel.security.PermissionResolver.can(java.util.UUID,kernel.security.ResourceRef,java.lang.String)
@@ -1077,32 +1239,34 @@ kernel.security.PermissionResolver	public boolean kernel.security.PermissionReso
 kernel.security.PermissionResolver	public boolean kernel.security.PermissionResolver.canSeeCluster(kernel.security.RahdarPrincipal,java.util.UUID)
 kernel.security.PermissionResolver	public class kernel.security.PermissionResolver
 kernel.security.PermissionResolver	public java.util.List<java.lang.String> kernel.security.PermissionResolver.patternsHolding(java.util.UUID,kernel.plugin.ResourceType,java.lang.String)
-kernel.security.PermissionResolver	public java.util.Set<kernel.security.Grant> kernel.security.PermissionResolver.grantsOf(kernel.security.RahdarPrincipal)
 kernel.security.PermissionResolver	public kernel.security.ResourceFilter kernel.security.PermissionResolver.filter(java.util.UUID,kernel.plugin.ResourceType)
+kernel.security.PluginCredentialProvider	must implement public java.lang.String kernel.security.PluginCredentialProvider.id()
+kernel.security.PluginCredentialProvider	must implement public java.util.Optional<kernel.security.VerifiedIdentity> kernel.security.PluginCredentialProvider.authenticate(java.lang.String,java.lang.String)
 kernel.security.PluginCredentialProvider	public abstract interface kernel.security.PluginCredentialProvider
-kernel.security.PluginCredentialProvider	public abstract java.lang.String kernel.security.PluginCredentialProvider.id()
-kernel.security.PluginCredentialProvider	public abstract java.util.Optional<kernel.security.VerifiedIdentity> kernel.security.PluginCredentialProvider.authenticate(java.lang.String,java.lang.String)
-kernel.security.PluginCredentialProvider	public default java.util.Set<java.lang.String> kernel.security.PluginCredentialProvider.noLongerValid(java.util.Set<java.lang.String>)
+kernel.security.PluginCredentialProvider	public java.lang.String kernel.security.PluginCredentialProvider.id()
+kernel.security.PluginCredentialProvider	public java.util.Optional<kernel.security.VerifiedIdentity> kernel.security.PluginCredentialProvider.authenticate(java.lang.String,java.lang.String)
+kernel.security.PluginCredentialProvider	public java.util.Set<java.lang.String> kernel.security.PluginCredentialProvider.noLongerValid(java.util.Set<java.lang.String>)
 kernel.security.PluginSecrets	public boolean kernel.security.PluginSecrets.delete(java.lang.String)
 kernel.security.PluginSecrets	public final class kernel.security.PluginSecrets
 kernel.security.PluginSecrets	public java.util.List<kernel.security.PluginSecrets$SecretInfo> kernel.security.PluginSecrets.list()
 kernel.security.PluginSecrets	public java.util.Optional<java.lang.String> kernel.security.PluginSecrets.get(java.lang.String)
 kernel.security.PluginSecrets	public void kernel.security.PluginSecrets.put(java.lang.String,java.lang.String)
+kernel.security.PluginSecrets$SecretInfo	is a java.lang.Record
 kernel.security.PluginSecrets$SecretInfo	public final boolean kernel.security.PluginSecrets$SecretInfo.equals(java.lang.Object)
 kernel.security.PluginSecrets$SecretInfo	public final int kernel.security.PluginSecrets$SecretInfo.hashCode()
 kernel.security.PluginSecrets$SecretInfo	public final java.lang.String kernel.security.PluginSecrets$SecretInfo.toString()
 kernel.security.PluginSecrets$SecretInfo	public java.lang.String kernel.security.PluginSecrets$SecretInfo.name()
 kernel.security.PluginSecrets$SecretInfo	public java.time.Instant kernel.security.PluginSecrets$SecretInfo.updatedAt()
 kernel.security.PluginSecrets$SecretInfo	public kernel.security.PluginSecrets$SecretInfo(java.lang.String,java.time.Instant)
-kernel.security.PluginSecrets$SecretInfo	public static final record kernel.security.PluginSecrets$SecretInfo : java.lang.Record
+kernel.security.PluginSecrets$SecretInfo	public static final record kernel.security.PluginSecrets$SecretInfo
+kernel.security.RahdarPrincipal	is a org.springframework.security.core.userdetails.User
 kernel.security.RahdarPrincipal	public boolean kernel.security.RahdarPrincipal.equals(java.lang.Object)
 kernel.security.RahdarPrincipal	public boolean kernel.security.RahdarPrincipal.mustChangePassword()
 kernel.security.RahdarPrincipal	public boolean kernel.security.RahdarPrincipal.pinned()
 kernel.security.RahdarPrincipal	public boolean kernel.security.RahdarPrincipal.secondFactorEnrolmentRequired()
-kernel.security.RahdarPrincipal	public class kernel.security.RahdarPrincipal : org.springframework.security.core.userdetails.User
+kernel.security.RahdarPrincipal	public class kernel.security.RahdarPrincipal
 kernel.security.RahdarPrincipal	public int kernel.security.RahdarPrincipal.hashCode()
 kernel.security.RahdarPrincipal	public java.lang.String kernel.security.RahdarPrincipal.tokenName()
-kernel.security.RahdarPrincipal	public java.util.Set<kernel.security.Grant> kernel.security.RahdarPrincipal.pinnedGrants()
 kernel.security.RahdarPrincipal	public java.util.UUID kernel.security.RahdarPrincipal.userId()
 kernel.security.RahdarPrincipal	public kernel.security.RahdarPrincipal kernel.security.RahdarPrincipal.withSecondFactorEnrolmentRequired(boolean)
 kernel.security.RahdarPrincipal	public kernel.security.RahdarPrincipal(java.util.UUID,java.lang.String,java.util.Set<kernel.security.Grant>,boolean)
@@ -1113,29 +1277,32 @@ kernel.security.ResourceFilter	public boolean kernel.security.ResourceFilter.eve
 kernel.security.ResourceFilter	public boolean kernel.security.ResourceFilter.readable(java.lang.String)
 kernel.security.ResourceFilter	public final class kernel.security.ResourceFilter
 kernel.security.ResourceFilter	public java.util.List<java.lang.String> kernel.security.ResourceFilter.allowedActions(java.lang.String)
+kernel.security.ResourceRef	is a java.lang.Record
 kernel.security.ResourceRef	public final boolean kernel.security.ResourceRef.equals(java.lang.Object)
 kernel.security.ResourceRef	public final int kernel.security.ResourceRef.hashCode()
 kernel.security.ResourceRef	public final java.lang.String kernel.security.ResourceRef.toString()
-kernel.security.ResourceRef	public final record kernel.security.ResourceRef : java.lang.Record
+kernel.security.ResourceRef	public final record kernel.security.ResourceRef
 kernel.security.ResourceRef	public java.lang.String kernel.security.ResourceRef.name()
 kernel.security.ResourceRef	public java.lang.String kernel.security.ResourceRef.readPermission()
 kernel.security.ResourceRef	public kernel.plugin.ResourceType kernel.security.ResourceRef.type()
 kernel.security.ResourceRef	public kernel.security.ResourceRef(kernel.plugin.ResourceType,java.lang.String)
 kernel.security.ResourceRef	public static kernel.security.ResourceRef kernel.security.ResourceRef.destination(java.lang.String)
 kernel.security.ResourceRef	public static kernel.security.ResourceRef kernel.security.ResourceRef.subscription(java.lang.String)
+kernel.security.VerifiedIdentity	is a java.lang.Record
 kernel.security.VerifiedIdentity	public final boolean kernel.security.VerifiedIdentity.equals(java.lang.Object)
 kernel.security.VerifiedIdentity	public final int kernel.security.VerifiedIdentity.hashCode()
 kernel.security.VerifiedIdentity	public final java.lang.String kernel.security.VerifiedIdentity.toString()
-kernel.security.VerifiedIdentity	public final record kernel.security.VerifiedIdentity : java.lang.Record
+kernel.security.VerifiedIdentity	public final record kernel.security.VerifiedIdentity
 kernel.security.VerifiedIdentity	public java.lang.String kernel.security.VerifiedIdentity.email()
 kernel.security.VerifiedIdentity	public java.lang.String kernel.security.VerifiedIdentity.subject()
 kernel.security.VerifiedIdentity	public java.lang.String kernel.security.VerifiedIdentity.username()
 kernel.security.VerifiedIdentity	public java.util.Set<java.lang.String> kernel.security.VerifiedIdentity.groups()
 kernel.security.VerifiedIdentity	public kernel.security.VerifiedIdentity(java.lang.String,java.lang.String,java.lang.String,java.util.Set<java.lang.String>)
+kernel.settings.SettingDef	is a java.lang.Record
 kernel.settings.SettingDef	public final boolean kernel.settings.SettingDef.equals(java.lang.Object)
 kernel.settings.SettingDef	public final int kernel.settings.SettingDef.hashCode()
 kernel.settings.SettingDef	public final java.lang.String kernel.settings.SettingDef.toString()
-kernel.settings.SettingDef	public final record kernel.settings.SettingDef : java.lang.Record
+kernel.settings.SettingDef	public final record kernel.settings.SettingDef
 kernel.settings.SettingDef	public java.lang.String kernel.settings.SettingDef.group()
 kernel.settings.SettingDef	public java.lang.String kernel.settings.SettingDef.hint()
 kernel.settings.SettingDef	public java.lang.String kernel.settings.SettingDef.key()
@@ -1143,14 +1310,14 @@ kernel.settings.SettingDef	public java.lang.String kernel.settings.SettingDef.la
 kernel.settings.SettingDef	public java.lang.String kernel.settings.SettingDef.max()
 kernel.settings.SettingDef	public java.lang.String kernel.settings.SettingDef.min()
 kernel.settings.SettingDef	public java.util.function.Consumer<java.lang.String> kernel.settings.SettingDef.check()
-kernel.settings.SettingDef	public java.util.function.Consumer<kernel.settings.SettingsService> kernel.settings.SettingDef.apply()
 kernel.settings.SettingDef	public java.util.function.Supplier<java.lang.String> kernel.settings.SettingDef.defaultValue()
 kernel.settings.SettingDef	public kernel.settings.SettingDef$Kind kernel.settings.SettingDef.kind()
 kernel.settings.SettingDef	public kernel.settings.SettingDef(java.lang.String,java.lang.String,java.lang.String,java.lang.String,kernel.settings.SettingDef$Kind,java.util.function.Supplier<java.lang.String>,java.util.function.Consumer<kernel.settings.SettingsService>)
 kernel.settings.SettingDef	public kernel.settings.SettingDef(java.lang.String,java.lang.String,java.lang.String,java.lang.String,kernel.settings.SettingDef$Kind,java.util.function.Supplier<java.lang.String>,java.util.function.Consumer<kernel.settings.SettingsService>,java.lang.String,java.lang.String)
 kernel.settings.SettingDef	public kernel.settings.SettingDef(java.lang.String,java.lang.String,java.lang.String,java.lang.String,kernel.settings.SettingDef$Kind,java.util.function.Supplier<java.lang.String>,java.util.function.Consumer<kernel.settings.SettingsService>,java.lang.String,java.lang.String,java.util.function.Consumer<java.lang.String>)
-kernel.settings.SettingDef	public static final java.lang.String kernel.settings.SettingDef.FOREVER
-kernel.settings.SettingDef$Kind	public static final enum kernel.settings.SettingDef$Kind : java.lang.Enum<kernel.settings.SettingDef$Kind>
+kernel.settings.SettingDef	public static final java.lang.String kernel.settings.SettingDef.FOREVER = forever
+kernel.settings.SettingDef$Kind	is a java.lang.Enum<kernel.settings.SettingDef$Kind>
+kernel.settings.SettingDef$Kind	public static final enum kernel.settings.SettingDef$Kind
 kernel.settings.SettingDef$Kind	public static final kernel.settings.SettingDef$Kind kernel.settings.SettingDef$Kind.BOOLEAN
 kernel.settings.SettingDef$Kind	public static final kernel.settings.SettingDef$Kind kernel.settings.SettingDef$Kind.CRON
 kernel.settings.SettingDef$Kind	public static final kernel.settings.SettingDef$Kind kernel.settings.SettingDef$Kind.DURATION
@@ -1159,30 +1326,35 @@ kernel.settings.SettingDef$Kind	public static final kernel.settings.SettingDef$K
 kernel.settings.SettingDef$Kind	public static final kernel.settings.SettingDef$Kind kernel.settings.SettingDef$Kind.LIST
 kernel.settings.SettingDef$Kind	public static kernel.settings.SettingDef$Kind kernel.settings.SettingDef$Kind.valueOf(java.lang.String)
 kernel.settings.SettingDef$Kind	public static kernel.settings.SettingDef$Kind[] kernel.settings.SettingDef$Kind.values()
+kernel.settings.SettingsContribution	must implement public java.lang.String kernel.settings.SettingsContribution.featureId()
+kernel.settings.SettingsContribution	must implement public java.util.List<kernel.settings.SettingDef> kernel.settings.SettingsContribution.settings()
 kernel.settings.SettingsContribution	public abstract interface kernel.settings.SettingsContribution
-kernel.settings.SettingsContribution	public abstract java.lang.String kernel.settings.SettingsContribution.featureId()
-kernel.settings.SettingsContribution	public abstract java.util.List<kernel.settings.SettingDef> kernel.settings.SettingsContribution.settings()
+kernel.settings.SettingsContribution	public java.lang.String kernel.settings.SettingsContribution.featureId()
+kernel.settings.SettingsContribution	public java.util.List<kernel.settings.SettingDef> kernel.settings.SettingsContribution.settings()
 kernel.settings.SettingsReader	public class kernel.settings.SettingsReader
 kernel.settings.SettingsReader	public int kernel.settings.SettingsReader.intValue(java.lang.String)
 kernel.settings.SettingsReader	public java.lang.String kernel.settings.SettingsReader.value(java.lang.String)
 kernel.settings.SettingsReader	public java.time.Duration kernel.settings.SettingsReader.duration(java.lang.String)
+kernel.stream.EventReplay	must implement public java.lang.String kernel.stream.EventReplay.topic()
+kernel.stream.EventReplay	must implement public java.util.List<kernel.stream.EventReplay$Replayed> kernel.stream.EventReplay.since(java.util.UUID,long,int)
 kernel.stream.EventReplay	public abstract interface kernel.stream.EventReplay
-kernel.stream.EventReplay	public abstract java.lang.String kernel.stream.EventReplay.topic()
-kernel.stream.EventReplay	public abstract java.util.List<kernel.stream.EventReplay$Replayed> kernel.stream.EventReplay.since(java.util.UUID,long,int)
+kernel.stream.EventReplay	public java.lang.String kernel.stream.EventReplay.topic()
+kernel.stream.EventReplay	public java.util.List<kernel.stream.EventReplay$Replayed> kernel.stream.EventReplay.since(java.util.UUID,long,int)
+kernel.stream.EventReplay$Replayed	is a java.lang.Record
 kernel.stream.EventReplay$Replayed	public final boolean kernel.stream.EventReplay$Replayed.equals(java.lang.Object)
 kernel.stream.EventReplay$Replayed	public final int kernel.stream.EventReplay$Replayed.hashCode()
 kernel.stream.EventReplay$Replayed	public final java.lang.String kernel.stream.EventReplay$Replayed.toString()
 kernel.stream.EventReplay$Replayed	public java.lang.Object kernel.stream.EventReplay$Replayed.data()
 kernel.stream.EventReplay$Replayed	public java.lang.String kernel.stream.EventReplay$Replayed.id()
 kernel.stream.EventReplay$Replayed	public kernel.stream.EventReplay$Replayed(java.lang.String,java.lang.Object)
-kernel.stream.EventReplay$Replayed	public static final record kernel.stream.EventReplay$Replayed : java.lang.Record
+kernel.stream.EventReplay$Replayed	public static final record kernel.stream.EventReplay$Replayed
 kernel.stream.SseHub	public class kernel.stream.SseHub
 kernel.stream.SseHub	public int kernel.stream.SseHub.clientCount()
 kernel.stream.SseHub	public int kernel.stream.SseHub.estateClientCount()
-kernel.stream.SseHub	public static final java.lang.String kernel.stream.SseHub.EVICTED
-kernel.stream.SseHub	public static final java.lang.String kernel.stream.SseHub.PING
-kernel.stream.SseHub	public static final java.lang.String kernel.stream.SseHub.RECONNECT
-kernel.stream.SseHub	public static final java.lang.String kernel.stream.SseHub.RESYNC
+kernel.stream.SseHub	public static final java.lang.String kernel.stream.SseHub.EVICTED = evicted
+kernel.stream.SseHub	public static final java.lang.String kernel.stream.SseHub.PING = ping
+kernel.stream.SseHub	public static final java.lang.String kernel.stream.SseHub.RECONNECT = reconnect
+kernel.stream.SseHub	public static final java.lang.String kernel.stream.SseHub.RESYNC = resync
 kernel.stream.SseHub	public void kernel.stream.SseHub.closeAll()
 kernel.stream.SseHub	public void kernel.stream.SseHub.closeEndedSessions(java.util.function.Predicate<java.lang.String>)
 kernel.stream.SseHub	public void kernel.stream.SseHub.closeEndedTokens(java.util.function.Predicate<java.util.UUID>)
@@ -1199,6 +1371,8 @@ platform.clusters.RahdarInfo	public java.util.Map<java.util.UUID, java.lang.Stri
 platform.clusters.RahdarInfo	public java.util.Map<java.util.UUID, java.lang.String> platform.clusters.RahdarInfo.clustersHolding(java.lang.String)
 platform.clusters.RahdarInfo	public java.util.Optional<java.lang.String> platform.clusters.RahdarInfo.clusterName(java.util.UUID)
 platform.clusters.RahdarInfo	public java.util.Optional<java.lang.String> platform.clusters.RahdarInfo.version()
+platform.scrape.PluginMetricSource	must implement public java.lang.String platform.scrape.PluginMetricSource.metric()
+platform.scrape.PluginMetricSource	must implement public java.util.Map<java.lang.String, java.lang.Double> platform.scrape.PluginMetricSource.sample(java.util.UUID)
 platform.scrape.PluginMetricSource	public abstract interface platform.scrape.PluginMetricSource
-platform.scrape.PluginMetricSource	public abstract java.lang.String platform.scrape.PluginMetricSource.metric()
-platform.scrape.PluginMetricSource	public abstract java.util.Map<java.lang.String, java.lang.Double> platform.scrape.PluginMetricSource.sample(java.util.UUID)
+platform.scrape.PluginMetricSource	public java.lang.String platform.scrape.PluginMetricSource.metric()
+platform.scrape.PluginMetricSource	public java.util.Map<java.lang.String, java.lang.Double> platform.scrape.PluginMetricSource.sample(java.util.UUID)

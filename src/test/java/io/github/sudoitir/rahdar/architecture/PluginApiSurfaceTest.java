@@ -9,10 +9,13 @@ import io.github.sudoitir.rahdar.kernel.plugin.internal.validation.PluginApiType
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Executable;
 import java.lang.reflect.Field;
+import java.lang.reflect.GenericArrayType;
 import java.lang.reflect.Member;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
+import java.lang.reflect.WildcardType;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -40,8 +43,14 @@ class PluginApiSurfaceTest {
     void theCommittedSurfaceIsTheRealOne() throws Exception {
         Set<String> lines = new TreeSet<>();
         for (Class<?> type : apiTypes()) {
-            lines.add(typeLine(type));
-            members(type).filter(m -> !namesInternalType(m)).forEach(m -> lines.add(line(type, describe(m))));
+            lines.add(line(type, type.toGenericString()));
+            parents(type).forEach(parent -> lines.add(line(type, "is a " + parent)));
+            members(type).filter(m -> !namesInternalType(m)).forEach(m -> {
+                lines.add(line(type, describe(m)));
+                if (owed(m)) {
+                    lines.add(line(type, "must implement " + describe(m)));
+                }
+            });
         }
         String text = String.join("\n", lines) + "\n";
         if (!Files.exists(SNAPSHOT) || !text.equals(Files.readString(SNAPSHOT, StandardCharsets.UTF_8))) {
@@ -64,15 +73,11 @@ class PluginApiSurfaceTest {
         return out;
     }
 
-    private static String typeLine(Class<?> type) {
-        String parents = Stream.concat(
-                        Stream.ofNullable(type.getGenericSuperclass()), Stream.of(type.getGenericInterfaces()))
+    /** One line each, so that one more parent is an addition. */
+    private static Stream<String> parents(Class<?> type) {
+        return Stream.concat(Stream.ofNullable(type.getGenericSuperclass()), Stream.of(type.getGenericInterfaces()))
                 .map(Type::getTypeName)
-                .filter(name -> !name.equals("java.lang.Object"))
-                .sorted()
-                .reduce((a, b) -> a + ", " + b)
-                .orElse("");
-        return line(type, type.toGenericString() + (parents.isEmpty() ? "" : " : " + parents));
+                .filter(name -> !name.equals("java.lang.Object"));
     }
 
     /** A bean's constructor is how Rahdar builds it, not something a plugin calls. */
@@ -93,12 +98,27 @@ class PluginApiSurfaceTest {
                 .filter(m -> Modifier.isPublic(m.getModifiers()) || Modifier.isProtected(m.getModifiers()));
     }
 
-    /** A member linked to a type outside the plugin API is Rahdar's own, whoever can see it. */
+    /**
+     * A member linked to a type outside the plugin API, or that hands one out inside another, is Rahdar's own, whoever
+     * can see it. One that only takes such a type inside another can be called without it.
+     */
     private static boolean namesInternalType(Member member) {
         return switch (member) {
-            case Field f -> internal(f.getType());
-            case Method m -> internal(m.getReturnType()) || anyInternal(m);
+            case Field f -> handsOutInternal(f.getGenericType());
+            case Method m -> handsOutInternal(m.getGenericReturnType()) || anyInternal(m);
             case Constructor<?> c -> anyInternal(c);
+            default -> false;
+        };
+    }
+
+    private static boolean handsOutInternal(Type type) {
+        return switch (type) {
+            case Class<?> c -> internal(c);
+            case ParameterizedType p ->
+                handsOutInternal(p.getRawType())
+                        || Stream.of(p.getActualTypeArguments()).anyMatch(PluginApiSurfaceTest::handsOutInternal);
+            case GenericArrayType a -> handsOutInternal(a.getGenericComponentType());
+            case WildcardType w -> Stream.of(w.getUpperBounds()).anyMatch(PluginApiSurfaceTest::handsOutInternal);
             default -> false;
         };
     }
@@ -117,11 +137,36 @@ class PluginApiSurfaceTest {
         return (type.getName() + "\t" + text).replace(ROOT + ".", "");
     }
 
+    /** What an implementation has to bring itself: an annotation's element with a default is not. */
+    private static boolean owed(Member member) {
+        return member instanceof Method m && Modifier.isAbstract(m.getModifiers()) && m.getDefaultValue() == null;
+    }
+
+    /**
+     * Without what a caller cannot tell: whether a method has a body or takes a lock. With a constant's value, which the
+     * compiler copies into the plugin.
+     */
     private static String describe(Member member) {
         return switch (member) {
-            case Field f -> f.toGenericString();
-            case Executable e -> e.toGenericString();
+            case Field f -> f.toGenericString() + constant(f);
+            case Executable e ->
+                e.toGenericString().replaceFirst("\\b(abstract|default) ", "").replace("synchronized ", "");
             default -> throw new IllegalArgumentException(member.toString());
         };
+    }
+
+    private static String constant(Field field) {
+        boolean copied = Modifier.isStatic(field.getModifiers())
+                && Modifier.isFinal(field.getModifiers())
+                && (field.getType().isPrimitive() || field.getType() == String.class);
+        if (!copied) {
+            return "";
+        }
+        try {
+            field.setAccessible(true);
+            return " = " + String.valueOf(field.get(null)).replace("\n", "\\n");
+        } catch (IllegalAccessException e) {
+            throw new IllegalStateException(field.toString(), e);
+        }
     }
 }
