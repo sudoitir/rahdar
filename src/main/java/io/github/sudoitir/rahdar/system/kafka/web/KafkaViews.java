@@ -255,28 +255,48 @@ public final class KafkaViews {
     // ---- ACLs ---------------------------------------------------------------------------------------------------
 
     public record Acl(
-            @Schema(requiredMode = REQUIRED, example = "User:app")
+            @Schema(
+                    requiredMode = REQUIRED,
+                    example = "User:app",
+                    description = "Who the rule is for, as User:name. User:* is everybody.")
             String principal,
 
-            @Schema(requiredMode = REQUIRED, example = "*") String host,
+            @Schema(
+                    requiredMode = REQUIRED,
+                    example = "*",
+                    description = "The address the client connects from, or * for any.")
+            String host,
 
-            @Schema(requiredMode = REQUIRED, example = "read")
+            @Schema(
+                    requiredMode = REQUIRED,
+                    example = "read",
+                    description = "all, read, write, create, delete, alter, describe, cluster_action, describe_configs,"
+                            + " alter_configs, idempotent_write, create_tokens or describe_tokens.")
             String operation,
 
             @Schema(
                     requiredMode = REQUIRED,
-                    allowableValues = {"allow", "deny"})
+                    allowableValues = {"allow", "deny"},
+                    description = "A deny wins over every allow.")
             String permission,
 
-            @Schema(requiredMode = REQUIRED, example = "topic")
+            @Schema(
+                    requiredMode = REQUIRED,
+                    example = "topic",
+                    description = "topic, group, cluster, transactional_id, delegation_token or user.")
             String resourceType,
 
             @Schema(
                     requiredMode = REQUIRED,
-                    allowableValues = {"literal", "prefixed"})
+                    allowableValues = {"literal", "prefixed"},
+                    description = "Whether name is the whole name or how it starts.")
             String pattern,
 
-            @Schema(requiredMode = REQUIRED) String name) {}
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "The resource's name, or * with the literal pattern for every one. The cluster's is"
+                            + " kafka-cluster.")
+            String name) {}
 
     public record AclChangeRequest(
             @Schema(description = "ACLs to add.") List<Acl> add,

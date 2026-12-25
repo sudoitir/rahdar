@@ -1,6 +1,9 @@
 // The commands of README.md, verbatim. `scripts/check-home.ts` fails the build when one drifts.
 export const TRY = 'curl -fsSL https://rahdar.dev/try.yaml | docker compose -p rahdar-try -f - up';
 
+// What a person pastes into a coding agent. The file is agent-plugins/rahdar/skills/deploy-rahdar/SKILL.md.
+export const AGENT = 'Read and follow https://rahdar.dev/deploy/SKILL.md';
+
 export const QUICKSTART: readonly string[] = [
   "base=https://raw.githubusercontent.com/sudoitir/rahdar/main/deploy/compose",
   "mkdir -p rahdar/compose rahdar/postgres && cd rahdar/compose   # the compose file mounts ../postgres",

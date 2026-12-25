@@ -54,7 +54,7 @@ is itself held for a second person, and so is deleting one.
 The kinds:
 
 - **Destructive changes**: purging or deleting a queue or topic, moving messages, resetting offsets.
-- **Access changes**: users, roles, teams, API keys, plugins and cluster connections.
+- **Access changes**: users, roles, teams, API keys, plugins, cluster connections and Kafka ACLs.
 - **Settings changes**: settings, alert rules, notification channels and broker configuration.
 - **Bulk changes**: bulk runs, and closing many connections at once.
 - **Changes to approvals**: always held once there is a policy, for a day at most, and they may not grow. Choose it only to ask

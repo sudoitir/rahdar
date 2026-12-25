@@ -1,6 +1,5 @@
 package io.github.sudoitir.rahdar.feature.metrics;
 
-import io.github.sudoitir.openbroker.model.MetricKeys;
 import io.github.sudoitir.rahdar.feature.metrics.web.MetricViews.MetricNodeSeries;
 import io.github.sudoitir.rahdar.feature.metrics.web.MetricViews.MetricPoint;
 import io.github.sudoitir.rahdar.feature.metrics.web.MetricViews.MetricSeries;
@@ -11,6 +10,7 @@ import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
+import io.github.sudoitir.rahdar.platform.scrape.MetricCatalogue;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples.Bucket;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples.NodeBucket;
 import io.github.sudoitir.rahdar.platform.scrape.MetricWindow;
@@ -32,17 +32,10 @@ import org.springframework.stereotype.Service;
 
 /**
  * Turns a raw metric query into bucketed, server-clamped series (metrics spec,
- * ADR-0033). Every metric name Rahdar samples is intrinsically either a gauge or a
- * monotonic counter — a fixed lookup here, not a per-row flag, since
- * {@code MetricSampleWriter} never mixes the two under one name.
+ * ADR-0033). Whether a metric is a level or a counter is {@link MetricCatalogue}'s to say.
  */
 @Service
 public class MetricQueryService {
-
-    private static final Set<String> GAUGE_METRICS =
-            Set.of(MetricKeys.BACKLOG.name(), MetricKeys.CONSUMER_COUNT.name(), MetricKeys.IN_FLIGHT.name());
-    private static final Set<String> RATE_METRICS =
-            Set.of(MetricKeys.ENQUEUED.name(), MetricKeys.ACKNOWLEDGED.name(), MetricKeys.EXPIRED.name());
 
     private static final String GAUGE = "GAUGE";
 
@@ -54,16 +47,6 @@ public class MetricQueryService {
 
     /** The one split there is. */
     public static final String SPLIT_BY_NODE = "NODE";
-
-    /** Whether Rahdar samples a metric of this name. */
-    static boolean isKnown(String metric) {
-        return metric != null && (GAUGE_METRICS.contains(metric) || RATE_METRICS.contains(metric));
-    }
-
-    /** Whether a sampled metric is a level rather than a count that only grows. */
-    static boolean isGauge(String metric) {
-        return GAUGE_METRICS.contains(metric);
-    }
 
     private final SeriesHistory history;
     private final ClusterAccessGuard clusterAccess;
@@ -130,7 +113,7 @@ public class MetricQueryService {
             throw new IllegalArgumentException("metric must list between 1 and 4 metric names");
         }
         for (String m : metrics) {
-            if (!isKnown(m)) {
+            if (!MetricCatalogue.hasHistory(m)) {
                 throw new IllegalArgumentException("unknown metric: " + m);
             }
         }
@@ -236,7 +219,7 @@ public class MetricQueryService {
     private Map<UUID, List<MetricPoint>> pointsByNode(
             UUID clusterId, String metric, String subjectName, Instant from, Instant to, Duration step) {
         List<NodeBucket> buckets =
-                history.seriesByNode(GAUGE_METRICS.contains(metric), clusterId, metric, subjectName, from, to, step);
+                history.seriesByNode(MetricCatalogue.isGauge(metric), clusterId, metric, subjectName, from, to, step);
         Map<UUID, List<MetricPoint>> byNode = new LinkedHashMap<>();
         for (NodeBucket b : buckets) {
             byNode.computeIfAbsent(b.nodeId(), k -> new ArrayList<>())
@@ -246,13 +229,13 @@ public class MetricQueryService {
     }
 
     private static MetricSeries nodeSeries(String metric, List<MetricPoint> points) {
-        boolean gauge = GAUGE_METRICS.contains(metric);
+        boolean gauge = MetricCatalogue.isGauge(metric);
         return new MetricSeries(metric, gauge ? GAUGE : "RATE", gauge ? "count" : "msg/s", points);
     }
 
     private MetricSeries buildSeries(
             UUID clusterId, String metric, String subjectName, Instant from, Instant to, Duration step) {
-        boolean isGauge = GAUGE_METRICS.contains(metric);
+        boolean isGauge = MetricCatalogue.isGauge(metric);
         List<Bucket> buckets = history.series(isGauge, clusterId, metric, subjectName, from, to, step);
         List<MetricPoint> points = buckets.stream()
                 .map(b -> new MetricPoint(b.ts(), b.value(), b.peak()))

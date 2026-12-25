@@ -13,7 +13,7 @@ export const KINDS: readonly { value: Trait; label: string; about: string }[] = 
   {
     value: 'ACCESS_CONTROL',
     label: 'Access changes',
-    about: 'Users, roles, teams, API keys, plugins and cluster connections.',
+    about: 'Users, roles, teams, API keys, plugins, cluster connections and Kafka ACLs.',
   },
   {
     value: 'SETTINGS',

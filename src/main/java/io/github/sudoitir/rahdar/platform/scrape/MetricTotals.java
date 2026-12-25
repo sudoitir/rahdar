@@ -1,6 +1,5 @@
 package io.github.sudoitir.rahdar.platform.scrape;
 
-import io.github.sudoitir.openbroker.model.MetricKeys;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.RegisteredCluster;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples.ClusterBucket;
@@ -39,10 +38,12 @@ class MetricTotals {
 
     private static final Duration SLICE = Duration.ofMinutes(10);
 
-    static final List<String> GAUGES =
-            List.of(MetricKeys.BACKLOG.name(), MetricKeys.CONSUMER_COUNT.name(), MetricKeys.IN_FLIGHT.name());
-    static final List<String> COUNTERS =
-            List.of(MetricKeys.ENQUEUED.name(), MetricKeys.ACKNOWLEDGED.name(), MetricKeys.EXPIRED.name());
+    static final List<String> GAUGES = MetricCatalogue.withHistory().stream()
+            .filter(MetricCatalogue::isGauge)
+            .toList();
+    static final List<String> COUNTERS = MetricCatalogue.withHistory().stream()
+            .filter(MetricCatalogue::isRate)
+            .toList();
 
     private static final String LAST = """
             SELECT max(r.ts) FROM metric_series s JOIN metric_recent r ON r.series_id = s.id

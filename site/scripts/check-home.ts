@@ -26,7 +26,7 @@ const ALLOWED = [
 ];
 
 const content = await import(join(HOME, 'content.ts'));
-const { QUICKSTART, TRY } = await import(join(HOME, 'quickstart.ts'));
+const { AGENT, QUICKSTART, TRY } = await import(join(HOME, 'quickstart.ts'));
 
 const problems: string[] = [];
 
@@ -59,6 +59,8 @@ for (const link of links) {
 const readme = (await readFile(resolve(SITE, '..', 'README.md'), 'utf8')).split('\n');
 if (!readme.includes(TRY)) problems.push('the command that tries it is not in README.md: ' + TRY);
 if (!(await exists(join(SRC, 'public/try.yaml')))) problems.push('the sample that command downloads is missing: public/try.yaml');
+if (!readme.includes(AGENT)) problems.push('the line for a coding agent is not in README.md: ' + AGENT);
+if (!(await exists(resolve(SITE, '..', 'agent-plugins/rahdar/skills/deploy-rahdar/SKILL.md')))) problems.push('the skill that line names is missing');
 const at = readme.indexOf(QUICKSTART[0]);
 if (at < 0) problems.push('quickstart: first line not found in README.md');
 else

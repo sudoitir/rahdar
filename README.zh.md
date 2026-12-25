@@ -34,6 +34,16 @@ curl -fsSL https://rahdar.dev/try.yaml | docker compose -p rahdar-try -f - up
 
 就绪后，它会打印地址、用户名和密码。首次运行约需下载 900 MB，之后约一分钟即可就绪。需要带 Compose 2.23.1 或更高版本的 Docker，以及约 3 GB 内存。它只在你的电脑上响应，也不保留任何数据：按 Ctrl+C 停止，用 `docker compose -p rahdar-try down -v` 删除。
 
+## 让编程助手来安装
+
+把这一行粘贴到 Claude Code、Codex、Cursor 或其他能执行命令的助手中：
+
+```text
+Read and follow https://rahdar.dev/deploy/SKILL.md
+```
+
+它会询问你的需要（试用、Docker 还是 Kubernetes，新建数据库还是用已有的），说明将要做什么，然后安装。在 Claude Code 中也可以作为插件安装：先运行 `/plugin marketplace add sudoitir/rahdar`，再运行 `/plugin install rahdar@rahdar`。想自己动手，请继续往下读。
+
 ## 快速开始
 
 为你自己的 Broker 安装：用已发布的镜像启动 Rahdar 及其 Postgres。你的 Broker 保持原样：在界面里注册即可，这里不会启动任何 Broker。

@@ -12,6 +12,7 @@ on:
     paths:
       - 'site/**'
       - 'docs/**'
+      - 'agent-plugins/**'
       - 'changelog/**'
       - 'web/public/favicon.svg'
       - '.github/workflows/pages.yml'

@@ -61,6 +61,8 @@ Rahdar 描述 Kafka 的用词与其他系统一致：**topic** 是一个目的�
 
 可以添加条目（**Add an ACL**）和删除条目（**Remove**），然后点 **Review changes**。审查页面会显示每个受影响 principal 修改前后的有效权限，用文字说明将失去什么（例如“User:app loses READ on topic orders”），并提示 DENY 会覆盖 ALLOW。无论改动什么（只添加条目也一样），应用都需要按住按钮确认，审批门开启时还会被挂起等待批准。它需要 `access-rule:write` 权限，读取需要 `access-rule:read`。ACL 在批准期间又发生变化时，放行会被当作过期拒绝，不会调用任何东西。
 
+脚本可以用操作 `access-rule.change` 做同样的修改，见[操作](/zh/guide/api#operations)。
+
 ## 客户端配额 {#client-quotas}
 
 **Configuration → Client quotas** 列出限制客户端的配额：按用户、按 client id、两者组合、按 IP 地址，或各自的默认值。修改限额后点 **Review changes**：broker 会在不应用的情况下校验改动，审查页面用文字说明哪些实体的有效限额会改变。**默认值**还会覆盖没有自己配额的客户端，而集群无法列出它们，所以审查页面会这样说明，并且不给出猜测的数量。调低或删除限额，或修改默认值，都是破坏性确认。应用依据审查结果执行，审批门开启时会被挂起，审计事件记录修改前、修改后和回读的限额。读取需要 `quota:read`，修改需要 `quota:write`。
