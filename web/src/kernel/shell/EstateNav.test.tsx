@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { branding } from '../../branding.ts';
+import { accessFor } from '../../test/accessSummary.ts';
 import { manifestHandler } from '../../test/manifest.ts';
 import { renderAppAt } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
@@ -33,7 +34,10 @@ function signedIn(permissions: string[], teams: unknown[] = []) {
         grants: [{ scopeType: 'GLOBAL', scopeId: null, permissions }],
       }),
     ),
-    http.get('*/api/v1/me/access', () => HttpResponse.json({ permissions, anywhere: [], canSeeCluster: null, teams })),
+    // As the server answers: a wildcard is spelled out, so the sidebar reads the same before and after the answer.
+    http.get('*/api/v1/me/access', () =>
+      HttpResponse.json({ ...accessFor([{ scopeType: 'GLOBAL', permissions }]), teams }),
+    ),
   );
 }
 

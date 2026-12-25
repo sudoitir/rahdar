@@ -1,3 +1,4 @@
+import type { EstateHealth } from '../../kernel/clusters/estateClusters.ts';
 import type { ClusterSummary } from './api.ts';
 
 type Health = ClusterSummary['health'];
@@ -19,4 +20,10 @@ export const HEALTH_TONE: Record<Health, 'neutral' | 'warning' | 'danger'> = {
   DEGRADED: 'warning',
   CRITICAL: 'danger',
   UNKNOWN: 'neutral',
+};
+
+/** The same for every kind of cluster. A service that does not answer is as grave as a critical one. */
+export const ESTATE_TONE: Record<EstateHealth, 'neutral' | 'warning' | 'danger'> = {
+  ...HEALTH_TONE,
+  UNREACHABLE: 'danger',
 };

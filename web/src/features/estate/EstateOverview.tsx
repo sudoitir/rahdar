@@ -1,9 +1,11 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Button } from '@mantine/core';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 
 import { NotRefreshed } from '../../kernel/api/NotRefreshed.tsx';
 import { unreadable } from '../../kernel/api/unreadable.ts';
+import { pluginClustersOptions } from '../../kernel/clusters/pluginClusters.ts';
 import { useFiringNames } from '../../kernel/lanes/api.ts';
 import { Calm, Cause, Gaps } from '../../kernel/lanes/Cause.tsx';
 import { happeningsOf } from '../../kernel/lanes/happenings.ts';
@@ -509,6 +511,13 @@ function Backlogs({ overview, troubles }: Readonly<{ overview: Overview; trouble
   );
 }
 
+/** An estate with no message broker is empty only when no plugin adds a cluster either: those are listed above. */
+function NoBrokers() {
+  const added = useQuery(pluginClustersOptions);
+  if (added.isPending || (added.data?.length ?? 0) > 0) return null;
+  return <NoClusters action={<RegisterCluster />} />;
+}
+
 /**
  * The Dashboard: the cause in one sentence, the lane it hurts most, every cluster as a lane, the last hours, and under
  * them what else waits and what happened. `HomeView` owns the page and its h1. It reads the overview, its history and
@@ -528,7 +537,7 @@ export function EstateOverview() {
     return <OverviewSkeleton />;
   }
   if (overview.totals.clusters === 0 && overview.systems.length === 0) {
-    return <NoClusters action={<RegisterCluster />} />;
+    return <NoBrokers />;
   }
 
   const alerts = overview.alertingEnabled ? (firing.data?.data ?? []) : [];

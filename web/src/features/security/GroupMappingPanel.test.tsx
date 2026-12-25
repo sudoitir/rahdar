@@ -22,7 +22,16 @@ function serve(mappings: unknown[] = [MAPPING], defaultRoleId: string | null = n
     ),
     http.get('*/api/v1/clusters', () =>
       HttpResponse.json(
-        paged([{ id: 'c-prod', name: 'prod', health: 'OK', nodeCount: 1, updatedAt: '2026-10-01T00:00:00Z' }]),
+        paged([
+          {
+            id: 'c-prod',
+            name: 'prod',
+            system: { id: 'artemis', name: 'Apache ActiveMQ Artemis' },
+            health: 'OK',
+            nodeCount: 1,
+            updatedAt: '2026-10-01T00:00:00Z',
+          },
+        ]),
       ),
     ),
     http.get('*/api/v1/environments', () => HttpResponse.json(paged([]))),

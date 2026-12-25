@@ -2,7 +2,8 @@ import { Fragment } from 'react';
 import { Button, Text } from '@mantine/core';
 
 import type { Column } from '../../ui/table/index.ts';
-import { useClusters, useEnvironments } from '../clusters/index.ts';
+import { useEstateClusters } from '../../kernel/clusters/estateClusters.ts';
+import { useEnvironments } from '../clusters/index.ts';
 import { contentText, eventsText, stateOf, type NoticeRoute, type Told } from './approvalNotices.ts';
 import classes from './ApprovalNotices.module.css';
 import { kindLabel } from './channelKinds.ts';
@@ -17,7 +18,7 @@ export interface Names {
 
 export function useNames(): Names {
   const environmentList = useEnvironments();
-  const clusterList = useClusters();
+  const clusterList = useEstateClusters();
   const environments = (environmentList.data ?? []).map(({ id, name }) => ({ value: id, label: name }));
   const clusters = (clusterList.data ?? []).map(({ id, name }) => ({ value: id, label: name }));
   // Nothing is called unknown before the names have been read.
@@ -27,7 +28,7 @@ export function useNames(): Names {
     environments,
     clusters,
     environment: (id) => nameIn(environments, environmentList.isLoading, id, 'Unknown environment'),
-    cluster: (id) => nameIn(clusters, clusterList.isLoading, id, 'Unknown cluster'),
+    cluster: (id) => nameIn(clusters, clusterList.isPending, id, 'Unknown cluster'),
   };
 }
 

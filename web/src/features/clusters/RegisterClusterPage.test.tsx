@@ -137,7 +137,7 @@ describe('RegisterClusterPage', () => {
     renderAppAt('/clusters/new?system=pulsar');
 
     expect(await screen.findByText('That system is not loaded')).toBeInTheDocument();
-    expect(screen.getByText(/Rahdar has no driver for "pulsar"/)).toHaveTextContent('Apache Kafka');
+    expect(screen.getByText(/Neither a driver nor a running plugin offers "pulsar"/)).toHaveTextContent('Apache Kafka');
   });
 
   it('says why the systems could not be read, and retries', async () => {
@@ -162,6 +162,8 @@ describe('RegisterClusterPage', () => {
   it('is not mistaken for a cluster called "new"', async () => {
     renderAppAt('/clusters/new');
     await screen.findByRole('heading', { name: 'Register a cluster', level: 1 });
-    expect(screen.queryByRole('button', { name: /Switch cluster/ })).not.toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Switch cluster/ })).toHaveAccessibleName(
+      'All clusters. Switch cluster',
+    );
   });
 });

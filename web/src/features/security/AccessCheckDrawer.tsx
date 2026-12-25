@@ -9,7 +9,7 @@ import { LoadingState } from '../../ui/LoadingState.tsx';
 import { Section } from '../../ui/Section.tsx';
 import { Toolbar } from '../../ui/Toolbar.tsx';
 import { DataTable } from '../../ui/table/index.ts';
-import { useClusters } from '../clusters/index.ts';
+import { useEstateClusters } from '../../kernel/clusters/estateClusters.ts';
 import { useAccessCheck, type AccessCheckView } from './api.ts';
 import { accessColumns } from './columns.ts';
 import { KindField } from '../../ui/KindField.tsx';
@@ -67,7 +67,7 @@ export function AccessCheckDrawer({
 }
 
 function AccessCheck({ userId, place }: Readonly<{ userId: string; place?: Where }>) {
-  const clusters = useClusters();
+  const clusters = useEstateClusters();
   const scopeLabel = useScopeLabel();
   const [draft, setDraft] = useState<Where>(place ?? NOWHERE);
   const [asked, setAsked] = useState<Where>(place ?? NOWHERE);

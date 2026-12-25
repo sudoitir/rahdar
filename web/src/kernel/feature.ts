@@ -179,6 +179,11 @@ export type TopicHandler = (frame: {
   invalidate: (queryKey: readonly unknown[]) => void;
 }) => void;
 
+/** A page of every cluster whose kind a plugin adds: its entry in the navigation, and what it shows. */
+export interface KindPageContribution extends NavContribution {
+  View: ComponentType<{ clusterId: string }>;
+}
+
 /** What a frontend feature contributes to the shell (ADR-0070). */
 export interface RahdarFeature {
   contract: typeof CONTRACT;
@@ -186,6 +191,11 @@ export interface RahdarFeature {
   id: ModuleId;
   routes?: RouteContributions;
   nav?: NavContribution[];
+  /**
+   * The pages a cluster has when a plugin adds its kind, each at the address the same page has on a broker. The built-in
+   * features give them, so that such a cluster is found and used like any other.
+   */
+  kindPages?: KindPageContribution[];
   /** Pages of the estate, listed in the sidebar outside any cluster (ADR-0235). */
   estateNav?: EstateNavContribution[];
   palette?: PaletteSource;

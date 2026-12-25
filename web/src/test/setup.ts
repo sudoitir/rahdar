@@ -51,6 +51,9 @@ export const server = setupServer(
       kinds: ARTEMIS_KINDS,
     }),
   ),
+  // No plugin adds a kind of cluster, so every cluster is a broker's.
+  http.get('*/api/v1/plugin-clusters', () => HttpResponse.json(paged([]))),
+  http.get('*/api/v1/plugin-clusters/kinds', () => HttpResponse.json(paged([]))),
   http.get('*/api/v1/systems', () => HttpResponse.json(paged(LOADED_SYSTEMS))),
   http.get('*/api/v1/held-operations', () => HttpResponse.json({ items: [], next: null })),
 );

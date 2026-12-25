@@ -79,7 +79,11 @@ function serve(permissions: string[], teamAdmin = false) {
       HttpResponse.json(paged([{ id: 'u-1', username: 'alice', providerId: 'local', grants: [] }])),
     ),
     http.get('*/api/v1/environments', () => HttpResponse.json(paged([]))),
-    http.get('*/api/v1/clusters', () => HttpResponse.json(paged([{ id: 'c1', name: 'prod' }]))),
+    http.get('*/api/v1/clusters', () =>
+      HttpResponse.json(
+        paged([{ id: 'c1', name: 'prod', system: { id: 'artemis', name: 'Apache ActiveMQ Artemis' } }]),
+      ),
+    ),
     http.get('*/api/v1/users/u-1/access-check', ({ request }) => {
       asked.push(`check${new URL(request.url).search}`);
       return HttpResponse.json(paged([]));

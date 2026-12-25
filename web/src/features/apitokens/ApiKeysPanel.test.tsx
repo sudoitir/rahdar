@@ -307,7 +307,7 @@ describe('ApiKeysPanel', () => {
 
     await expect.poll(() => revoked).toBe(true);
     // The dialog closing is not the only signal: the outcome is announced politely.
-    expect(await screen.findByRole('status')).toHaveTextContent('Revoked key "laptop"');
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Revoked key "laptop"'));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 

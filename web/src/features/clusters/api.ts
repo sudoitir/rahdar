@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { queryOptions, useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { requestAll, type PagedView } from '../../kernel/api/paging.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
+import { brokerClustersOptions, useClusterPlace } from '../../kernel/clusters/pluginClusters.ts';
 import { ApiError, clusterKey, request } from '../../kernel/api/request.ts';
 import { destinationId, subscriptionId } from '../../kernel/api/resourceId.ts';
 import type { components } from '../../kernel/api/schema.d.ts';
@@ -78,11 +79,7 @@ export const keys = {
 };
 
 export function useClusters(): UseQueryResult<ClusterSummary[], ApiError> {
-  return useQuery({
-    queryKey: keys.all,
-    queryFn: () => requestAll<ClusterSummary>('/clusters'),
-    refetchInterval: 5_000,
-  });
+  return useQuery({ ...brokerClustersOptions, refetchInterval: 5_000 });
 }
 
 /** One cluster's detail: read by the cluster's layout and prefetched when the switcher's cursor reaches the cluster. */
@@ -95,10 +92,12 @@ export function clusterOptions(id: string) {
 }
 
 export function useCluster(id: string | null): UseQueryResult<ClusterDetail, ApiError> {
+  const place = useClusterPlace(id ?? undefined);
   return useQuery({
     ...clusterOptions(id ?? ''),
     queryKey: id ? keys.detail(id) : ['clusters', 'none'],
-    enabled: id !== null,
+    // Until it is known whose cluster it is, nothing is asked: a cluster that a plugin added has no such read.
+    enabled: id !== null && place === 'broker',
   });
 }
 

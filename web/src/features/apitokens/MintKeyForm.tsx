@@ -6,7 +6,7 @@ import { DialogActions } from '../../ui/DialogActions.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
-import { useClusters } from '../clusters/index.ts';
+import { useEstateClusters } from '../../kernel/clusters/estateClusters.ts';
 import { PermissionPicker, useAccessCheck, usePermissionsCatalogue, type PermissionView } from '../security/index.ts';
 import { ApiError } from '../../kernel/api/request.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
@@ -87,7 +87,7 @@ export function MintKeyForm({
   const policy = useTokenPolicy();
   const tools = useMcpTools();
   const catalogue = usePermissionsCatalogue();
-  const clusters = useClusters();
+  const clusters = useEstateClusters();
   const { can } = useCan();
 
   const form = useForm({

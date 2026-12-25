@@ -31,6 +31,11 @@ function trimTrailingSlashes(path: string): string {
   return path.slice(0, end);
 }
 
+/** The part of an address below its cluster: `settings`, or nothing for the cluster's own address. */
+export function clusterSubPath(pathname: string): string {
+  return trimTrailingSlashes(CLUSTER_PATH.exec(pathname)?.[2] ?? '');
+}
+
 /**
  * Which cluster view an address is under (ADR-0109): the navigation entry whose path is the longest
  * prefix of the path after `/clusters/<id>/`, so a subscription's message browser is under Subscriptions and a
@@ -40,7 +45,7 @@ export function matchView(pathname: string, features: RahdarFeature[]): CurrentV
   const match = CLUSTER_PATH.exec(pathname);
   if (!match) return null;
   const clusterId = decodeURIComponent(match[1]);
-  const rest = trimTrailingSlashes(match[2] ?? '');
+  const rest = clusterSubPath(pathname);
   const item = features
     .flatMap((f) => f.nav ?? [])
     .filter((n) => rest === n.path || rest.startsWith(`${n.path}/`))
@@ -58,7 +63,7 @@ export function useCurrentView(): CurrentView | null {
 /**
  * The address of the same view on another cluster (ADR-0109): an operator comparing two clusters stays on Subscriptions,
  * with the same filter, sort and time (`NavContribution.keeps`). Without a current view, or when the other cluster
- * cannot do the view's feature, the cluster's landing page.
+ * cannot do the view's feature or has no such view, the cluster's landing page.
  */
 export function sameViewOn(
   clusterId: string,
@@ -66,10 +71,17 @@ export function sameViewOn(
   search: Readonly<Record<string, unknown>>,
   /** The other cluster's feature states, by id (`ClusterSummary.features`). */
   features?: Readonly<Record<string, string>>,
+  /** The only views the other cluster has, for one whose kind a plugin adds. */
+  only?: readonly NavContribution[],
 ): Place {
   const item = view?.item;
   const state = item?.feature ? features?.[item.feature] : undefined;
-  if (!item || state === 'UNAVAILABLE' || state === 'NOT_APPLICABLE') {
+  if (
+    !item ||
+    (only && !only.some((other) => other.path === item.path)) ||
+    state === 'UNAVAILABLE' ||
+    state === 'NOT_APPLICABLE'
+  ) {
     return { to: `/clusters/${clusterId}`, search: {} };
   }
   // The open saved view goes along: it is of the page, whichever cluster shows it.

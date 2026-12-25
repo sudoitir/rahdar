@@ -14,6 +14,7 @@ import { FeatureProvider } from '../../kernel/FeatureProvider.tsx';
 import { axeViolations, Frame, SCHEMES, settle, Themed, type Scheme } from '../../test/browser.tsx';
 import { keys, type ClusterSummary, type EnvironmentView } from './api.ts';
 import { ClusterSwitcher } from './ClusterSwitcher.tsx';
+import { pluginClustersKey } from '../../kernel/clusters/pluginClusters.ts';
 import { clustersFeature } from './feature.ts';
 
 /**
@@ -76,6 +77,7 @@ async function mount({ count, scheme = 'light', short = false, path = '/clusters
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   if (count !== null) {
     client.setQueryData(keys.all, clusters(count, short));
+    client.setQueryData(pluginClustersKey, []);
     client.setQueryData(keys.environments, ENVIRONMENTS);
   }
   const view = render(

@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { requestAll } from '../api/paging.ts';
 import { clusterKey, request } from '../api/request.ts';
 import type { components } from '../api/schema.d.ts';
+import { useClusterPlace } from '../clusters/pluginClusters.ts';
 
 type ClusterDetail = components['schemas']['ClusterDetail'];
 type ClusterSummary = components['schemas']['ClusterSummary'];
@@ -54,12 +55,16 @@ export function useClusterKinds(
   return useClusterKindsQuery(clusterId).data;
 }
 
-/** The same read with its status, for a screen that must tell a cluster still loading from one that failed to. */
+/**
+ * The same read with its status, for a screen that must tell a cluster still loading from one that failed to. A cluster
+ * whose kind a plugin adds is no broker, so it is not asked for one, nor is any cluster before it is known whose it is.
+ */
 export function useClusterKindsQuery(clusterId: string | undefined) {
+  const place = useClusterPlace(clusterId);
   return useQuery({
     queryKey: clusterKey(clusterId ?? ''),
     queryFn: () => request<ClusterDetail>(`/clusters/${clusterId}`),
-    enabled: Boolean(clusterId),
+    enabled: Boolean(clusterId) && place === 'broker',
     select: ({ system, kinds, features }) => ({ system, kinds, features }),
   });
 }

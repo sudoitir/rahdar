@@ -6,6 +6,7 @@ import { onlineManager, QueryClient } from '@tanstack/react-query';
 import { branding } from '../branding.ts';
 import { keys as alertKeys } from '../features/alerting/api.ts';
 import { keys as clusterKeys } from '../features/clusters/api.ts';
+import { pluginClustersKey } from '../kernel/clusters/pluginClusters.ts';
 import { accessKeys, keys as authKeys } from '../kernel/auth/api.ts';
 import { setPollingPaused } from '../kernel/api/polling.ts';
 import { manifestKey } from '../kernel/manifest.ts';
@@ -32,6 +33,7 @@ function seeded(): QueryClient {
   client.setQueryData(manifestKey, manifestView());
   client.setQueryData(alertKeys.firingCounts, []);
   client.setQueryData(clusterKeys.environments, []);
+  client.setQueryData(pluginClustersKey, []);
   return client;
 }
 

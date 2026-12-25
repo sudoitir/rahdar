@@ -9,6 +9,7 @@ import { Section } from '../../ui/Section.tsx';
 import { withoutSingleKeys, useActiveShortcuts, type Shortcut } from '../../ui/shortcuts.ts';
 import { useFeatures } from '../features.ts';
 import { NAV_GROUPS } from '../nav/groups.ts';
+import { useClusterPlace } from '../clusters/pluginClusters.ts';
 import { offeredOn } from '../registry.ts';
 import { useClusterKinds } from '../shell/useClusterSystem.ts';
 import { featureStatus, supportedFeaturesLink } from '../shell/useClusterFeature.ts';
@@ -74,7 +75,8 @@ export function ShortcutsHelp() {
   const features = useFeatures();
   const { clusterId } = useParams({ strict: false }) as { clusterId?: string };
   const ledger = useClusterKinds(clusterId)?.features;
-  const hotkeys = viewHotkeys(features);
+  const place = useClusterPlace(clusterId);
+  const hotkeys = viewHotkeys(features, place);
   const estateRows = [...estateHotkeys(features).entries()]
     .filter(([key]) => key !== SEARCH_KEY)
     .map(([key, item]) => ({
@@ -84,7 +86,7 @@ export function ShortcutsHelp() {
   const byGroup = NAV_GROUPS.map((group) => ({
     group,
     rows: [...hotkeys.entries()]
-      .filter(([, item]) => item.group === group.id && (!clusterId || offeredOn(item, ledger)))
+      .filter(([, item]) => item.group === group.id && (!clusterId || place === 'plugin' || offeredOn(item, ledger)))
       .sort((a, b) => a[1].order - b[1].order)
       .map(([key, item]) => ({
         keys: [['g', key]],

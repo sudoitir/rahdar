@@ -2,6 +2,7 @@ import { Suspense, useMemo, useState } from 'react';
 import { useParams } from '@tanstack/react-router';
 
 import { ActionHostProvider } from '../actions/ActionHost.tsx';
+import { useClusterPlace } from '../clusters/pluginClusters.ts';
 import { useFeatures } from '../features.ts';
 import { useSlot } from '../slots.ts';
 import { useClusterStream } from '../stream/useClusterStream.ts';
@@ -31,8 +32,11 @@ export function ClusterLayout() {
   const topics = [...new Set(useFeatures().flatMap((feature) => Object.keys(feature.streamTopics ?? {})))].sort(
     (a, b) => a.localeCompare(b),
   );
-  useClusterStream(clusterId, topics);
-  const header = useSlot('cluster.header');
+  const place = useClusterPlace(clusterId);
+  // The topics are a broker's, and so are the notices above its views.
+  useClusterStream(clusterId, place === 'broker' ? topics : []);
+  const notices = useSlot('cluster.header');
+  const header = place === 'broker' ? notices : [];
   const [host, setHost] = useState<HTMLElement | null>(null);
   const status = useMemo(() => ({ host, setHost }), [host]);
 
@@ -48,7 +52,11 @@ export function ClusterLayout() {
                 <Component key={id} clusterId={clusterId} />
               ))}
             </div>
-            <ClusterView clusterId={clusterId} />
+            {place ? (
+              <ClusterView clusterId={clusterId} place={place} />
+            ) : (
+              <LoadingState label="Loading the cluster" blockSize="100%" />
+            )}
           </Suspense>
         </PageStatus>
       </div>

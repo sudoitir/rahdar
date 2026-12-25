@@ -6,6 +6,7 @@ import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 
 import { FEATURES } from '../app/features.ts';
 import { createAppRouter } from '../app/router.ts';
+import { pluginClustersKey } from '../kernel/clusters/pluginClusters.ts';
 import type { RahdarFeature } from '../kernel/feature.ts';
 import { ActionHostProvider } from '../kernel/actions/ActionHost.tsx';
 import { FeatureProvider } from '../kernel/FeatureProvider.tsx';
@@ -50,6 +51,9 @@ function Providers({ children, client }: { children: ReactNode; client?: QueryCl
 /** Renders `ui` under the providers; `client` is the QueryClient it runs against, for a test that inspects the cache. */
 export function renderWithProviders(ui: ReactElement, options?: RenderOptions) {
   const client = makeClient();
+  // A cluster's layout shows a view once it knows whose cluster it is, so a view rendered alone knows it too: a broker's.
+  client.setQueryDefaults(pluginClustersKey, { gcTime: Infinity });
+  client.setQueryData(pluginClustersKey, []);
   const result = render(ui, {
     wrapper: ({ children }) => <Providers client={client}>{children}</Providers>,
     ...options,

@@ -1,4 +1,5 @@
-import { useClusters, useEnvironments } from '../clusters/index.ts';
+import { useEstateClusters } from '../../kernel/clusters/estateClusters.ts';
+import { useEnvironments } from '../clusters/index.ts';
 import type { ScopeLabel } from './words.ts';
 
 /** Where a grant applies: everywhere, in one environment, or on one cluster. */
@@ -29,7 +30,7 @@ export const scopeBody = (scope: GrantScope) =>
  */
 export function useScopeLabel(): ScopeLabel {
   const environments = useEnvironments();
-  const clusters = useClusters();
+  const clusters = useEstateClusters();
   return (scopeType, scopeId) => {
     if (scopeType === 'GLOBAL') return 'Global';
     const word = scopeType === 'ENVIRONMENT' ? 'Environment' : 'Cluster';

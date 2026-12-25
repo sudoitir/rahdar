@@ -11,6 +11,7 @@ import { renderApp } from './appShell.tsx';
 import { SCHEMES } from './browser.tsx';
 import { manifestView, pluginEntry } from './manifest.ts';
 import { clusterKey } from '../kernel/api/request.ts';
+import { pluginClustersKey } from '../kernel/clusters/pluginClusters.ts';
 import { accessKeys, keys as authKeys } from '../kernel/auth/api.ts';
 import { accessFor } from './accessSummary.ts';
 import { manifestKey } from '../kernel/manifest.ts';
@@ -62,6 +63,7 @@ function seeded(): QueryClient {
   client.setQueryData(accessKeys.of(), accessFor(grants));
   client.setQueryData(accessKeys.of('c1'), accessFor(grants, 'c1'));
   client.setQueryData(manifestKey, manifestView([], { plugins: [pluginEntry(ID)] }));
+  client.setQueryData(pluginClustersKey, []);
   client.setQueryData(clusterKey('c1'), {
     id: 'c1',
     name: 'prod',

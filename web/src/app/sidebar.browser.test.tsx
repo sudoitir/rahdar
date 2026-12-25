@@ -5,6 +5,7 @@ import { onlineManager, QueryClient } from '@tanstack/react-query';
 
 import { keys as alertKeys } from '../features/alerting/api.ts';
 import { keys as clusterKeys } from '../features/clusters/api.ts';
+import { pluginClustersKey } from '../kernel/clusters/pluginClusters.ts';
 import { accessKeys, keys as authKeys } from '../kernel/auth/api.ts';
 import { manifestKey } from '../kernel/manifest.ts';
 import { accessFor } from '../test/accessSummary.ts';
@@ -31,6 +32,7 @@ function seeded(): QueryClient {
   client.setQueryData(alertKeys.firingCounts, []);
   client.setQueryData(clusterKeys.all, []);
   client.setQueryData(clusterKeys.environments, []);
+  client.setQueryData(pluginClustersKey, []);
   return client;
 }
 

@@ -49,6 +49,6 @@ if ! dc up -d --wait --wait-timeout 300 $services > /dev/null 2>&1; then
 fi
 
 plugins=$(sql "SELECT count(*) FROM plugin_install")
-echo "✓ Rahdar runs on the backup: $(sql "SELECT count(*) FROM cluster") clusters, $(sql "SELECT count(*) FROM app_user") accounts, $plugins plugins."
+echo "✓ Rahdar runs on the backup: $(sql "SELECT (SELECT count(*) FROM cluster) + (SELECT count(*) FROM plugin_cluster)") clusters, $(sql "SELECT count(*) FROM app_user") accounts, $plugins plugins."
 unread=$(dc logs --no-log-prefix 2> /dev/null | grep -oE "$wrong_key" | tail -1 || true)
 [ -z "$unread" ] || die "But not every stored secret can be opened: $unread."

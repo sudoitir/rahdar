@@ -193,6 +193,9 @@ export function answer(url: URL): unknown {
       return pageOf(certificates, url);
     case '/environments':
       return pageOf(environments, url);
+    case '/plugin-clusters':
+    case '/plugin-clusters/kinds':
+      return pageOf([], url);
     case '/clusters':
       return pageOf(clusterSummaries, url);
     case '/subscriptions':
