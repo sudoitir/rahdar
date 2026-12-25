@@ -45,6 +45,7 @@ import io.github.sudoitir.rahdar.platform.broker.RelayLink;
 import io.github.sudoitir.rahdar.platform.broker.RelayLink.Batch;
 import io.github.sudoitir.rahdar.platform.broker.RelayLink.Hooks;
 import io.github.sudoitir.rahdar.platform.broker.RelayLink.Outcome;
+import io.github.sudoitir.rahdar.platform.broker.RelayLinks;
 import io.github.sudoitir.rahdar.platform.broker.TransferAcceptance;
 import io.github.sudoitir.rahdar.platform.broker.TransferAcceptance.AcceptanceFacts;
 import io.github.sudoitir.rahdar.platform.broker.TransferAcceptance.AcceptanceFinding;
@@ -1192,6 +1193,60 @@ class TransferRunnerTest {
         assertThat(run.getLastError())
                 .containsOnlyOnce("Before it was resumed: ")
                 .contains("socket closed");
+    }
+
+    /** A segment that goes on after the last one failed, as a resume does. */
+    private void resume(TransferRunEntity run) {
+        String failure = run.failure();
+        run.begin(TransferState.RUNNING, "alice", null, REPLICA, Instant.now());
+        run.resumedAfter(failure);
+        execute();
+    }
+
+    @Test
+    void aFailureAfterAResumeKeepsTheOneBeforeItAndNeverMoreThanOne() throws Exception {
+        TransferRunEntity run = copyOfAll(0L);
+        when(link.relay(anyInt(), any())).thenThrow(new IOException("socket closed"));
+        execute();
+
+        // An audit event tells this one, so the first is still the one to keep.
+        doReturn(RelayLinks.refusedByTheTarget("address blocked")).when(relay).link(any(), any(), any());
+        resume(run);
+        assertThat(run.getLastError()).contains("address blocked", "socket closed");
+        doReturn(RelayLinks.refusedByTheTarget("address blocked")).when(relay).link(any(), any(), any());
+        resume(run);
+        assertThat(run.getLastError()).contains("address blocked").containsOnlyOnce("socket closed");
+
+        // No audit event tells this one, so it takes the place of the first once the run goes on.
+        doReturn(link).when(relay).link(any(), any(), any());
+        Mockito.reset(link);
+        when(link.relay(anyInt(), any())).thenThrow(new IOException("disk full"));
+        resume(run);
+        assertThat(run.getLastError()).contains("disk full", "socket closed").doesNotContain("address blocked");
+        Mockito.reset(link);
+        relaying(empty());
+        resume(run);
+        assertThat(run.getState()).isEqualTo(TransferState.SUCCEEDED);
+        assertThat(run.getLastError()).contains("disk full").doesNotContain("socket closed");
+    }
+
+    @Test
+    void whatTheTargetAnsweredTheRelayIsAuditedOnTheTargetOnly() {
+        TransferRunEntity run = copyOfAll(0L);
+        run.attachAudit(11L, 12L);
+        AuditEvent source = mock(AuditEvent.class);
+        AuditEvent target = mock(AuditEvent.class);
+        when(audit.byId(11L)).thenReturn(Optional.of(source));
+        when(audit.byId(12L)).thenReturn(Optional.of(target));
+        RelayLink real = RelayLinks.refusedByTheTarget("address payroll blocked");
+        when(relay.link(any(), any(), any())).thenReturn(real);
+
+        execute();
+
+        assertThat(run.getState()).isEqualTo(TransferState.FAILED);
+        assertThat(run.getLastError()).contains("address payroll blocked");
+        assertThat(auditedError(target)).contains("address payroll blocked");
+        assertThat(auditedError(source)).contains("target cluster").doesNotContain("payroll");
     }
 
     @Test

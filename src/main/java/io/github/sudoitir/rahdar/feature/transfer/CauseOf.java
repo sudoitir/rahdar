@@ -33,6 +33,11 @@ enum CauseOf {
         return this == SOURCE ? told() : "On the target: " + (this == EITHER ? told() : reason);
     }
 
+    /** Whether one of the two events tells the reason. */
+    boolean audited(boolean acrossClusters) {
+        return this != EITHER || !acrossClusters;
+    }
+
     private String told() {
         return switch (this) {
             case SOURCE -> "The source cluster stopped the run. The transfer says why.";

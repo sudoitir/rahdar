@@ -505,7 +505,8 @@ class LogCopyRunner {
             rows.forEach(c -> through.put(c.partition(), redrivenThrough(c)));
             mappings.redriven(run.getSourceClusterId(), plan.source(), through);
         }
-        run.finish(state, end.error(), null, Instant.now());
+        boolean across = !run.getSourceClusterId().equals(run.getTargetClusterId());
+        run.finish(state, end.error(), null, end.cause().audited(across), Instant.now());
         try {
             save(run);
         } catch (RunLost e) {
@@ -513,7 +514,6 @@ class LogCopyRunner {
             return;
         }
         String counts = "copied %d, missing %d, possibly duplicated %d".formatted(copied, missing, run.getInDoubt());
-        boolean across = !run.getSourceClusterId().equals(run.getTargetClusterId());
         String reason = end.error();
         finishEvent(
                 run.getAuditEventId(),

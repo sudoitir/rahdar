@@ -968,7 +968,8 @@ class TransferRunner {
         TransferRunEntity run = s.run;
         boolean lost = false;
         try {
-            run.finish(end.state(), end.error(), end.snippet(), Instant.now());
+            boolean across = !run.getSourceClusterId().equals(run.getTargetClusterId());
+            run.finish(end.state(), end.error(), end.snippet(), end.cause().audited(across), Instant.now());
             save(s);
             publish(s);
             sse.publishAbout(run.getSourceClusterId(), "subscriptions", sourceQueues(run), targetAddresses(run, true));
