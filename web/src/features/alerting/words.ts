@@ -1,4 +1,5 @@
 import type { ApiError } from '../../kernel/api/request.ts';
+import { metricById } from '../../kernel/metrics/catalogue.ts';
 import { absoluteLabel } from '../../kernel/time/time.ts';
 import { heldOf } from '../../ui/held.ts';
 import type { AlertDeliveryView, AlertRuleView, NotificationChannelView } from './api.ts';
@@ -33,14 +34,7 @@ export function subjectWords(key: string): string {
   return key.replace(/^(?:node:[0-9a-f-]{36}\/)?subscription:/, '');
 }
 
-const METRIC_WORDS: Readonly<Record<string, string>> = {
-  'openbroker.backlog': 'messages waiting',
-  'openbroker.consumer.count': 'consumers',
-  'openbroker.in_flight': 'messages in flight',
-  'openbroker.scheduled': 'messages scheduled',
-  'openbroker.enqueued': 'messages in per second',
-  'openbroker.acknowledged': 'messages acknowledged per second',
-  'openbroker.expired': 'messages expired per second',
+const DERIVED_WORDS: Readonly<Record<string, string>> = {
   oldestWaiting: 'seconds waited by the oldest message',
   ackRatePerConsumer: 'messages acknowledged per second by each consumer',
 };
@@ -53,9 +47,16 @@ const COMPARED: Readonly<Record<string, string>> = {
   NE: 'Any number but',
 };
 
+/** What is counted, as a sentence goes on after the number. */
+function metricWords(metric: string): string | undefined {
+  const known = metricById(metric);
+  if (!known) return DERIVED_WORDS[metric];
+  return known.unit === 'per_second' ? known.description : known.label.toLowerCase();
+}
+
 /** What makes a rule fire as a sentence reads it: `More than 50,000 messages waiting`. */
 export function conditionWords(rule: AlertRuleView): string {
-  const words = METRIC_WORDS[rule.metric ?? ''];
+  const words = metricWords(rule.metric ?? '');
   const compared = COMPARED[rule.comparator ?? ''];
   if (rule.kind !== 'METRIC_THRESHOLD' || !words || !compared || rule.threshold == null) return ruleCondition(rule);
   return `${compared} ${formatNumber(rule.threshold)} ${words}`;
