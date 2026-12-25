@@ -122,6 +122,20 @@ class PluginMcpAccessIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void theNewProtocolReachesAndRefusesAPluginToolAlike() throws Exception {
+        String id = activate(accessJar(newId()));
+        UUID cluster = UUID.randomUUID();
+        var held = key(Grant.ScopeType.CLUSTER, cluster, Set.of(id + ":read"));
+        var other = key(Grant.ScopeType.CLUSTER, UUID.randomUUID(), Set.of(id + ":read"));
+        Map<String, Object> call =
+                Map.of("name", snake(id) + "_cluster", "arguments", Map.of("clusterId", cluster.toString()));
+
+        assertThat(text(McpFixture.modernRpc(mvc, other, "tools/call", call))).isEqualTo(McpErrors.CLUSTER_DENIED);
+        assertThat(System.getProperty(CALLS)).isEqualTo("0");
+        assertThat(text(McpFixture.modernRpc(mvc, held, "tools/call", call))).isEqualTo("reached " + cluster);
+    }
+
+    @Test
     void aResourceToolForAClusterTheKeyCannotSeeHidesTheClusterAndNeverRuns() throws Exception {
         String id = activate(accessJar(newId()));
         var key = key(Grant.ScopeType.CLUSTER, UUID.randomUUID(), Set.of(id + ":peek", "subscription:read"));
