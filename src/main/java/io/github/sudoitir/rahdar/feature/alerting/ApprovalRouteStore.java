@@ -81,7 +81,7 @@ class ApprovalRouteStore {
         jdbc.query(
                 connection -> {
                     var select = connection.prepareStatement(
-                            "SELECT id, name, environment_id FROM cluster WHERE id = ANY (?)");
+                            "SELECT id, name, environment_id FROM any_cluster WHERE id = ANY (?)");
                     select.setArray(1, connection.createArrayOf("uuid", clusterIds.toArray()));
                     return select;
                 },

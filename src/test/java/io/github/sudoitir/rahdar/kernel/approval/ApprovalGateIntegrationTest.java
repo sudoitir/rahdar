@@ -1914,6 +1914,30 @@ class ApprovalGateIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void theSweepKeepsRequestsOfAClusterOfAPluginsKind() {
+        Person alice = requester();
+        approversAre(approver());
+        UUID id = hold(alice, "orders");
+        UUID cluster = jdbc.queryForObject(
+                "INSERT INTO plugin_cluster (config_version, name, plugin_id, kind, kind_label, auth_type, config)"
+                        + " VALUES (1, 'billing', 'acme', 'acme:service', 'Service', 'none', '{}') RETURNING id",
+                UUID.class);
+        jdbc.execute("ALTER TABLE held_operation DISABLE TRIGGER USER");
+        try {
+            jdbc.update("UPDATE held_operation SET cluster_id = ? WHERE id = ?", cluster, id);
+        } finally {
+            jdbc.execute("ALTER TABLE held_operation ENABLE TRIGGER USER");
+        }
+
+        maintenance.sweep();
+        assertThat(stateOf(id)).isEqualTo(HeldState.HELD);
+
+        jdbc.update("DELETE FROM plugin_cluster WHERE id = ?", cluster);
+        maintenance.sweep();
+        assertThat(stateOf(id)).isEqualTo(HeldState.CANCELLED);
+    }
+
+    @Test
     void theProviderReadsItsOwnRequestsAndTheirEventsInCommitOrder() {
         Person alice = requester();
         Person bob = approver();

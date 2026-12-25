@@ -56,7 +56,7 @@ public class HeldMaintenance {
 
     /** Open and not yet running, of a cluster that has been deleted. */
     private static final String CLUSTER_GONE =
-            "state IN ('HELD', 'APPROVED') AND cluster_id IS NOT NULL AND cluster_id NOT IN (SELECT id FROM cluster)";
+            "state IN ('HELD', 'APPROVED') AND cluster_id IS NOT NULL AND cluster_id NOT IN (SELECT id FROM any_cluster)";
 
     static final String CLUSTER_DELETED = "The cluster was deleted, so this request was cancelled.";
 

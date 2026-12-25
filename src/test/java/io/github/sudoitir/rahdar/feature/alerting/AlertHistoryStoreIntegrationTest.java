@@ -144,15 +144,14 @@ class AlertHistoryStoreIntegrationTest extends PostgresIntegrationTest {
         assertThat(unsentOfTheCluster()).isEqualTo(1);
 
         jdbc.update("DELETE FROM cluster WHERE id = ?", clusterId);
-        jdbc.execute("CREATE TABLE plugin_cluster (id uuid)");
-        try {
-            store.sweepDeletedClusters();
-            assertThat(ofTheCluster())
-                    .as("a later release's clusters are not judged")
-                    .isEqualTo(8);
-        } finally {
-            jdbc.execute("DROP TABLE plugin_cluster");
-        }
+        jdbc.update(
+                "INSERT INTO plugin_cluster (id, config_version, name, plugin_id, kind, kind_label, auth_type, config)"
+                        + " VALUES (?, 1, 'billing', 'acme', 'acme:service', 'Service', 'none', '{}')",
+                clusterId);
+        store.sweepDeletedClusters();
+        assertThat(ofTheCluster()).as("a cluster of a plugin's kind counts too").isEqualTo(8);
+        assertThat(unsentOfTheCluster()).isEqualTo(1);
+        jdbc.update("DELETE FROM plugin_cluster WHERE id = ?", clusterId);
 
         store.sweepDeletedClusters();
         assertThat(ofTheCluster()).isZero();

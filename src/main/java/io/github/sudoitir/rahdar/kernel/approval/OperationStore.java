@@ -378,7 +378,7 @@ class OperationStore {
             if (readable.installation()) {
                 sql.append(" OR ")
                         .append(cluster)
-                        .append(" IS NULL OR NOT EXISTS (SELECT 1 FROM cluster c WHERE c.id = ")
+                        .append(" IS NULL OR NOT EXISTS (SELECT 1 FROM any_cluster c WHERE c.id = ")
                         .append(cluster)
                         .append(")");
             }
@@ -405,7 +405,7 @@ class OperationStore {
 
     /** Every cluster there is, to ask which of them the reader may read. */
     List<UUID> clusters() {
-        return jdbc.queryForList("SELECT id FROM cluster", UUID.class);
+        return jdbc.queryForList("SELECT id FROM any_cluster", UUID.class);
     }
 
     private Row row(ResultSet rs, int i) throws SQLException {
