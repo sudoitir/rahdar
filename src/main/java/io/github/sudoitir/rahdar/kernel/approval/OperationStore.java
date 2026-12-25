@@ -36,7 +36,6 @@ import tools.jackson.databind.json.JsonMapper;
 class OperationStore {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
-    private static final TypeReference<List<DisplayRow>> DISPLAY = new TypeReference<>() {};
     private static final TypeReference<Map<String, String>> APPROVAL = new TypeReference<>() {};
 
     /** An event is written by the instance's clock and the run by the database's, so they may differ a little. */
@@ -334,7 +333,7 @@ class OperationStore {
                 rs.getObject("cluster_id", UUID.class),
                 rs.getObject("environment_id", UUID.class),
                 also == null ? null : List.of((UUID[]) also.getArray()),
-                rs.getString("summary"),
+                StoredRequest.text(rs.getString("summary")),
                 rs.getObject("user_id", UUID.class),
                 rs.getObject("token_id", UUID.class),
                 instant(rs, "at"));
@@ -416,7 +415,7 @@ class OperationStore {
                 rs.getObject("id", UUID.class),
                 rs.getString("type"),
                 rs.getInt("type_version"),
-                rs.getString("summary"),
+                StoredRequest.text(rs.getString("summary")),
                 origin(rs.getString("auth_kind")),
                 rs.getString("username"),
                 rs.getString("token_name"),
@@ -427,8 +426,8 @@ class OperationStore {
                 instant(rs, "ended_at"),
                 OperationState.valueOf(rs.getString("state")),
                 rs.getObject("affected_count", Long.class),
-                rs.getString("error"),
-                JSON.readValue(rs.getString("display"), DISPLAY),
+                StoredRequest.text(rs.getString("error")),
+                StoredRequest.rows(rs.getString("type"), rs.getString("display")),
                 approval == null ? null : JSON.readValue(approval, APPROVAL),
                 wayBack == null ? null : JSON.readValue(wayBack, WayBackRow.class),
                 rs.getBoolean("held"));

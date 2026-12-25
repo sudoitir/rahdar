@@ -56,9 +56,6 @@ public class KafkaConnectorChanges {
     static final String RESUME = "resume";
     static final String RESTART = "restart";
 
-    /** Stands for the value of a secret that is set. */
-    static final String NOT_SHOWN = "a secret, not shown";
-
     /**
      * The parameters of {@code kafka.connector.change}. {@code set} holds the settings an approver may read,
      * {@code secretSet} the ones the driver masks (redacted from what an approver sees) and {@code before} what the
@@ -406,7 +403,7 @@ public class KafkaConnectorChanges {
             } else if (change.before().orElse(null) instanceof ConfigValue.Reference ref) {
                 before.put(change.key(), ref.text());
             } else if (change.before().orElse(null) instanceof ConfigValue.Masked) {
-                before.put(change.key(), NOT_SHOWN);
+                before.put(change.key(), ChangedRows.SECRET);
             }
         }
         return before;

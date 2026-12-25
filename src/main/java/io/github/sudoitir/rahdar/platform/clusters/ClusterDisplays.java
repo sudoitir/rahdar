@@ -190,11 +190,7 @@ final class ClusterDisplays {
 
     /** An address before and after, without an account or secret that is written into it. */
     static DisplayRow address(String label, String before, String after) {
-        String from = AddressSecrets.withoutSecrets(before);
-        String to = AddressSecrets.withoutSecrets(after);
-        return before != null && before.equals(after)
-                ? new DisplayRow(label, from, to)
-                : ChangedRows.differing(label, from, to);
+        return ChangedRows.said(new DisplayRow(label, before, after), AddressSecrets::withoutSecrets);
     }
 
     private static String shown(List<String> addresses) {
