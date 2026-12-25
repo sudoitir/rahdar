@@ -57,14 +57,14 @@ export function useClusterKinds(
 
 /**
  * The same read with its status, for a screen that must tell a cluster still loading from one that failed to. A cluster
- * whose kind a plugin adds is no broker, so it is not asked for one.
+ * whose kind a plugin adds is no broker, so it is not asked for one, nor is any cluster before it is known whose it is.
  */
 export function useClusterKindsQuery(clusterId: string | undefined) {
   const place = useClusterPlace(clusterId);
   return useQuery({
     queryKey: clusterKey(clusterId ?? ''),
     queryFn: () => request<ClusterDetail>(`/clusters/${clusterId}`),
-    enabled: Boolean(clusterId) && place !== 'plugin',
+    enabled: Boolean(clusterId) && place === 'broker',
     select: ({ system, kinds, features }) => ({ system, kinds, features }),
   });
 }

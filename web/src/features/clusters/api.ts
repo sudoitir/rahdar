@@ -96,7 +96,8 @@ export function useCluster(id: string | null): UseQueryResult<ClusterDetail, Api
   return useQuery({
     ...clusterOptions(id ?? ''),
     queryKey: id ? keys.detail(id) : ['clusters', 'none'],
-    enabled: id !== null && place !== 'plugin',
+    // Until it is known whose cluster it is, nothing is asked: a cluster that a plugin added has no such read.
+    enabled: id !== null && place === 'broker',
   });
 }
 

@@ -40,7 +40,7 @@ function leadFacts(detail: PluginClusterDetail, now: number): DescriptionItem[] 
     { term: 'Health', value: pluginCluster(summary).healthWord },
     { term: 'Version', value: summary.version ?? 'Not reported' },
     {
-      term: 'Answered in',
+      term: 'Check took',
       value: checkMillis === null || checkMillis === undefined ? 'Unavailable' : `${Math.round(checkMillis)} ms`,
     },
     {

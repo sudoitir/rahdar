@@ -34,7 +34,7 @@ import {
   type PluginClusterRemoval,
 } from './api.ts';
 import { KindConnectionForm } from './KindConnectionForm.tsx';
-import { SIGN_IN, valuesOf } from './kindForm.ts';
+import { SIGN_IN, SIGN_IN_FIELDS, valuesOf } from './kindForm.ts';
 import { PluginUnavailableNotice } from './PluginUnavailableNotice.tsx';
 
 const SAVE: ActionVerb = { verb: 'Save', past: 'Saved', progressive: 'Saving' };
@@ -46,9 +46,12 @@ function StoredConnection({
   detail,
   kind,
 }: Readonly<{ detail: PluginClusterDetail; kind: PluginClusterKind | undefined }>) {
-  const labels = new Map(
-    [...(kind?.auth.flatMap((auth) => auth.fields) ?? []), ...(kind?.fields ?? [])].map((f) => [f.name, f.label]),
-  );
+  const labels = new Map([
+    ...Object.entries(SIGN_IN_FIELDS),
+    ...[...(kind?.auth.flatMap((auth) => auth.fields) ?? []), ...(kind?.fields ?? [])].map(
+      (f) => [f.name, f.label] as const,
+    ),
+  ]);
   const items: DescriptionItem[] = [
     { term: 'Name', value: detail.summary.name },
     { term: 'Description', value: detail.summary.description || 'None' },

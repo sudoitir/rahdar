@@ -64,6 +64,7 @@ describe('a cluster whose kind a plugin adds', () => {
         .getAllByRole('link')
         .map((link) => link.textContent),
     ).toEqual(['Overview', 'Settings']);
+    expect(brokerReads).toEqual([]);
   });
 
   it('shows markup in what a service says as text', async () => {
@@ -217,6 +218,19 @@ describe('the list of every cluster', () => {
     renderAppAt('/clusters');
     expect(await screen.findByText('Some clusters are missing here')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'eu-west-kafka' })).toBeInTheDocument();
+  });
+
+  it('opens a broker’s cluster when the plugins’ list cannot be read', async () => {
+    serve(null);
+    server.use(
+      http.get(API, () => HttpResponse.json({ title: 'Broken' }, { status: 500 })),
+      http.get('*/api/v1/clusters/:id', ({ params }) => {
+        brokerReads.push(String(params.id));
+        return HttpResponse.json({ title: 'Broken' }, { status: 500 });
+      }),
+    );
+    renderAppAt('/clusters/c1/settings');
+    await waitFor(() => expect(brokerReads).toContain('c1'));
   });
 
   it('does not call an estate empty when a list could not be read', async () => {

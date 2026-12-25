@@ -42,6 +42,20 @@ export const SIGN_IN: Record<string, string> = {
   'client-certificate': 'Client certificate',
 };
 
+/** The fields of the sign-ins, which are not the plugin's, for when the plugin does not run and no kind is there to name them. */
+export const SIGN_IN_FIELDS: Record<string, string> = {
+  'auth.username': 'User name',
+  'auth.password': 'Password',
+  'auth.token': 'Token',
+  'auth.header': 'Header',
+  'auth.key': 'Key',
+  'auth.tokenUrl': 'Token address',
+  'auth.clientId': 'Client ID',
+  'auth.clientSecret': 'Client secret',
+  'auth.scope': 'Scope',
+  'auth.tokenCertificate': 'Certificate of the token address',
+};
+
 const UNITS: Record<string, (n: string) => string> = {
   s: (n) => `PT${n}S`,
   m: (n) => `PT${n}M`,
