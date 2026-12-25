@@ -162,6 +162,9 @@ class StoreCoverageTest extends PostgresIntegrationTest {
             Map.entry("broker_node_endpoint", "configuration: a node's addresses, one per plane and protocol"),
             Map.entry("broker_tls", "configuration"),
             Map.entry("cluster", "configuration"),
+            Map.entry("plugin_cluster", "configuration"),
+            Map.entry("plugin_cluster_state", "current state: one row per cluster of a plugin's kind, removed with it"),
+            Map.entry("plugin_cluster_lease", "one row per cluster of a plugin's kind, removed with it"),
             Map.entry("environment", "configuration"),
             Map.entry(
                     "subscription_quiet_mark",
