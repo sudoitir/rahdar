@@ -72,8 +72,20 @@ class KafkaTransactionAbortsTest {
                 .hasMessageContaining("still working");
         AbortParams params = new AbortParams(CLUSTER, "tx", "etag");
         assertThatThrownBy(() -> aborts.replay(params)).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> aborts.plan(CLUSTER, "tx")).isInstanceOf(ConflictException.class);
 
         verify(audit, never())
                 .begin(any(), any(), any(), any(), any(), any(), any(), org.mockito.ArgumentMatchers.anyBoolean());
+    }
+
+    @Test
+    void aHangingTransactionIsPlannedAsItIsNow() {
+        when(transactions.abortPreview(CLUSTER, "tx"))
+                .thenReturn(new AbortPreview("tx", "ongoing", List.of(), "fences its producer", true, "etag"));
+
+        AbortParams planned = aborts.plan(CLUSTER, "tx");
+
+        assertThat(planned).isEqualTo(new AbortParams(CLUSTER, "tx", "etag"));
+        assertThat(aborts.estimate(planned).etag()).isEqualTo("etag");
     }
 }

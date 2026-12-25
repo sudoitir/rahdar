@@ -357,6 +357,19 @@ account on the topics whose rules leave it out.
 Rahdar cannot notice a rule that hides some topics when the account may not read the ACLs, nor names that a custom
 authorizer hides without a rule.
 
+## Changes from a script {#changes-from-a-script}
+
+These changes can be previewed and run through the API as [operations](/guide/api#operations), with the permissions,
+approval and audit they have on their own pages.
+
+| Change | Operation |
+| --- | --- |
+| Broker settings | `broker.update-config` |
+| Leader elections and replica moves | `kafka.partition.elect`, `kafka.partition.reassign`, `kafka.partition.cancel-reassignment` |
+| Open and hanging transactions | `transaction.abort`, `transaction.abort-hanging` |
+| Connectors | `kafka.connector.change`, `kafka.connector.control` |
+| Schemas, and how a topic is decoded | `schema.write`, `schema.binding` |
+
 ## Permissions
 
 | Permission | Allows |

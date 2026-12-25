@@ -140,6 +140,26 @@ public class KafkaSchemaReviews {
         });
     }
 
+    /** The parameters of a registration, for the subject as it is now. */
+    SchemaWriteParams planRegister(UUID clusterId, String subject, SchemaType type, String schema) {
+        String etag = previewRegister(clusterId, subject, type, schema).etag();
+        return new SchemaWriteParams(clusterId, REGISTER, subject, type.name(), schema, null, null, etag);
+    }
+
+    /** The parameters of a compatibility change; the registry's default when there is no subject. */
+    SchemaWriteParams planCompatibility(UUID clusterId, String subject, CompatibilityLevel level) {
+        SchemaPreview preview =
+                subject == null ? previewDefault(clusterId, level) : previewCompatibility(clusterId, subject, level);
+        String action = subject == null ? DEFAULT_COMPATIBILITY : COMPATIBILITY;
+        return new SchemaWriteParams(clusterId, action, subject, null, null, level.name(), null, preview.etag());
+    }
+
+    /** The parameters of a delete, for the subject as it is now. */
+    SchemaWriteParams planDelete(UUID clusterId, String subject, boolean permanent) {
+        String etag = previewDelete(clusterId, subject, permanent).etag();
+        return new SchemaWriteParams(clusterId, DELETE, subject, null, null, null, permanent, etag);
+    }
+
     public Effect estimate(SchemaWriteParams p) {
         SchemaPreview preview = previewOf(p);
         return new Effect(preview.alreadyRegistered() ? 0 : 1, "schema", preview.etag(), preview.note());

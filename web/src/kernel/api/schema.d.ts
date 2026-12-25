@@ -10479,7 +10479,7 @@ export interface components {
              */
             host: string;
             /**
-             * @description all, read, write, create, delete, alter, describe, cluster_action, describe_configs, alter_configs, idempotent_write, create_tokens or describe_tokens.
+             * @description all, read, write, create, delete, alter, describe, cluster_action, describe_configs, alter_configs, idempotent_write, create_tokens, describe_tokens or two_phase_commit.
              * @example read
              */
             operation: string;

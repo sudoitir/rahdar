@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -31,6 +32,7 @@ import io.github.sudoitir.openbroker.kafka.connect.ConfigError;
 import io.github.sudoitir.openbroker.kafka.connect.ConfigValue;
 import io.github.sudoitir.openbroker.kafka.connect.ConnectCatalog;
 import io.github.sudoitir.openbroker.kafka.connect.Connector;
+import io.github.sudoitir.openbroker.kafka.connect.ConnectorControl;
 import io.github.sudoitir.openbroker.kafka.connect.ConnectorPreview;
 import io.github.sudoitir.openbroker.kafka.connect.ConnectorState;
 import io.github.sudoitir.openbroker.kafka.connect.ConnectorTask;
@@ -50,6 +52,7 @@ import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.gate.ChangedRows;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
+import io.github.sudoitir.rahdar.kernel.gate.Trait;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.SecretVault;
@@ -80,6 +83,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -318,6 +322,28 @@ class KafkaConnectorChangesTest {
         assertThat(created.config())
                 .extracting(e -> e.key() + ":" + e.masked() + ":" + e.value())
                 .contains("password:true:null");
+    }
+
+    @Test
+    void aPlannedCreateAndDeleteHoldTheStateTheyReadAndKeepASecretApart() {
+        when(catalog.previewCreate(eq(NAME), any()))
+                .thenReturn(preview(
+                        "e1",
+                        true,
+                        List.of(plain("topics", null, "orders", Kind.ADDED), secret("password", Kind.ADDED))));
+
+        ConnectorChangeParams create =
+                changes.planCreate(CLUSTER, NAME, Map.of("topics", "orders", "password", SECRET));
+
+        assertThat(create.set()).containsOnlyKeys("topics");
+        assertThat(create.toString()).doesNotContain(SECRET);
+        assertThat(changes.estimate(create).etag()).isEqualTo(create.etag());
+
+        when(catalog.previewDelete(NAME)).thenReturn(preview("e2", true, List.of()));
+        ConnectorChangeParams delete = changes.planDelete(CLUSTER, NAME);
+        assertThat(changes.estimate(delete).etag()).isEqualTo(delete.etag());
+        verify(catalog, never()).create(any(), any(), any());
+        verify(catalog, never()).delete(any(), any());
     }
 
     @Test
@@ -976,6 +1002,77 @@ class KafkaConnectorChangesTest {
                 .contains("/etag");
         assertThat(operations.connectorControl(changes, clusters).redactedPaths())
                 .contains("/etag");
+    }
+
+    @Test
+    void aPlannedChangeHoldsWhatTheScreensOwnChangeHolds() {
+        when(catalog.previewUpdate(eq(NAME), any())).thenReturn(updatePreview("e1"));
+
+        ConnectorChangeParams planned =
+                changes.planUpdate(CLUSTER, NAME, Map.of("tasks.max", "4", "password", SECRET), null);
+
+        assertThat(planned)
+                .isEqualTo(new ConnectorChangeParams(
+                        CLUSTER,
+                        "update",
+                        NAME,
+                        Map.of("tasks.max", "4"),
+                        Map.of("password", SECRET),
+                        List.of(),
+                        Map.of("tasks.max", "1"),
+                        "e1"));
+        assertThat(planned.toString()).doesNotContain(SECRET);
+    }
+
+    /** By type an action arrives as its enum's name: it must reach Connect as that action, and never as another. */
+    @Test
+    void aPlannedControlIsTheOneThatRuns() {
+        when(catalog.previewControl(eq(NAME), any())).thenReturn(preview("e1", true, List.of()));
+        when(catalog.control(eq(NAME), any(), any())).thenReturn(connector(ConnectorState.RUNNING));
+        var gated = new KafkaGatedOperations().connectorControl(changes, mock(ClusterEnvironmentIndex.class));
+        Map<KafkaPublishedAdministration.ConnectorControl, ConnectorControl> sent = Map.of(
+                KafkaPublishedAdministration.ConnectorControl.PAUSE, new ConnectorControl.Pause(),
+                KafkaPublishedAdministration.ConnectorControl.RESUME, new ConnectorControl.Resume(),
+                KafkaPublishedAdministration.ConnectorControl.RESTART, new ConnectorControl.Restart(true, false));
+        assertThat(sent).containsOnlyKeys(KafkaPublishedAdministration.ConnectorControl.values());
+
+        sent.forEach((action, control) -> {
+            ConnectorControlParams planned = changes.planControl(CLUSTER, NAME, action.name(), true, null);
+            assertThat(planned)
+                    .isEqualTo(new ConnectorControlParams(
+                            CLUSTER, NAME, action.name().toLowerCase(Locale.ROOT), true, false, "e1"));
+            assertThat(gated.traits(planned).contains(Trait.DESTRUCTIVE))
+                    .isEqualTo(action == KafkaPublishedAdministration.ConnectorControl.RESTART);
+
+            changes.replay(planned);
+
+            verify(catalog, atLeastOnce()).previewControl(NAME, control);
+            verify(catalog).control(eq(NAME), eq(control), any());
+        });
+        assertThatThrownBy(() -> KafkaConnectorChanges.control("PAUSE", null, null))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void whatConnectRefusesIsNotPlannedAndNothingIsAskedWithoutThePermission() {
+        when(catalog.previewCreate(eq(NAME), any())).thenReturn(preview("e1", false, List.of()));
+        assertThatThrownBy(() -> changes.planCreate(CLUSTER, NAME, Map.of()))
+                .isInstanceOf(KafkaProblemException.class)
+                .hasMessageContaining("topics: required");
+
+        doThrow(new SecurityException("connector:write"))
+                .when(access)
+                .requireClusterOrForbid(CLUSTER, KafkaModule.CONNECTOR_WRITE);
+        List<ThrowingCallable> plans = List.of(
+                () -> changes.planCreate(CLUSTER, NAME, Map.of()),
+                () -> changes.planUpdate(CLUSTER, NAME, Map.of("a", "b"), null),
+                () -> changes.planDelete(CLUSTER, NAME),
+                () -> changes.planControl(CLUSTER, NAME, "PAUSE", null, null));
+        assertThat(plans).allSatisfy(plan -> assertThatThrownBy(plan).isInstanceOf(SecurityException.class));
+        verify(catalog, times(1)).previewCreate(any(), any());
+        verify(catalog, never()).previewUpdate(any(), any());
+        verify(catalog, never()).previewDelete(any());
+        verify(catalog, never()).previewControl(any(), any());
     }
 
     /** Whether a hidden value that is sent is the stored one is never said: it would answer a guess. */
