@@ -117,7 +117,8 @@ export function useApplyConnector(clusterId: string) {
 }
 
 /** Whether a setting key is one a person would keep secret: the same names the server masks by, so the field is a password input. */
-export const SECRET_KEY = /password|passwd|secret|token|credential|jaas|api\.key|access\.key|private\.key|secret\.key/i;
+export const SECRET_KEY =
+  /password|passwd|pwd|authorization|secret|token|credential|jaas|api\.key|access\.key|private\.key|secret\.key/i;
 
 /** The action as the title of its review and the label of its hold: "Create connector x", "Pause connector x". */
 export function opTitle(op: ConnectorOp): string {

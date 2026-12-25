@@ -59,10 +59,12 @@ public final class KafkaConnectViews {
     public record ConnectConfigEntry(
             @Schema(requiredMode = REQUIRED) String key,
 
-            @Schema(nullable = true, description = "Null for a masked value.")
+            @Schema(
+                    nullable = true,
+                    description = "Null for a secret. A secret inside a value is replaced by [redacted].")
             String value,
 
-            @Schema(requiredMode = REQUIRED, description = "True for a secret; its value is never returned.")
+            @Schema(requiredMode = REQUIRED, description = "True when the value, or a part of it, is hidden.")
             boolean masked,
 
             @Schema(requiredMode = REQUIRED, description = "True for a config-provider reference, shown as written.")
@@ -124,7 +126,9 @@ public final class KafkaConnectViews {
     }
 
     public record ConnectorConfigRequest(
-            @Schema(description = "Settings to set, secrets included. A secret not named here is kept.")
+            @Schema(
+                    description =
+                            "Settings to set, secrets included. A hidden value that is left out, or sent as it was read, is kept.")
             Map<String, String> set,
 
             @Schema(description = "Settings to remove.") List<String> remove,
@@ -177,7 +181,7 @@ public final class KafkaConnectViews {
             @Schema(nullable = true) String before,
             @Schema(nullable = true) String after,
 
-            @Schema(requiredMode = REQUIRED, description = "True for a secret: its value is not shown.")
+            @Schema(requiredMode = REQUIRED, description = "True when a value, or a part of it, is hidden.")
             boolean masked,
 
             @Schema(

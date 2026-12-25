@@ -10332,7 +10332,7 @@ export interface components {
             key: string;
             before?: string | null;
             after?: string | null;
-            /** @description True for a secret: its value is not shown. */
+            /** @description True when a value, or a part of it, is hidden. */
             masked: boolean;
             /** @enum {string} */
             change: "added" | "removed" | "changed" | "unchanged";
@@ -10364,9 +10364,9 @@ export interface components {
         };
         ConnectConfigEntry: {
             key: string;
-            /** @description Null for a masked value. */
+            /** @description Null for a secret. A secret inside a value is replaced by [redacted]. */
             value?: string | null;
-            /** @description True for a secret; its value is never returned. */
+            /** @description True when the value, or a part of it, is hidden. */
             masked: boolean;
             /** @description True for a config-provider reference, shown as written. */
             reference: boolean;
@@ -10419,7 +10419,7 @@ export interface components {
             notes: string[];
         };
         ConnectorConfigRequest: {
-            /** @description Settings to set, secrets included. A secret not named here is kept. */
+            /** @description Settings to set, secrets included. A hidden value that is left out, or sent as it was read, is kept. */
             set?: {
                 [key: string]: string;
             };

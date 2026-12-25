@@ -6,6 +6,7 @@ import { renderApp } from '../appShell.tsx';
 import { SCHEMES, type Scheme } from '../browser.tsx';
 import { answer } from './answers.ts';
 import { approvalsAnswer } from './approvals.ts';
+import { connectorsAnswer } from './connectors.ts';
 import { destinationsAnswer } from './destinations.ts';
 import { holdsAnswer } from './holds.ts';
 import { integrityAnswer } from './integrity.ts';
@@ -67,6 +68,7 @@ const state = params.get('case') ?? '';
 function answerTo(method: string, url: URL): unknown {
   let own: unknown;
   if (shown.startsWith('approvals')) own = approvalsAnswer(state, method, url);
+  if (shown.startsWith('connectors')) own = connectorsAnswer(method, url);
   if (shown.startsWith('holds')) own = holdsAnswer(state, method, url);
   if (shown.startsWith('destinations')) own = destinationsAnswer(state, method, url);
   if (shown === 'service-accounts') own = serviceAccountsAnswer(state, method, url);

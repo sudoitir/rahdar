@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
-import { Button, Group, PasswordInput, Select, Stack, Text, TextInput } from '@mantine/core';
+import { useEffect, useState } from 'react';
+import { Button, Group, Input, PasswordInput, Select, Stack, Text, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
@@ -21,6 +21,8 @@ interface Row {
   removed: boolean;
   /** What the connector had, to tell a change from no change. */
   original: string | null;
+  /** What may be read of a value that has a secret inside. */
+  shown?: string | null;
 }
 
 interface Values {
@@ -49,8 +51,14 @@ function initial(connector: ConnectorDetail | null): Values {
         masked: s.masked,
         removed: false,
         original: s.masked ? null : (s.value ?? ''),
+        shown: s.masked ? s.value : null,
       })),
   };
+}
+
+function keptWords(row: Row): string | undefined {
+  if (row.shown) return `Unchanged until you enter the whole value. Now: ${row.shown}`;
+  return row.masked ? 'A secret: unchanged until you enter a new one.' : undefined;
 }
 
 const isSecret = (r: Row): boolean => r.masked || SECRET_KEY.test(r.key);
@@ -93,6 +101,8 @@ export function ConnectConfigDialog({
   onReview: (op: ConnectorOp) => void;
 }>) {
   const creating = connector === null;
+  // A review was asked for with nothing to review.
+  const [untouched, setUntouched] = useState(false);
   const plugins = useConnectPlugins(clusterId, opened && creating);
   const form = useForm<Values>({
     initialValues: initial(connector),
@@ -117,6 +127,7 @@ export function ConnectConfigDialog({
       form.setValues(initial(connector));
       form.resetDirty();
       form.clearErrors();
+      setUntouched(false);
     }
     // The form is rebuilt only when the dialog opens for another connector.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
@@ -125,7 +136,7 @@ export function ConnectConfigDialog({
   const submit = form.onSubmit((values) => {
     const op = opOf(values, connector);
     if (!op) {
-      form.setFieldError('name', 'Nothing has changed yet. Edit a setting, or close this.');
+      setUntouched(true);
       return;
     }
     onReview(op);
@@ -200,10 +211,11 @@ export function ConnectConfigDialog({
                 {isSecret(row) ? (
                   <PasswordInput
                     label={`Value of ${row.key || 'the setting'}`}
-                    description={row.masked ? 'A secret: unchanged until you enter a new one.' : undefined}
+                    description={keptWords(row)}
                     inputWrapperOrder={['label', 'input', 'description', 'error']}
                     autoComplete="new-password"
-                    style={{ flex: 1 }}
+                    style={{ flex: 1, minInlineSize: 0 }}
+                    styles={{ description: { overflowWrap: 'anywhere' } }}
                     {...form.getInputProps(`rows.${i}.value`)}
                   />
                 ) : (
@@ -247,6 +259,9 @@ export function ConnectConfigDialog({
           >
             Add a setting
           </Button>
+          {untouched && opOf(form.values, connector) === null ? (
+            <Input.Error role="alert">Nothing has changed yet. Edit a setting, or close this.</Input.Error>
+          ) : null}
         </Stack>
       }
     />

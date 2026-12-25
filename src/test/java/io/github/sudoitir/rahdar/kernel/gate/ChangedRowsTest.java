@@ -55,4 +55,32 @@ class ChangedRowsTest {
                 .containsExactly(
                         new DisplayRow("Key", "••••", "a new value, not shown"), new DisplayRow("First", null, "••••"));
     }
+
+    /** Who sent the value reads this row, so a right guess of the hidden part may not read differently from a wrong one. */
+    @Test
+    void aSentValueNeverSaysWhetherItsHiddenPartIsTheStoredOne() {
+        String stored = "jdbc:mysql://db/a?password=before-example";
+        String sameAddress = "jdbc:mysql://db/a?password=";
+        String otherAddress = "jdbc:mysql://other/a?password=";
+        for (String address : List.of(sameAddress, otherAddress)) {
+            assertThat(ChangedRows.sent(
+                            new DisplayRow("url", stored, address + "before-example"), SecretRedactor::redact))
+                    .isEqualTo(ChangedRows.sent(
+                            new DisplayRow("url", stored, address + "after-example"), SecretRedactor::redact));
+        }
+        assertThat(ChangedRows.sent(new DisplayRow("url", stored, stored), SecretRedactor::redact)
+                        .to())
+                .isEqualTo(ChangedRows.NOT_SHOWN);
+        assertThat(ChangedRows.sent(new DisplayRow("tasks.max", "1", "4"), SecretRedactor::redact))
+                .isEqualTo(new DisplayRow("tasks.max", "1", "4"));
+    }
+
+    @Test
+    void theHiddenPartsAreWhatTheMasksStandFor() {
+        String value = "jdbc:mysql://db/a?password=before-example&ssl=true";
+
+        assertThat(ChangedRows.hiddenParts(value, SecretRedactor.redact(value))).containsExactly("before-example");
+        assertThat(ChangedRows.hiddenParts("a", "a")).isEmpty();
+        assertThat(ChangedRows.hiddenParts("abc", "unlike it")).containsExactly("abc");
+    }
 }

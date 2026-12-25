@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.kernel.gate;
 
 import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
@@ -21,6 +22,8 @@ public final class ChangedRows {
     public static final String SECRET = "a secret, not shown";
 
     private static final String HIDDEN_TOO = " (a hidden part changed too)";
+
+    private static final String PERHAPS_HIDDEN_TOO = " (a hidden part may have changed too)";
 
     private ChangedRows() {}
 
@@ -75,23 +78,54 @@ public final class ChangedRows {
         return new DisplayRow(row.label(), from, both ? to + HIDDEN_TOO : to);
     }
 
+    /**
+     * The row of a value that somebody sent, for that person to read. Whether its hidden part is the stored one is left
+     * open: saying it would tell them whether a guess is right.
+     */
+    public static DisplayRow sent(DisplayRow row, UnaryOperator<String> said) {
+        String to = row.to() == null ? null : said.apply(row.to());
+        if (Objects.equals(row.to(), to)) {
+            return said(row, said);
+        }
+        String from = row.from() == null ? null : said.apply(row.from());
+        if (from == null || to == null || from.equals(to)) {
+            return differing(row.label(), from, to);
+        }
+        boolean both = from.contains(SecretRedactor.MASK) && to.contains(SecretRedactor.MASK);
+        return new DisplayRow(row.label(), from, both ? to + PERHAPS_HIDDEN_TOO : to);
+    }
+
+    /** The parts of {@code value} that {@code shown} masks; the whole of it when they cannot be told. */
+    public static List<String> hiddenParts(String value, String shown) {
+        if (value.equals(shown)) {
+            return List.of();
+        }
+        List<String> parts = parts(value, shown);
+        return parts.isEmpty() ? List.of(value) : parts;
+    }
+
     /** What the masks of {@code shown} stand for in {@code value}; {@code null} when it has none, or that cannot be told. */
     private static String hidden(String value, String shown) {
+        List<String> parts = parts(value, shown);
+        return parts.isEmpty() ? null : String.join("\n", parts);
+    }
+
+    private static List<String> parts(String value, String shown) {
         String[] visible = shown.split(Pattern.quote(SecretRedactor.MASK), -1);
         if (visible.length == 1 || !value.startsWith(visible[0])) {
-            return null;
+            return List.of();
         }
-        StringBuilder out = new StringBuilder();
+        List<String> out = new ArrayList<>();
         int at = visible[0].length();
         for (int i = 1; i < visible.length; i++) {
             boolean last = i == visible.length - 1;
             int next = last ? value.length() - visible[i].length() : value.indexOf(visible[i], at);
             if (next < at || !value.startsWith(visible[i], next)) {
-                return null;
+                return List.of();
             }
-            out.append(value, at, next).append('\n');
+            out.add(value.substring(at, next));
             at = next + visible[i].length();
         }
-        return out.toString();
+        return out;
     }
 }

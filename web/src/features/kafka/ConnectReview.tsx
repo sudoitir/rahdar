@@ -47,12 +47,12 @@ const CHANGE_WORDS: Record<SettingChange['change'], string> = {
 
 /** A value for the review: a secret reads set, changed or unchanged and is never a value. */
 function shown(c: SettingChange, side: 'before' | 'after'): string {
-  if (c.masked) {
+  const value = side === 'before' ? c.before : c.after;
+  if (c.masked && value == null) {
     // A secret's value never travels: the kind of change is all there is to say.
     if (side === 'before') return c.change === 'added' ? 'Not set' : 'Hidden (set)';
     return c.change === 'removed' ? '—' : `Hidden (${MASKED_WORDS[c.change]})`;
   }
-  const value = side === 'before' ? c.before : c.after;
   if (value === null || value === undefined) return side === 'after' && c.change === 'removed' ? '—' : 'Not set';
   return value;
 }

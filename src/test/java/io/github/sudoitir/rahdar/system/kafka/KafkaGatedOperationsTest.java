@@ -161,7 +161,7 @@ class KafkaGatedOperationsTest {
                         tuple("flush.size", "100", null),
                         tuple("password", null, "a secret, not shown"));
         assertThat(connector.display(update).toString()).doesNotContain("hunter2");
-        assertThat(connector.redactedPaths()).containsExactlyInAnyOrder("/set", "/secretSet", "/before");
+        assertThat(connector.redactedPaths()).containsExactlyInAnyOrder("/set", "/secretSet", "/before", "/etag");
         assertThat(connector.traits(update)).containsExactly(Trait.DESTRUCTIVE);
         assertThat(connector.traits(create)).isEmpty();
         verify(connectorChanges).replay(update);

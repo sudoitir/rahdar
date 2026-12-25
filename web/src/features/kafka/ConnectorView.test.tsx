@@ -232,6 +232,41 @@ describe('one connector', () => {
     expect(calls[1].body).toMatchObject({ etag: 'n1' });
   });
 
+  it('shows a setting without the password in it, and keeps it unless a whole new value is typed', async () => {
+    const calls: Call[] = [];
+    const url = 'jdbc:postgresql://db/a?password=[redacted]';
+    serve(
+      undefined,
+      record(calls, {
+        ...PREVIEW,
+        action: 'update',
+        changes: [
+          { key: 'connection.url', before: url, after: 'a new value, not shown', masked: true, change: 'changed' },
+        ],
+      }),
+      { ...DETAIL, config: [...DETAIL.config, { key: 'connection.url', value: url, masked: true, reference: false }] },
+    );
+    const user = userEvent.setup();
+    renderAppAt('/clusters/k1/kafka/connect/orders-sink');
+    expect(within(await screen.findByRole('table', { name: 'Settings' })).getByText(url)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Edit settings' }));
+    const form = await screen.findByRole('dialog', { name: 'Edit the settings of orders-sink' });
+    const field = within(form).getByLabelText('Value of connection.url');
+    expect(field).toHaveValue('');
+    expect(field).toHaveAccessibleDescription(/Now: jdbc:postgresql:\/\/db\/a\?password=\[redacted\]$/);
+    await user.click(within(form).getByRole('button', { name: 'Review change' }));
+    expect(calls).toEqual([]);
+    expect(within(form).getByRole('alert')).toHaveTextContent('Nothing has changed yet');
+    await user.type(field, 'jdbc:postgresql://other/a');
+    await user.click(within(form).getByRole('button', { name: 'Review change' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Change the settings of orders-sink' });
+    expect(await within(dialog).findByText(url)).toBeInTheDocument();
+    expect(within(dialog).getByText('a new value, not shown')).toBeInTheDocument();
+    expect(calls[0].body).toEqual({ set: { 'connection.url': 'jdbc:postgresql://other/a' }, remove: [] });
+  });
+
   it('holds a delete as a destructive action and leaves for the list when it ran', async () => {
     const calls: Call[] = [];
     serve(

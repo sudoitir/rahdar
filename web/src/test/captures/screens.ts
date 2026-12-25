@@ -47,6 +47,8 @@ export const SCREENS = {
   events: `/clusters/${CLUSTER_IDS['eu-west-artemis']}/events`,
   'dead-letters': `/clusters/${CLUSTER_IDS['eu-west-artemis']}/dead-letters`,
   alert: '/alerts/9041',
+  connectors: `/clusters/${CLUSTER_IDS['us-east-kafka']}/kafka/connect`,
+  'connectors-one': `/clusters/${CLUSTER_IDS['us-east-kafka']}/kafka/connect/orders-to-warehouse`,
   approvals: '/admin?tab=approvals',
   'approvals-new': '/admin/approvals/new?from=destructive',
   'approvals-policy': `/admin/approvals/${POLICY}`,
