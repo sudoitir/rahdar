@@ -207,6 +207,26 @@ class KafkaGatedOperationsTest {
     }
 
     @Test
+    void aConnectorSecretThatGoesReadsAsRemovedAndOneThatIsReplacedAsNew() {
+        ConnectorChangeParams update = new ConnectorChangeParams(
+                CLUSTER,
+                "update",
+                "db",
+                Map.of(),
+                Map.of("sasl.password", "example"),
+                List.of("database.password"),
+                Map.of("sasl.password", "a secret, not shown", "database.password", "a secret, not shown"),
+                "e");
+
+        assertThat(beans.connectorChange(mock(KafkaConnectorChanges.class), clusters)
+                        .display(update))
+                .extracting(DisplayRow::label, DisplayRow::from, DisplayRow::to)
+                .contains(
+                        tuple("database.password", "a secret, not shown", null),
+                        tuple("sasl.password", "a secret, not shown", ChangedRows.NOT_SHOWN));
+    }
+
+    @Test
     void anApproverReadsAConnectorControlAndOnlyARestartIsDestructive() {
         KafkaConnectorChanges connectorChanges = mock(KafkaConnectorChanges.class);
         ConnectorControlParams restart = new ConnectorControlParams(CLUSTER, "s3-sink", "restart", true, true, "e");

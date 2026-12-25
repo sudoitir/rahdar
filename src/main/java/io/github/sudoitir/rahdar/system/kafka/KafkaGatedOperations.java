@@ -193,11 +193,18 @@ class KafkaGatedOperations {
         p.set()
                 .forEach((key, value) -> ChangedRows.add(
                         rows, key, p.before().get(key), value, text -> KafkaConnectorChanges.settingText(key, text)));
-        p.secretSet().keySet().forEach(key -> rows.add(new DisplayRow(key, null, "a secret, not shown")));
+        p.secretSet()
+                .keySet()
+                .forEach(key ->
+                        rows.add(ChangedRows.differing(key, p.before().get(key), KafkaConnectorChanges.NOT_SHOWN)));
         p.remove()
-                .forEach(key -> rows.add(new DisplayRow(
-                        key, KafkaConnectorChanges.settingText(key, p.before().get(key)), null)));
+                .forEach(key ->
+                        rows.add(new DisplayRow(key, removed(key, p.before().get(key)), null)));
         return rows;
+    }
+
+    private static String removed(String key, String before) {
+        return KafkaConnectorChanges.NOT_SHOWN.equals(before) ? before : KafkaConnectorChanges.settingText(key, before);
     }
 
     @Bean
