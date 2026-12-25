@@ -1,8 +1,8 @@
 package io.github.sudoitir.rahdar.system.kafka;
 
-import io.github.sudoitir.openbroker.ClusterConnection;
 import io.github.sudoitir.openbroker.model.Scope;
 import io.github.sudoitir.openbroker.operation.Operation.Resolve;
+import io.github.sudoitir.openbroker.operation.Operations;
 import io.github.sudoitir.openbroker.operation.Precondition;
 import io.github.sudoitir.openbroker.operation.Resolution;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
@@ -13,6 +13,7 @@ import io.github.sudoitir.rahdar.kernel.gate.Operation;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
+import io.github.sudoitir.rahdar.platform.broker.ChangeInDoubtException;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.HangingAbortPreview;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.HangingAbortResult;
 import java.util.Map;
@@ -79,9 +80,9 @@ public class KafkaHangingAborts {
                 Map.of("recordsHeldBack", preview.recordsHeldBack()),
                 false);
         try {
-            ClusterConnection connection = gateway.cluster(p.clusterId());
-            var result = KafkaFailures.call(() -> connection
-                    .operations()
+            Operations operations =
+                    KafkaFailures.call(() -> gateway.cluster(p.clusterId()).operations());
+            var result = KafkaFailures.change(() -> operations
                     .execute(
                             KafkaHangingTransactions.id(p.topic(), p.partition(), p.producerId()),
                             new Resolve(Resolution.ROLLBACK),
@@ -91,6 +92,9 @@ public class KafkaHangingAborts {
             boolean aborted = !result.alreadyInState();
             audit.finish(event, false, aborted ? 1 : 0, null, Map.of("aborted", aborted));
             return new HangingAbortResult(p.topic(), p.partition(), p.producerId(), aborted);
+        } catch (ChangeInDoubtException e) {
+            audit.inDoubt(event, e.getMessage());
+            throw e;
         } catch (RuntimeException e) {
             audit.fail(event, e.getMessage());
             throw e;

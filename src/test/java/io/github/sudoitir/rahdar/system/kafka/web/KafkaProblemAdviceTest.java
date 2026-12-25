@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.system.kafka.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.sudoitir.rahdar.kernel.core.UnknownOutcome;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
 import io.github.sudoitir.rahdar.system.kafka.KafkaProblemException;
 import io.github.sudoitir.rahdar.system.kafka.KafkaProblems;
@@ -24,8 +25,10 @@ class KafkaProblemAdviceTest {
 
     @Test
     void aConnectRefusalNamesTheConnectWorkerAndKeepsItsDetail() {
-        ProblemDetail problem = advice.onProblem(new KafkaProblemException(
-                KafkaProblems.INVALID_CONNECTOR_CONFIG, "topics: Missing required configuration"));
+        ProblemDetail problem = advice.onProblem(
+                new KafkaProblemException(
+                        KafkaProblems.INVALID_CONNECTOR_CONFIG, "topics: Missing required configuration"),
+                new MockHttpServletRequest());
 
         assertThat(problem.getStatus()).isEqualTo(422);
         assertThat(problem.getDetail()).isEqualTo("topics: Missing required configuration");
@@ -74,7 +77,8 @@ class KafkaProblemAdviceTest {
     @Test
     void aQuotaRefusalNamesTheBroker() {
         ProblemDetail problem = advice.onProblem(
-                new KafkaProblemException(KafkaProblems.INVALID_QUOTA, "producer_byte_rate is invalid"));
+                new KafkaProblemException(KafkaProblems.INVALID_QUOTA, "producer_byte_rate is invalid"),
+                new MockHttpServletRequest());
 
         assertThat(problem.getProperties())
                 .containsEntry("system", "kafka-broker")
@@ -84,9 +88,22 @@ class KafkaProblemAdviceTest {
     @Test
     void aConflictOfConnectIsStillAConflictThatNamesConnect() {
         ProblemDetail problem = advice.onProblem(
-                new KafkaProblemException(KafkaProblems.CONNECTOR_EXISTS, "Connector s3 already exists"));
+                new KafkaProblemException(KafkaProblems.CONNECTOR_EXISTS, "Connector s3 already exists"),
+                new MockHttpServletRequest());
 
         assertThat(problem.getStatus()).isEqualTo(409);
         assertThat(problem.getProperties()).containsEntry("system", "kafka-connect");
+    }
+
+    @Test
+    void aConnectorChangeInDoubtIsNotRunAgainByARepeatWithTheSameKey() {
+        MockHttpServletRequest doubt = new MockHttpServletRequest();
+        MockHttpServletRequest unreachable = new MockHttpServletRequest();
+
+        advice.onProblem(new KafkaProblemException(KafkaProblems.CONNECTOR_IN_DOUBT, "not confirmed"), doubt);
+        advice.onProblem(new KafkaProblemException(KafkaProblems.CONNECT_UNREACHABLE, "down"), unreachable);
+
+        assertThat(UnknownOutcome.marked(doubt)).isTrue();
+        assertThat(UnknownOutcome.marked(unreachable)).isFalse();
     }
 }

@@ -42,6 +42,7 @@ import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
+import io.github.sudoitir.rahdar.support.Unanswered;
 import io.github.sudoitir.rahdar.system.kafka.KafkaBrokerConfigChanges.BrokerConfigParams;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.BrokerConfig;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.BrokerConfigSource;
@@ -208,5 +209,18 @@ class KafkaBrokerConfigsTest {
                 new BrokerConfigParams(CLUSTER, "default", Map.of("message.max.bytes", "2"), null, "other");
         assertThatThrownBy(() -> changes.replay(other)).isInstanceOf(KafkaStaleException.class);
         verify(operations, times(1)).execute(any(ResourceId.class), any(Update.class), any(), any());
+    }
+
+    @Test
+    void anApplyTheClusterDidNotConfirmIsInDoubt() {
+        when(operations.preview(any(), any(), any())).thenReturn(preview("kafka.config.message.max.bytes", "1", "2"));
+        when(operations.execute(any(ResourceId.class), any(Update.class), any(), any()))
+                .thenThrow(Unanswered.timeout(Dispatch.IN_DOUBT));
+        BrokerConfigParams params =
+                new BrokerConfigParams(CLUSTER, "default", Map.of("message.max.bytes", "2"), null, "etag-1");
+
+        assertThatThrownBy(() -> changes.replay(params)).hasMessageContaining(Unanswered.ADVICE);
+        verify(audit).inDoubt(any(), any());
+        verify(audit, never()).fail(any(), any());
     }
 }

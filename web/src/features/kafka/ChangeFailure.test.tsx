@@ -48,6 +48,19 @@ describe('who refused a change', () => {
     expect(screen.getByText(/Nothing was changed/)).toBeInTheDocument();
   });
 
+  it.each(['outcome-unknown', 'connector-in-doubt'])('never says that nothing changed after %s', (slug) => {
+    renderWithProviders(
+      <ChangeFailure
+        error={error(502, { type: `https://x/problems/${slug}`, system: 'kafka-broker', detail: 'No answer.' })}
+        sentTo="The Kafka cluster"
+        onReviewAgain={() => {}}
+      />,
+    );
+    expect(screen.getByText('The Kafka cluster did not confirm the change')).toBeInTheDocument();
+    expect(screen.getByText(/It may have happened/)).toBeInTheDocument();
+    expect(screen.queryByText('Nothing was changed.')).not.toBeInTheDocument();
+  });
+
   it('says a Java exception in words, with its short class name second and no package', () => {
     renderWithProviders(
       <ChangeFailure

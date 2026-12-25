@@ -212,7 +212,10 @@ describe('the ACLs', () => {
           added: 0,
           removed: 0,
           outcome: 'partial',
-          bindings: [{ acl: ACL, action: 'remove', outcome: 'failed', cause: 'Not authorized.' }],
+          bindings: [
+            { acl: ACL, action: 'remove', outcome: 'failed', cause: 'Not authorized.' },
+            { acl: { ...ACL, name: 'unconfirmed' }, action: 'remove', outcome: 'unknown', cause: 'Nothing answered.' },
+          ],
         }),
       ),
     ]);
@@ -222,9 +225,11 @@ describe('the ACLs', () => {
     await user.click(screen.getByRole('button', { name: 'Review changes' }));
     const dialog = await screen.findByRole('dialog', { name: 'Apply 1 ACL change' });
     await holdButton(within(dialog).getByRole('button', { name: 'Apply 1 change' }));
-    expect(await within(dialog).findByText('Applied 0 of 1 ACL changes')).toBeInTheDocument();
+    expect(await within(dialog).findByText('Applied 0 of 2 ACL changes')).toBeInTheDocument();
     expect(within(dialog).getByText(/Kafka refused: Not authorized\./)).toBeInTheDocument();
     expect(within(dialog).getByText('Failed')).toBeInTheDocument();
+    expect(within(dialog).getByText('Not confirmed')).toBeInTheDocument();
+    expect(within(dialog).getByText(/did not confirm it, so it may have happened/)).toBeInTheDocument();
   });
 
   it('tells a refused apply in the dialog, disarms the hold and offers Review again, with no toast over it', async () => {

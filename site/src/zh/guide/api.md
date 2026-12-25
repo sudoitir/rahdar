@@ -93,7 +93,7 @@ curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
 - 24 小时内，相同的键加相同的请求（方法、路径、查询参数和请求体）会返回最初的状态码和响应体，并带 `Idempotent-Replayed: true`，不会再次执行任何操作。
 - 相同的键搭配不同的请求，返回 `422` `idempotency-key-reused`。
 - 第一次请求仍在执行时再次发送，返回 `409` `idempotency-in-progress`，并带 `Retry-After: 1`。
-- `5xx` 响应不会被保存，所以重试时请求会重新执行。唯一的例外是 `502` `outcome-unknown`：更改可能已经生效，因此重复请求会返回同一响应，不会再次执行。请先检查资源，再使用新的键。
+- `5xx` 响应不会被保存，所以重试时请求会重新执行。例外是 `502` `outcome-unknown` 和 `connector-in-doubt`：更改可能已经生效，因此重复请求会返回同一响应，不会再次执行。请先检查资源，再使用新的键。
 - 不要自动重试 `502` `messages-partly-done`：请求会重新执行；如果是按筛选条件或针对整个队列，还会包括此后到达的消息。请先查看队列。
 - 键归调用用户所有：同一用户的令牌和会话共用，不同用户之间从不共用。
 - 上传（`multipart`）不接受键，会返回 `400` `idempotency-unsupported`。

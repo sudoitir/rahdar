@@ -1,7 +1,10 @@
 package io.github.sudoitir.rahdar.system.kafka.web;
 
 import io.github.sudoitir.rahdar.kernel.core.Problems;
+import io.github.sudoitir.rahdar.kernel.core.UnknownOutcome;
 import io.github.sudoitir.rahdar.system.kafka.KafkaProblemException;
+import io.github.sudoitir.rahdar.system.kafka.KafkaProblems;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.ProblemDetail;
@@ -18,7 +21,10 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 public class KafkaProblemAdvice {
 
     @ExceptionHandler(KafkaProblemException.class)
-    public ProblemDetail onProblem(KafkaProblemException e) {
+    public ProblemDetail onProblem(KafkaProblemException e, HttpServletRequest request) {
+        if (KafkaProblems.CONNECTOR_IN_DOUBT.equals(e.type())) {
+            UnknownOutcome.mark(request);
+        }
         ProblemDetail problem = Problems.of(e.type(), e.getMessage());
         problem.setProperty("system", e.refusedBy().system());
         problem.setProperty("refusedBy", e.refusedBy().words());

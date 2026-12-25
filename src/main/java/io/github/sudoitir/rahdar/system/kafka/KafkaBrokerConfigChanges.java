@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.system.kafka;
 
 import io.github.sudoitir.openbroker.model.Scope;
 import io.github.sudoitir.openbroker.operation.Operation.Update;
+import io.github.sudoitir.openbroker.operation.Operations;
 import io.github.sudoitir.openbroker.operation.Precondition;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
@@ -12,6 +13,7 @@ import io.github.sudoitir.rahdar.kernel.gate.Operation;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
+import io.github.sudoitir.rahdar.platform.broker.ChangeInDoubtException;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.ConfigChangeRequest;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.ConfigPreview;
 import java.util.List;
@@ -78,8 +80,9 @@ public class KafkaBrokerConfigChanges {
                 Map.of("changes", preview.changes()),
                 false);
         try {
-            KafkaFailures.call(() -> gateway.cluster(p.clusterId())
-                    .operations()
+            Operations operations =
+                    KafkaFailures.call(() -> gateway.cluster(p.clusterId()).operations());
+            KafkaFailures.change(() -> operations
                     .execute(
                             KafkaBrokerConfigs.id(KafkaBrokerConfigs.driverName(p.broker())),
                             new Update(KafkaBrokerConfigs.patch(request(p))),
@@ -88,6 +91,9 @@ public class KafkaBrokerConfigChanges {
                     .orThrow());
             audit.finish(event, false, preview.changes().size(), null, Map.of("changes", preview.changes()));
             return preview;
+        } catch (ChangeInDoubtException e) {
+            audit.inDoubt(event, e.getMessage());
+            throw e;
         } catch (RuntimeException e) {
             audit.fail(event, e.getMessage());
             throw e;

@@ -311,7 +311,7 @@ const slugOf = (type: unknown): string | undefined =>
 
 /** Whether a change was sent and not confirmed, so that it is neither done nor failed. */
 export const isOutcomeUnknown = (error: unknown): boolean =>
-  isRecord(error) && slugOf(error.type) === 'outcome-unknown';
+  isRecord(error) && ['outcome-unknown', 'connector-in-doubt'].includes(slugOf(error.type) ?? '');
 
 /**
  * The reading of an approval gate refusal, or `undefined` for any other error: for a mutation's toast,

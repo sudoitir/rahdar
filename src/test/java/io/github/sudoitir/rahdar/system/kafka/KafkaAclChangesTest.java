@@ -12,6 +12,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.openbroker.ClusterConnection;
+import io.github.sudoitir.openbroker.Dispatch;
 import io.github.sudoitir.openbroker.Partial;
 import io.github.sudoitir.openbroker.operation.OperationResult;
 import io.github.sudoitir.openbroker.operation.Operations;
@@ -21,6 +22,7 @@ import io.github.sudoitir.rahdar.kernel.audit.internal.AuditRowWriter;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
+import io.github.sudoitir.rahdar.support.Unanswered;
 import io.github.sudoitir.rahdar.system.kafka.KafkaAclChanges.AclChangeParams;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.Acl;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.AclChangeRequest;
@@ -182,5 +184,29 @@ class KafkaAclChangesTest {
         assertThat(recorded).contains("added=[Acl[principal=User:a");
         assertThat(recorded).contains("notAdded=[Acl[principal=User:b");
         assertThat(recorded).contains("notRemoved=[Acl[principal=User:old");
+    }
+
+    @Test
+    void aBindingTheClusterDidNotConfirmIsUnknownAndTheRunStops() {
+        when(operations.execute(any(), any(), any()))
+                .thenReturn(Partial.complete(mock(OperationResult.class), List.of()))
+                .thenThrow(Unanswered.timeout(Dispatch.IN_DOUBT));
+
+        AclResult result = direct().apply(CLUSTER, new AclChangeRequest(List.of(A, B), List.of(OLD), "etag"));
+
+        assertThat(result.bindings())
+                .extracting(b -> b.action() + ":" + b.acl().name() + ":" + b.outcome())
+                .containsExactly("add:t1:applied", "add:t2:unknown", "remove:t3:not-attempted");
+        verify(audit).inDoubt(any(), eq(1L), any(), any());
+        verify(audit, never()).finish(any(), anyBoolean(), anyLong(), any(), any());
+    }
+
+    @Test
+    void anUnconfirmedFirstBindingIsInDoubtAsAWhole() {
+        when(operations.execute(any(), any(), any())).thenThrow(Unanswered.timeout(Dispatch.IN_DOUBT));
+        AclChangeRequest request = new AclChangeRequest(List.of(A), List.of(), "etag");
+
+        assertThatThrownBy(() -> direct().apply(CLUSTER, request)).hasMessageContaining(Unanswered.ADVICE);
+        verify(audit).inDoubt(any(), eq(0L), any(), any());
     }
 }
