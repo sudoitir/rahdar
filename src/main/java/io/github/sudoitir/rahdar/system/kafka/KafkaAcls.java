@@ -153,6 +153,10 @@ public class KafkaAcls {
         access.requireClusterOrForbid(clusterId, ResourcePermissions.ACCESS_RULE_WRITE);
         List<Acl> add = normalised(request.add());
         List<Acl> remove = normalised(request.remove());
+        if (add.stream().anyMatch(remove::contains)) {
+            // They are added first and removed last, so the rule would be gone although it was asked for.
+            throw new IllegalArgumentException("The same ACL cannot be both added and removed.");
+        }
         Held held = held(clusterId, concat(add, remove));
         List<Acl> before = held.acls();
         Set<Acl> state = new LinkedHashSet<>(before);
@@ -261,6 +265,13 @@ public class KafkaAcls {
         }
         if (added == 0 && removed == 0) {
             notes.add("Nothing changes: the ACLs to add exist and the ACLs to remove do not.");
+            return;
+        }
+        if (added < add.size()) {
+            notes.add("ACLs to add that exist already: " + (add.size() - added) + " of " + add.size() + ".");
+        }
+        if (removed < remove.size()) {
+            notes.add("ACLs to remove that do not exist: " + (remove.size() - removed) + " of " + remove.size() + ".");
         }
     }
 

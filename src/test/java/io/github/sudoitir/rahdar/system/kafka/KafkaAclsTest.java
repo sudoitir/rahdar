@@ -228,4 +228,37 @@ class KafkaAclsTest {
         assertThat(held.truncated()).isTrue();
         assertThat(held.acls()).hasSize(KafkaAcls.MAX_READ);
     }
+
+    @Test
+    void aPreviewSaysWhichRulesAreThereAlreadyAndWhichAreNot() {
+        Resources resources = mock(Resources.class);
+        ClusterConnection connection = mock(ClusterConnection.class);
+        BrokerGateway gateway = mock(BrokerGateway.class);
+        when(gateway.cluster(CLUSTER)).thenReturn(connection);
+        when(connection.resources()).thenReturn(resources);
+        when(resources.read(any(ResourceQuery.class)))
+                .thenReturn(Partial.complete(
+                        new ResourcePage(
+                                List.of(rule("User:app", "read", "allow", "literal", "orders")), Optional.empty()),
+                        List.of()));
+        KafkaAcls acls = new KafkaAcls(gateway, mock(ClusterAccessGuard.class));
+        Acl there = new Acl("User:app", "*", "read", "allow", "topic", "literal", "orders");
+        Acl missing = new Acl("User:app", "*", "write", "allow", "topic", "literal", "orders");
+        Acl gone = new Acl("User:app", "*", "alter", "allow", "topic", "literal", "orders");
+
+        var mixed = acls.preview(CLUSTER, new AclChangeRequest(List.of(there, missing), List.of(gone), null));
+        assertThat(mixed.added()).isEqualTo(1);
+        assertThat(mixed.removed()).isZero();
+        assertThat(mixed.notes())
+                .contains("ACLs to add that exist already: 1 of 2.", "ACLs to remove that do not exist: 1 of 1.");
+
+        var nothing = acls.preview(CLUSTER, new AclChangeRequest(List.of(there), List.of(gone), null));
+        assertThat(nothing.notes())
+                .containsOnlyOnce("Nothing changes: the ACLs to add exist and the ACLs to remove do not.");
+
+        AclChangeRequest both = new AclChangeRequest(List.of(there), List.of(there), null);
+        assertThatThrownBy(() -> acls.preview(CLUSTER, both))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("both added and removed");
+    }
 }

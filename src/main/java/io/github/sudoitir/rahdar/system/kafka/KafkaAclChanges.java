@@ -66,19 +66,28 @@ public class KafkaAclChanges {
     private final ActorResolver actors;
 
     public AclResult apply(UUID clusterId, AclChangeRequest request) {
+        AclChangeParams resolved = resolve(clusterId, request);
+        KafkaEtags.require(request.etag(), resolved.etag());
+        return gated(resolved);
+    }
+
+    /** The change as the gate judges it, with the state of the ACLs it was read against. */
+    AclChangeParams resolve(UUID clusterId, AclChangeRequest request) {
         AclPreview preview = acls.preview(clusterId, request);
-        KafkaEtags.require(request.etag(), preview.etag());
-        return gated(new AclChangeParams(
-                clusterId,
-                KafkaAcls.normalised(request.add()),
-                KafkaAcls.normalised(request.remove()),
-                request.etag()));
+        List<Acl> add = KafkaAcls.normalised(request.add());
+        List<Acl> remove = KafkaAcls.normalised(request.remove());
+        if (add.isEmpty() && remove.isEmpty()) {
+            throw new IllegalArgumentException("Name at least one ACL to add or remove.");
+        }
+        return new AclChangeParams(clusterId, add, remove, preview.etag());
     }
 
     public Effect estimate(AclChangeParams p) {
         AclPreview preview = acls.preview(p.clusterId(), request(p));
-        return new Effect(
-                (long) preview.added() + preview.removed(), "ACLs", preview.etag(), String.join(" ", preview.losses()));
+        List<String> detail = new ArrayList<>();
+        preview.losses().forEach(loss -> detail.add(loss + "."));
+        detail.addAll(preview.notes());
+        return new Effect((long) preview.added() + preview.removed(), "ACLs", preview.etag(), String.join(" ", detail));
     }
 
     /** A release after approval: a change that applied only in part is a failed operation, whose message says which. */

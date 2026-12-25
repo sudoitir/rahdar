@@ -100,6 +100,8 @@ holding, whatever it changes (an apply that only adds entries is confirmed the s
 on, held for approval. It needs `access-rule:write`; reading needs `access-rule:read`. A change released after
 the ACLs moved on is refused as stale and nothing is called.
 
+A script makes the same change as the operation `access-rule.change`, see [Operations](/guide/api#operations).
+
 ## Client quotas
 
 **Configuration → Client quotas** lists the limits that throttle clients: per user, per client id, per user and
