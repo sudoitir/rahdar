@@ -1160,6 +1160,51 @@ class MessageServiceTest {
     }
 
     @Test
+    void aRetryThatIsRefusedOnALaterAddressIsAuditedWithWhatItRetriedBefore() {
+        origins("a", "b");
+        counts(null, 4L);
+        when(messages.byFilter(CLUSTER, NODE_B, "orders", fromOrigin("a"), new Retry()))
+                .thenReturn(done(2));
+        when(messages.byFilter(CLUSTER, NODE_B, "orders", fromOrigin("b"), new Retry()))
+                .thenThrow(new ManagementRefusal(ManagementRefusal.Kind.ALREADY, "The queue is gone."));
+
+        assertThatThrownBy(() -> service.execute(
+                        CLUSTER,
+                        "orders",
+                        null,
+                        MessageAction.RETRY,
+                        MessageRequestFixtures.of(null, null, null),
+                        false,
+                        false))
+                .isInstanceOf(ManagementRefusal.class)
+                .hasMessage("The queue is gone.");
+
+        verify(audit).failPartial(event, 2, "The queue is gone.");
+    }
+
+    @Test
+    void aRetryThatLosesTheBrokerOnALaterAddressIsAuditedWithWhatItRetriedBefore() {
+        origins("a", "b");
+        counts(null, 4L);
+        when(messages.byFilter(CLUSTER, NODE_B, "orders", fromOrigin("a"), new Retry()))
+                .thenReturn(done(2));
+        when(messages.byFilter(CLUSTER, NODE_B, "orders", fromOrigin("b"), new Retry()))
+                .thenThrow(new BrokerConnectionException(BrokerConnectionException.Kind.UNREACHABLE, "down"));
+
+        Attempt<Outcome> result = service.execute(
+                CLUSTER,
+                "orders",
+                null,
+                MessageAction.RETRY,
+                MessageRequestFixtures.of(null, null, null),
+                false,
+                false);
+
+        assertThat(result).isInstanceOf(Attempt.Failed.class);
+        verify(audit).failPartial(event, 2, "down");
+    }
+
+    @Test
     void aRetryByIdsLeavesOutAMessageThatDidNotComeFromACheckedAddress() {
         origins("a");
         when(messages.ids(CLUSTER, NODE_B, "orders", fromOrigin("a"))).thenReturn(Set.of("1"));
