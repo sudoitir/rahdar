@@ -44,7 +44,7 @@ Rahdar 可以把一项变更挂起，等第二个人批准后再执行，例如�
 变更的种类：
 
 - **Destructive changes**：清空或删除队列、topic，移动消息，重置 offset。
-- **Access changes**：用户、角色、团队、API 密钥、插件和集群连接。
+- **Access changes**：用户、角色、团队、API 密钥、插件、集群连接和 Kafka ACL。
 - **Settings changes**：设置、告警规则、通知渠道和 broker 配置。
 - **Bulk changes**：批量执行，以及一次关闭大量连接。
 - **Changes to approvals**：只要存在任何策略就始终会挂起，最多等待一天，影响范围也不允许增长。只有想要求得更严格时才需要选它：缩短等待时间，或要求第二因素。策略无法放宽这条规则。

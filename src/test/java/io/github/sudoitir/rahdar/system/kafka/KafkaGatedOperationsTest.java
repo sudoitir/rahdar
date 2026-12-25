@@ -95,7 +95,18 @@ class KafkaGatedOperationsTest {
                         tuple("Remove", "[deny User:old write on group billing]"));
         assertThat(acls.display(addOnly)).extracting(DisplayRow::to).contains("none");
         assertThat(acls.scope(change).clusterId()).isEqualTo(CLUSTER);
+        assertThat(acls.traits(addOnly)).containsExactlyInAnyOrder(Trait.DESTRUCTIVE, Trait.ACCESS_CONTROL);
         verify(aclChanges).replay(change);
+    }
+
+    @Test
+    void anApproverReadsThatAnAclCoversAPrefixOrOneHostOnly() {
+        Acl wide = new Acl("User:app", "10.0.0.7", "read", "allow", "topic", "prefixed", "orders-");
+
+        assertThat(beans.aclChange(mock(KafkaAclChanges.class), clusters)
+                        .display(new AclChangeParams(CLUSTER, List.of(wide), List.of(), "etag")))
+                .extracting(DisplayRow::to)
+                .contains("[allow User:app read on topic names starting with orders- from host 10.0.0.7]");
     }
 
     @Test
