@@ -20,6 +20,7 @@ import { ChangeDialog } from './ChangeDialog.tsx';
 import { useWriteGate } from './gate.ts';
 import { FilterBar } from './FilterBar.tsx';
 import type { FilterSearch } from './search.ts';
+import { TestRoutingDialog } from './TestRouting.tsx';
 import { bindingWords } from './words.ts';
 
 const CREATE: ActionVerb = { verb: 'Create', past: 'Created', progressive: 'Creating' };
@@ -153,6 +154,7 @@ export function BindingsView() {
   const bindings = useBindings(clusterId, search);
   const gate = useWriteGate(clusterId, 'route:write', 'Change bindings');
   const [creating, setCreating] = useState(false);
+  const [testing, setTesting] = useState(false);
   const create = useChange<BindingForm>(clusterId, (v) => op(clusterId, 'POST', 'bindings', v));
   const remove = useChange<Binding>(clusterId, (b) => op(clusterId, 'DELETE', `bindings/${encodeURIComponent(b.id)}`));
   const rows = bindings.data?.pages.flatMap((p) => p.data) ?? [];
@@ -175,16 +177,21 @@ export function BindingsView() {
           { name: 'destination', label: 'Destination' },
         ]}
         end={
-          bindings.hasNextPage ? (
-            <Button
-              size="xs"
-              variant="default"
-              loading={bindings.isFetchingNextPage}
-              onClick={() => void bindings.fetchNextPage()}
-            >
-              Load more bindings
+          <>
+            {bindings.hasNextPage ? (
+              <Button
+                size="xs"
+                variant="default"
+                loading={bindings.isFetchingNextPage}
+                onClick={() => void bindings.fetchNextPage()}
+              >
+                Load more bindings
+              </Button>
+            ) : null}
+            <Button size="xs" variant="default" onClick={() => setTesting(true)}>
+              Test a routing key
             </Button>
-          ) : null
+          </>
         }
         primary={
           <PermissionGate verdict={gate} what="creating a binding">
@@ -227,6 +234,14 @@ export function BindingsView() {
             />
           )
         }
+      />
+      <TestRoutingDialog
+        key={`test-${String(testing)}`}
+        clusterId={clusterId}
+        vhost={search.vhost}
+        exchange={search.source}
+        opened={testing}
+        onClose={() => setTesting(false)}
       />
       <CreateBindingDialog
         key={String(creating)}

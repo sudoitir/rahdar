@@ -82,7 +82,8 @@ const CONFIG: {
   destinations: {
     hook: useDestinations,
     columns: resourceColumns.destinations,
-    rowKey: (r) => `${r.nodeId}:${r.name}`,
+    // The id and not the name: two virtual hosts may each have an exchange of one name.
+    rowKey: (r) => `${r.nodeId}:${r.id}`,
     filter: 'Destination name',
     noun: 'destination',
     summary: 'Destinations with their subscriptions and messages, read live from each node.',

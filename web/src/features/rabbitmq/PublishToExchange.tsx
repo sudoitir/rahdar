@@ -1,34 +1,30 @@
-import { ActionIcon, Button, Fieldset, Group, Modal, Stack, Switch, Text, Textarea, TextInput } from '@mantine/core';
+import { Button, Group, Modal, Stack, Switch, Text, Textarea, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
-import { randomId } from '@mantine/hooks';
-import { IconLink, IconPlus, IconSend, IconTrash } from '@tabler/icons-react';
+import { IconLink, IconRoute, IconSend } from '@tabler/icons-react';
 import { Link, useNavigate } from '@tanstack/react-router';
 
 import type { ActionProps, DestinationTarget } from '../../kernel/actions/types.ts';
 import { useResourceGate } from '../../kernel/auth/useResourceGate.ts';
+import { nameOf, virtualHostOf } from '../../kernel/api/resourceId.ts';
 import { clusterHref } from '../../kernel/routing/href.ts';
 import { ActionMenuItem } from '../../ui/ActionMenuItem.tsx';
-import { FieldRow } from '../../ui/FieldRow.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
 import { Notice } from '../../ui/Notice.tsx';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { isNotRouted, usePublish } from './api.ts';
+import { HeaderFields, headersOf, type RoutedForm } from './HeaderFields.tsx';
+import { RouteAnswer } from './RouteAnswer.tsx';
+import { TestRoutingDialog } from './TestRouting.tsx';
 import { RABBITMQ_EXCHANGE } from './words.ts';
 
 const SEND: ActionVerb = { verb: 'Publish', past: 'Published', progressive: 'Publishing' };
 
-interface PublishForm {
-  routingKey: string;
+interface PublishForm extends RoutedForm {
   body: string;
-  headers: { id: string; k: string; v: string }[];
 }
 
-/** The vhost and name of an exchange id such as `rabbitmq.exchange/orders/events`. */
-function exchangeParts(target: DestinationTarget): { vhost: string; name: string } {
-  const path = target.id.slice(target.id.indexOf('/') + 1);
-  const slash = path.indexOf('/');
-  return slash < 0 ? { vhost: '', name: target.name } : { vhost: path.slice(0, slash), name: path.slice(slash + 1) };
-}
+/** The virtual host and name of an exchange. */
+const exchangeParts = (target: DestinationTarget) => ({ vhost: virtualHostOf(target.id), name: nameOf(target.id) });
 
 /** The dialog that publishes one text message to an exchange, with the routing key that selects its queues. */
 export function PublishDialog({
@@ -55,7 +51,7 @@ export function PublishDialog({
         kind: 'TEXT',
         durable: true,
         body,
-        headers: Object.fromEntries(headers.map((h) => [h.k.trim(), h.v])),
+        headers: headersOf(headers),
         properties: {},
         ...(key ? { routingKey: key } : {}),
       },
@@ -93,11 +89,15 @@ export function PublishDialog({
     >
       <form onSubmit={submit} noValidate>
         <Stack gap="sm">
-          <TextInput
-            label="Routing key"
-            description="Which bindings of the exchange match it decides which queues receive the message."
-            data-autofocus
-            {...form.getInputProps('routingKey')}
+          <TextInput label="Routing key" data-autofocus {...form.getInputProps('routingKey')} />
+          <RouteAnswer
+            clusterId={clusterId}
+            message={{
+              vhost: parts.vhost,
+              exchange: parts.name,
+              routingKey: form.values.routingKey.trim(),
+              headers: headersOf(form.values.headers),
+            }}
           />
           <Textarea
             label="Body"
@@ -119,38 +119,7 @@ export function PublishDialog({
               </Text>
             </Notice>
           ) : null}
-          <Fieldset legend="Headers">
-            <Stack gap="xs">
-              {form.values.headers.length === 0 ? (
-                <Text size="sm" c="dimmed">
-                  No headers. A header is a named value a headers exchange can route on.
-                </Text>
-              ) : null}
-              {form.values.headers.map((h, i) => (
-                <FieldRow key={h.id}>
-                  <TextInput label="Name" size="xs" {...form.getInputProps(`headers.${i}.k`)} />
-                  <TextInput label="Value" size="xs" {...form.getInputProps(`headers.${i}.v`)} />
-                  <ActionIcon
-                    variant="subtle"
-                    aria-label={`Remove header ${i + 1}`}
-                    onClick={() => form.removeListItem('headers', i)}
-                  >
-                    <IconTrash size="1rem" aria-hidden />
-                  </ActionIcon>
-                </FieldRow>
-              ))}
-              <div>
-                <Button
-                  size="xs"
-                  variant="default"
-                  leftSection={<IconPlus size="1rem" aria-hidden />}
-                  onClick={() => form.insertListItem('headers', { id: randomId(), k: '', v: '' })}
-                >
-                  Add header
-                </Button>
-              </div>
-            </Stack>
-          </Fieldset>
+          <HeaderFields form={form} />
           <Switch label="Persistent" checked disabled description="The message is kept on disk until it is consumed." />
           <Group justify="flex-end">
             <Button variant="default" size="xs" onClick={onClose}>
@@ -213,6 +182,28 @@ export function ExchangeBindings({ clusterId, target }: Readonly<ActionProps<Des
           search: { vhost: vhost || undefined, source: name },
         })
       }
+    />
+  );
+}
+
+/** "Test a routing key…" on an exchange's row: which queues a message would reach, for people who may not publish too. */
+export function TestRoutingFrom({ clusterId, target, host }: Readonly<ActionProps<DestinationTarget>>) {
+  const { hidden, verdict } = useResourceGate({
+    clusterId,
+    noun: 'destination',
+    permission: 'destination:read',
+    label: 'Read bindings',
+    resource: target.snapshot,
+  });
+  if (target.kind !== RABBITMQ_EXCHANGE || hidden) return null;
+  const { vhost, name } = exchangeParts(target);
+  return (
+    <ActionMenuItem
+      label="Test a routing key…"
+      icon={<IconRoute size="1rem" aria-hidden />}
+      verdict={verdict}
+      onExplain={(v) => host.explain(v, 'testing a routing key')}
+      onSelect={() => host.open(TestRoutingDialog, { clusterId, vhost, exchange: name })}
     />
   );
 }
