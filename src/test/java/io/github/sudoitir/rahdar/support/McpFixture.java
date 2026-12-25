@@ -15,11 +15,13 @@ import io.github.sudoitir.rahdar.kernel.security.internal.persistence.UserRoleEn
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.UserRoleRepository;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -34,6 +36,9 @@ import tools.jackson.databind.json.JsonMapper;
  * the REST API uses (ADR-0046). A fake principal would prove none of it.
  */
 public final class McpFixture {
+
+    /** The protocol version without a handshake. */
+    public static final String MODERN = "2026-07-28";
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
@@ -112,6 +117,37 @@ public final class McpFixture {
                 .getResponse()
                 .getContentAsString();
         return JSON.readTree(raw);
+    }
+
+    /** One request in protocol version 2026-07-28, which names itself in headers and in {@code _meta}. */
+    public static MockHttpServletRequestBuilder modern(Key key, String method, Map<String, Object> params) {
+        Map<String, Object> all = new LinkedHashMap<>(params);
+        all.put(
+                "_meta",
+                Map.of(
+                        "io.modelcontextprotocol/protocolVersion",
+                        MODERN,
+                        "io.modelcontextprotocol/clientInfo",
+                        Map.of("name", "test", "version", "1"),
+                        "io.modelcontextprotocol/clientCapabilities",
+                        Map.of()));
+        MockHttpServletRequestBuilder request = MockMvcRequestBuilders.post("/mcp")
+                .header("Authorization", key.bearer())
+                .header("MCP-Protocol-Version", MODERN)
+                .header("Mcp-Method", method)
+                .contentType("application/json")
+                .accept("application/json", "text/event-stream")
+                .content(JSON.writeValueAsString(Map.of("jsonrpc", "2.0", "id", 1, "method", method, "params", all)));
+        Object name = params.getOrDefault("name", params.get("uri"));
+        return name == null ? request : request.header("Mcp-Name", name.toString());
+    }
+
+    /** {@link #modern} sent, and the parsed envelope. */
+    public static JsonNode modernRpc(MockMvc mvc, Key key, String method, Map<String, Object> params) throws Exception {
+        return JSON.readTree(mvc.perform(modern(key, method, params))
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
     }
 
     /** {@code tools/call}, returning the {@code result} object (which may carry {@code isError}). */

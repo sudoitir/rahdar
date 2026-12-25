@@ -12,6 +12,14 @@ export function ApproverQuorumNotice() {
   const status = useGateStatus().data;
   if (!status?.armed || !status.enforcing || status.quorate) return null;
   const count = status.approvers === 1 ? 'one person' : `${status.approvers} people`;
+  if (status.breakGlass) {
+    return (
+      <Notice tone="warning" title="Approvals need a second approver">
+        Only {count} may approve. Give another person the approver permission under Administration, Roles or Users
+        before break-glass is turned off.
+      </Notice>
+    );
+  }
   return (
     <Notice tone="warning" title="Approvals need a second approver">
       Approvals are on, and only {count} may approve them. A request cannot be approved by the person who made it, so

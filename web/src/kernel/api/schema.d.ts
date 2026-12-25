@@ -3144,6 +3144,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/approval-policies/trial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["approvalPolicyTrial"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/approval-policies/import": {
         parameters: {
             query?: never;
@@ -5801,6 +5817,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/approval-policies/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["approvalPolicyActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/approval-notice-routes": {
         parameters: {
             query?: never;
@@ -8190,7 +8222,7 @@ export interface components {
              */
             missing?: string | null;
             /**
-             * @description False when something that could still block the entry was not looked at; notes say what. The host of a channel's address is looked up only for somebody who may change channels.
+             * @description False when something that could still block the entry was not looked at; notes say what. The host of a channel's address is looked up only for somebody who may change channels, and a cluster is asked whether it would create a topic only for somebody who may create it.
              * @example true
              */
             checked: boolean;
@@ -8673,6 +8705,8 @@ export interface components {
             decidedAt?: string | null;
             /** Format: date-time */
             finishedAt?: string | null;
+            /** @description Who may approve it now, in a list asked for with approvers=true. Null when it no longer waits or that cannot be told. */
+            approvers?: components["schemas"]["HeldApproversView"] | null;
         };
         HeldPolicyRuleView: {
             /**
@@ -11523,6 +11557,68 @@ export interface components {
              * @description How often in a row adding records failed. It is tried again by itself.
              */
             failures: number;
+        };
+        PolicyTrialRequest: {
+            /** @description 1 to 10 policies. Only what each covers matters. */
+            policies: components["schemas"]["ApprovalPolicyRequest"][];
+        };
+        ActivityDayView: {
+            /**
+             * Format: date-time
+             * @description When the 24 hours start.
+             */
+            from: string;
+            /** Format: int32 */
+            changes: number;
+            /**
+             * Format: int32
+             * @description How many of them waited, or would have.
+             */
+            held: number;
+        };
+        PolicyTrialsView: {
+            /**
+             * Format: date-time
+             * @description From when on changes are counted: 30 days ago, or later when the records start later or there were more than 5,000 changes.
+             */
+            since: string;
+            /** @description Whether there were more than the 5,000 that are counted. */
+            limited: boolean;
+            /**
+             * Format: int32
+             * @description How many changes people asked for since then.
+             */
+            changes: number;
+            /** @description What each policy would have held, in the order sent. */
+            policies: components["schemas"]["TriedPolicyView"][];
+        };
+        TriedExampleView: {
+            /**
+             * Format: uuid
+             * @description The operation.
+             */
+            id: string;
+            summary: string;
+            /** Format: date-time */
+            at: string;
+            username?: string | null;
+        };
+        TriedPolicyView: {
+            /** Format: int32 */
+            held: number;
+            /**
+             * Format: int32
+             * @description How many changes cannot be told, because their kind, size or clusters were not recorded: those of an earlier release, and the size of those made while nothing decided about changes. They are not in held.
+             */
+            untold: number;
+            /**
+             * Format: int32
+             * @description How many more would have waited because they change approvals themselves: those wait as soon as there is a policy, whatever it covers. They are not in held or days.
+             */
+            alwaysHeld: number;
+            days: components["schemas"]["ActivityDayView"][];
+            /** @description Up to five of those it would have held, the latest first, that the caller may read. */
+            examples: components["schemas"]["TriedExampleView"][];
         };
         ApprovalPolicyFile: {
             /** @enum {string} */
@@ -17103,6 +17199,63 @@ export interface components {
             requestedAt: string;
             /** Format: date-time */
             expiresAt: string;
+        };
+        ApprovalActivityView: {
+            /**
+             * Format: date-time
+             * @description From when on changes are counted: 30 days ago, or later when the records start later or there were more than 5,000 changes.
+             */
+            since: string;
+            /** @description Whether there were more than the 5,000 that are counted. */
+            limited: boolean;
+            /**
+             * Format: int32
+             * @description How many changes people asked for since then.
+             */
+            changes: number;
+            /**
+             * Format: int32
+             * @description How many of them waited for a second person.
+             */
+            held: number;
+            /** Format: int32 */
+            rejected: number;
+            /** Format: int32 */
+            expired: number;
+            /**
+             * Format: int64
+             * @description Half of the decisions took at most this long; null without any.
+             */
+            medianDecisionSeconds?: number | null;
+            /** @description Each day since then, the oldest first. */
+            days: components["schemas"]["ActivityDayView"][];
+            /** @description How many each policy held; one that held nothing is left out. */
+            policies: components["schemas"]["HeldByPolicyCountView"][];
+            /**
+             * Format: int32
+             * @description How many requests wait now, also those the caller may not read.
+             */
+            waiting: number;
+            /**
+             * Format: date-time
+             * @description When the oldest of them was asked for.
+             */
+            oldestWaitingAt?: string | null;
+            /** @description Up to ten people who can approve for the whole installation, by username. Without a policy, those who could approve what a first one holds. */
+            approvers: components["schemas"]["ApproverView"][];
+            /** @description Whether there are more than are named. */
+            moreApprovers: boolean;
+        };
+        ApproverView: {
+            username: string;
+            /** @description The names of the roles that let them approve; null unless the caller may administer users. */
+            roles?: string[] | null;
+        };
+        HeldByPolicyCountView: {
+            /** @description The id of the policy, or integrity for the built-in rule. */
+            policyId: string;
+            /** Format: int32 */
+            held: number;
         };
         PagedViewApprovalNoticeRouteView: {
             data: components["schemas"]["ApprovalNoticeRouteView"][];
@@ -35213,6 +35366,68 @@ export interface operations {
             };
         };
     };
+    approvalPolicyTrial: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PolicyTrialRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PolicyTrialsView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     approvalPolicyImportPolicies: {
         parameters: {
             query?: {
@@ -39924,6 +40139,7 @@ export interface operations {
                 state?: ("HELD" | "APPROVED" | "EXECUTING" | "REJECTED" | "CANCELLED" | "EXPIRED" | "SUCCEEDED" | "FAILED" | "REFUSED" | "OUTCOME_UNKNOWN")[];
                 before?: string;
                 limit?: number;
+                approvers?: boolean;
             };
             header?: never;
             path?: never;
@@ -46109,6 +46325,61 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApprovalPolicyFile"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    approvalPolicyActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApprovalActivityView"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */

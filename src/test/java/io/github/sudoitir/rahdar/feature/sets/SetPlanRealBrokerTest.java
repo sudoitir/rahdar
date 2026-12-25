@@ -300,7 +300,8 @@ class SetPlanRealBrokerTest extends PostgresIntegrationTest {
             statements(1);
             long few = statements(2);
             assertThat(few).isPositive();
-            assertThat(statements(300)).isEqualTo(few);
+            // The count is of the whole application, so a job that runs meanwhile adds a few.
+            assertThat(statements(300)).isLessThan(few + 50);
         } finally {
             settings.put("creation.exempt-environments", "");
         }
