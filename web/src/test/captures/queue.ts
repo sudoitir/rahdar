@@ -98,6 +98,7 @@ export function queuedMessage(position: string, node: string): S['MessageDetailV
     longProperties: {},
     doubleProperties: {},
     booleanProperties: {},
+    binaryProperties: [],
     withheld: [],
   } as S['MessageDetailView'];
 }

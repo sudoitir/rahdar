@@ -44,7 +44,8 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
   };
 });
 
-const { MessagesView, isPartitionedLog } = await import('./MessagesView.tsx');
+const { MessagesView } = await import('./MessagesView.tsx');
+const { isPartitionedLog } = await import('./logShape.ts');
 
 function record(offset: number, extra: Record<string, unknown> = {}) {
   return {

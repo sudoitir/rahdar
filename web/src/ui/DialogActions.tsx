@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button, Group } from '@mantine/core';
 
+import classes from './DialogActions.module.css';
 import { Notice } from './Notice.tsx';
 
 /**
@@ -12,12 +13,22 @@ import { Notice } from './Notice.tsx';
  * that grows while it is used keeps Mantine's default top offset, so the dialog never moves under the cursor
  * as a message or a section appears.
  */
-export function DialogActions({ children, className }: Readonly<{ children: ReactNode; className?: string }>) {
-  return (
+export function DialogActions({
+  children,
+  className,
+  stays = false,
+}: Readonly<{
+  children: ReactNode;
+  className?: string;
+  /** Keep the row in view at the foot of the dialog, for a form that can grow taller than the screen. */
+  stays?: boolean;
+}>) {
+  const row = (
     <Group justify="flex-end" gap="sm" wrap="nowrap" className={className}>
       {children}
     </Group>
   );
+  return stays ? <div className={classes.foot}>{row}</div> : row;
 }
 
 /**

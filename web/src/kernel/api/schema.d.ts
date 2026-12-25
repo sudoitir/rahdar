@@ -14621,6 +14621,8 @@ export interface components {
             groupId?: string | null;
             correlationId?: string | null;
             userId?: string | null;
+            /** @description Where the sender asked for replies; null when it did not. */
+            replyTo?: string | null;
             body?: string | null;
             bodyEncoding: string;
             /** @description How a text body was compressed on the broker (gzip or deflate); null when it was not. */
@@ -14649,6 +14651,8 @@ export interface components {
             booleanProperties: {
                 [key: string]: boolean;
             };
+            /** @description The names of the string properties whose value is raw bytes, shown as base64. */
+            binaryProperties: string[];
             redactions: components["schemas"]["RedactionView"][];
             withheld: components["schemas"]["WithheldView"][];
             tombstone: boolean;

@@ -71551,6 +71551,10 @@
           "userId" : {
             "type" : [ "string", "null" ]
           },
+          "replyTo" : {
+            "type" : [ "string", "null" ],
+            "description" : "Where the sender asked for replies; null when it did not."
+          },
           "body" : {
             "type" : [ "string", "null" ]
           },
@@ -71609,6 +71613,13 @@
               "type" : "boolean"
             }
           },
+          "binaryProperties" : {
+            "type" : "array",
+            "description" : "The names of the string properties whose value is raw bytes, shown as base64.",
+            "items" : {
+              "type" : "string"
+            }
+          },
           "redactions" : {
             "type" : "array",
             "items" : {
@@ -71656,7 +71667,7 @@
             }
           }
         },
-        "required" : [ "bodyEncoding", "bodyTruncated", "booleanProperties", "doubleProperties", "headers", "intProperties", "longProperties", "position", "redactions", "size", "stringProperties", "tombstone", "withheld" ]
+        "required" : [ "binaryProperties", "bodyEncoding", "bodyTruncated", "booleanProperties", "doubleProperties", "headers", "intProperties", "longProperties", "position", "redactions", "size", "stringProperties", "tombstone", "withheld" ]
       },
       "LogTailRecordView" : {
         "type" : "object",
