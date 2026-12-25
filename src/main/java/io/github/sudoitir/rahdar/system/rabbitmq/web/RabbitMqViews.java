@@ -237,10 +237,31 @@ public final class RabbitMqViews {
             List<RoutedQueue> queues,
 
             @Schema(
-                    requiredMode = REQUIRED,
-                    description =
-                            "Why other queues may get it too, one sentence each; empty when the list is complete.")
-            List<String> unknown) {}
+                    nullable = true,
+                    description = "Why RabbitMQ refuses a message published to this exchange; null when it takes it.")
+            String refused,
+
+            @Schema(requiredMode = REQUIRED, description = "Why the list may be wrong; empty when it is certain.")
+            List<RoutingDoubt> unknown) {}
+
+    public record RoutingDoubt(
+            @Schema(requiredMode = REQUIRED) Doubt code,
+
+            @Schema(requiredMode = REQUIRED, description = "The exchange whose choice is in doubt.")
+            String exchange,
+
+            @Schema(requiredMode = REQUIRED) String detail) {
+
+        /** What is not known. */
+        public enum Doubt {
+            /** The exchange is of a plugin's type, which chooses by itself. */
+            EXCHANGE_TYPE,
+            /** A policy may name an alternate exchange, and the policies could not or may not be read. */
+            POLICIES_UNREAD,
+            /** Another policy may be the one that applies. */
+            POLICY_UNCERTAIN
+        }
+    }
 
     public record RoutedQueue(
             @Schema(requiredMode = REQUIRED, description = "The queue's resource id.")

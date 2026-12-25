@@ -1,4 +1,4 @@
-import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 
 import { type CursorPage, cursorPaged } from '../../kernel/api/paging.ts';
@@ -201,7 +201,11 @@ export function useRouting(clusterId: string, message: RoutingRequest) {
     queryKey: keys.list(clusterId, 'routing', message),
     queryFn: () => request(`${base(clusterId)}/routing:preview`, { method: 'POST', body: JSON.stringify(message) }),
     enabled: Boolean(message.vhost),
-    placeholderData: keepPreviousData,
+    // Another key of the same exchange keeps the last answer in place; another exchange has nothing to do with it.
+    placeholderData: (last, query) => {
+      const asked = query?.queryKey.at(-1) as RoutingRequest | undefined;
+      return asked?.vhost === message.vhost && asked.exchange === message.exchange ? last : undefined;
+    },
     staleTime: 30_000,
     retry: false,
   });

@@ -1,11 +1,14 @@
 package io.github.sudoitir.rahdar.system.rabbitmq;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqRouter.Bound;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqRouter.Exchange;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.RouteStep;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.RoutedQueue;
+import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.RoutingDoubt;
+import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.RoutingDoubt.Doubt;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.RoutingPreview;
 import java.util.List;
 import java.util.Map;
@@ -49,8 +52,8 @@ class RabbitMqRouterTest {
 
         assertThat(routed.queues()).isEmpty();
         assertThat(routed.unknown())
-                .containsExactly("Exchange shard is of type x-consistent-hash, whose choice of queues cannot be told in"
-                        + " advance.");
+                .extracting(RoutingDoubt::code, RoutingDoubt::exchange)
+                .containsExactly(tuple(Doubt.EXCHANGE_TYPE, "shard"));
     }
 
     @Test

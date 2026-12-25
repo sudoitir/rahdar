@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.system.rabbitmq;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup;
@@ -120,12 +121,16 @@ class RabbitMqRoutingRealBrokerTest extends PostgresIntegrationTest {
             channel.exchangeBind("first", "second", "#");
             channel.queueBind("far", "second", "order.#");
 
+            channel.exchangeDeclare("odd", BuiltinExchangeType.DIRECT, true);
+            channel.exchangeDeclare("inner", BuiltinExchangeType.FANOUT, true, false, true, null);
+            channel.queueBind("far", "inner", "");
+
             channel.exchangeDeclare("ruled", BuiltinExchangeType.DIRECT, true);
             channel.exchangeDeclare("ruled-spares", BuiltinExchangeType.FANOUT, true);
             channel.queueBind("policy", "ruled-spares", "");
         }
         rabbit.shell("rabbitmqctl set_policy -p " + vhost
-                + " --apply-to exchanges alternate '^ruled$' '{\"alternate-exchange\":\"ruled-spares\"}'");
+                + " --priority 1 --apply-to exchanges alternate '^ruled$' '{\"alternate-exchange\":\"ruled-spares\"}'");
     }
 
     @Test
@@ -154,11 +159,32 @@ class RabbitMqRoutingRealBrokerTest extends PostgresIntegrationTest {
         assertThat(ask("missing", "a", Map.of()).getStatus()).isEqualTo(404);
     }
 
+    @Test
+    void anInternalExchangeTakesNoMessageAndSaysSo() throws Exception {
+        String answer = ask("inner", "a", Map.of()).getContentAsString();
+
+        assertThat(JsonPath.<List<Object>>read(answer, "$.queues")).isEmpty();
+        assertThat(JsonPath.<String>read(answer, "$.refused")).contains("inner is internal");
+        assertThatThrownBy(() -> delivered("inner", "a", Map.of())).isInstanceOf(Exception.class);
+    }
+
+    @Test
+    void aPolicyThatCannotBeEvaluatedHereLeavesTheAnswerInDoubt() throws Exception {
+        rabbit.shell("rabbitmqctl set_policy -p " + vhost
+                + " --apply-to exchanges odd '^od(?P<n>d)$' '{\"alternate-exchange\":\"spares\"}'");
+
+        String answer = ask("odd", "a", Map.of()).getContentAsString();
+
+        assertThat(delivered("odd", "a", Map.of())).containsExactly("spare");
+        assertThat(JsonPath.<List<String>>read(answer, "$.unknown[*].code")).containsExactly("POLICY_UNCERTAIN");
+        rabbit.shell("rabbitmqctl clear_policy -p " + vhost + " odd");
+    }
+
     private void sameAsDelivered(String exchange, String key, Map<String, String> headers) throws Exception {
         MockHttpServletResponse answer = ask(exchange, key, headers);
         assertThat(answer.getStatus()).as(answer.getContentAsString()).isEqualTo(200);
         List<String> named = JsonPath.read(answer.getContentAsString(), "$.queues[*].name");
-        assertThat(JsonPath.<List<String>>read(answer.getContentAsString(), "$.unknown"))
+        assertThat(JsonPath.<List<Object>>read(answer.getContentAsString(), "$.unknown"))
                 .isEmpty();
         assertThat(named)
                 .as("exchange '%s', key '%s', headers %s", exchange, key, headers)

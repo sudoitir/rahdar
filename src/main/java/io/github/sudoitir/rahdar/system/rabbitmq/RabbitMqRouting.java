@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.system.rabbitmq;
 import io.github.sudoitir.openbroker.ClusterConnection;
 import io.github.sudoitir.openbroker.model.Resource;
 import io.github.sudoitir.openbroker.model.ResourceClass;
+import io.github.sudoitir.openbroker.model.ResourcePage;
 import io.github.sudoitir.openbroker.model.ResourceQuery;
 import io.github.sudoitir.openbroker.model.RouteEndpoint;
 import io.github.sudoitir.openbroker.model.StandardAttributes;
@@ -15,6 +16,8 @@ import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqRouter.Bound;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqRouter.Exchange;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.RouteStep;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.RoutedQueue;
+import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.RoutingDoubt;
+import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.RoutingDoubt.Doubt;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.RoutingPreview;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.RoutingRequest;
 import java.util.ArrayList;
@@ -37,6 +40,8 @@ public class RabbitMqRouting {
     /** The name the driver gives the exchange that has none. */
     private static final String DEFAULT_EXCHANGE = "amq.default";
 
+    private static final String INTERNAL = "rabbitmq.internal";
+
     private final BrokerGateway gateway;
     private final ClusterAccessGuard access;
 
@@ -51,76 +56,127 @@ public class RabbitMqRouting {
         String start =
                 request.exchange() == null || request.exchange().isBlank() ? DEFAULT_EXCHANGE : request.exchange();
         if (DEFAULT_EXCHANGE.equals(start)) {
-            return byName(connection, vhost, key);
+            return new RoutingPreview(byName(connection, vhost, key), null, List.of());
         }
 
-        RabbitMqReads.Found exchanges = read(connection, RabbitMqIds.EXCHANGE, vhost);
-        List<Exchange> known =
-                exchanges.items().stream().map(RabbitMqRouting::exchange).toList();
-        if (known.stream().noneMatch(e -> e.name().equals(start))) {
-            throw new NotFoundException("exchange", start);
+        List<Resource> exchanges = whole(connection, of(RabbitMqIds.EXCHANGE, vhost));
+        Resource first = exchanges.stream()
+                .filter(e -> e.id().name().equals(start))
+                .findFirst()
+                .orElseThrow(() -> new NotFoundException("exchange", start));
+        if (RabbitMqReads.flag(first, INTERNAL)) {
+            return new RoutingPreview(
+                    List.of(), "Exchange " + start + " is internal: only other exchanges can send to it.", List.of());
         }
-        RabbitMqReads.Found toQueues = read(connection, RabbitMqIds.BINDING, vhost);
-        RabbitMqReads.Found toExchanges = read(connection, RabbitMqIds.EXCHANGE_BINDING, vhost);
-        List<Bound> bindings = Stream.concat(toQueues.items().stream(), toExchanges.items().stream())
+        List<Bound> bindings = Stream.of(RabbitMqIds.BINDING, RabbitMqIds.EXCHANGE_BINDING)
+                .flatMap(kind -> whole(connection, of(kind, vhost)).stream())
                 .map(RabbitMqRouting::bound)
                 .toList();
-
-        List<String> unknown = new ArrayList<>();
-        if (exchanges.truncated() || toQueues.truncated() || toExchanges.truncated()) {
-            unknown.add("Only the first %,d exchanges and bindings were read, so more queues may get it."
-                    .formatted(RabbitMqReads.CAP));
-        }
-        RabbitMqRouter router =
-                new RabbitMqRouter(known, bindings, name -> policyAlternate(connection, vhost, name, unknown));
+        boolean mayReadPolicies = access.holds(clusterId, RabbitMqModule.POLICY_READ);
+        List<RoutingDoubt> doubts = new ArrayList<>();
+        RabbitMqRouter router = new RabbitMqRouter(
+                exchanges.stream().map(RabbitMqRouting::exchange).toList(),
+                bindings,
+                name -> policyAlternate(connection, vhost, name, mayReadPolicies, doubts));
         RoutingPreview routed = router.route(start, key, request.headers() == null ? Map.of() : request.headers());
-        unknown.addAll(routed.unknown());
-        return new RoutingPreview(routed.queues(), unknown);
+        return new RoutingPreview(
+                routed.queues(),
+                null,
+                Stream.concat(doubts.stream(), routed.unknown().stream()).toList());
     }
 
     /** The default exchange sends a message to the queue its key names. */
-    private static RoutingPreview byName(ClusterConnection connection, Map<String, String> vhost, String key) {
-        RabbitMqReads.Found queues = RabbitMqReads.all(
-                connection,
-                ResourceQuery.of(ResourceClass.SUBSCRIPTION).where(vhost).project(Set.of(RabbitMqIds.DURABLE)));
-        List<RoutedQueue> named = queues.items().stream()
+    private static List<RoutedQueue> byName(ClusterConnection connection, Map<String, String> vhost, String key) {
+        if (key.isEmpty()) {
+            return List.of();
+        }
+        ResourceQuery query = ResourceQuery.of(ResourceClass.SUBSCRIPTION)
+                .where(vhost)
+                .named(key)
+                .project(Set.of(RabbitMqIds.DURABLE));
+        return whole(connection, query).stream()
+                // The query reads * and ? as wildcards; a queue's name may contain either.
                 .filter(q -> q.id().name().equals(key))
                 .map(q -> new RoutedQueue(q.id().format(), key, List.of(new RouteStep(DEFAULT_EXCHANGE, key, false))))
                 .toList();
-        return new RoutingPreview(
-                named,
-                named.isEmpty() && queues.truncated()
-                        ? List.of("Only the first %,d queues were read, so one of this name may exist."
-                                .formatted(RabbitMqReads.CAP))
-                        : List.of());
     }
 
-    /** The alternate exchange of the policy that applies; one that cannot be read is said to be unknown. */
+    /** The alternate exchange of the policy that applies; a doubt about which one that is goes to the caller. */
     private static Optional<String> policyAlternate(
-            ClusterConnection connection, Map<String, String> vhost, String exchange, List<String> unknown) {
-        try {
-            RabbitMqReads.Found policies = read(connection, RabbitMqIds.POLICY, vhost);
-            return PolicyMatches.winner(
-                            new PolicyMatches.Candidate(PolicyMatches.EXCHANGE, exchange),
-                            policies.items().stream()
-                                    .map(RabbitMqPolicies::matched)
-                                    .toList())
-                    .flatMap(won -> policies.items().stream()
-                            .filter(p -> p.id().name().equals(won.name()))
-                            .findFirst())
-                    .map(p -> RabbitMqReads.text(p, RabbitMqIds.DEFINITION_PREFIX + "alternate-exchange"))
-                    .filter(definition -> !definition.isEmpty())
-                    // The driver keeps a policy's definition as the JSON it is written in.
-                    .map(definition -> JsonMapper.shared().readTree(definition).asString());
-        } catch (NotFoundException | BrokerConnectionException _) {
-            unknown.add("The policies could not be read, so exchange " + exchange
-                    + " may have an alternate exchange that takes the message.");
+            ClusterConnection connection,
+            Map<String, String> vhost,
+            String exchange,
+            boolean mayRead,
+            List<RoutingDoubt> doubts) {
+        if (!mayRead) {
+            doubts.add(new RoutingDoubt(
+                    Doubt.POLICIES_UNREAD,
+                    exchange,
+                    "You may not read this cluster's policies, and one may give exchange " + exchange
+                            + " an alternate exchange that takes the message."));
             return Optional.empty();
         }
+        List<Resource> policies;
+        try {
+            policies = whole(connection, of(RabbitMqIds.POLICY, vhost));
+        } catch (NotFoundException | BrokerConnectionException _) {
+            doubts.add(new RoutingDoubt(
+                    Doubt.POLICIES_UNREAD,
+                    exchange,
+                    "The policies could not be read, and one may give exchange " + exchange
+                            + " an alternate exchange that takes the message."));
+            return Optional.empty();
+        }
+        PolicyMatches.Standing standing = PolicyMatches.standing(
+                new PolicyMatches.Candidate(PolicyMatches.EXCHANGE, exchange),
+                policies.stream().map(RabbitMqPolicies::matched).toList());
+        Optional<String> alternate = standing.winner().flatMap(won -> alternateOf(policies, won));
+        List<String> rivals = standing.rivals().stream()
+                .filter(rival -> !alternateOf(policies, rival).equals(alternate))
+                .map(PolicyMatches.Policy::name)
+                .toList();
+        if (!rivals.isEmpty()) {
+            doubts.add(new RoutingDoubt(
+                    Doubt.POLICY_UNCERTAIN,
+                    exchange,
+                    "Policy " + String.join(", ", rivals) + " may apply to exchange " + exchange
+                            + " and give it another alternate exchange."));
+        }
+        return alternate;
     }
 
-    private static RabbitMqReads.Found read(ClusterConnection connection, String kind, Map<String, String> vhost) {
-        return RabbitMqReads.all(connection, RabbitMqReads.of(RabbitMqIds.kind(kind), vhost));
+    private static Optional<String> alternateOf(List<Resource> policies, PolicyMatches.Policy policy) {
+        return policies.stream()
+                .filter(p -> p.id().name().equals(policy.name()))
+                .map(p -> RabbitMqReads.text(p, RabbitMqIds.DEFINITION_PREFIX + "alternate-exchange"))
+                .filter(definition -> !definition.isEmpty())
+                // The driver keeps a policy's definition as the JSON it is written in.
+                .map(definition -> JsonMapper.shared().readTree(definition).asString())
+                .findFirst();
+    }
+
+    private static ResourceQuery of(String kind, Map<String, String> vhost) {
+        return RabbitMqReads.of(RabbitMqIds.kind(kind), vhost);
+    }
+
+    /**
+     * Everything the query selects, and no page of it: the management API gives bindings and policies whole for every
+     * page, and an answer from a part of them could name queues that get nothing.
+     */
+    private static List<Resource> whole(ClusterConnection connection, ResourceQuery query) {
+        return RabbitMqFailures.call(() -> {
+            List<Resource> out = new ArrayList<>();
+            Optional<String> next = Optional.empty();
+            do {
+                ResourcePage page = connection
+                        .resources()
+                        .read(next.map(query::continueFrom).orElse(query))
+                        .orThrow();
+                out.addAll(page.items());
+                next = page.continueToken();
+            } while (next.isPresent());
+            return out;
+        });
     }
 
     private static Exchange exchange(Resource resource) {

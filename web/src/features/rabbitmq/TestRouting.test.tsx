@@ -61,11 +61,32 @@ describe('testing a routing key', () => {
   });
 
   it('never says that no queue would get it when the exchange chooses by itself', async () => {
-    answers(() => ({ queues: [], unknown: ['Exchange events is of type x-random.'] }));
+    answers(() => ({
+      queues: [],
+      unknown: [{ code: 'EXCHANGE_TYPE', exchange: 'events', detail: 'Exchange events is of type x-random.' }],
+    }));
     show();
     expect(await screen.findByText('Cannot tell which queues')).toBeInTheDocument();
     expect(screen.getByText('Exchange events is of type x-random.')).toBeInTheDocument();
     expect(screen.queryByText('No queue would get it')).not.toBeInTheDocument();
+  });
+
+  it('says that the broker refuses a message for an internal exchange', async () => {
+    answers(() => ({ queues: [], refused: 'Exchange events is internal.', unknown: [] }));
+    show();
+    expect(await screen.findByText('RabbitMQ would refuse it')).toBeInTheDocument();
+    expect(screen.getByText('Exchange events is internal.')).toBeInTheDocument();
+    expect(screen.queryByText('No queue would get it')).not.toBeInTheDocument();
+  });
+
+  it('marks the last answer as outdated from the first letter of another key', async () => {
+    answers(() => ({ queues: [{ id: 'rabbitmq.stream/orders/eu', name: 'eu', path: [] }], unknown: [] }));
+    const user = userEvent.setup();
+    show();
+    expect(await screen.findByText('Goes to')).toBeInTheDocument();
+    await user.type(screen.getByRole('textbox', { name: 'Routing key' }), 'a');
+    expect(screen.getByText('Checking…')).toBeInTheDocument();
+    expect(await screen.findByText('Goes to')).toBeInTheDocument();
   });
 
   it('says why when the broker could not be asked', async () => {

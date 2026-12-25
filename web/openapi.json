@@ -60278,6 +60278,23 @@
         },
         "required" : [ "id", "name", "path" ]
       },
+      "RoutingDoubt" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "enum" : [ "EXCHANGE_TYPE", "POLICIES_UNREAD", "POLICY_UNCERTAIN" ]
+          },
+          "exchange" : {
+            "type" : "string",
+            "description" : "The exchange whose choice is in doubt."
+          },
+          "detail" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "detail", "exchange" ]
+      },
       "RoutingPreview" : {
         "type" : "object",
         "properties" : {
@@ -60288,11 +60305,15 @@
               "$ref" : "#/components/schemas/RoutedQueue"
             }
           },
+          "refused" : {
+            "type" : [ "string", "null" ],
+            "description" : "Why RabbitMQ refuses a message published to this exchange; null when it takes it."
+          },
           "unknown" : {
             "type" : "array",
-            "description" : "Why other queues may get it too, one sentence each; empty when the list is complete.",
+            "description" : "Why the list may be wrong; empty when it is certain.",
             "items" : {
-              "type" : "string"
+              "$ref" : "#/components/schemas/RoutingDoubt"
             }
           }
         },

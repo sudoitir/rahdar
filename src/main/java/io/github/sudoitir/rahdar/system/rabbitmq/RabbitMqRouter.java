@@ -2,6 +2,8 @@ package io.github.sudoitir.rahdar.system.rabbitmq;
 
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.RouteStep;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.RoutedQueue;
+import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.RoutingDoubt;
+import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.RoutingDoubt.Doubt;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.RoutingPreview;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -39,7 +41,7 @@ final class RabbitMqRouter {
     private final Function<String, Optional<String>> policyAlternate;
 
     private final Map<String, RoutedQueue> queues = new LinkedHashMap<>();
-    private final List<String> unknown = new ArrayList<>();
+    private final List<RoutingDoubt> unknown = new ArrayList<>();
 
     RabbitMqRouter(List<Exchange> exchanges, List<Bound> bindings, Function<String, Optional<String>> policyAlternate) {
         exchanges.forEach(e -> this.exchanges.put(e.name(), e));
@@ -59,8 +61,11 @@ final class RabbitMqRouter {
             }
             Optional<String> type = routedAs(exchange);
             if (type.isEmpty()) {
-                unknown.add("Exchange " + exchange.name() + " is of type " + exchange.type()
-                        + ", whose choice of queues cannot be told in advance.");
+                unknown.add(new RoutingDoubt(
+                        Doubt.EXCHANGE_TYPE,
+                        exchange.name(),
+                        "Exchange " + exchange.name() + " is of type " + exchange.type()
+                                + ", whose choice of queues cannot be told in advance."));
                 continue;
             }
             List<Bound> matched = bindings.stream()
@@ -82,7 +87,7 @@ final class RabbitMqRouter {
                                 work.add(new Stop(a, with(stop.path(), new RouteStep(exchange.name(), "", true)))));
             }
         }
-        return new RoutingPreview(List.copyOf(queues.values()), List.copyOf(unknown));
+        return new RoutingPreview(List.copyOf(queues.values()), null, List.copyOf(unknown));
     }
 
     private Optional<String> alternate(Exchange exchange) {

@@ -9,6 +9,12 @@
   min-block-size: 5rem;
 }
 
+.answer[data-outdated] li,
+.answer[data-outdated] .queue {
+  color: var(--as-text-muted);
+  font-weight: inherit;
+}
+
 .queues {
   display: grid;
   grid-template-columns: fit-content(50%) 1fr;

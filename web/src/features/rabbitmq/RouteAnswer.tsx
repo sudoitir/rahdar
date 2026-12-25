@@ -28,14 +28,24 @@ function Way({ path }: Readonly<{ path: RoutedQueue['path'] }>) {
 export function RouteAnswer({ clusterId, message }: Readonly<{ clusterId: string; message: RoutingRequest }>) {
   // Typing settles first: each answer reads the virtual host's bindings from the broker.
   const [settled] = useDebouncedValue(JSON.stringify(message), 500);
-  const routing = useRouting(clusterId, JSON.parse(settled) as RoutingRequest);
-  const { queues = [], unknown = [] } = routing.data ?? {};
+  const asked = JSON.parse(settled) as RoutingRequest;
+  const routing = useRouting(clusterId, asked);
+  const elsewhere = asked.vhost !== message.vhost || asked.exchange !== message.exchange;
+  const outdated = settled !== JSON.stringify(message) || routing.isPlaceholderData;
+  const { queues = [], unknown = [], refused } = routing.data ?? {};
 
   let answer;
-  if (routing.isError) {
-    answer = <Text size="sm">{`Could not tell which queues get it: ${routing.error.message}`}</Text>;
-  } else if (!routing.data) {
+  if (elsewhere || (!routing.data && !routing.isError)) {
     answer = <LoadingState variant="inline" label="Finding the queues" />;
+  } else if (routing.isError) {
+    answer = <Text size="sm">{`Could not tell which queues get it: ${routing.error.message}`}</Text>;
+  } else if (refused) {
+    answer = (
+      <>
+        <StatusBadge tone="warning">RabbitMQ would refuse it</StatusBadge>
+        <Text size="sm">{refused}</Text>
+      </>
+    );
   } else if (queues.length === 0) {
     answer = (
       <StatusBadge tone="warning">
@@ -54,18 +64,22 @@ export function RouteAnswer({ clusterId, message }: Readonly<{ clusterId: string
       </ul>
     );
   }
+  let heading = queues.length > 1 ? `Goes to ${formatNumber(queues.length)} queues` : 'Goes to';
+  if (outdated) heading = 'Checking…';
   return (
-    <output className={classes.answer} aria-busy={routing.isFetching}>
+    <output className={classes.answer} aria-busy={outdated || routing.isFetching} data-outdated={outdated || undefined}>
       <Text size="xs" c="dimmed">
-        {queues.length > 1 ? `Goes to ${formatNumber(queues.length)} queues` : 'Goes to'}
+        {heading}
       </Text>
       <Stack gap="xs">
         {answer}
-        {unknown.map((reason) => (
-          <Text key={reason} size="sm">
-            {reason}
-          </Text>
-        ))}
+        {elsewhere
+          ? null
+          : unknown.map((doubt) => (
+              <Text key={`${doubt.code} ${doubt.exchange}`} size="sm">
+                {doubt.detail}
+              </Text>
+            ))}
       </Stack>
     </output>
   );

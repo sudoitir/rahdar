@@ -9755,11 +9755,20 @@ export interface components {
             /** @description The exchanges the message goes through, first to last. */
             path: components["schemas"]["RouteStep"][];
         };
+        RoutingDoubt: {
+            /** @enum {string} */
+            code: "EXCHANGE_TYPE" | "POLICIES_UNREAD" | "POLICY_UNCERTAIN";
+            /** @description The exchange whose choice is in doubt. */
+            exchange: string;
+            detail: string;
+        };
         RoutingPreview: {
             /** @description The queues that would get the message, once each. */
             queues: components["schemas"]["RoutedQueue"][];
-            /** @description Why other queues may get it too, one sentence each; empty when the list is complete. */
-            unknown: string[];
+            /** @description Why RabbitMQ refuses a message published to this exchange; null when it takes it. */
+            refused?: string | null;
+            /** @description Why the list may be wrong; empty when it is certain. */
+            unknown: components["schemas"]["RoutingDoubt"][];
         };
         QueueRequest: {
             vhost: string;
