@@ -289,6 +289,12 @@ public class KafkaQuotas {
         return quotas;
     }
 
+    /** The call that writes: opening the quotas fails as a read, before anything is sent. */
+    <T> T change(UUID clusterId, Function<ClientQuotas, T> call) {
+        ClientQuotas quotas = KafkaFailures.call(() -> open(clusterId));
+        return KafkaFailures.change(() -> call.apply(quotas));
+    }
+
     <T> T call(UUID clusterId, Function<ClientQuotas, T> call) {
         try {
             return call.apply(open(clusterId));

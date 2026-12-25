@@ -206,11 +206,7 @@ public class ConnectionOperations {
      * @return true when something was closed; false when the node had nothing left to close
      */
     public boolean close(BrokerTarget node, ResourceId target) {
-        return translated(() -> !node.connection()
-                .operations()
-                .execute(target, new Operation.Close(), node.scope())
-                .orThrow()
-                .alreadyInState());
+        return !node.execute(target, new Operation.Close()).alreadyInState();
     }
 
     // ---- helpers ---------------------------------------------------------

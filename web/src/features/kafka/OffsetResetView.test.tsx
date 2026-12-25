@@ -45,7 +45,13 @@ const PLAN = {
   etag: 'etag-1',
 };
 
-const DONE = { partitions: PLAN.partitions, moved: 2, movedTopics: ['orders'], notMovedTopics: [] };
+const DONE = {
+  partitions: PLAN.partitions,
+  moved: 2,
+  movedTopics: ['orders'],
+  notMovedTopics: [],
+  unconfirmedTopics: [],
+};
 
 /** The operation of a reset, as its page reads it. */
 const ran = (group = 'billing') =>
@@ -311,5 +317,21 @@ describe('resetting the offsets of a group', () => {
 
     expect(await screen.findByText('A share group has no offsets to reset.')).toBeInTheDocument();
     expect(asked).toEqual([]);
+  });
+
+  it('names a topic the cluster did not confirm apart from one that did not move', async () => {
+    serve({
+      reset: () =>
+        HttpResponse.json({
+          ...DONE,
+          unconfirmedTopics: ['payments'],
+          notMovedTopics: ['refunds'],
+          failure: 'Nothing answered in time.',
+        }),
+    });
+    renderAppAt(`${RESET}?to=earliest`);
+    await holdButton(await hold());
+    expect(await screen.findByText('Not confirmed')).toBeInTheDocument();
+    expect(screen.getByText('1 of 3 topics moved')).toBeInTheDocument();
   });
 });

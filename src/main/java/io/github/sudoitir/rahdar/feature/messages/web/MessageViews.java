@@ -563,8 +563,8 @@ public final class MessageViews {
             List<PartitionResume> resume) {}
 
     /**
-     * A send whose outcome is unknown (HTTP 202): the message left, and the broker's confirmation never came
-     * back, so it may or may not be on the broker. Look for it before sending it again (ADR-0211).
+     * A send or a change whose outcome is unknown (HTTP 202): it left, and the broker's confirmation never came
+     * back, so it may or may not have happened. Check before sending it again (ADR-0211).
      *
      * @param inDoubt always true, so a client can tell this from an affected count
      * @param detail what happened and what to do next
@@ -572,7 +572,9 @@ public final class MessageViews {
     public record InDoubtView(
             @Schema(requiredMode = REQUIRED) boolean inDoubt,
             @Schema(requiredMode = REQUIRED) String detail,
-            @Schema(requiredMode = REQUIRED) UUID node) {}
+
+            @Schema(nullable = true, description = "The node acted on; null where the system has none.")
+            UUID node) {}
 
     /** The result of a mutation: the broker's own affected count (not a dry-run estimate). */
     public record AffectedView(
@@ -590,16 +592,30 @@ public final class MessageViews {
             long skippedCount) {}
 
     /**
-     * An operation by ids that stopped part-way. Some messages were acted on, so this is never
-     * reported as a plain failure: the operator needs to know what already changed.
+     * An operation that did not reach every message, or not surely. It is never reported as a plain failure: the
+     * operator needs to know what already changed. An operation by ids that the broker did not confirm always
+     * answers with this, so the ids to check are named.
      *
      * @param affectedCount how many were acted on
-     * @param notDone every id that was not acted on: refused by the broker, or never sent after the failure
-     * @param error why it stopped
+     * @param notDone every id that was not acted on: gone, refused by the broker, or never sent
+     * @param unconfirmed every id that was sent and not confirmed, which may have been acted on
+     * @param error why
      */
     public record PartialView(
             @Schema(requiredMode = REQUIRED) long affectedCount,
-            @Schema(requiredMode = REQUIRED) List<String> notDone,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "Ids that were not acted on: gone, refused by the broker, or never sent. A message"
+                            + " that is not acted on does not stop the rest.")
+            List<String> notDone,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "Ids the broker did not confirm: each may have been acted on. Check before trying"
+                            + " them again.")
+            List<String> unconfirmed,
+
             @Schema(requiredMode = REQUIRED) String error,
             @Schema(requiredMode = REQUIRED) boolean partial,
             @Schema(requiredMode = REQUIRED) UUID node) {}

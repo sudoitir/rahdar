@@ -19,6 +19,11 @@ final class KafkaFailures {
         }
     }
 
+    /** The call that writes; one the cluster did not confirm is in doubt ({@link BrokerFailures#change}). */
+    static <T> T change(Supplier<T> call) {
+        return BrokerFailures.change(call, KafkaFailures::translate);
+    }
+
     static RuntimeException translate(BrokerException e) {
         return switch (e.status()) {
             case FAILED_PRECONDITION ->

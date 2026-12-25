@@ -4,12 +4,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.openbroker.ClusterConnection;
+import io.github.sudoitir.openbroker.Dispatch;
 import io.github.sudoitir.openbroker.Partial;
 import io.github.sudoitir.openbroker.messaging.Position;
 import io.github.sudoitir.openbroker.model.ResourceId;
@@ -21,6 +26,7 @@ import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.gate.WayBack;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
+import io.github.sudoitir.rahdar.support.Unanswered;
 import io.github.sudoitir.rahdar.system.kafka.KafkaOffsetResets.OffsetResetParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaOffsets.Plan;
 import io.github.sudoitir.rahdar.system.kafka.KafkaPublishedOperations.OffsetResetInput;
@@ -139,5 +145,34 @@ class KafkaOffsetResetsTest {
         assertThat(resets.estimate(new OffsetResetParams(CLUSTER, "g", null, "earliest", null, "etag", null))
                         .detail())
                 .isEqualTo("Skips 0 records and reads 26 records again.");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void aTopicTheClusterDidNotConfirmIsNamedApartFromTheMovedAndTheUntouched() {
+        when(operations.execute(any(), any(), any(), any()))
+                .thenReturn(Partial.complete(mock(OperationResult.class), List.of()))
+                .thenThrow(Unanswered.timeout(Dispatch.IN_DOUBT));
+
+        OffsetResult result = resets.reset(CLUSTER, "g", new OffsetRequest(null, "earliest", null, "etag"));
+
+        assertThat(result.movedTopics()).containsExactly("a");
+        assertThat(result.unconfirmedTopics()).containsExactly("b");
+        assertThat(result.notMovedTopics()).containsExactly("c");
+        assertThat(result.failure()).contains(Unanswered.ADVICE);
+        verify(operations, times(2)).execute(any(), any(), any(), any());
+        verify(audit).inDoubt(any(), eq(1L), contains(Unanswered.WORDS), any());
+        verify(audit, never()).finish(any(), anyBoolean(), anyLong(), any(), any());
+    }
+
+    @Test
+    void aTimeoutBeforeTheResetLeftIsFailed() {
+        when(operations.execute(any(), any(), any(), any())).thenThrow(Unanswered.timeout(Dispatch.NOT_SENT));
+
+        OffsetRequest earliest = new OffsetRequest(null, "earliest", null, "etag");
+        assertThatThrownBy(() -> resets.reset(CLUSTER, "g", earliest)).isInstanceOf(RuntimeException.class);
+
+        verify(audit).fail(any(), any());
+        verify(audit, never()).inDoubt(any(), anyLong(), any(), any());
     }
 }

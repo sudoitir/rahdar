@@ -21,9 +21,11 @@ import io.github.sudoitir.openbroker.messaging.SendTarget;
 import io.github.sudoitir.openbroker.model.ResourceClass;
 import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.openbroker.model.Scope;
+import io.github.sudoitir.openbroker.operation.Operations;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
 import io.github.sudoitir.rahdar.support.Targets;
+import io.github.sudoitir.rahdar.support.Unanswered;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -134,5 +136,17 @@ class BrokerMessagesInDoubtTest {
                 UUID.randomUUID(),
                 ResourceRef.destination("orders"),
                 SentMessages.of(MessageKind.TEXT, true, "x", Map.of(), Map.of()));
+    }
+
+    @Test
+    void aPurgeIsInDoubtOnlyWhenItMayHaveLeft() {
+        Operations operations = mock(Operations.class);
+        when(connection.operations()).thenReturn(operations);
+        when(operations.execute(any(), any(), any(), any()))
+                .thenThrow(Unanswered.timeout(Dispatch.IN_DOUBT), Unanswered.timeout(Dispatch.NOT_SENT));
+
+        assertThatThrownBy(() -> messages.purgeLog(clusterId, ORDERS, "e1")).isInstanceOf(ChangeInDoubtException.class);
+        assertThatThrownBy(() -> messages.purgeLog(clusterId, ORDERS, "e1"))
+                .isExactlyInstanceOf(BrokerConnectionException.class);
     }
 }

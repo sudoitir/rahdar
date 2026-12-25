@@ -4,6 +4,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -26,6 +27,7 @@ import io.github.sudoitir.rahdar.platform.clusters.ClusterLock;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterOwnership;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeEntity;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
+import io.github.sudoitir.rahdar.support.Unanswered;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -140,6 +142,19 @@ class CaptureReconcilerTest {
 
         verify(tap).install(any(), any(), eq(INSTANCE), any());
         verify(consumers).start(any());
+    }
+
+    @Test
+    void aTapTheBrokerDidNotConfirmIsAuditedInDoubtAndTriedOnTheNextPass() {
+        when(tap.installedNames(any(), any(), eq(INSTANCE))).thenReturn(List.of());
+        doThrow(Unanswered.change()).when(tap).install(any(), any(), eq(INSTANCE), any());
+
+        reconciler.reconcile();
+        reconciler.reconcile();
+
+        verify(audit, Mockito.times(2)).inDoubt(any(), anyString());
+        verify(audit, never()).fail(any(), any());
+        verify(tap, Mockito.times(2)).install(any(), any(), eq(INSTANCE), any());
     }
 
     @Test

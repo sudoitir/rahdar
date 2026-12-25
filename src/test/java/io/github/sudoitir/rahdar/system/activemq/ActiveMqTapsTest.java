@@ -1,8 +1,23 @@
 package io.github.sudoitir.rahdar.system.activemq;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
+import io.github.sudoitir.openbroker.BrokerException;
+import io.github.sudoitir.openbroker.ClusterConnection;
+import io.github.sudoitir.openbroker.Dispatch;
+import io.github.sudoitir.openbroker.ErrorInfo;
+import io.github.sudoitir.openbroker.ErrorReasons;
+import io.github.sudoitir.openbroker.Status;
+import io.github.sudoitir.openbroker.operation.Operations;
+import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
+import io.github.sudoitir.rahdar.platform.broker.ChangeInDoubtException;
 import io.github.sudoitir.rahdar.platform.broker.MessageTaps;
+import io.github.sudoitir.rahdar.support.Unanswered;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -32,6 +47,27 @@ class ActiveMqTapsTest {
         assertThat(ActiveMqTaps.tapOf("orders.in")).isNull();
         assertThat(ActiveMqTaps.tapOf("Consumer.rahdar-abc-x.VirtualTopic.Mirror.orders"))
                 .isNull();
+    }
+
+    @Test
+    void aHoldingQueueWhoseRemovalWasNotConfirmedIsInDoubtAndOneThatIsGoneIsRemoved() {
+        UUID cluster = UUID.randomUUID();
+        BrokerGateway gateway = mock(BrokerGateway.class);
+        ClusterConnection connection = mock(ClusterConnection.class);
+        Operations operations = mock(Operations.class);
+        when(gateway.cluster(cluster)).thenReturn(connection);
+        when(connection.operations()).thenReturn(operations);
+        when(operations.execute(any(), any(), any()))
+                .thenThrow(Unanswered.timeout(Dispatch.IN_DOUBT))
+                .thenThrow(new BrokerException(
+                        Status.NOT_FOUND, ErrorInfo.of(ErrorReasons.RESOURCE_GONE), Dispatch.REJECTED, null, "gone"));
+        ActiveMqTaps live = new ActiveMqTaps(gateway);
+        UUID node = UUID.randomUUID();
+        String queue = live.holdingQueue(TAP);
+
+        assertThatThrownBy(() -> live.remove(cluster, node, TAP, queue, true))
+                .isInstanceOf(ChangeInDoubtException.class);
+        assertThatCode(() -> live.remove(cluster, node, TAP, queue, true)).doesNotThrowAnyException();
     }
 
     @Test

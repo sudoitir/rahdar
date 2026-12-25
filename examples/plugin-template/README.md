@@ -81,7 +81,7 @@ update signed by a different trusted key is allowed, but the installer must conf
 3. Keep to your namespace. Rahdar refuses a plugin whose classes are outside its `basePackage`, whose API is
    outside `/api/v1/p/<id>` and `/api/v1/clusters/{clusterId}/p/<id>`, whose routes are outside `p/<id>`, or
    whose permissions, settings, topics and tools are not prefixed with its id.
-4. Use only types marked `@PluginApi` from Rahdar: those are kept stable within a contract version. Anything
+4. Use only types marked `@PluginApi` from Rahdar: those are kept stable, and Rahdar checks that your code still fits. Anything
    else can change in any release.
 
 ## Rules worth knowing before you write code

@@ -1,7 +1,11 @@
 package io.github.sudoitir.rahdar.platform.clusters;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
@@ -20,10 +24,13 @@ import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnections;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.clusters.BrokerCommands.Command;
+import io.github.sudoitir.rahdar.platform.clusters.LifecycleOutcome.NodeOutcome;
 import io.github.sudoitir.rahdar.platform.clusters.LifecycleOutcome.NodeStatus;
+import io.github.sudoitir.rahdar.support.Unanswered;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 import org.springframework.security.access.AccessDeniedException;
@@ -160,5 +167,64 @@ class BrokerCommandsRefusalTest {
         assertThatThrownBy(() -> commands.run(command)).isInstanceOf(NotFoundException.class);
 
         verify(audit).refuse(eq(event), any());
+    }
+
+    @Test
+    void aNodeThatDidNotConfirmIsCountedApartFromTheOnesAppliedAndFailed() {
+        LifecycleOutcome outcome =
+                runOver(NodeStatus.APPLIED, Unanswered.change(), Unanswered.notSent(), NodeStatus.APPLIED);
+
+        assertThat(outcome.nodes())
+                .extracting(NodeOutcome::status)
+                .containsExactly(NodeStatus.APPLIED, NodeStatus.IN_DOUBT, NodeStatus.FAILED, NodeStatus.APPLIED);
+        assertThat(outcome.nodes().get(1).error()).contains(Unanswered.ADVICE);
+        verify(audit).inDoubt(eq(event), anyLong(), contains("b: The broker did not confirm"), any());
+        verify(audit, never()).finish(any(), anyBoolean(), anyLong(), any(), any());
+    }
+
+    @Test
+    void aNodeThatWasNeverReachedIsFailed() {
+        LifecycleOutcome outcome = runOver(NodeStatus.APPLIED, Unanswered.notSent());
+
+        assertThat(outcome.nodes())
+                .extracting(NodeOutcome::status)
+                .containsExactly(NodeStatus.APPLIED, NodeStatus.FAILED);
+        verify(audit).finish(eq(event), eq(true), anyLong(), contains(Unanswered.WORDS), any());
+        verify(audit, never()).inDoubt(any(), anyLong(), any(), any());
+    }
+
+    @Test
+    void aRefusalThatStopsTheCommandAfterANodeInDoubtLeavesItInDoubt() {
+        assertThatThrownBy(() -> runOver(Unanswered.change(), new IllegalArgumentException("not on this kind")))
+                .hasMessage("not on this kind");
+
+        verify(audit).inDoubt(eq(event), eq(0L), contains("not on this kind"), any());
+        verify(audit, never()).fail(any(), any());
+    }
+
+    /** Runs a command over one live node for each answer: a status, or what the node's call throws. */
+    private LifecycleOutcome runOver(Object... answers) {
+        when(audit.begin(any(), any(), any(), any(), any(), any(), any(), eq(false)))
+                .thenReturn(event);
+        List<ClusterNode> live = Stream.of("a", "b", "c", "d")
+                .limit(answers.length)
+                .map(BrokerCommandsRefusalTest::node)
+                .toList();
+        when(nodes.nodes(CLUSTER)).thenReturn(live);
+        AtomicInteger calls = new AtomicInteger();
+        return commands.run(Command.builder()
+                .clusterId(CLUSTER)
+                .feature("subscriptions.manage")
+                .permission("subscription:purge")
+                .auditAction("PURGE_QUEUE")
+                .targetType("QUEUE")
+                .targetName("orders.in")
+                .action(node -> {
+                    if (answers[calls.getAndIncrement()] instanceof NodeStatus status) {
+                        return status;
+                    }
+                    throw (RuntimeException) answers[calls.get() - 1];
+                })
+                .build());
     }
 }

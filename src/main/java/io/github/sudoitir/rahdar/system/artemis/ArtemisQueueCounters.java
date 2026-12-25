@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.system.artemis;
 
+import io.github.sudoitir.rahdar.platform.broker.BrokerFailures;
 import io.github.sudoitir.rahdar.platform.broker.BrokerTarget;
 import io.github.sudoitir.rahdar.platform.broker.QueueCounters;
 import java.util.List;
@@ -24,7 +25,10 @@ class ArtemisQueueCounters implements QueueCounters {
         ArtemisNode client = nodes.on(node);
         List<String> mbeans = client.search(MBeanNames.queuePattern(client.resolveBrokerObjectName(), queue));
         for (String mbean : mbeans) {
-            ops.resetMessageCounter(client, mbean);
+            BrokerFailures.change(() -> {
+                ops.resetMessageCounter(client, mbean);
+                return null;
+            });
         }
     }
 }

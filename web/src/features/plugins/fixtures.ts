@@ -55,6 +55,8 @@ export function plan(over: Partial<PluginPlanView> = {}): PluginPlanView {
       identityProvidersRemoved: [],
       auditAdded: [],
       auditRemoved: [],
+      clusterKindsAdded: [],
+      clusterKindsRemoved: [],
     },
     rolesLosingPermission: {},
     compatible: true,

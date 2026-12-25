@@ -42,6 +42,7 @@ public class PluginMetrics implements PluginBridge {
     /** A declared metric of a running plugin. */
     public record Declared(String plugin, PluginDescriptor.Metric metric) {}
 
+    /** @param sources the sources of broker metrics, the only ones a broker's scrape asks */
     private record Attached(PluginHandle handle, List<PluginMetricSource> sources) {}
 
     private record Key(UUID clusterId, String metric) {}
@@ -76,7 +77,9 @@ public class PluginMetrics implements PluginBridge {
                 throw new IllegalStateException(
                         "Metric source for \"%s\" names a metric plugin.json does not declare".formatted(metric));
             }
-            sources.add(source);
+            if (PluginDescriptor.Metric.BROKER.equals(declared.get(metric).target())) {
+                sources.add(source);
+            }
         }
         attached.put(handle.id(), new Attached(handle, List.copyOf(sources)));
     }
@@ -96,10 +99,12 @@ public class PluginMetrics implements PluginBridge {
         }
     }
 
-    /** The declared metrics of every running plugin. */
+    /** The declared metrics of every running plugin that are of broker clusters, the only ones sampled. */
     public List<Declared> declared() {
         List<Declared> out = new ArrayList<>();
-        attached.forEach((id, a) -> a.handle().descriptor().metrics().forEach(m -> out.add(new Declared(id, m))));
+        attached.forEach((id, a) -> a.handle().descriptor().metrics().stream()
+                .filter(m -> PluginDescriptor.Metric.BROKER.equals(m.target()))
+                .forEach(m -> out.add(new Declared(id, m))));
         return out;
     }
 
@@ -136,7 +141,8 @@ public class PluginMetrics implements PluginBridge {
                 try {
                     metric = call(a.handle(), source::metric);
                     Map<String, Double> values = new HashMap<>();
-                    Map<String, Double> sampled = call(a.handle(), () -> source.sample(clusterId));
+                    Map<String, Double> sampled =
+                            call(a.handle(), () -> source.sample(new MetricTarget.Broker(clusterId)));
                     if (sampled != null) {
                         sampled.forEach((subject, value) -> {
                             if (subject != null && value != null && Double.isFinite(value)) {

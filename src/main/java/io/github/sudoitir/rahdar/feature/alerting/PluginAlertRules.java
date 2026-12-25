@@ -10,8 +10,10 @@ import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterRegistered;
 import io.github.sudoitir.rahdar.platform.clusters.RegisteredCluster;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -55,7 +57,14 @@ class PluginAlertRules implements PluginBridge {
     }
 
     private void seed(UUID clusterId, PluginDescriptor descriptor) {
+        Set<String> ofBrokers = descriptor.metrics().stream()
+                .filter(m -> PluginDescriptor.Metric.BROKER.equals(m.target()))
+                .map(PluginDescriptor.Metric::name)
+                .collect(Collectors.toSet());
         for (PluginDescriptor.AlertRule rule : descriptor.alertRules()) {
+            if (!ofBrokers.contains(rule.metric())) {
+                continue;
+            }
             tx.executeWithoutResult(status -> {
                 int claimed = jdbc.update(
                         "INSERT INTO alert_rule_seed (plugin_id, seed_key, cluster_id) VALUES (?, ?, ?)"

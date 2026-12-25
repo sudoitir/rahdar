@@ -2,7 +2,6 @@ package io.github.sudoitir.rahdar.platform.broker;
 
 import io.github.sudoitir.openbroker.BrokerException;
 import io.github.sudoitir.openbroker.ClusterConnection;
-import io.github.sudoitir.openbroker.Dispatch;
 import io.github.sudoitir.openbroker.ErrorReasons;
 import io.github.sudoitir.openbroker.NodeId;
 import io.github.sudoitir.openbroker.Status;
@@ -37,6 +36,7 @@ import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.openbroker.model.Scope;
 import io.github.sudoitir.openbroker.model.Shard;
 import io.github.sudoitir.openbroker.operation.Operation;
+import io.github.sudoitir.openbroker.operation.Operations;
 import io.github.sudoitir.openbroker.operation.Precondition;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
@@ -291,7 +291,7 @@ public class BrokerMessages {
             try {
                 receipt = c.messages().send(sendTarget(c, target), Scope.node(BrokerGateway.idOf(nodeId)), message);
             } catch (BrokerException e) {
-                if (e.dispatch() == Dispatch.IN_DOUBT) {
+                if (BrokerFailures.unanswered(e)) {
                     throw new SendInDoubtException(IN_DOUBT, e);
                 }
                 throw e;
@@ -346,7 +346,7 @@ public class BrokerMessages {
             try {
                 return c.messages().send(to, Scope.whole(), message).messageId();
             } catch (BrokerException e) {
-                if (e.dispatch() == Dispatch.IN_DOUBT) {
+                if (BrokerFailures.unanswered(e)) {
                     throw new SendInDoubtException(IN_DOUBT, e);
                 }
                 if (ErrorReasons.NOT_ROUTED.equals(e.reason())) {
@@ -417,7 +417,7 @@ public class BrokerMessages {
             try {
                 receipt = c.messages().send(to, Scope.whole(), message);
             } catch (BrokerException e) {
-                if (e.dispatch() == Dispatch.IN_DOUBT) {
+                if (BrokerFailures.unanswered(e)) {
                     throw new SendInDoubtException(IN_DOUBT, e);
                 }
                 throw e;
@@ -507,9 +507,9 @@ public class BrokerMessages {
             List<MessageRef> refs = ids.stream()
                     .map(m -> new MessageRef(id, Shard.node(node), m))
                     .toList();
-            return c.messages()
+            return changed(() -> c.messages()
                     .bulk(id, Scope.node(node), new Selection.ById(Set.copyOf(refs)), action)
-                    .orThrow();
+                    .orThrow());
         });
     }
 
@@ -524,9 +524,10 @@ public class BrokerMessages {
             Selection selection = filter(c, filter)
                     .<Selection>map(f -> new Selection.ByFilter(f, bound))
                     .orElseGet(() -> new Selection.All(bound));
-            return c.messages()
-                    .bulk(queueId(c, queue), Scope.node(BrokerGateway.idOf(nodeId)), selection, action)
-                    .orThrow();
+            ResourceId id = queueId(c, queue);
+            return changed(() -> c.messages()
+                    .bulk(id, Scope.node(BrokerGateway.idOf(nodeId)), selection, action)
+                    .orThrow());
         });
     }
 
@@ -534,13 +535,14 @@ public class BrokerMessages {
     public BulkOutcome byFilter(UUID clusterId, UUID nodeId, String queue, MessageFilter filter, MessageAction action) {
         return translated(() -> {
             ClusterConnection c = gateway.cluster(clusterId);
-            return c.messages()
+            ResourceId id = queueId(c, queue);
+            return changed(() -> c.messages()
                     .bulk(
-                            queueId(c, queue),
+                            id,
                             Scope.node(BrokerGateway.idOf(nodeId)),
                             new Selection.ByFilter(filter, Optional.empty()),
                             action)
-                    .orThrow();
+                    .orThrow());
         });
     }
 
@@ -633,16 +635,14 @@ public class BrokerMessages {
 
     /** Moves the subscription's position to the end of the log, if its state is still the one counted. */
     public long purgeLog(UUID clusterId, ResourceId subscription, String etag) {
-        try {
-            return gateway.cluster(clusterId)
-                    .operations()
-                    .execute(subscription, new Operation.Purge(), Scope.whole(), Precondition.ifMatch(etag))
-                    .orThrow()
-                    .affected()
-                    .orElse(0L);
-        } catch (BrokerException e) {
-            throw refusedPurge(e);
-        }
+        Operations operations = gateway.cluster(clusterId).operations();
+        return BrokerFailures.change(
+                () -> operations
+                        .execute(subscription, new Operation.Purge(), Scope.whole(), Precondition.ifMatch(etag))
+                        .orThrow()
+                        .affected()
+                        .orElse(0L),
+                BrokerMessages::refusedPurge);
     }
 
     private static RuntimeException refusedPurge(BrokerException e) {
@@ -656,11 +656,12 @@ public class BrokerMessages {
     public long purge(UUID clusterId, UUID nodeId, String queue) {
         return translated(() -> {
             ClusterConnection c = gateway.cluster(clusterId);
-            return c.operations()
-                    .execute(queueId(c, queue), new Operation.Purge(), Scope.node(BrokerGateway.idOf(nodeId)))
+            ResourceId id = queueId(c, queue);
+            return changed(() -> c.operations()
+                    .execute(id, new Operation.Purge(), Scope.node(BrokerGateway.idOf(nodeId)))
                     .orThrow()
                     .affected()
-                    .orElse(0L);
+                    .orElse(0L));
         });
     }
 
@@ -774,6 +775,11 @@ public class BrokerMessages {
                 throw new BrokerConnectionException(
                         BrokerConnectionException.Kind.BAD_RESPONSE, "The broker did not count: " + u);
         };
+    }
+
+    /** A change inside {@link #translated}, which words every failure of it but the one in doubt. */
+    private static <T> T changed(Supplier<T> call) {
+        return BrokerFailures.change(call, e -> e);
     }
 
     /**

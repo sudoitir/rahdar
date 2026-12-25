@@ -489,6 +489,7 @@ kernel.audit.AuditService	public void kernel.audit.AuditService.fail(kernel.audi
 kernel.audit.AuditService	public void kernel.audit.AuditService.failPartial(kernel.audit.AuditEvent,long,java.lang.String)
 kernel.audit.AuditService	public void kernel.audit.AuditService.finish(kernel.audit.AuditEvent,boolean,long,java.lang.String,java.lang.Object)
 kernel.audit.AuditService	public void kernel.audit.AuditService.inDoubt(kernel.audit.AuditEvent,java.lang.String)
+kernel.audit.AuditService	public void kernel.audit.AuditService.inDoubt(kernel.audit.AuditEvent,long,java.lang.String,java.lang.Object)
 kernel.audit.AuditService	public void kernel.audit.AuditService.recount(kernel.audit.AuditEvent,long)
 kernel.audit.AuditService	public void kernel.audit.AuditService.refuse(kernel.audit.AuditEvent,java.lang.String)
 kernel.audit.AuditService	public void kernel.audit.AuditService.succeed(kernel.audit.AuditEvent,long)
@@ -1496,8 +1497,33 @@ platform.outbound.PluginOutbound	public java.util.Optional<javax.net.ssl.SSLCont
 platform.outbound.PluginOutbound	public platform.outbound.OutboundHttp platform.outbound.PluginOutbound.http(platform.outbound.HttpSpec)
 platform.outbound.PluginOutbound	public void platform.outbound.PluginOutbound.destroy()
 platform.outbound.PluginOutbound	public void platform.outbound.PluginOutbound.requireAllowed(java.lang.String,java.lang.String)
+platform.scrape.MetricTarget	public abstract sealed interface platform.scrape.MetricTarget
+platform.scrape.MetricTarget$Broker	is a java.lang.Record
+platform.scrape.MetricTarget$Broker	is a platform.scrape.MetricTarget
+platform.scrape.MetricTarget$Broker	public final boolean platform.scrape.MetricTarget$Broker.equals(java.lang.Object)
+platform.scrape.MetricTarget$Broker	public final int platform.scrape.MetricTarget$Broker.hashCode()
+platform.scrape.MetricTarget$Broker	public final java.lang.String platform.scrape.MetricTarget$Broker.toString()
+platform.scrape.MetricTarget$Broker	public java.util.UUID platform.scrape.MetricTarget$Broker.id()
+platform.scrape.MetricTarget$Broker	public platform.scrape.MetricTarget$Broker(java.util.UUID)
+platform.scrape.MetricTarget$Broker	public static final record platform.scrape.MetricTarget$Broker
+platform.scrape.MetricTarget$Cluster	is a java.lang.Record
+platform.scrape.MetricTarget$Cluster	is a platform.scrape.MetricTarget
+platform.scrape.MetricTarget$Cluster	public final boolean platform.scrape.MetricTarget$Cluster.equals(java.lang.Object)
+platform.scrape.MetricTarget$Cluster	public final int platform.scrape.MetricTarget$Cluster.hashCode()
+platform.scrape.MetricTarget$Cluster	public final java.lang.String platform.scrape.MetricTarget$Cluster.toString()
+platform.scrape.MetricTarget$Cluster	public java.lang.String platform.scrape.MetricTarget$Cluster.kind()
+platform.scrape.MetricTarget$Cluster	public java.util.UUID platform.scrape.MetricTarget$Cluster.id()
+platform.scrape.MetricTarget$Cluster	public platform.scrape.MetricTarget$Cluster(java.util.UUID,java.lang.String)
+platform.scrape.MetricTarget$Cluster	public static final record platform.scrape.MetricTarget$Cluster
+platform.scrape.MetricTarget$Installation	is a java.lang.Record
+platform.scrape.MetricTarget$Installation	is a platform.scrape.MetricTarget
+platform.scrape.MetricTarget$Installation	public final boolean platform.scrape.MetricTarget$Installation.equals(java.lang.Object)
+platform.scrape.MetricTarget$Installation	public final int platform.scrape.MetricTarget$Installation.hashCode()
+platform.scrape.MetricTarget$Installation	public final java.lang.String platform.scrape.MetricTarget$Installation.toString()
+platform.scrape.MetricTarget$Installation	public platform.scrape.MetricTarget$Installation()
+platform.scrape.MetricTarget$Installation	public static final record platform.scrape.MetricTarget$Installation
 platform.scrape.PluginMetricSource	must implement public java.lang.String platform.scrape.PluginMetricSource.metric()
-platform.scrape.PluginMetricSource	must implement public java.util.Map<java.lang.String, java.lang.Double> platform.scrape.PluginMetricSource.sample(java.util.UUID)
 platform.scrape.PluginMetricSource	public abstract interface platform.scrape.PluginMetricSource
 platform.scrape.PluginMetricSource	public java.lang.String platform.scrape.PluginMetricSource.metric()
 platform.scrape.PluginMetricSource	public java.util.Map<java.lang.String, java.lang.Double> platform.scrape.PluginMetricSource.sample(java.util.UUID)
+platform.scrape.PluginMetricSource	public java.util.Map<java.lang.String, java.lang.Double> platform.scrape.PluginMetricSource.sample(platform.scrape.MetricTarget)

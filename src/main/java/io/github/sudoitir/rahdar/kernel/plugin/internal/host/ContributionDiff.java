@@ -19,4 +19,6 @@ public record ContributionDiff(
         Set<String> identityProvidersAdded,
         Set<String> identityProvidersRemoved,
         Set<String> auditAdded,
-        Set<String> auditRemoved) {}
+        Set<String> auditRemoved,
+        Set<String> clusterKindsAdded,
+        Set<String> clusterKindsRemoved) {}

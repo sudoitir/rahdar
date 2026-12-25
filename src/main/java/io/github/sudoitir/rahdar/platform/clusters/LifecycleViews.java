@@ -2,7 +2,6 @@ package io.github.sudoitir.rahdar.platform.clusters;
 
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
-import io.github.sudoitir.rahdar.platform.clusters.LifecycleOutcome.NodeStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.UUID;
@@ -35,14 +34,16 @@ public final class LifecycleViews {
                     description = "WOULD_APPLY on a preview; APPLIED when the node was changed; ALREADY when it was"
                             + " already in the requested state; SKIPPED_NOT_LIVE when the node was not"
                             + " live and never received the command; UNSUPPORTED_VERSION when its Artemis"
-                            + " release lacks the operation and it was not called; FAILED when it refused.",
+                            + " release lacks the operation and it was not called; FAILED when it refused;"
+                            + " IN_DOUBT when it did not confirm the change, which may have been applied.",
                     allowableValues = {
                         "WOULD_APPLY",
                         "APPLIED",
                         "ALREADY",
                         "SKIPPED_NOT_LIVE",
                         "UNSUPPORTED_VERSION",
-                        "FAILED"
+                        "FAILED",
+                        "IN_DOUBT"
                     })
             String status,
 
@@ -72,7 +73,9 @@ public final class LifecycleViews {
             @Schema(requiredMode = REQUIRED, description = "Whether the summed estimate exceeds the cap.")
             boolean overCap,
 
-            @Schema(requiredMode = REQUIRED, description = "Whether some nodes applied the command and others did not.")
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "Whether some nodes applied the command and others did not, or did not confirm it.")
             boolean partial,
 
             @Schema(requiredMode = REQUIRED, description = "Total messages destroyed, or that would be.")
@@ -89,21 +92,15 @@ public final class LifecycleViews {
             String identityBasis) {
 
         /**
-         * The wire shape of one fan-out result. {@code partial} is computed here
-         * rather than in each client so every one of them agrees on what "landed
-         * unevenly" means: at least one node changed or was already in the requested
-         * state, and at least one did not receive it or refused it.
+         * The wire shape of one fan-out result. {@code partial} is computed on the server, once
+         * ({@link LifecycleOutcome#partial}), so every client agrees on what "landed unevenly" means.
          */
         public static LifecycleOutcomeView of(LifecycleOutcome outcome) {
-            boolean anySettled = outcome.nodes().stream()
-                    .anyMatch(n -> n.status() == NodeStatus.APPLIED || n.status() == NodeStatus.ALREADY);
-            boolean anyNot = outcome.nodes().stream()
-                    .anyMatch(n -> n.status() == NodeStatus.FAILED || n.status() == NodeStatus.SKIPPED_NOT_LIVE);
             return new LifecycleOutcomeView(
                     outcome.dryRun(),
                     outcome.cap(),
                     outcome.overCap(),
-                    !outcome.dryRun() && anySettled && anyNot,
+                    outcome.partial(),
                     outcome.totalAffected(),
                     outcome.nodes().stream()
                             .map(n -> new NodeOutcomeView(

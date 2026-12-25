@@ -9,6 +9,7 @@ import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.openbroker.model.Scope;
 import io.github.sudoitir.openbroker.operation.Operation;
 import io.github.sudoitir.openbroker.operation.OperationResult;
+import io.github.sudoitir.openbroker.operation.Operations;
 import io.github.sudoitir.openbroker.operation.Preview;
 import java.util.List;
 
@@ -49,12 +50,10 @@ public record BrokerTarget(ClusterConnection connection, NodeId node) {
         }
     }
 
-    /** Runs an operation on this node alone, in Rahdar's failures. */
+    /** Runs an operation on this node alone, in Rahdar's failures; one the node did not confirm is in doubt. */
     public OperationResult execute(ResourceId resource, Operation operation) {
-        try {
-            return connection.operations().execute(resource, operation, scope()).orThrow();
-        } catch (BrokerException e) {
-            throw BrokerFailures.translate(e);
-        }
+        Operations operations = connection.operations();
+        return BrokerFailures.change(
+                () -> operations.execute(resource, operation, scope()).orThrow());
     }
 }

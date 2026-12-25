@@ -44,6 +44,7 @@ import io.github.sudoitir.rahdar.support.AdminAuthenticationExtension;
 import io.github.sudoitir.rahdar.support.OperationRecords;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import io.github.sudoitir.rahdar.support.Targets;
+import io.github.sudoitir.rahdar.support.Unanswered;
 import io.github.sudoitir.rahdar.system.artemis.ArtemisModule;
 import java.time.Instant;
 import java.util.Comparator;
@@ -482,5 +483,17 @@ class ConnectionControlServiceTest extends PostgresIntegrationTest {
                 .filter(e -> clusterId.equals(e.getClusterId()))
                 .max(Comparator.comparing(AuditEventEntity::getId))
                 .orElseThrow();
+    }
+
+    @Test
+    void aCloseTheBrokerDidNotConfirmIsInDoubt() {
+        when(ops.readConnection(client, CONNECTION)).thenReturn(snapshot());
+        when(ops.close(client, CONNECTION_ID)).thenThrow(Unanswered.change());
+
+        CloseResult result = ok(control.closeConnection(clusterId, liveId, CONNECTION, false));
+
+        assertThat(result.outcome().nodes().getFirst().status()).isEqualTo(NodeStatus.IN_DOUBT);
+        assertThat(latestAudit().getOutcome()).isEqualTo("IN_DOUBT");
+        assertThat(latestAudit().getError()).contains(Unanswered.ADVICE);
     }
 }

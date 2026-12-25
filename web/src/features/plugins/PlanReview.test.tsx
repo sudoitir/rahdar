@@ -132,6 +132,8 @@ describe('PlanReview', () => {
             identityProvidersRemoved: [],
             auditAdded: [],
             auditRemoved: [],
+            clusterKindsAdded: [],
+            clusterKindsRemoved: [],
           },
           rolesLosingPermission: { 'notes:admin': 1, 'notes:old': 3, 'notes:kept': 0 },
           info: info({ changeNotes: 'Adds sharing.' }),

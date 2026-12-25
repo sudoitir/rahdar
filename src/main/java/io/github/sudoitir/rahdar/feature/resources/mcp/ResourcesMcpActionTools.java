@@ -158,6 +158,10 @@ public class ResourcesMcpActionTools {
                     : result.target().label();
             return "Nothing was closed. Re-run with dryRun=false and confirm=\"" + token + "\".";
         }
+        if (outcome.anyInDoubt()) {
+            return "In doubt. At least one node did not confirm the close, so it may have happened. Read the connections "
+                    + "again before repeating it.";
+        }
         if (outcome.anyFailed()) {
             return "Failed on every node it reached.";
         }

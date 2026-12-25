@@ -24,6 +24,7 @@ import io.github.sudoitir.rahdar.kernel.plugin.internal.runtime.PluginRuntimeReg
 import io.github.sudoitir.rahdar.kernel.plugin.internal.store.PluginStore;
 import io.github.sudoitir.rahdar.kernel.plugin.internal.trust.PluginTrust;
 import io.github.sudoitir.rahdar.kernel.plugin.internal.trust.TrustDecision;
+import io.github.sudoitir.rahdar.kernel.plugin.internal.validation.ApiCompatibility;
 import io.github.sudoitir.rahdar.kernel.plugin.internal.validation.ChangesetInfo;
 import io.github.sudoitir.rahdar.kernel.plugin.internal.validation.PluginValidator;
 import io.github.sudoitir.rahdar.kernel.plugin.internal.validation.Signer;
@@ -32,6 +33,7 @@ import io.github.sudoitir.rahdar.kernel.plugin.internal.validation.Violation;
 import io.github.sudoitir.rahdar.kernel.replica.BusResumed;
 import io.github.sudoitir.rahdar.kernel.replica.RahdarBus;
 import io.github.sudoitir.rahdar.kernel.replica.ReplicaRegistry;
+import io.github.sudoitir.rahdar.kernel.replica.ReplicaRegistry.Replica;
 import io.github.sudoitir.rahdar.kernel.replica.ReplicaSignal;
 import jakarta.servlet.ServletContext;
 import java.io.IOException;
@@ -354,7 +356,11 @@ public class PluginHost implements SmartLifecycle {
         RahdarVersion.Compatibility compat = rahdarVersion.check(
                 descriptor.rahdar().since(), descriptor.rahdar().until());
         if (compat != RahdarVersion.Compatibility.TOO_OLD && compat != RahdarVersion.Compatibility.TOO_NEW) {
-            return null;
+            return ApiCompatibility.versionProblem(descriptor)
+                    .map(Violation::message)
+                    .or(() -> linkProblem(e))
+                    .map(reason -> new Refusal(true, reason))
+                    .orElse(null);
         }
         return new Refusal(
                 true,
@@ -365,6 +371,30 @@ public class PluginHost implements SmartLifecycle {
                                 descriptor.rahdar().until() == null
                                         ? ""
                                         : descriptor.rahdar().until()));
+    }
+
+    /** What each stored jar needs and this release lacks. Neither changes while Rahdar runs. */
+    private final Map<String, Optional<String>> linkProblems = new ConcurrentHashMap<>();
+
+    private Optional<String> linkProblem(PluginInstallEntity row) {
+        String sha256 = row.getSha256();
+        Optional<String> known = linkProblems.get(sha256);
+        if (known != null) {
+            return known;
+        }
+        try {
+            Optional<String> problem = ApiCompatibility.linkProblems(store.materialize(sha256)).stream()
+                    .map(Violation::message)
+                    .findFirst();
+            linkProblems.put(sha256, problem);
+            return problem;
+        } catch (IOException | RuntimeException e) {
+            log.warn("The code of plugin artifact {} could not be checked; its start reports what is wrong", sha256, e);
+            // Not known to fit, so a row already refused stays as it is.
+            return row.status() == PluginInstallStatus.INCOMPATIBLE
+                    ? Optional.of(String.valueOf(row.getFailure()))
+                    : Optional.empty();
+        }
     }
 
     /** Beside another release in this replica's memory only, else in the shared row. */
@@ -421,7 +451,7 @@ public class PluginHost implements SmartLifecycle {
             refusedHere.remove(e.getId());
             return true;
         }
-        if (!refusedHere.containsKey(e.getId()) && !replicas.besideAnotherRelease()) {
+        if (!refusedHere.containsKey(e.getId()) && !refusal.incompatible() && !replicas.besideAnotherRelease()) {
             return true; // its start reports what is wrong, and leaves the row alone
         }
         boolean settling = !refusedHere.isEmpty();
@@ -1657,6 +1687,7 @@ public class PluginHost implements SmartLifecycle {
         String previousSha = existingOpt.map(PluginInstallEntity::getSha256).orElse(null);
 
         checkExistingInstall(pluginId, descriptor, allowDowngrade);
+        checkEveryReplicaReads(descriptor);
 
         String schema = schemaName(pluginId);
         // Schema creation belongs to the advisory-locked activation sequence in
@@ -1705,6 +1736,19 @@ public class PluginHost implements SmartLifecycle {
                 trustPart.trust(),
                 trustPart.acknowledgements());
         return new PlanContext(sha256, jarPath, descriptor, previousDescriptor, previousSha, plan);
+    }
+
+    /** An older release does not know the second manifest, and would mark the plugin failed for every replica. */
+    private void checkEveryReplicaReads(PluginDescriptor descriptor) {
+        List<Replica> older =
+                descriptor.schemaVersion() < 2 ? List.of() : replicas.without(ReplicaRegistry.PLUGIN_MANIFEST_2);
+        if (!older.isEmpty()) {
+            throw new PluginRefusedException(List.of(new Violation(
+                    "replicas-too-old",
+                    "This plugin needs every replica on this release, and %s still runs an older one."
+                            .formatted(older.stream().map(Replica::host).collect(Collectors.joining(", "))),
+                    "Upgrade every replica, then try again.")));
+        }
     }
 
     private record TrustPart(PlanTrust trust, List<String> acknowledgements) {}
@@ -1885,7 +1929,17 @@ public class PluginHost implements SmartLifecycle {
                 added(newProviders, oldProviders),
                 added(oldProviders, newProviders),
                 added(newAudit, oldAudit),
-                added(oldAudit, newAudit));
+                added(oldAudit, newAudit),
+                added(kindLabels(newD), kindLabels(oldD)),
+                added(kindLabels(oldD), kindLabels(newD)));
+    }
+
+    private static Set<String> kindLabels(PluginDescriptor d) {
+        return d == null
+                ? Set.of()
+                : d.clusterKinds().stream()
+                        .map(kind -> "%s (%s)".formatted(kind.label(), kind.id()))
+                        .collect(Collectors.toSet());
     }
 
     /** The audit access a descriptor declares, by manifest key. */

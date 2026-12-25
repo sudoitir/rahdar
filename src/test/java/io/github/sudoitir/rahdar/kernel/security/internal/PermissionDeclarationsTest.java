@@ -171,7 +171,8 @@ class PermissionDeclarationsTest {
         when(descriptor.basePackage()).thenReturn("com.acme");
         when(descriptor.mcpTools()).thenReturn(List.of());
         when(descriptor.metrics())
-                .thenReturn(List.of(new PluginDescriptor.Metric("acme:count", "Count", "count", "queue", "acme:gone")));
+                .thenReturn(List.of(
+                        new PluginDescriptor.Metric("acme:count", "Count", "count", "queue", "acme:gone", null)));
         PluginHandle handle = mock(PluginHandle.class);
         when(handle.id()).thenReturn("acme");
         when(handle.descriptor()).thenReturn(descriptor);

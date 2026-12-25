@@ -196,6 +196,40 @@ class KafkaAclOperationsRealBrokerTest extends PostgresIntegrationTest {
         return Admin.create(Map.of("bootstrap.servers", kafka.getBootstrapServers()));
     }
 
+    private String plan(int status, String operations) throws Exception {
+        String document = """
+                format: 1
+                set: orders
+                clusters: [main]
+                accessRules:
+                  - { cluster: main, principal: "User:app", resourceType: topic, name: %s, operations: [%s] }
+                """.formatted(topic, operations);
+        String values = "format: 1\nclusters: { main: { name: kafka-acl-" + topic + " } }\n";
+        return send("/api/v1/sets/plan", Map.of("document", document, "values", values), status);
+    }
+
+    @Test
+    void aSetSaysWhichAclsAreMissingAndNothingOnceTheyAreThere() throws Exception {
+        String first = plan(200, "read, write");
+        assertThat(JsonPath.<String>read(first, "$.items[0].state")).isEqualTo("CREATE");
+        assertThat(JsonPath.<String>read(first, "$.items[0].changes[0].after")).isEqualTo("read, write");
+        heldOnTheCluster();
+
+        Map<String, Object> create = input(List.of(read, write), List.of());
+        send(RUN, Map.of("input", create, "etag", etag(preview(create, 2))), 200);
+        heldOnTheCluster(AclOperation.READ, AclOperation.WRITE);
+
+        String second = plan(200, "read, write");
+        assertThat(JsonPath.<String>read(second, "$.items[0].state")).isEqualTo("UNCHANGED");
+        assertThat(JsonPath.<List<Object>>read(second, "$.items[0].changes")).isEmpty();
+        assertThat(JsonPath.<String>read(plan(200, "read"), "$.items[0].notes[0]"))
+                .contains("also has write");
+        plan(422, "read, fly");
+
+        Map<String, Object> delete = input(List.of(), List.of(read, write));
+        send(RUN, Map.of("input", delete, "etag", etag(preview(delete, 2))), 200);
+    }
+
     @Test
     void anAclIsCreatedAndDeletedAsPreviewedAndAudited() throws Exception {
         Map<String, Object> create = input(List.of(read), List.of());

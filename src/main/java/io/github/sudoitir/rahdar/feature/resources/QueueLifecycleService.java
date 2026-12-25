@@ -26,6 +26,7 @@ import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
 import io.github.sudoitir.rahdar.platform.broker.BrokerMessages;
 import io.github.sudoitir.rahdar.platform.broker.BrokerProblems;
 import io.github.sudoitir.rahdar.platform.broker.BrokerTarget;
+import io.github.sudoitir.rahdar.platform.broker.ChangeInDoubtException;
 import io.github.sudoitir.rahdar.platform.broker.DivertRoute;
 import io.github.sudoitir.rahdar.platform.broker.ManagementRefusal;
 import io.github.sudoitir.rahdar.platform.broker.QueueCounters;
@@ -620,18 +621,25 @@ public class QueueLifecycleService {
                 if (e.kind() != ManagementRefusal.Kind.ALREADY) {
                     throw new ManagementRefusal(e.kind(), divertFailed(d, e, removed));
                 }
+            } catch (ChangeInDoubtException e) {
+                throw new ChangeInDoubtException(
+                        "The queue was not deleted on this node, because the divert '" + d.name()
+                                + "' before it is in doubt. " + e.getMessage() + gone(removed),
+                        e);
             } catch (BrokerConnectionException e) {
                 throw new StepFailure(ClusterFeatureIds.ROUTING_MANAGE, e, divertFailed(d, e, removed));
             }
             removed.add(d);
         }
-        String gone = removed.isEmpty() ? "" : " Diverts already removed from this node: " + describe(removed) + ".";
+        String gone = gone(removed);
         try {
             return QueueCalls.deleteQueue(node, plan.queue().queueName(), disconnectConsumers);
         } catch (ManagementRefusal e) {
             throw e.kind() == ManagementRefusal.Kind.ALREADY
                     ? e
                     : new ManagementRefusal(e.kind(), e.getMessage() + gone);
+        } catch (ChangeInDoubtException e) {
+            throw new ChangeInDoubtException(e.getMessage() + gone, e);
         } catch (BrokerConnectionException e) {
             throw new BrokerConnectionException(e.kind(), e.getMessage() + gone);
         }
@@ -640,7 +648,11 @@ public class QueueLifecycleService {
     private static String divertFailed(DivertRoute d, RuntimeException cause, List<DivertRoute> removed) {
         return "Divert '" + d.name() + "' could not be removed (" + cause.getMessage()
                 + "), so the queue was not deleted on this node."
-                + (removed.isEmpty() ? "" : " Diverts already removed from this node: " + describe(removed) + ".");
+                + gone(removed);
+    }
+
+    private static String gone(List<DivertRoute> removed) {
+        return removed.isEmpty() ? "" : " Diverts already removed from this node: " + describe(removed) + ".";
     }
 
     /** Everything needed to recreate each divert exactly, as the audit row keeps it (D3). */

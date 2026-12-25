@@ -149,6 +149,12 @@ public final class KafkaViews {
             @Schema(requiredMode = REQUIRED, description = "The topics left where they were; empty when all moved.")
             List<String> notMovedTopics,
 
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "The topics the cluster did not confirm: their offsets may have moved. Check before"
+                            + " trying again.")
+            List<String> unconfirmedTopics,
+
             @Schema(nullable = true, description = "Why the reset stopped part way; absent when every topic moved.")
             String failure) {}
 
