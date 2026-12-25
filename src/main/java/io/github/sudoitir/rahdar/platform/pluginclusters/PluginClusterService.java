@@ -551,6 +551,7 @@ public class PluginClusterService {
     @Order(Ordered.HIGHEST_PRECEDENCE)
     void onPurged(PluginPurged purged) {
         grants.lock();
+        store.holdLeases();
         store.ofPlugin(purged.pluginId()).forEach(c -> deleteNow(c.id()));
     }
 

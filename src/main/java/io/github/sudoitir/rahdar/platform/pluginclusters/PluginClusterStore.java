@@ -351,6 +351,14 @@ class PluginClusterStore implements ClusterSource, EnvironmentMembers, Certifica
                 > 0;
     }
 
+    /**
+     * Lets no replica take or renew a lease until the transaction ends. Whoever deletes several clusters in one needs it:
+     * a replica renews several leases at once, in another order, and each would wait for the other.
+     */
+    void holdLeases() {
+        jdbc.execute("LOCK TABLE plugin_cluster_lease IN SHARE ROW EXCLUSIVE MODE");
+    }
+
     boolean delete(UUID id) {
         return jdbc.update("DELETE FROM plugin_cluster WHERE id = ?", id) > 0;
     }
