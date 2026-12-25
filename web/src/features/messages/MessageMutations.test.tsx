@@ -142,6 +142,42 @@ describe('BulkActionPreview', () => {
     expect(bodies).toEqual(['preview', 'run']);
   });
 
+  it('retries only what the selector matches', async () => {
+    const filters: unknown[] = [];
+    server.use(
+      http.post('*/api/v1/clusters/c1/resources/artemis.queue/ORDERS/messages:retry', async ({ request }) => {
+        filters.push(((await request.json()) as { filter?: string }).filter);
+        return HttpResponse.json({ affectedCount: 2, cap: 10, overCap: false, node: 'n1' });
+      }),
+    );
+    const user = userEvent.setup();
+    open('retry');
+
+    await user.type(screen.getByLabelText('Selector'), "region = 'eu'");
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+    await user.click(await screen.findByRole('button', { name: 'Retry 2 messages' }));
+
+    await waitFor(() => expect(filters).toEqual(["region = 'eu'", "region = 'eu'"]));
+  });
+
+  it('sends no selector at all to retry every message', async () => {
+    const bodies: object[] = [];
+    server.use(
+      http.post('*/api/v1/clusters/c1/resources/artemis.queue/ORDERS/messages:retry', async ({ request }) => {
+        bodies.push((await request.json()) as object);
+        return HttpResponse.json({ affectedCount: 2, cap: 10, overCap: false, node: 'n1' });
+      }),
+    );
+    const user = userEvent.setup();
+    open('retry');
+
+    await user.type(screen.getByLabelText('Selector'), '  ');
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).not.toHaveProperty('filter');
+  });
+
   it('replays without typing a name, because a retry destroys nothing', async () => {
     server.use(
       http.post('*/api/v1/clusters/c1/resources/artemis.queue/ORDERS/messages:retry', () =>

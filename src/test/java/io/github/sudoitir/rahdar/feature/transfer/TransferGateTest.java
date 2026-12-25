@@ -7,6 +7,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.github.sudoitir.rahdar.feature.transfer.TransferGatedOperations.ExecuteInput;
 import io.github.sudoitir.rahdar.feature.transfer.TransferService.Reach;
 import io.github.sudoitir.rahdar.feature.transfer.TransferService.TransferExecuteParams;
 import io.github.sudoitir.rahdar.feature.transfer.TransferService.TransferReturnParams;
@@ -22,12 +23,14 @@ import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
 import io.github.sudoitir.rahdar.kernel.gate.Operation;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.gate.OperationHeldException;
+import io.github.sudoitir.rahdar.kernel.gate.PublishedOperation;
 import io.github.sudoitir.rahdar.kernel.gate.Trait;
 import io.github.sudoitir.rahdar.kernel.security.GrantLoader;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.AppUserRepository;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.RolePermissionRepository;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.RoleRepository;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.UserRoleRepository;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureGuard;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterEntity;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterRepository;
 import io.github.sudoitir.rahdar.support.OperatorFixture;
@@ -68,6 +71,12 @@ class TransferGateTest extends PostgresIntegrationTest {
 
     @Autowired
     GatedOperation<TransferExecuteParams> transferExecuteOperation;
+
+    @Autowired
+    PublishedOperation<ExecuteInput, TransferExecuteParams> publishedTransferExecute;
+
+    @MockitoBean
+    ClusterFeatureGuard guard;
 
     @Autowired
     GatedOperation<TransferReturnParams> transferReturnOperation;
@@ -183,6 +192,28 @@ class TransferGateTest extends PostgresIntegrationTest {
                         false,
                         List.of(),
                         "orders.dlq"));
+    }
+
+    @Test
+    void byItsTypeATransferIsCheckedAndHeldAsOnItsOwnEndpoint() {
+        ExecuteInput input = new ExecuteInput(source, run.getId(), null, "orders.dlq", null);
+        TransferExecuteParams params = publishedTransferExecute.resolve(input);
+        holds();
+        UUID runId = run.getId();
+        TransferExecuteRequest request = request();
+        assertThatThrownBy(() -> transfers.execute(source, runId, request)).isInstanceOf(OperationHeldException.class);
+        ArgumentCaptor<Operation> operation = ArgumentCaptor.forClass(Operation.class);
+        verify(gate).run(operation.capture(), any());
+        assertThat(params).isEqualTo(operation.getValue().params());
+
+        ExecuteInput unconfirmed = new ExecuteInput(source, run.getId(), null, null, null);
+        assertThatThrownBy(() -> publishedTransferExecute.resolve(unconfirmed))
+                .isInstanceOf(TransferRefusedException.class);
+
+        Instant end = Instant.now().plus(Duration.ofHours(5));
+        publishedTransferExecute.held(params, end);
+        assertThat(jdbc.queryForObject("SELECT expires_at FROM transfer_run WHERE id = ?", Instant.class, runId))
+                .isAfter(end);
     }
 
     @Test

@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.kernel.gate;
 
 import io.github.sudoitir.rahdar.kernel.plugin.PluginApi;
+import java.time.Instant;
 
 /**
  * Lets a {@link GatedOperation} be previewed and run by its type, from one endpoint that is the same for every
@@ -36,4 +37,12 @@ public interface PublishedOperation<I extends Record, P extends Record> {
      * operation's own endpoint checks: nothing after it does so again before the effect is shown.
      */
     P resolve(I input);
+
+    /**
+     * Called when running it by type was held for approval, for a feature that has to keep something the approved
+     * request will need, such as a preview that would expire first.
+     *
+     * @param expiresAt when the request expires if nobody decides it
+     */
+    default void held(P params, Instant expiresAt) {}
 }

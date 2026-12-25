@@ -103,6 +103,8 @@ class TransferGatedOperationsTest {
         Effect unknown = operation.estimate(params(TransferMode.COPY, target, "x"));
         assertThat(unknown.count()).isZero();
         assertThat(unknown.detail()).contains("not known");
+        assertThat(unknown.countUnknown()).isTrue();
+        assertThat(known.countUnknown()).isFalse();
     }
 
     @Test

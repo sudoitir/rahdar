@@ -103,6 +103,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -2288,19 +2289,71 @@ class MessageServiceTest {
         verifyNoInteractions(audit, gate);
     }
 
+    /** Two matched when it was counted against the cap, so two are retried, and never the whole queue. */
     @Test
-    void aRetryWithAFilterIsRefusedAndDoesNotRetryTheWholeQueue() {
-        assertThatThrownBy(() -> service.execute(
-                        CLUSTER,
-                        "orders",
-                        null,
-                        MessageAction.RETRY,
-                        MessageRequestFixtures.of(null, "orderId = '7'", null),
-                        false,
-                        false))
+    void aRetryWithAFilterRetriesTheMessagesThatMatchAndNoMoreThanWereCounted() {
+        origins("a");
+        counts("orderId = '7'", 2L);
+        when(messages.idsMatching(CLUSTER, NODE_B, "orders", "orderId = '7'", 2))
+                .thenReturn(new LinkedHashSet<>(List.of("1", "99")));
+        when(messages.ids(CLUSTER, NODE_B, "orders", fromOrigin("a"))).thenReturn(Set.of("1", "5"));
+        when(messages.byIds(CLUSTER, NODE_B, "orders", List.of("1"), new Retry()))
+                .thenReturn(done(1));
+
+        Attempt<Outcome> result = retryMatching(false);
+
+        assertThat(result)
+                .isInstanceOfSatisfying(
+                        Attempt.Ok.class,
+                        ok -> assertThat(ok.value()).isInstanceOfSatisfying(Outcome.Partial.class, partial -> {
+                            assertThat(partial.count()).isEqualTo(1);
+                            assertThat(partial.notDone()).containsExactly("99");
+                        }));
+        verify(messages, never()).byFilter(any(), any(), any(), any(MessageFilter.class), any());
+        verify(messages, never()).byFilter(any(), any(), any(), any(), any(), any());
+    }
+
+    /** No selection means every message, so a filter that came out empty must not be read as none. */
+    @Test
+    void aRetryWithAnEmptyFilterOrTwoSelectionsIsRefusedBeforeAnyBrokerCall() {
+        var empty = filter(" ", null);
+        var both = MessageRequestFixtures.of(List.of(1L), "region = 'eu'", null);
+
+        assertThatThrownBy(() -> service.execute(CLUSTER, "orders", null, MessageAction.RETRY, empty, false, false))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("Retry takes the ids of the messages, not a filter.");
-        verifyNoInteractions(gate);
+                .hasMessageContaining("leave it out");
+        assertThatThrownBy(() -> service.execute(CLUSTER, "orders", null, MessageAction.RETRY, both, false, false))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("not both");
+        verify(audit, never())
+                .begin(any(), anyString(), anyString(), anyString(), any(), any(), any(), any(Boolean.class));
+    }
+
+    @Test
+    void aRetryWithAFilterThatMatchesNothingOrTooMuchTouchesNoMessage() {
+        origins("a");
+        counts("orderId = '7'", 0L);
+        when(messages.idsMatching(CLUSTER, NODE_B, "orders", "orderId = '7'", 0))
+                .thenReturn(Set.of());
+        assertThat(retryMatching(false)).isEqualTo(new Attempt.Ok<Outcome>(new Outcome.Affected(0, NODE_B)));
+
+        counts("orderId = '7'", 101L);
+        assertThatThrownBy(() -> retryMatching(false)).isInstanceOf(BulkCapExceededException.class);
+        assertThat(retryMatching(true)).isEqualTo(new Attempt.Ok<Outcome>(new Outcome.DryRun(101, 100, true, NODE_B)));
+
+        verify(messages, never()).byIds(any(), any(), any(), any(), any());
+        verify(messages, never()).byFilter(any(), any(), any(), any(), any(), any());
+    }
+
+    private Attempt<Outcome> retryMatching(boolean dryRun) {
+        return service.execute(
+                CLUSTER,
+                "orders",
+                null,
+                MessageAction.RETRY,
+                MessageRequestFixtures.of(null, "orderId = '7'", null),
+                dryRun,
+                false);
     }
 
     // ---- a change the broker did not confirm ----------------------------------------------

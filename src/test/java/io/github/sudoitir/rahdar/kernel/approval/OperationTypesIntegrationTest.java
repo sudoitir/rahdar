@@ -15,6 +15,10 @@ import io.github.sudoitir.rahdar.kernel.security.Grant;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.kernel.security.RahdarPrincipal;
 import io.github.sudoitir.rahdar.kernel.security.ScopeIds;
+import io.github.sudoitir.rahdar.kernel.security.SettingsPermissions;
+import io.github.sudoitir.rahdar.kernel.settings.SettingsInvalidException;
+import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
+import io.github.sudoitir.rahdar.platform.broker.BrokerSettings;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -47,6 +51,9 @@ class OperationTypesIntegrationTest extends PostgresIntegrationTest {
     GatedOperationRegistry operations;
 
     @Autowired
+    SettingsService settings;
+
+    @Autowired
     TestService service;
 
     @Autowired
@@ -69,8 +76,8 @@ class OperationTypesIntegrationTest extends PostgresIntegrationTest {
         SecurityContextHolder.clearContext();
     }
 
-    private void signIn(String permission) {
-        Set<Grant> grants = Set.of(new Grant(Grant.ScopeType.GLOBAL, ScopeIds.GLOBAL, Set.of(permission)));
+    private void signIn(String... permissions) {
+        Set<Grant> grants = Set.of(new Grant(Grant.ScopeType.GLOBAL, ScopeIds.GLOBAL, Set.of(permissions)));
         RahdarPrincipal alice = new RahdarPrincipal(UUID.randomUUID(), "alice", grants, false);
         SecurityContextHolder.getContext()
                 .setAuthentication(
@@ -135,6 +142,75 @@ class OperationTypesIntegrationTest extends PostgresIntegrationTest {
         assertThatThrownBy(() -> types.run(PURGE, ORDERS, null)).isInstanceOf(IllegalArgumentException.class);
 
         assertThat(service.purged).isEmpty();
+    }
+
+    /** The etag leaves out how much a queue holds, so whoever agreed to a number can have it kept. */
+    @Test
+    void nothingRunsWhenItWouldNowTouchMoreThanWasAgreed() {
+        OperationTypes.Plan plan = types.preview(PURGE, ORDERS);
+        long shown = plan.effect().count();
+        long before = state.count;
+        try {
+            state.count = before + 1;
+            assertThatThrownBy(() -> types.run(PURGE, ORDERS, plan.etag(), shown))
+                    .isInstanceOf(StalePreviewException.class)
+                    .hasMessageContaining(Long.toString(shown + 1))
+                    .hasMessageContaining(Long.toString(shown));
+            assertThat(service.purged).isEmpty();
+
+            types.run(PURGE, ORDERS, plan.etag(), shown + 1);
+            assertThat(service.purged).containsExactly("orders");
+        } finally {
+            state.count = before;
+        }
+    }
+
+    @Test
+    void aSizeThatIsNotKnownCannotBeHeldToANumber() {
+        OperationTypes.Plan plan = types.preview(PURGE, ORDERS);
+        try {
+            state.countUnknown = true;
+            assertThatThrownBy(() -> types.run(PURGE, ORDERS, plan.etag(), 1000L))
+                    .isInstanceOf(StalePreviewException.class)
+                    .hasMessageContaining("not known");
+            assertThat(service.purged).isEmpty();
+            assertThat(types.preview(PURGE, ORDERS).effect().countUnknown()).isTrue();
+
+            types.run(PURGE, ORDERS, plan.etag());
+            assertThat(service.purged).containsExactly("orders");
+        } finally {
+            state.countUnknown = false;
+        }
+    }
+
+    @Test
+    void settingsChangeByTypeWithThePermissionAndTheChecksOfTheirOwnPage() {
+        Map<String, Object> change = Map.of("changes", List.of(Map.of("key", BrokerSettings.BULK_CAP, "value", "777")));
+        assertThatThrownBy(() -> types.preview("settings.apply", change)).isInstanceOf(AccessDeniedException.class);
+
+        signIn(SettingsPermissions.SETTINGS_WRITE);
+        assertThatThrownBy(() -> types.preview("settings.apply", change))
+                .isInstanceOf(AccessDeniedException.class)
+                .hasMessageContaining(SettingsPermissions.SETTINGS_READ);
+
+        signIn(SettingsPermissions.SETTINGS_WRITE, SettingsPermissions.SETTINGS_READ);
+        assertThatThrownBy(() -> types.preview(
+                        "settings.apply",
+                        Map.of("changes", List.of(Map.of("key", BrokerSettings.BULK_CAP, "value", "many")))))
+                .isInstanceOf(SettingsInvalidException.class);
+        assertThatThrownBy(() -> types.preview(
+                        "settings.apply", Map.of("changes", List.of(Map.of("key", BrokerSettings.BULK_CAP)))))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        OperationTypes.Plan plan = types.preview("settings.apply", change);
+        assertThat(plan.reversible()).isTrue();
+        assertThat(settings.intValue(BrokerSettings.BULK_CAP)).isNotEqualTo(777);
+        types.run("settings.apply", change, plan.etag());
+        try {
+            assertThat(settings.intValue(BrokerSettings.BULK_CAP)).isEqualTo(777);
+        } finally {
+            settings.reset(BrokerSettings.BULK_CAP);
+        }
     }
 
     /** The state key of some types is a hash over a stored password, which must not leave to be tried against guesses. */

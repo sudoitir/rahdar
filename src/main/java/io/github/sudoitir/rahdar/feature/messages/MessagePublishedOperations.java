@@ -83,8 +83,11 @@ class MessagePublishedOperations {
 
             @Schema(description = NODE) UUID nodeId,
 
-            @Schema(requiredMode = REQUIRED, description = "The ids of the messages.")
+            @Schema(description = "The ids of the messages. Send these or a filter.")
             List<String> positions,
+
+            @Schema(description = "A selector the messages match. Send this or their ids.")
+            String filter,
 
             @Schema(description = OVERRIDE) Boolean override) {}
 
@@ -187,7 +190,7 @@ class MessagePublishedOperations {
                 "Sends chosen messages of a dead-letter queue back to where they came from.",
                 i -> {
                     guard.require(i.clusterId(), ClusterFeatureIds.MESSAGES_MOVE);
-                    MessageActionRequest request = new MessageActionRequest(i.positions(), null, null);
+                    MessageActionRequest request = new MessageActionRequest(i.positions(), i.filter(), null);
                     String queue = subscription(targets, i.clusterId(), i.kind(), i.subscription())
                             .name();
                     chosen(messages, i.clusterId(), queue, MessageAction.RETRY, request);

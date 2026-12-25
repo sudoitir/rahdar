@@ -5,7 +5,6 @@ import { useForm } from '@mantine/form';
 import type { HostedDialogProps } from '../../kernel/actions/types.ts';
 import { subscriptionRefWords } from '../../kernel/api/resourceId.ts';
 import { useRoleIds } from '../clusters/index.ts';
-import { useClusterKinds } from '../../kernel/shell/useClusterSystem.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
 import { useMessageAction, type DryRunView, type MessageActionKind } from './api.ts';
@@ -37,7 +36,6 @@ export function BulkActionPreview({
 >) {
   const run = useMessageAction(clusterId, subscriptionName);
   const ids = useRoleIds(clusterId);
-  const systemName = useClusterKinds(clusterId)?.system?.name ?? 'This system';
   const [preview, setPreview] = useState<DryRunView | null>(null);
   const [picked, setPicked] = useState<SubscriptionView | null>(null);
   const form = useForm({
@@ -51,7 +49,7 @@ export function BulkActionPreview({
   const verb = VERBS[action].verb;
 
   const body = () => ({
-    filter: form.values.filter,
+    filter: form.values.filter.trim() ? form.values.filter : undefined,
     target: action === 'move' ? targetIdOf(picked, form.values.target, ids.subscription) : undefined,
   });
 
@@ -103,20 +101,14 @@ export function BulkActionPreview({
       <Modal opened={opened && preview === null} onClose={close} title={`${verb} by selector`} size="lg">
         <form noValidate onSubmit={doPreview}>
           <Stack gap="sm">
-            {action === 'retry' ? (
-              <Text size="sm" c="dimmed">
-                {systemName} cannot retry by selector. This replays <strong>every</strong> message on the subscription.
-                Preview to see how many.
-              </Text>
-            ) : (
-              <TextInput
-                label="Selector"
-                placeholder="region = 'eu' AND priority > 4"
-                {...form.getInputProps('filter')}
-                size="xs"
-                data-autofocus
-              />
-            )}
+            <TextInput
+              label="Selector"
+              description={action === 'retry' ? 'Leave it empty to retry every message.' : undefined}
+              placeholder="region = 'eu' AND priority > 4"
+              {...form.getInputProps('filter')}
+              size="xs"
+              data-autofocus
+            />
             {action === 'move' ? (
               <DestinationPicker
                 clusterId={clusterId}

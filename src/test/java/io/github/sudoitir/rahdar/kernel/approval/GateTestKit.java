@@ -71,6 +71,7 @@ class GateTestKit {
     static final class TestState {
         volatile String etag = "state-1";
         volatile long count = 7;
+        volatile boolean countUnknown;
         volatile int purgeVersion = 1;
         volatile String verb = "Purge";
     }
@@ -341,7 +342,7 @@ class GateTestKit {
 
             @Override
             public Effect estimate(PurgeParams params) {
-                return new Effect(state.count, "messages", state.etag + ":" + params.queue(), null);
+                return new Effect(state.count, "messages", state.etag + ":" + params.queue(), null, state.countUnknown);
             }
 
             @Override

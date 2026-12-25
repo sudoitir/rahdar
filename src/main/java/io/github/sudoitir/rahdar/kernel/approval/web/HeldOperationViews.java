@@ -34,10 +34,18 @@ public final class HeldOperationViews {
     public record HeldEffectView(
             @Schema(requiredMode = REQUIRED) long count,
             @Schema(requiredMode = REQUIRED) String unit,
-            @Schema(nullable = true) String detail) {
+            @Schema(nullable = true) String detail,
+
+            @Schema(
+                    nullable = true,
+                    description = "True when the count could not be read, and count is only the least it can be.")
+            Boolean countUnknown) {
 
         static HeldEffectView of(Effect effect) {
-            return effect == null ? null : new HeldEffectView(effect.count(), effect.unit(), effect.detail());
+            return effect == null
+                    ? null
+                    : new HeldEffectView(
+                            effect.count(), effect.unit(), effect.detail(), effect.countUnknown() ? true : null);
         }
     }
 

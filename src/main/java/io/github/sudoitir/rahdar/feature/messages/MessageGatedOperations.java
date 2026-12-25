@@ -119,7 +119,8 @@ class MessageGatedOperations {
                         deleted(
                                 reach.count(),
                                 p.queue() + " on " + clusters.labelOf(p.clusterId()),
-                                over == null ? reach.detail() : over));
+                                over == null ? reach.detail() : over),
+                        reach.countUnknown());
             }
 
             @Override

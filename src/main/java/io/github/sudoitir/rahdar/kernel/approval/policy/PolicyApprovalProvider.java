@@ -94,6 +94,11 @@ class PolicyApprovalProvider implements BuiltInApprovalProvider {
         if (resolved.isEmpty()) {
             return RunCheck.refuse(UNREADABLE);
         }
+        // A count of 0 that an earlier release stored may have been an unknown one, so it does not count as known.
+        if (now.countUnknown() && !held.effect().countUnknown() && held.effect().count() > 0) {
+            return RunCheck.refuse("How many " + now.unit() + " it would affect cannot be read now, and "
+                    + held.effect().count() + " were approved. Ask for it again.");
+        }
         long limit = resolved.get().rule().limit(held.effect().count());
         return now.count() > limit
                 ? RunCheck.refuse("It would now affect " + now.count() + " " + now.unit() + ", more than the " + limit

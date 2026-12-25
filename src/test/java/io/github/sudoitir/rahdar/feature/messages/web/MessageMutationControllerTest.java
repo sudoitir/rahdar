@@ -9,12 +9,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup;
 
+import io.github.sudoitir.openbroker.ClusterConnection;
 import io.github.sudoitir.rahdar.kernel.audit.internal.persistence.AuditEventEntity;
 import io.github.sudoitir.rahdar.kernel.audit.internal.persistence.AuditEventRepository;
 import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnections;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.BrokerSettings;
+import io.github.sudoitir.rahdar.platform.broker.BrokerTarget;
 import io.github.sudoitir.rahdar.platform.broker.QueueRow;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeEntity;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeRepository;
@@ -106,8 +108,13 @@ class MessageMutationControllerTest extends PostgresIntegrationTest {
 
     /** The node, answered as a broker holding the queue with three messages. */
     private FakeArtemis serving() {
-        FakeArtemis broker = new FakeArtemis().queue(Q).attribute("MessageCount", 3);
-        when(gateway.cluster(clusterId)).thenReturn(FixtureJolokia.cluster(Map.of(nodeId, broker.agent())));
+        FakeArtemis broker = new FakeArtemis()
+                .queue(Q)
+                .attribute("MessageCount", 3)
+                .operation("getAddressSettingsAsJSON", "{\"managementBrowsePageSize\":200}");
+        ClusterConnection connection = FixtureJolokia.cluster(Map.of(nodeId, broker.agent()));
+        when(gateway.cluster(clusterId)).thenReturn(connection);
+        when(gateway.node(clusterId, nodeId)).thenReturn(new BrokerTarget(connection, BrokerGateway.idOf(nodeId)));
         return broker;
     }
 
@@ -219,7 +226,7 @@ class MessageMutationControllerTest extends PostgresIntegrationTest {
     // ---- by filter + cap -------------------------------------------
 
     @Test
-    void deleteByFilterDryRunIssuesOnlyCountMessages() throws Exception {
+    void deleteByFilterDryRunOnlyCountsAndReadsHowFarTheBrokerCounts() throws Exception {
         FakeArtemis broker = serving().operation("countMessages", 3);
 
         mvc.perform(post("/api/v1/clusters/{c}/resources/artemis.queue/{q}/messages:delete", clusterId, Q)
@@ -231,7 +238,7 @@ class MessageMutationControllerTest extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.overCap").value(false));
 
         assertThat(onlyAudit().isDryRun()).isTrue();
-        assertThat(broker.operations()).containsExactly("countMessages");
+        assertThat(broker.operations()).containsExactly("countMessages", "getAddressSettingsAsJSON");
     }
 
     @Test

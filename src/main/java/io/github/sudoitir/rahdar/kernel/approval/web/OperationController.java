@@ -67,7 +67,8 @@ public class OperationController {
     @PostMapping("/types/{type}/run")
     public OperationViews.OperationDetailView run(
             @PathVariable String type, @RequestBody OperationViews.OperationRunRequest request) {
-        return OperationViews.OperationDetailView.of(types.run(type, request.input(), request.etag()));
+        return OperationViews.OperationDetailView.of(
+                types.run(type, request.input(), request.etag(), request.atMost()));
     }
 
     @GetMapping("/{id}")

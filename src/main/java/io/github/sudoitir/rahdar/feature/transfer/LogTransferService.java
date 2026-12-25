@@ -589,6 +589,11 @@ public class LogTransferService {
     // ---- execute ----------------------------------------------------------------
 
     public LogTransferRunView execute(UUID clusterId, TransferRunEntity run, TransferExecuteRequest request) {
+        return gatedExecute(executeParams(clusterId, run, request), run);
+    }
+
+    /** Everything {@link #execute} checks before it starts, and what the gate then holds. */
+    TransferExecuteParams executeParams(UUID clusterId, TransferRunEntity run, TransferExecuteRequest request) {
         requirePermissions(run);
         requireClearSource(run);
         if (run.getState() != TransferState.PREVIEWED) {
@@ -630,7 +635,7 @@ public class LogTransferService {
         if (!request.override() && run.getEstimate() != null && run.getEstimate() > cap) {
             throw new BulkCapExceededException(run.getEstimate(), cap);
         }
-        TransferService.TransferExecuteParams params = new TransferExecuteParams(
+        return new TransferExecuteParams(
                 clusterId,
                 run.getId(),
                 run.getPlanHash(),
@@ -641,7 +646,6 @@ public class LogTransferService {
                 request.override(),
                 request.acknowledged() == null ? List.of() : List.copyOf(request.acknowledged()),
                 request.confirmSubscription());
-        return gatedExecute(params, run);
     }
 
     @Gated("transfer.execute")

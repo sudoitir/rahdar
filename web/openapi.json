@@ -58029,6 +58029,11 @@
           "etag" : {
             "type" : "string",
             "description" : "The preview's etag."
+          },
+          "atMost" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Refuse when it would now change more than this, such as the count the preview showed, or when that is not known. Once a request is held for approval, its policy bounds it instead."
           }
         },
         "required" : [ "etag", "input" ]
@@ -58239,6 +58244,10 @@
           },
           "detail" : {
             "type" : [ "string", "null" ]
+          },
+          "countUnknown" : {
+            "type" : [ "boolean", "null" ],
+            "description" : "True when the count could not be read, and count is only the least it can be."
           }
         },
         "required" : [ "count", "unit" ]

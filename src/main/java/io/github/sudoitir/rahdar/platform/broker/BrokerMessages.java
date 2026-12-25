@@ -28,7 +28,6 @@ import io.github.sudoitir.openbroker.messaging.Selection;
 import io.github.sudoitir.openbroker.messaging.SendReceipt;
 import io.github.sudoitir.openbroker.messaging.SendTarget;
 import io.github.sudoitir.openbroker.messaging.SubscriptionCapabilities;
-import io.github.sudoitir.openbroker.messaging.Total;
 import io.github.sudoitir.openbroker.messaging.Transport;
 import io.github.sudoitir.openbroker.model.KindId;
 import io.github.sudoitir.openbroker.model.PartitionId;
@@ -51,6 +50,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.OptionalLong;
 import java.util.Set;
 import java.util.UUID;
@@ -80,19 +80,38 @@ public class BrokerMessages {
 
     private final BrokerGateway gateway;
     private final SchemaDecoder decoder;
+    /** Asked for at each use, because some extensions are built on this class. */
+    private final Supplier<Optional<SystemExtensions>> extensions;
 
     public BrokerMessages(BrokerGateway gateway) {
-        this(gateway, SchemaDecoder.none());
+        this(gateway, SchemaDecoder.none(), Optional::empty);
+    }
+
+    BrokerMessages(BrokerGateway gateway, SystemExtensions extensions) {
+        this(gateway, SchemaDecoder.none(), () -> Optional.of(extensions));
     }
 
     @Autowired
-    public BrokerMessages(BrokerGateway gateway, ObjectProvider<SchemaDecoder> decoders) {
-        this(gateway, decoders.getIfAvailable(SchemaDecoder::none));
+    public BrokerMessages(
+            BrokerGateway gateway,
+            ObjectProvider<SchemaDecoder> decoders,
+            ObjectProvider<SystemExtensions> extensions) {
+        this(
+                gateway,
+                decoders.getIfAvailable(SchemaDecoder::none),
+                () -> Optional.ofNullable(extensions.getIfAvailable()));
     }
 
-    private BrokerMessages(BrokerGateway gateway, SchemaDecoder decoder) {
+    private BrokerMessages(
+            BrokerGateway gateway, SchemaDecoder decoder, Supplier<Optional<SystemExtensions>> extensions) {
         this.gateway = gateway;
         this.decoder = decoder;
+        this.extensions = extensions;
+    }
+
+    /** The reads that go to the end of a queue, when the queue's system needs them. */
+    private Optional<WholeQueueReads> wholeQueue(ResourceId queue) {
+        return extensions.get().flatMap(e -> e.forSystem(queue.kind().system(), WholeQueueReads.class));
     }
 
     /** One page of a queue on a node, 1-based, with the broker's own count of the queue. */
@@ -236,6 +255,11 @@ public class BrokerMessages {
         return ids(clusterId, nodeId, queue, Optional.of(filter), Integer.MAX_VALUE);
     }
 
+    /** The ids of the first {@code max} messages that match a filter in the system's own dialect. */
+    public Set<String> idsMatching(UUID clusterId, UUID nodeId, String queue, String filter, int max) {
+        return ids(clusterId, nodeId, queue, translated(() -> filter(gateway.cluster(clusterId), filter)), max);
+    }
+
     /**
      * The ids of the first {@code max} messages of the queue on the node, or of those that match a filter when one is
      * given, read a page at a time without their bodies.
@@ -245,17 +269,25 @@ public class BrokerMessages {
             ClusterConnection c = gateway.cluster(clusterId);
             NodeId node = BrokerGateway.idOf(nodeId);
             ResourceId id = queueId(c, queue);
+            Optional<WholeQueueReads> whole = filter.isEmpty() ? Optional.empty() : wholeQueue(id);
+            if (whole.isPresent()) {
+                return whole.get().ids(clusterId, nodeId, queue, filter.get(), max);
+            }
             Set<String> found = new LinkedHashSet<>();
             long offset = 0;
+            // One size for every page: a driver may refuse an offset that is not a multiple of it.
+            int size = Math.min(PAGE_CAP, max);
             while (found.size() < max) {
-                int size = (int) Math.min(PAGE_CAP, (long) max - found.size());
                 var page = c.messages()
                         .browse(
                                 id,
                                 Scope.node(node),
                                 new BrowseRequest(
                                         new Position.AtOffsets(Map.of(Shard.node(node), offset)), size, filter, 0));
-                page.messages().forEach(m -> found.add(m.ref().position()));
+                page.messages().stream()
+                        .map(m -> m.ref().position())
+                        .takeWhile(_ -> found.size() < max)
+                        .forEach(found::add);
                 if (page.messages().size() < size) {
                     break;
                 }
@@ -430,12 +462,53 @@ public class BrokerMessages {
     /** How many messages the queue holds on the node, or how many match a filter. */
     public long count(UUID clusterId, UUID nodeId, String queue, String filter) {
         return translated(() -> {
-            ClusterConnection c = gateway.cluster(clusterId);
-            Total total = c.messages()
-                    .count(queueId(c, queue), Scope.node(BrokerGateway.idOf(nodeId)), filter(c, filter))
-                    .orThrow();
-            return exact(total.count());
+            return exact(counted(clusterId, nodeId, queue, filter));
         });
+    }
+
+    /** The most matches {@link #counted} reads itself, 50 pages, so that one count does not load a broker for long. */
+    static final int COUNTED_HERE = 50 * PAGE_CAP;
+
+    /**
+     * The system's own count, unless the queue is longer than the system looks at: then the matches are read. A count
+     * above what it looks at shows that it does not stop there, and is taken.
+     */
+    private Count counted(UUID clusterId, UUID nodeId, String queue, String filter) {
+        ClusterConnection c = gateway.cluster(clusterId);
+        ResourceId id = queueId(c, queue);
+        Scope node = Scope.node(BrokerGateway.idOf(nodeId));
+        Optional<MessageFilter> matching = filter(c, filter);
+        Count count = c.messages().count(id, node, matching).orThrow().count();
+        if (matching.isEmpty() || !(count instanceof Count.Exact(var few))) {
+            return count;
+        }
+        Optional<WholeQueueReads> whole = wholeQueue(id);
+        if (whole.isEmpty() || !mayStopShort(whole.get(), clusterId, nodeId, id, few)) {
+            return count;
+        }
+        int read = whole.get()
+                .ids(clusterId, nodeId, queue, matching.get(), COUNTED_HERE)
+                .size();
+        return read < COUNTED_HERE
+                ? Count.exact(Math.max(read, few))
+                : Count.unavailable("At least " + read + " messages match, and this broker release cannot count more.");
+    }
+
+    /** Whether the system may have counted {@code few} without looking at the whole queue. */
+    private boolean mayStopShort(WholeQueueReads whole, UUID clusterId, UUID nodeId, ResourceId id, long few) {
+        OptionalInt within = whole.countsWithin(clusterId, nodeId, id.name());
+        if (within.isEmpty()) {
+            return true;
+        }
+        if (few > within.getAsInt()) {
+            return false;
+        }
+        Count all = gateway.cluster(clusterId)
+                .messages()
+                .count(id, Scope.node(BrokerGateway.idOf(nodeId)), Optional.empty())
+                .orThrow()
+                .count();
+        return !(all instanceof Count.Exact(var held)) || held > within.getAsInt();
     }
 
     /**
@@ -445,21 +518,40 @@ public class BrokerMessages {
      */
     public OptionalLong countIfExact(UUID clusterId, UUID nodeId, String queue, String filter) {
         return translated(() -> {
-            ClusterConnection c = gateway.cluster(clusterId);
-            Total total = c.messages()
-                    .count(queueId(c, queue), Scope.node(BrokerGateway.idOf(nodeId)), filter(c, filter))
-                    .orThrow();
-            return total.count() instanceof Count.Exact(var e) ? OptionalLong.of(e) : OptionalLong.empty();
+            return counted(clusterId, nodeId, queue, filter) instanceof Count.Exact(var e)
+                    ? OptionalLong.of(e)
+                    : OptionalLong.empty();
         });
     }
 
-    /** The queue's messages on the node, counted by a header or property's values. */
+    private static final MessageField ORIGIN = MessageField.header("origin");
+
+    /**
+     * The queue's messages on the node, counted by a header or property's values. Every address the messages came from is
+     * among the values of the header {@code origin}; where the system stops short of the end of the queue, the numbers
+     * are the least there are.
+     */
     public Map<String, Long> countBy(UUID clusterId, UUID nodeId, String queue, MessageField field) {
         return translated(() -> {
             ClusterConnection c = gateway.cluster(clusterId);
-            return c.messages()
-                    .countBy(queueId(c, queue), Scope.node(BrokerGateway.idOf(nodeId)), field)
+            ResourceId id = queueId(c, queue);
+            Map<String, Long> counts = c.messages()
+                    .countBy(id, Scope.node(BrokerGateway.idOf(nodeId)), field)
                     .orThrow();
+            Optional<WholeQueueReads> whole = ORIGIN.equals(field) ? wholeQueue(id) : Optional.empty();
+            long few = counts.values().stream().mapToLong(Long::longValue).sum();
+            if (whole.isEmpty() || !mayStopShort(whole.get(), clusterId, nodeId, id, few)) {
+                return counts;
+            }
+            Map<String, Long> all = new LinkedHashMap<>(counts);
+            boolean more = true;
+            while (more) {
+                more = false;
+                for (String origin : whole.get().originsBeside(clusterId, nodeId, queue, all.keySet())) {
+                    more |= all.putIfAbsent(origin, 1L) == null;
+                }
+            }
+            return all;
         });
     }
 

@@ -59,7 +59,7 @@ curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   https://rahdar.example.com/api/v1/operations/types/subscription.seek/preview
 ```
 
-预览说明会改什么、改多少，以及是立即执行还是等待审批。要执行变更，把同样的 `input` 和预览的 `etag` 发送到 `…/run`。如果目标在此期间发生了变化，或者预览是由其他用户生成的，请求会以 `stale-preview` 被拒绝。
+预览说明会改什么、改多少，以及是立即执行还是等待审批。要执行变更，把同样的 `input` 和预览的 `etag` 发送到 `…/run`。如果目标在此期间发生了变化，或者预览是由其他用户生成的，请求会以 `stale-preview` 被拒绝。队列中的消息变多不算变化：把你同意的数量作为 `atMost` 发送，如果现在会改动更多，请求就会被拒绝。请求进入等待审批后，数量最多能增长多少由审批策略决定。
 
 等待审批的变更返回 `202`，并在 `X-Rahdar-Held-Operation` 中给出请求的 id。请求和它的执行共用这个 id。
 

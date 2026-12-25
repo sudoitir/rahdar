@@ -108,10 +108,12 @@ class QueueGatedOperations {
                             ResourceId.parse(p.id()),
                             LifecycleKind.DELETE_SUBSCRIPTION,
                             p.disconnectConsumers());
-                    return new Effect(whole.count(), "messages", whole.identity(), withMessages(whole));
+                    return new Effect(
+                            whole.count(), "messages", whole.identity(), withMessages(whole), whole.countUnknown());
                 }
                 Reach reach = lifecycle.reachOfQueueDelete(p.clusterId(), p.queue());
-                return new Effect(reach.count(), "messages", reach.identity(), withMessages(reach));
+                return new Effect(
+                        reach.count(), "messages", reach.identity(), withMessages(reach), reach.countUnknown());
             }
 
             @Override
@@ -190,7 +192,12 @@ class QueueGatedOperations {
                 if (p.id() != null) {
                     Reach whole = lifecycle.reachOfDelete(
                             p.clusterId(), ResourceId.parse(p.id()), LifecycleKind.DELETE_DESTINATION, false);
-                    return new Effect(Math.max(1, whole.count()), "resources", whole.identity(), whole.detail());
+                    return new Effect(
+                            Math.max(1, whole.count()),
+                            "resources",
+                            whole.identity(),
+                            whole.detail(),
+                            whole.countUnknown());
                 }
                 return new Effect(1, "addresses", p.clusterId() + "|" + p.address(), null);
             }

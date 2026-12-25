@@ -14,6 +14,7 @@ import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperationRegistry;
 import io.github.sudoitir.rahdar.kernel.gate.Operation;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
+import io.github.sudoitir.rahdar.kernel.gate.OperationHeldException;
 import io.github.sudoitir.rahdar.kernel.gate.PublishedOperation;
 import io.github.sudoitir.rahdar.kernel.gate.PublishedOperationRegistry;
 import io.github.sudoitir.rahdar.kernel.gate.Trait;
@@ -112,6 +113,17 @@ public class OperationTypes {
 
     /** Runs it if {@code etag} is what a preview answers now, and returns its record. */
     public Operations.Detail run(String type, Map<String, Object> input, String etag) {
+        return run(type, input, etag, null);
+    }
+
+    /**
+     * Runs it if {@code etag} is what a preview answers now, and returns its record.
+     *
+     * @param atMost refuses when it would now touch more than this, since the etag does not pin how much a busy queue
+     *     holds, or when that is not known; null for no such limit. It is read just before the change, so what arrives in
+     *     between still counts in. A run that is held for approval is bounded by its policy from there on.
+     */
+    public Operations.Detail run(String type, Map<String, Object> input, String etag, Long atMost) {
         if (etag == null || etag.isBlank()) {
             throw new IllegalArgumentException("Preview first, then send the preview's etag.");
         }
@@ -120,11 +132,32 @@ public class OperationTypes {
             throw new StalePreviewException(
                     "What this acts on changed since the preview, so nothing was changed. Preview again.");
         }
-        UUID id = gate.run(Operation.of(resolved.params()), () -> {
-            resolved.operation().replay(resolved.params());
-            return GateScope.COVERED.get().operationId();
-        });
-        return records.get(id);
+        if (atMost != null && resolved.effect().countUnknown()) {
+            throw new StalePreviewException("How many " + resolved.effect().unit() + " it would change is not known, so"
+                    + " it cannot be held to " + atMost
+                    + " and nothing was changed. Leave atMost out to run it anyway.");
+        }
+        if (atMost != null && resolved.effect().count() > atMost) {
+            throw new StalePreviewException("It would now change "
+                    + resolved.effect().count() + " "
+                    + resolved.effect().unit() + ", more than the " + atMost + " allowed, so nothing was changed."
+                    + " Preview again.");
+        }
+        try {
+            UUID id = gate.run(Operation.of(resolved.params()), () -> {
+                resolved.operation().replay(resolved.params());
+                return GateScope.COVERED.get().operationId();
+            });
+            return records.get(id);
+        } catch (OperationHeldException e) {
+            try {
+                publishedAs(type).held(resolved.params(), e.expiresAt());
+            } catch (RuntimeException failed) {
+                // The request is held either way, and its id must reach whoever asked.
+                log.warn("operation type={} held, but keeping what it will need failed", type, failed);
+            }
+            throw e;
+        }
     }
 
     private Resolved resolve(String type, Map<String, Object> input) {

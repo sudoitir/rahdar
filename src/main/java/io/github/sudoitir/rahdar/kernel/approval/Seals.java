@@ -78,7 +78,12 @@ class Seals {
     Effect shown(UUID requesterId, Effect effect) {
         return effect == null
                 ? null
-                : new Effect(effect.count(), effect.unit(), shownHash(requesterId, effect.etag()), effect.detail());
+                : new Effect(
+                        effect.count(),
+                        effect.unit(),
+                        shownHash(requesterId, effect.etag()),
+                        effect.detail(),
+                        effect.countUnknown());
     }
 
     /** The request as a person or a provider sees it. */

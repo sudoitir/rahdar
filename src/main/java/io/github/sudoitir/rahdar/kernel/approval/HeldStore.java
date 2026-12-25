@@ -29,6 +29,7 @@ import java.util.stream.Collectors;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -41,7 +42,10 @@ class HeldStore {
 
     static final String OPEN = "'HELD', 'APPROVED', 'EXECUTING'";
 
-    private static final JsonMapper JSON = JsonMapper.builder().build();
+    /** Reads what an earlier release stored: a flag it did not know is absent there, and means no. */
+    static final JsonMapper JSON = JsonMapper.builder()
+            .disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
+            .build();
 
     private static final String COLUMNS = """
             id, type, type_version, state, mode, auth_kind, provider_id, requester_id, requester_username, token_id,

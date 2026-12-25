@@ -179,7 +179,11 @@ public class KafkaReplication {
                 p.partition(),
                 new ReplicaMoveRequest(p.replicas(), p.throttleBytesPerSecond(), p.etag()));
         return new Effect(
-                preview.bytes() == null ? 0 : preview.bytes(), "bytes", preview.etag(), preview.throttleOutcome());
+                preview.bytes() == null ? 0 : preview.bytes(),
+                "bytes",
+                preview.etag(),
+                preview.throttleOutcome(),
+                preview.bytes() == null);
     }
 
     public void replayElect(ElectParams p) {

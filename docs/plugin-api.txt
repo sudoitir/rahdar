@@ -685,6 +685,7 @@ kernel.gate.DisplayRow	public java.lang.String kernel.gate.DisplayRow.to()
 kernel.gate.DisplayRow	public kernel.gate.DisplayRow(java.lang.String,java.lang.String,java.lang.String)
 kernel.gate.DisplayRow	public static kernel.gate.DisplayRow kernel.gate.DisplayRow.of(java.lang.String,java.lang.String)
 kernel.gate.Effect	is a java.lang.Record
+kernel.gate.Effect	public boolean kernel.gate.Effect.countUnknown()
 kernel.gate.Effect	public final boolean kernel.gate.Effect.equals(java.lang.Object)
 kernel.gate.Effect	public final int kernel.gate.Effect.hashCode()
 kernel.gate.Effect	public final java.lang.String kernel.gate.Effect.toString()
@@ -693,6 +694,7 @@ kernel.gate.Effect	public java.lang.String kernel.gate.Effect.detail()
 kernel.gate.Effect	public java.lang.String kernel.gate.Effect.etag()
 kernel.gate.Effect	public java.lang.String kernel.gate.Effect.unit()
 kernel.gate.Effect	public kernel.gate.Effect(long,java.lang.String,java.lang.String,java.lang.String)
+kernel.gate.Effect	public kernel.gate.Effect(long,java.lang.String,java.lang.String,java.lang.String,boolean)
 kernel.gate.Effect	public long kernel.gate.Effect.count()
 kernel.gate.EventCursor	is a java.lang.Comparable<kernel.gate.EventCursor>
 kernel.gate.EventCursor	is a java.lang.Record
@@ -968,6 +970,7 @@ kernel.gate.PublishedOperation	public boolean kernel.gate.PublishedOperation.rev
 kernel.gate.PublishedOperation	public java.lang.Class<I> kernel.gate.PublishedOperation.inputType()
 kernel.gate.PublishedOperation	public java.lang.Class<P> kernel.gate.PublishedOperation.paramsType()
 kernel.gate.PublishedOperation	public java.lang.String kernel.gate.PublishedOperation.description()
+kernel.gate.PublishedOperation	public void kernel.gate.PublishedOperation.held(P,java.time.Instant)
 kernel.gate.Requester	is a java.lang.Record
 kernel.gate.Requester	public final boolean kernel.gate.Requester.equals(java.lang.Object)
 kernel.gate.Requester	public final int kernel.gate.Requester.hashCode()

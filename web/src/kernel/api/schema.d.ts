@@ -8524,6 +8524,11 @@ export interface components {
             };
             /** @description The preview's etag. */
             etag: string;
+            /**
+             * Format: int64
+             * @description Refuse when it would now change more than this, such as the count the preview showed, or when that is not known. Once a request is held for approval, its policy bounds it instead.
+             */
+            atMost?: number;
         };
         HeldDisplayRowView: {
             label: string;
@@ -8625,6 +8630,8 @@ export interface components {
             count: number;
             unit: string;
             detail?: string | null;
+            /** @description True when the count could not be read, and count is only the least it can be. */
+            countUnknown?: boolean | null;
         };
         HeldPolicyView: {
             id: string;

@@ -8,8 +8,12 @@ import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.openbroker.ClusterConnection;
 import io.github.sudoitir.openbroker.messaging.MessageAction.Delete;
+import io.github.sudoitir.openbroker.messaging.MessageField;
+import io.github.sudoitir.openbroker.messaging.MessageFilter;
 import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
 import io.github.sudoitir.rahdar.support.ArtemisIntegrationTest;
+import io.github.sudoitir.rahdar.system.artemis.ArtemisNodes;
+import io.github.sudoitir.rahdar.system.artemis.ArtemisWholeQueueReads;
 import jakarta.jms.BytesMessage;
 import jakarta.jms.Connection;
 import jakarta.jms.Message;
@@ -53,7 +57,11 @@ class BrokerMessagesTest extends ArtemisIntegrationTest {
         connection = cluster(nodeId);
         BrokerGateway gateway = mock(BrokerGateway.class);
         when(gateway.cluster(clusterId)).thenReturn(connection);
-        messages = new BrokerMessages(gateway);
+        when(gateway.node(clusterId, nodeId)).thenReturn(new BrokerTarget(connection, BrokerGateway.idOf(nodeId)));
+        messages = new BrokerMessages(
+                gateway,
+                new SystemExtensions(
+                        mock(NodeDirectory.class), List.of(new ArtemisWholeQueueReads(new ArtemisNodes(gateway)))));
         seed();
     }
 
@@ -122,6 +130,62 @@ class BrokerMessagesTest extends ArtemisIntegrationTest {
                 .orElseThrow();
         assertThat(Base64.getDecoder().decode(bytes.body())).containsExactly(1, 2, 3, 4, 5);
         assertThat(bytes.stringProperties().get("big")).hasSize(4096);
+    }
+
+    /** An Artemis up to 2.44 counts what matches among the first 200 messages only, so none of these five. */
+    @Test
+    void aCountWithAFilterCoversAQueueLongerThanTheBrokerLooksAt() throws Exception {
+        var factory = new ActiveMQConnectionFactory(
+                coreUrl() + "?useTopologyForLoadBalancing=false", BROKER_USER, BROKER_PASSWORD);
+        try (Connection conn = factory.createConnection(BROKER_USER, BROKER_PASSWORD)) {
+            Session session = conn.createSession(false, Session.AUTO_ACKNOWLEDGE);
+            var producer = session.createProducer(session.createQueue(queue));
+            for (int i = 0; i < 455; i++) {
+                TextMessage message = session.createTextMessage("m");
+                message.setStringProperty("region", i < 450 ? "us" : "eu");
+                producer.send(message);
+            }
+        } finally {
+            factory.close();
+        }
+
+        Awaitility.await()
+                .atMost(Duration.ofSeconds(20))
+                .until(() -> messages.count(clusterId, nodeId, queue, null) == 459);
+        assertThat(messages.count(clusterId, nodeId, queue, "region = 'eu'")).isEqualTo(5);
+        assertThat(messages.count(clusterId, nodeId, queue, "region = 'us'")).isEqualTo(450);
+        assertThat(messages.countIfExact(clusterId, nodeId, queue, "region = 'none'"))
+                .hasValue(0);
+        assertThat(messages.idsMatching(clusterId, nodeId, queue, "region = 'eu'", 3))
+                .hasSize(3);
+    }
+
+    /** The first 200 all came from one address: the others must be found too, or a retry leaves their messages out. */
+    @Test
+    void everyAddressTheMessagesCameFromIsFoundOnALongQueue() throws Exception {
+        var factory = new ActiveMQConnectionFactory(
+                coreUrl() + "?useTopologyForLoadBalancing=false", BROKER_USER, BROKER_PASSWORD);
+        try (Connection conn = factory.createConnection(BROKER_USER, BROKER_PASSWORD)) {
+            Session session = conn.createSession(false, Session.AUTO_ACKNOWLEDGE);
+            var producer = session.createProducer(session.createQueue(queue));
+            for (int i = 0; i < 260; i++) {
+                TextMessage message = session.createTextMessage("m");
+                message.setStringProperty("_AMQ_ORIG_ADDRESS", i < 250 ? "first" : i < 257 ? "later" : "o'last");
+                producer.send(message);
+            }
+        } finally {
+            factory.close();
+        }
+
+        Awaitility.await()
+                .atMost(Duration.ofSeconds(20))
+                .until(() -> messages.count(clusterId, nodeId, queue, null) == 264);
+        assertThat(messages.countBy(clusterId, nodeId, queue, MessageField.header("origin")))
+                .containsKeys("first", "later", "o'last");
+        assertThat(messages.ids(clusterId, nodeId, queue, MessageFilter.portable("header.origin = 'later'")))
+                .hasSize(7);
+        assertThat(messages.ids(clusterId, nodeId, queue, MessageFilter.portable("header.origin = 'first'")))
+                .hasSize(250);
     }
 
     @Test

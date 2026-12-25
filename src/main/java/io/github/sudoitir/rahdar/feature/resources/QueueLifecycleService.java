@@ -113,10 +113,10 @@ public class QueueLifecycleService {
     private final ApplicationEventPublisher events;
 
     /** What a delete would touch: how many messages, and the target's identity for the gate's state key. */
-    public record Reach(long count, String identity, String detail) {
+    public record Reach(long count, String identity, String detail, boolean countUnknown) {
 
         public Reach(long count, String identity) {
-            this(count, identity, null);
+            this(count, identity, null, false);
         }
     }
 
@@ -425,7 +425,10 @@ public class QueueLifecycleService {
         access.requireResource(clusterId, kind.resource(id.name()), kind.permission());
         WholeClusterLifecycle.Reach reach = wholeCluster.reachOfDelete(clusterId, id, disconnectConsumers);
         return new Reach(
-                reach.messages().orElse(0L), reach.etag(), reach.basis().note());
+                reach.messages().orElse(0L),
+                reach.etag(),
+                reach.basis().note(),
+                reach.messages().isEmpty());
     }
 
     /**
@@ -444,7 +447,8 @@ public class QueueLifecycleService {
         return new Reach(
                 known ? found.stream().mapToLong(QueueLocation::messageCount).sum() : 0,
                 messages.identity(clusterId, queueName),
-                known ? null : "How many messages it holds is not known: a node has not reported its count.");
+                known ? null : "How many messages it holds is not known: a node has not reported its count.",
+                !known);
     }
 
     private Attempt<LifecycleOutcome> runDeleteQueue(

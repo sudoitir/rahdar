@@ -86,6 +86,8 @@ curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
 The preview says what would change, how much, and whether it would run at once or wait for approval. To make the change,
 send the same `input` and the preview's `etag` to `…/run`. It is refused with `stale-preview` when what it acts on has
 changed since, or when another user made the preview.
+A queue that has filled up since does not count as changed: send the count you agreed to as `atMost`, and it is refused
+when it would now change more. Once a request waits for approval, the approval policy limits how much it may grow.
 
 A change that waits for approval answers `202` and names its request in `X-Rahdar-Held-Operation`. The request and its
 run share that id.
