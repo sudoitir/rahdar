@@ -9,16 +9,20 @@ import io.github.sudoitir.rahdar.kernel.gate.SeenState;
 import io.github.sudoitir.rahdar.kernel.security.AccessOperation;
 import io.github.sudoitir.rahdar.kernel.security.AdministrationAudit;
 import io.github.sudoitir.rahdar.kernel.security.ScopedGrants;
+import io.github.sudoitir.rahdar.platform.clusters.EnvironmentMembers.Member;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterEntity;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterRepository;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.EnvironmentEntity;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.EnvironmentRepository;
 import io.github.sudoitir.rahdar.platform.clusters.web.EnvironmentViews.EnvironmentRequest;
 import io.github.sudoitir.rahdar.platform.clusters.web.EnvironmentViews.EnvironmentView;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,6 +49,7 @@ public class EnvironmentService {
     private final OperationGate gate;
     private final TransactionTemplate transactions;
     private final AdministrationAudit audit;
+    private final ObjectProvider<EnvironmentMembers> others;
 
     /** What the gate holds of an environment create. */
     record EnvironmentCreateParams(String name, String colour, int sortOrder) {}
@@ -200,11 +205,14 @@ public class EnvironmentService {
     }
 
     /** The clusters in an environment, which deleting it takes out of it. */
-    List<RegisteredCluster> members(UUID environmentId) {
+    List<Member> members(UUID environmentId) {
         require(environmentId);
-        return clusters.findAllByOrderByNameAsc().stream()
-                .filter(c -> environmentId.equals(c.getEnvironmentId()))
-                .map(RegisteredCluster.class::cast)
+        return Stream.concat(
+                        clusters.findAllByOrderByNameAsc().stream()
+                                .filter(c -> environmentId.equals(c.getEnvironmentId()))
+                                .map(c -> new Member(c.getId(), c.getName())),
+                        others.stream().flatMap(source -> source.in(environmentId).stream()))
+                .sorted(Comparator.comparing(Member::name))
                 .toList();
     }
 
@@ -219,10 +227,7 @@ public class EnvironmentService {
         return AccessOperation.etag(
                 environmentId,
                 labelOf(environmentId),
-                members(environmentId).stream()
-                        .map(RegisteredCluster::getId)
-                        .sorted()
-                        .toList());
+                members(environmentId).stream().map(Member::id).sorted().toList());
     }
 
     /** Where a cluster is, read from its row: the index can be a moment behind. */

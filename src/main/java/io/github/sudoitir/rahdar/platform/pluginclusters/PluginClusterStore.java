@@ -2,10 +2,13 @@ package io.github.sudoitir.rahdar.platform.pluginclusters;
 
 import io.github.sudoitir.rahdar.kernel.security.ClusterSource;
 import io.github.sudoitir.rahdar.kernel.security.SecretVault;
+import io.github.sudoitir.rahdar.platform.clusters.CertificateUsers;
+import io.github.sudoitir.rahdar.platform.clusters.EnvironmentMembers;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,7 +23,7 @@ import tools.jackson.databind.ObjectMapper;
 /** The registered clusters of the kinds that plugins add, whether or not the plugin runs. */
 @Component
 @RequiredArgsConstructor
-class PluginClusterStore implements ClusterSource {
+class PluginClusterStore implements ClusterSource, EnvironmentMembers, CertificateUsers {
 
     /** What the sealed secrets are bound to beside the cluster's id. */
     static final String SEALED_AS = "plugin-cluster";
@@ -44,6 +47,24 @@ class PluginClusterStore implements ClusterSource {
         return jdbc.queryForList("SELECT name FROM plugin_cluster WHERE id = ?", String.class, clusterId).stream()
                 .findFirst()
                 .orElse(null);
+    }
+
+    @Override
+    public List<Member> in(UUID environmentId) {
+        return jdbc.query(
+                "SELECT id, name FROM plugin_cluster WHERE environment_id = ?",
+                (rs, _) -> new Member(rs.getObject("id", UUID.class), rs.getString("name")),
+                environmentId);
+    }
+
+    @Override
+    public Map<String, List<String>> byCertificate() {
+        Map<String, List<String>> users = new HashMap<>();
+        jdbc.query("SELECT certificate, name FROM plugin_cluster WHERE certificate IS NOT NULL", rs -> {
+            users.computeIfAbsent(rs.getString("certificate"), _ -> new ArrayList<>())
+                    .add(rs.getString("name"));
+        });
+        return users;
     }
 
     List<PluginClusterInfo> ofPlugin(String pluginId) {

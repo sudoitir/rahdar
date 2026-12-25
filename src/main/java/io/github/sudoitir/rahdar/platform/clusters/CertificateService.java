@@ -7,7 +7,6 @@ import io.github.sudoitir.rahdar.kernel.gate.Operation;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.gate.SeenState;
 import io.github.sudoitir.rahdar.kernel.security.AdministrationAudit;
-import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerTlsEntity;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerTlsRepository;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterEntity;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterRepository;
@@ -19,11 +18,14 @@ import io.github.sudoitir.rahdar.platform.clusters.web.CertificateViews.Certific
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,6 +50,7 @@ public class CertificateService {
     private final OperationGate gate;
     private final TransactionTemplate transactions;
     private final AdministrationAudit audit;
+    private final ObjectProvider<CertificateUsers> others;
 
     /** What the gate holds of an upload. */
     record CertificateCreateParams(String name, CertificateContent content) {}
@@ -221,16 +224,17 @@ public class CertificateService {
     private Map<String, List<String>> users() {
         Map<UUID, String> names =
                 clusters.findAll().stream().collect(Collectors.toMap(ClusterEntity::getId, ClusterEntity::getName));
-        return connections.findAll().stream()
+        Map<String, List<String>> users = new HashMap<>();
+        connections.findAll().stream()
                 .filter(t -> t.getTruststoreRef() != null)
-                .sorted((a, b) ->
-                        names.getOrDefault(a.getClusterId(), "").compareTo(names.getOrDefault(b.getClusterId(), "")))
-                .collect(Collectors.groupingBy(
-                        BrokerTlsEntity::getTruststoreRef,
-                        Collectors.mapping(
-                                t -> names.getOrDefault(
-                                        t.getClusterId(), t.getClusterId().toString()),
-                                Collectors.toList())));
+                .forEach(t -> users.computeIfAbsent(t.getTruststoreRef(), _ -> new ArrayList<>())
+                        .add(names.getOrDefault(
+                                t.getClusterId(), t.getClusterId().toString())));
+        others.forEach(source -> source.byCertificate()
+                .forEach((certificate, using) -> users.computeIfAbsent(certificate, _ -> new ArrayList<>())
+                        .addAll(using)));
+        users.values().forEach(Collections::sort);
+        return users;
     }
 
     private CertificateView view(TlsCertificateEntity c, Map<String, List<String>> users) {

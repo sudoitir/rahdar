@@ -5,9 +5,9 @@ import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 import io.github.sudoitir.rahdar.kernel.core.AddressSecrets;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.gate.ChangedRows;
+import io.github.sudoitir.rahdar.kernel.gate.DeclaredOperation;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
-import io.github.sudoitir.rahdar.kernel.gate.ExecutionMode;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
 import io.github.sudoitir.rahdar.kernel.gate.OperationScope;
 import io.github.sudoitir.rahdar.kernel.gate.PublishedOperation;
@@ -62,7 +62,7 @@ class ClusterGatedOperations {
 
     @Bean
     GatedOperation<EnvironmentCreateParams> environmentCreateOperation(EnvironmentService environments) {
-        return new Operations.Base<>(
+        return new DeclaredOperation<>(
                 "environment.create", EnvironmentCreateParams.class, Set.of(Trait.ACCESS_CONTROL)) {
             @Override
             public OperationScope scope(EnvironmentCreateParams p) {
@@ -99,7 +99,7 @@ class ClusterGatedOperations {
 
     @Bean
     GatedOperation<EnvironmentUpdateParams> environmentUpdateOperation(EnvironmentService environments) {
-        return new Operations.Base<>(
+        return new DeclaredOperation<>(
                 "environment.update", EnvironmentUpdateParams.class, Set.of(Trait.ACCESS_CONTROL)) {
             @Override
             public OperationScope scope(EnvironmentUpdateParams p) {
@@ -134,7 +134,7 @@ class ClusterGatedOperations {
 
     @Bean
     GatedOperation<EnvironmentDeleteParams> environmentDeleteOperation(EnvironmentService environments) {
-        return new Operations.Base<>("environment.delete", EnvironmentDeleteParams.class, OUT_OF_REACH_DESTRUCTIVE) {
+        return new DeclaredOperation<>("environment.delete", EnvironmentDeleteParams.class, OUT_OF_REACH_DESTRUCTIVE) {
             @Override
             public OperationScope scope(EnvironmentDeleteParams p) {
                 return OperationScope.GLOBAL;
@@ -147,7 +147,7 @@ class ClusterGatedOperations {
 
             @Override
             public List<DisplayRow> display(EnvironmentDeleteParams p) {
-                List<RegisteredCluster> members = environments.members(p.environmentId());
+                List<EnvironmentMembers.Member> members = environments.members(p.environmentId());
                 return List.of(
                         new DisplayRow(LABEL_ENVIRONMENT, environments.labelOf(p.environmentId()), null),
                         new DisplayRow(
@@ -155,7 +155,7 @@ class ClusterGatedOperations {
                                 members.isEmpty()
                                         ? "none"
                                         : members.stream()
-                                                .map(RegisteredCluster::getName)
+                                                .map(EnvironmentMembers.Member::name)
                                                 .collect(Collectors.joining(", ")),
                                 environments.labelOf(null)));
             }
@@ -179,7 +179,7 @@ class ClusterGatedOperations {
     @Bean
     GatedOperation<ClusterAssignParams> clusterAssignEnvironmentOperation(
             EnvironmentService environments, ClusterEnvironmentIndex clusters) {
-        return new Operations.Base<>("cluster.assign-environment", ClusterAssignParams.class, OUT_OF_REACH) {
+        return new DeclaredOperation<>("cluster.assign-environment", ClusterAssignParams.class, OUT_OF_REACH) {
             @Override
             public OperationScope scope(ClusterAssignParams p) {
                 return OperationScope.cluster(p.clusterId(), clusters.environmentOf(p.clusterId()));
@@ -220,7 +220,7 @@ class ClusterGatedOperations {
     @Bean
     GatedOperation<RegisterClusterRequest> clusterRegisterOperation(
             ClusterService service, EnvironmentService environments) {
-        return new Operations.Base<>("cluster.register", RegisterClusterRequest.class, Set.of(Trait.ACCESS_CONTROL)) {
+        return new DeclaredOperation<>("cluster.register", RegisterClusterRequest.class, Set.of(Trait.ACCESS_CONTROL)) {
             @Override
             public OperationScope scope(RegisterClusterRequest p) {
                 return new OperationScope(null, p.environmentId());
@@ -282,7 +282,7 @@ class ClusterGatedOperations {
     @Bean
     GatedOperation<ClusterUpdateParams> clusterUpdateOperation(
             ClusterService service, ClusterEnvironmentIndex clusters, EnvironmentService environments) {
-        return new Operations.Base<>("cluster.update", ClusterUpdateParams.class, Set.of(Trait.ACCESS_CONTROL)) {
+        return new DeclaredOperation<>("cluster.update", ClusterUpdateParams.class, Set.of(Trait.ACCESS_CONTROL)) {
             @Override
             public OperationScope scope(ClusterUpdateParams p) {
                 return OperationScope.cluster(p.clusterId(), clusters.environmentOf(p.clusterId()));
@@ -347,7 +347,7 @@ class ClusterGatedOperations {
     @Bean
     GatedOperation<NodeOverrideParams> clusterNodeOverrideOperation(
             ClusterService service, ClusterDirectory directory, ClusterEnvironmentIndex clusters) {
-        return new Operations.Base<>("cluster.node-override", NodeOverrideParams.class, OUT_OF_REACH) {
+        return new DeclaredOperation<>("cluster.node-override", NodeOverrideParams.class, OUT_OF_REACH) {
             @Override
             public OperationScope scope(NodeOverrideParams p) {
                 return OperationScope.cluster(p.clusterId(), clusters.environmentOf(p.clusterId()));
@@ -418,7 +418,7 @@ class ClusterGatedOperations {
     @Bean
     GatedOperation<ClusterDeleteParams> clusterDeleteOperation(
             ClusterDirectory directory, ClusterService service, ClusterEnvironmentIndex clusters) {
-        return new Operations.Base<>("cluster.delete", ClusterDeleteParams.class, OUT_OF_REACH_DESTRUCTIVE) {
+        return new DeclaredOperation<>("cluster.delete", ClusterDeleteParams.class, OUT_OF_REACH_DESTRUCTIVE) {
             @Override
             public OperationScope scope(ClusterDeleteParams p) {
                 return OperationScope.cluster(p.clusterId(), clusters.environmentOf(p.clusterId()));
@@ -490,53 +490,5 @@ class ClusterGatedOperations {
         RegisteredCluster cluster =
                 directory.cluster(clusterId).orElseThrow(() -> new NotFoundException("cluster", clusterId));
         return clusterId + "|" + cluster.getCreatedAt();
-    }
-
-    /** What every operation here shares: one version, run when approved, and no secrets unless it says so. */
-    static final class Operations {
-
-        private Operations() {}
-
-        abstract static class Base<P extends Record> implements GatedOperation<P> {
-            private final String type;
-            private final Class<P> paramsType;
-            private final Set<Trait> traits;
-
-            Base(String type, Class<P> paramsType, Set<Trait> traits) {
-                this.type = type;
-                this.paramsType = paramsType;
-                this.traits = traits;
-            }
-
-            @Override
-            public String type() {
-                return type;
-            }
-
-            @Override
-            public int version() {
-                return 1;
-            }
-
-            @Override
-            public Class<P> paramsType() {
-                return paramsType;
-            }
-
-            @Override
-            public Set<Trait> traits(P params) {
-                return traits;
-            }
-
-            @Override
-            public ExecutionMode mode() {
-                return ExecutionMode.ON_APPROVAL;
-            }
-
-            @Override
-            public Set<String> redactedPaths() {
-                return Set.of();
-            }
-        }
     }
 }
