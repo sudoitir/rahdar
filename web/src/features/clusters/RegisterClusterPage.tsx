@@ -11,6 +11,7 @@ import { Section } from '../../ui/Section.tsx';
 import { useSystems, type LoadedSystem } from './api.ts';
 import classes from './Clusters.module.css';
 import { versionRangeWords } from './versionRange.ts';
+import type { RegisterSearch } from './registration/draft.ts';
 import { RegisterClusterForm } from './registration/RegisterClusterForm.tsx';
 
 /** The system the address names, or the only loaded one when the address names none. */
@@ -24,11 +25,12 @@ function chosenSystem(list: LoadedSystem[], chosen: string | undefined): LoadedS
 /**
  * Registration (`/clusters/new?system=<id>`), a page of its own outside any cluster: choose the system
  * from the drivers Rahdar loads, give its connection, check it, then name and register the cluster. The
- * chosen system is in the address, so the page can be linked to.
+ * chosen system is in the address, so the page can be linked to, and so can everything but the secrets.
  */
 export function RegisterClusterPage() {
   const systems = useSystems();
-  const { system: chosen } = useSearch({ strict: false }) as { system?: string };
+  const prepared = useSearch({ strict: false }) as RegisterSearch;
+  const chosen = prepared.system;
   const navigate = useNavigate();
 
   const list = systems.data ?? [];
@@ -80,7 +82,8 @@ export function RegisterClusterPage() {
         ) : null}
         {selected ? (
           <Section title={`${selected.name} connection`} key={selected.id}>
-            <RegisterClusterForm system={selected} />
+            {/* A new link while the page is open starts the form again: its fields are read once. */}
+            <RegisterClusterForm key={JSON.stringify(prepared)} system={selected} prepared={prepared} />
           </Section>
         ) : null}
       </>

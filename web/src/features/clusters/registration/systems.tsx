@@ -5,15 +5,8 @@ import { useForm } from '@mantine/form';
 import { useSlot } from '../../../kernel/slots.ts';
 import { focusFirstInvalid } from '../../../ui/formErrors.ts';
 import type { ConnectionCheck } from '../api.ts';
+import { activeMqConnection, activeMqFieldPath, activeMqProblems, type ActiveMqFields } from '../activemqConnection.ts';
 import {
-  activeMqConnection,
-  activeMqEmpty,
-  activeMqFieldPath,
-  activeMqProblems,
-  type ActiveMqFields,
-} from '../activemqConnection.ts';
-import {
-  ARTEMIS_EMPTY,
   artemisConnection,
   artemisFieldPath,
   artemisProblems,
@@ -21,13 +14,14 @@ import {
   seedsOf,
   type ArtemisFields,
 } from '../artemisConnection.ts';
-import { KAFKA_EMPTY, kafkaConnection, kafkaProblems, type KafkaFields } from '../kafkaConnection.ts';
-import { RABBITMQ_EMPTY, rabbitMqConnection, rabbitMqProblems, type RabbitMqFields } from '../rabbitmqConnection.ts';
+import { kafkaConnection, kafkaProblems, type KafkaFields } from '../kafkaConnection.ts';
+import { rabbitMqConnection, rabbitMqProblems, type RabbitMqFields } from '../rabbitmqConnection.ts';
 import { ActiveMqEndpoints } from './endpoints/ActiveMqEndpoints.tsx';
 import { AdoptionChoice, ArtemisEndpoints } from './endpoints/ArtemisEndpoints.tsx';
 import { KafkaEndpoints } from './endpoints/KafkaEndpoints.tsx';
 import { RabbitMqEndpoints } from './endpoints/RabbitMqEndpoints.tsx';
-import { IDENTITY_EMPTY, type IdentityValues, type RegistrationDriver, type UseRegistration } from './types.ts';
+import { activeMqDraft, artemisDraft, kafkaDraft, rabbitMqDraft, type RegisterSearch } from './draft.ts';
+import type { IdentityValues, RegistrationDriver, UseRegistration } from './types.ts';
 
 /** The identity every request carries, left out when empty so the server defaults it. */
 const identityOf = (v: IdentityValues) => ({
@@ -36,9 +30,9 @@ const identityOf = (v: IdentityValues) => ({
   environmentId: v.environmentId || undefined,
 });
 
-function useKafkaRegistration(): RegistrationDriver {
+function useKafkaRegistration(_: ConnectionCheck | null, prepared: RegisterSearch): RegistrationDriver {
   const form = useForm<KafkaFields & IdentityValues>({
-    initialValues: { ...KAFKA_EMPTY, ...IDENTITY_EMPTY },
+    initialValues: kafkaDraft(prepared),
     validateInputOnBlur: true,
     validate: (values) => kafkaProblems(values),
   });
@@ -62,9 +56,9 @@ function useKafkaRegistration(): RegistrationDriver {
   };
 }
 
-function useRabbitMqRegistration(): RegistrationDriver {
+function useRabbitMqRegistration(_: ConnectionCheck | null, prepared: RegisterSearch): RegistrationDriver {
   const form = useForm<RabbitMqFields & IdentityValues>({
-    initialValues: { ...RABBITMQ_EMPTY, ...IDENTITY_EMPTY },
+    initialValues: rabbitMqDraft(prepared),
     validateInputOnBlur: true,
     validate: (values) => rabbitMqProblems(values),
   });
@@ -99,12 +93,16 @@ const gapIn = (check: ConnectionCheck) =>
     (a) => (a.capability === 'messages' || a.capability === 'notifications') && a.status === 'UNAVAILABLE',
   );
 
-function useArtemisRegistration(check: ConnectionCheck | null): RegistrationDriver {
-  const [advancedOpen, setAdvancedOpen] = useState(false);
+function useArtemisRegistration(check: ConnectionCheck | null, prepared: RegisterSearch): RegistrationDriver {
+  // A prepared value the operator cannot see is one they cannot check.
+  const [advancedOpen, setAdvancedOpen] = useState(() => {
+    const { coreUsername, pattern } = artemisDraft(prepared);
+    return Boolean(coreUsername || pattern);
+  });
   const [adoptChoice, setAdoptChoice] = useState<boolean | null>(null);
   const afterProbe = useSlot('cluster.registration.afterProbe');
   const form = useForm<ArtemisFields & IdentityValues>({
-    initialValues: { ...ARTEMIS_EMPTY, ...IDENTITY_EMPTY },
+    initialValues: artemisDraft(prepared),
     validateInputOnBlur: true,
     validate: artemisProblems,
   });
@@ -180,9 +178,9 @@ function useArtemisRegistration(check: ConnectionCheck | null): RegistrationDriv
   };
 }
 
-function useActiveMqRegistration(): RegistrationDriver {
+function useActiveMqRegistration(_: ConnectionCheck | null, prepared: RegisterSearch): RegistrationDriver {
   const form = useForm<ActiveMqFields & IdentityValues>({
-    initialValues: { ...activeMqEmpty(), ...IDENTITY_EMPTY },
+    initialValues: activeMqDraft(prepared),
     validateInputOnBlur: true,
     validate: (values) => activeMqProblems(values),
   });
