@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.rahdar.kernel.replica.DrainStarted;
 import io.github.sudoitir.rahdar.kernel.replica.HaProperties;
+import io.github.sudoitir.rahdar.kernel.replica.LeaseRing;
 import io.github.sudoitir.rahdar.kernel.replica.RahdarBus;
 import io.github.sudoitir.rahdar.kernel.replica.ReplicaRegistry;
 import io.github.sudoitir.rahdar.kernel.replica.ReplicaRegistry.Replica;
@@ -93,7 +94,7 @@ class ClusterOwnershipTest extends PostgresIntegrationTest {
         while (created.size() < count) {
             UUID id = UUID.randomUUID();
             UUID wanted = REPLICA_IDS.get(created.size() % REPLICA_IDS.size());
-            if (wanted.equals(ClusterOwnership.ownerOf(id, Set.copyOf(REPLICA_IDS)))) {
+            if (wanted.equals(LeaseRing.ownerOf(id, Set.copyOf(REPLICA_IDS)))) {
                 jdbc.update("INSERT INTO cluster (id, name, system) VALUES (?, ?, 'artemis')", id, "ownership-" + id);
                 created.add(id);
                 clusters.add(id);
@@ -141,8 +142,8 @@ class ClusterOwnershipTest extends PostgresIntegrationTest {
 
         Set<UUID> ready = Set.of(a.id(), b.id());
         for (UUID cluster : clusters) {
-            assertThat(a.ownership().owns(cluster)).isEqualTo(a.id().equals(ClusterOwnership.ownerOf(cluster, ready)));
-            assertThat(b.ownership().owns(cluster)).isEqualTo(b.id().equals(ClusterOwnership.ownerOf(cluster, ready)));
+            assertThat(a.ownership().owns(cluster)).isEqualTo(a.id().equals(LeaseRing.ownerOf(cluster, ready)));
+            assertThat(b.ownership().owns(cluster)).isEqualTo(b.id().equals(LeaseRing.ownerOf(cluster, ready)));
         }
     }
 
