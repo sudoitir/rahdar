@@ -16,7 +16,6 @@ import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard.Requirement;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureGuard;
-import io.github.sudoitir.rahdar.platform.clusters.CreationRefusedException;
 import io.github.sudoitir.rahdar.platform.clusters.CreationRefusedException.Violation;
 import io.github.sudoitir.rahdar.platform.clusters.CreationRules;
 import io.github.sudoitir.rahdar.platform.clusters.CreationRules.Rules;
@@ -40,7 +39,6 @@ import java.util.Optional;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.UUID;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.apache.kafka.clients.admin.AlterConfigOp;
 import org.apache.kafka.clients.admin.ConfigEntry;
@@ -58,8 +56,7 @@ class KafkaTopicSetKind implements SetKind<TopicEntry> {
 
     static final String MORE_PARTITIONS =
             "Records with the same key may then go to another partition, and the number cannot be lowered again.";
-    private static final String UNREADABLE = "You may not read this topic, so nothing is said about it. Ask for "
-            + Permissions.DESTINATION_READ + " on it.";
+    private static final String UNREADABLE = "You may not read this topic, so nothing is said about it.";
     private static final String HIDDEN = "The cluster's account may not describe this topic, so it is not known whether"
             + " it exists. Grant the account Describe on it.";
     private static final String HIDDEN_SETTINGS =
@@ -151,6 +148,11 @@ class KafkaTopicSetKind implements SetKind<TopicEntry> {
         final List<String> notes = new ArrayList<>();
         final List<String> operations = new ArrayList<>();
         final List<AlterConfigOp> settings = new ArrayList<>();
+        /** What was found, for the etag; null when the topic does not exist. */
+        String observed;
+        /** The permission the caller lacks to make the change. */
+        String missing;
+
         Integer partitions;
         boolean create;
         /** Said at once, whatever else is found. */
@@ -171,16 +173,17 @@ class KafkaTopicSetKind implements SetKind<TopicEntry> {
         }
 
         Planned planned() {
-            if (answer != null) {
-                return answer;
-            }
+            return answer != null ? answer : made().observing(observed).lacking(missing);
+        }
+
+        private Planned made() {
             if (!reasons.isEmpty()) {
                 return Planned.blocked(changes, String.join(" ", reasons));
             }
             if (create) {
                 return Planned.create(changes, notes, operations.getFirst());
             }
-            return operations.isEmpty() ? Planned.unchanged() : Planned.change(changes, notes, operations);
+            return operations.isEmpty() ? Planned.unchanged(notes) : Planned.change(changes, notes, operations);
         }
     }
 
@@ -190,7 +193,7 @@ class KafkaTopicSetKind implements SetKind<TopicEntry> {
         List<Work> all = entries.stream().map(e -> new Work(e.entry())).toList();
         all.stream()
                 .filter(work -> !may(clusterId, work, Permissions.DESTINATION_READ))
-                .forEach(work -> work.answer = Planned.forbidden(List.of(), UNREADABLE));
+                .forEach(work -> work.answer = Planned.unreadable(UNREADABLE, needs(Permissions.DESTINATION_READ)));
         Answer<Topic> topics = batches.describe(clusterId, names(all));
         all.stream()
                 .filter(work -> topics.hidden().contains(work.entry.name()))
@@ -203,17 +206,24 @@ class KafkaTopicSetKind implements SetKind<TopicEntry> {
                         .filter(work -> !work.entry.declared().isEmpty())
                         .toList()));
         Rules limits = rules.of(clusterId);
+        Optional<String> unmanaged = unavailable(clusterId, ClusterFeatureIds.KAFKA_CONFIG_MANAGE);
         for (Work work : all) {
             if (work.answer != null) {
                 continue;
             }
             Topic topic = topics.found().get(work.entry.name());
             if (topic == null) {
-                create(clusterId, work);
+                create(clusterId, work, limits);
             } else if (settings.hidden().contains(work.entry.name())) {
                 work.answer = Planned.unknown(HIDDEN_SETTINGS);
             } else {
-                change(clusterId, work, topic, settings.found().getOrDefault(work.entry.name(), Map.of()), limits);
+                change(work, topic, settings.found().getOrDefault(work.entry.name(), Map.of()), limits);
+                if (!work.settings.isEmpty()) {
+                    unmanaged.ifPresent(work::refused);
+                }
+                if (!work.changes.isEmpty() && !may(clusterId, work, ResourcePermissions.DESTINATION_UPDATE)) {
+                    work.missing = needs(ResourcePermissions.DESTINATION_UPDATE);
+                }
             }
         }
         validate(clusterId, all.stream().filter(Work::open).toList());
@@ -232,7 +242,7 @@ class KafkaTopicSetKind implements SetKind<TopicEntry> {
                 clusterId, List.of(new Requirement(ResourceRef.destination(work.entry.name()), permission)));
     }
 
-    private void create(UUID clusterId, Work work) {
+    private void create(UUID clusterId, Work work, Rules limits) {
         TopicEntry entry = work.entry;
         work.create = true;
         if (entry.partitions() != null) {
@@ -244,24 +254,20 @@ class KafkaTopicSetKind implements SetKind<TopicEntry> {
         CreateRequest request = entry.request();
         request.settings().forEach((key, value) -> work.changes.add(new Change(SETTINGS + key, null, value)));
         if (!may(clusterId, work, ResourcePermissions.DESTINATION_CREATE)) {
-            work.answer = lacking(work, ResourcePermissions.DESTINATION_CREATE);
-            return;
+            work.missing = needs(ResourcePermissions.DESTINATION_CREATE);
         }
         if (entry.partitions() == null || entry.replicationFactor() == null) {
             work.notes.add("The cluster's defaults decide what is not declared.");
         }
         work.operations.add("destination.create");
-        try {
-            rules.require(
-                    clusterId,
-                    new ResourceId(KafkaKinds.TOPIC, ResourcePath.of(entry.name())),
-                    KafkaTopicLifecycle.attributes(request));
-        } catch (CreationRefusedException e) {
-            work.refused(e.violations().stream().map(Violation::message).collect(Collectors.joining(" ")));
-        }
+        rules.violations(
+                        limits,
+                        new ResourceId(KafkaKinds.TOPIC, ResourcePath.of(entry.name())),
+                        KafkaTopicLifecycle.attributes(request))
+                .forEach(violation -> work.refused(violation.message()));
     }
 
-    private void change(UUID clusterId, Work work, Topic topic, Map<String, Setting> now, Rules limits) {
+    private static void change(Work work, Topic topic, Map<String, Setting> now, Rules limits) {
         TopicEntry entry = work.entry;
         List<String> blocking = new ArrayList<>();
         Integer partitions = entry.partitions();
@@ -287,6 +293,14 @@ class KafkaTopicSetKind implements SetKind<TopicEntry> {
                     + " the field out.");
         }
         settings(work, now);
+        work.observed = topic + " "
+                + entry.declared().keySet().stream()
+                        .map(key -> key + "="
+                                + (now.get(key) == null
+                                        ? null
+                                        : now.get(key).value() + " "
+                                                + now.get(key).source()))
+                        .toList();
         if (!work.settings.isEmpty()) {
             work.operations.add("destination.update-config");
             retention(entry, now, limits).ifPresent(blocking::add);
@@ -294,22 +308,16 @@ class KafkaTopicSetKind implements SetKind<TopicEntry> {
         if (work.changes.isEmpty()) {
             return;
         }
-        if (!may(clusterId, work, ResourcePermissions.DESTINATION_UPDATE)) {
-            work.answer = lacking(work, ResourcePermissions.DESTINATION_UPDATE);
-            return;
-        }
         if (topic.internal()) {
             work.refused("The cluster manages its internal topics, so a set does not change them. Remove the entry.");
             return;
         }
         blocking.forEach(work::refused);
-        if (!work.settings.isEmpty()) {
-            unavailable(clusterId, ClusterFeatureIds.KAFKA_CONFIG_MANAGE).ifPresent(work::refused);
-        }
     }
 
     /** The declared settings that differ from what is in force, whoever set that. */
     private static void settings(Work work, Map<String, Setting> now) {
+        List<String> inherited = new ArrayList<>();
         work.entry.declared().forEach((key, value) -> {
             Setting setting = now.get(key);
             String before = setting == null ? null : setting.value();
@@ -321,8 +329,18 @@ class KafkaTopicSetKind implements SetKind<TopicEntry> {
             } else if (!same(value, before)) {
                 work.changes.add(new Change(SETTINGS + key, before, value));
                 work.settings.add(new AlterConfigOp(new ConfigEntry(key, value), AlterConfigOp.OpType.SET));
+            } else if (setting.source() != ConfigSource.TOPIC) {
+                inherited.add(key);
             }
         });
+        if (!inherited.isEmpty()) {
+            work.notes.add(inherited(inherited));
+        }
+    }
+
+    static String inherited(List<String> keys) {
+        return "The declared value of " + String.join(", ", keys) + " is also the cluster's default, and the topic has"
+                + " none of its own. If the default changes, the topic changes with it.";
     }
 
     /** A list such as a cleanup policy has no order. */
@@ -362,8 +380,8 @@ class KafkaTopicSetKind implements SetKind<TopicEntry> {
                 : Optional.empty();
     }
 
-    private static Planned lacking(Work work, String permission) {
-        return Planned.forbidden(work.changes, "You need " + permission + " on this topic.");
+    private static String needs(String permission) {
+        return "You need " + permission + " on this topic.";
     }
 
     private Optional<String> unavailable(UUID clusterId, String feature) {

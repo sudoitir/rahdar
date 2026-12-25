@@ -2,6 +2,8 @@ package io.github.sudoitir.rahdar.feature.sets;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.endsWith;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -9,24 +11,37 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup;
 
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
+import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
 import io.github.sudoitir.rahdar.platform.broker.Attempt;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterEnvironmentIndex;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterService;
+import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterEntity;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterRepository;
+import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.EnvironmentEntity;
+import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.EnvironmentRepository;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest.KafkaConnection;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterDetail;
 import io.github.sudoitir.rahdar.support.AdminAuthenticationExtension;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import io.github.sudoitir.rahdar.system.kafka.KafkaModule;
+import jakarta.persistence.EntityManagerFactory;
 import java.time.Duration;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.Callable;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.apache.kafka.clients.admin.Admin;
 import org.apache.kafka.clients.admin.NewTopic;
+import org.apache.kafka.common.quota.ClientQuotaAlteration;
+import org.apache.kafka.common.quota.ClientQuotaEntity;
 import org.apache.kafka.common.quota.ClientQuotaFilter;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -56,6 +71,18 @@ class SetPlanRealBrokerTest extends PostgresIntegrationTest {
 
     @Autowired
     ClusterRepository clusters;
+
+    @Autowired
+    EnvironmentRepository environments;
+
+    @Autowired
+    ClusterEnvironmentIndex index;
+
+    @Autowired
+    SettingsService settings;
+
+    @Autowired
+    EntityManagerFactory entityManagers;
 
     @Autowired
     ObjectMapper json;
@@ -172,6 +199,104 @@ class SetPlanRealBrokerTest extends PostgresIntegrationTest {
                             .get())
                     .isEmpty();
         }
+    }
+
+    @Test
+    void aSecondPlanIsEmptyOnceTheChangesAreMade() throws Exception {
+        String topic = "second-" + run;
+        String document = """
+                format: 1
+                set: orders
+                clusters: [main]
+                topics:
+                  - { cluster: main, name: %1$s, partitions: 2, replicationFactor: 1, settings: { retention.ms: "1000" } }
+                quotas:
+                  - { cluster: main, entity: { user: "<default>" }, limits: { producer_byte_rate: 1024 } }
+                """.formatted(topic);
+        String values = "format: 1\nclusters: { main: { name: " + name + " } }\n";
+        plan(document, values)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].state").value("CREATE"))
+                .andExpect(jsonPath("$.items[1].state").value("CREATE"));
+        ClientQuotaEntity everybody = new ClientQuotaEntity(Collections.singletonMap("user", null));
+
+        try (Admin admin = Admin.create(Map.of("bootstrap.servers", kafka.getBootstrapServers()))) {
+            admin.createTopics(List.of(new NewTopic(topic, 2, (short) 1).configs(Map.of("retention.ms", "1000"))))
+                    .all()
+                    .get();
+            quota(admin, everybody, 1024.0);
+            try {
+                await().pollInSameThread()
+                        .atMost(Duration.ofSeconds(30))
+                        .untilAsserted(() -> plan(document, values)
+                                .andExpect(jsonPath("$.counts.unchanged").value(2))
+                                .andExpect(jsonPath("$.items[0].changes").isEmpty())
+                                .andExpect(jsonPath("$.items[1].changes").isEmpty()));
+            } finally {
+                quota(admin, everybody, null);
+            }
+        }
+    }
+
+    private static void quota(Admin admin, ClientQuotaEntity entity, Double limit) throws Exception {
+        admin.alterClientQuotas(List.of(new ClientQuotaAlteration(
+                        entity, List.of(new ClientQuotaAlteration.Op("producer_byte_rate", limit)))))
+                .all()
+                .get();
+    }
+
+    /** The statements of Hibernate; the few that are made without it are not counted. */
+    private long statements(int entries) throws Exception {
+        String topics = IntStream.range(0, entries)
+                .mapToObj(i -> "  - { cluster: main, name: many-" + i + ", partitions: 1, replicationFactor: 1 }\n")
+                .collect(Collectors.joining());
+        String rules = IntStream.range(0, entries)
+                .mapToObj(i -> "  - { cluster: main, name: r" + i
+                        + ", kind: STATE, stateCondition: CLUSTER_DEGRADED, severity: WARNING }\n")
+                .collect(Collectors.joining());
+        Statistics statistics = entityManagers.unwrap(SessionFactory.class).getStatistics();
+        statistics.setStatisticsEnabled(true);
+        statistics.clear();
+        try {
+            plan(
+                            "format: 1\nset: orders\nclusters: [main]\ntopics:\n" + topics + "alertRules:\n" + rules,
+                            "format: 1\nclusters: { main: { name: " + name + " } }\n")
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.counts.create").value(2 * entries));
+            return statistics.getPrepareStatementCount();
+        } finally {
+            statistics.setStatisticsEnabled(false);
+        }
+    }
+
+    @Test
+    void theStatementsDoNotGrowWithTheEntries() throws Exception {
+        // With an environment that is exempt, the rules of a cluster depend on the name of its environment.
+        UUID environment =
+                environments.save(new EnvironmentEntity("live-" + run, null, 1)).getId();
+        ClusterEntity entity = clusters.findById(cluster).orElseThrow();
+        entity.setEnvironmentId(environment);
+        clusters.save(entity);
+        index.invalidate();
+        settings.put("creation.exempt-environments", "sandbox");
+        try {
+            statements(1);
+            long few = statements(2);
+            assertThat(few).isPositive();
+            assertThat(statements(300)).isEqualTo(few);
+        } finally {
+            settings.put("creation.exempt-environments", "");
+        }
+    }
+
+    @Test
+    void aRequestThatIsTooLargeIsNotRead() throws Exception {
+        plan("x".repeat(4 * 1024 * 1024), "")
+                .andExpect(status().isContentTooLarge())
+                .andExpect(jsonPath("$.type").value(endsWith("/set-too-large")));
+        plan("x".repeat(1024 * 1024 + 1), "")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.problems[0].message").value(containsString("longer than 1 MiB")));
     }
 
     @Test

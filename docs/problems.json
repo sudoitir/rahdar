@@ -1237,6 +1237,12 @@
     "statuses" : [ 422 ],
     "title" : "The set cannot be read"
   }, {
+    "description" : "The request body is over 4194304 bytes, so it was not read. A set and its values may have 1048576 characters each. Split the set into several.",
+    "module" : "feature.sets",
+    "slug" : "set-too-large",
+    "statuses" : [ 413 ],
+    "title" : "The set is too large"
+  }, {
     "description" : "The pattern to share lies outside the patterns the owning team has on the cluster. Share a pattern inside one of them.",
     "module" : "kernel.security",
     "slug" : "share-outside-owner",

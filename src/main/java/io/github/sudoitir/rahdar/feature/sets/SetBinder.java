@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.feature.sets;
 
+import io.github.sudoitir.rahdar.feature.sets.SetYaml.Blank;
 import io.github.sudoitir.rahdar.feature.sets.SetYaml.Field;
 import io.github.sudoitir.rahdar.feature.sets.SetYaml.Fields;
 import io.github.sudoitir.rahdar.feature.sets.SetYaml.Items;
@@ -19,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -31,6 +33,13 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 class SetBinder {
+
+    static final String BLANK = "It is blank. Give it a value, or write null where that takes away what is there.";
+
+    /** Java reads more as a number, such as 0x1p3 and 10d. */
+    private static final Pattern NUMBER = Pattern.compile("-?(0|[1-9]\\d*)(\\.\\d+)?([eE][+-]?\\d+)?");
+
+    private static final Pattern WHOLE = Pattern.compile("-?(0|[1-9]\\d*)");
 
     private final Validator validator;
 
@@ -47,7 +56,8 @@ class SetBinder {
     }
 
     /** One entry as it is read. */
-    private record Reading(Set<String> clearable, Set<String> cleared, Set<String> unfit, Report report) {
+    private record Reading(
+            Set<String> clearable, Set<String> secrets, Set<String> cleared, Set<String> unfit, Report report) {
         void unfit(int line, String path, String message) {
             unfit.add(path);
             report.add(line, path, message);
@@ -57,11 +67,10 @@ class SetBinder {
     /**
      * The entry, or null when a field does not fit.
      *
-     * @param clearable the fields that may be written as null, which takes away what is there
      */
-    <E extends Record> Declared<E> bind(Class<E> type, Fields fields, Set<String> clearable, Report report) {
-        Reading reading = new Reading(clearable, new HashSet<>(), new HashSet<>(), report);
-        E entry = record(type, fields, "", reading);
+    <E extends Record> Declared<E> bind(SetKind<E> kind, Fields fields, Report report) {
+        Reading reading = new Reading(kind.clearable(), kind.secrets(), new HashSet<>(), new HashSet<>(), report);
+        E entry = record(kind.entryType(), fields, "", reading);
         for (ConstraintViolation<E> violation : validator.validate(entry)) {
             // The element of a list is told as the list.
             String path = violation.getPropertyPath().toString().replaceFirst("\\[.*", "");
@@ -78,6 +87,7 @@ class SetBinder {
     }
 
     private <R extends Record> R record(Class<R> type, Fields fields, String prefix, Reading reading) {
+        String holder = prefix.isEmpty() ? prefix : prefix.substring(0, prefix.length() - 1);
         RecordComponent[] components = type.getRecordComponents();
         Set<String> known =
                 Arrays.stream(components).map(RecordComponent::getName).collect(Collectors.toSet());
@@ -85,7 +95,7 @@ class SetBinder {
             if (!known.contains(name)) {
                 reading.unfit(
                         field.line(),
-                        prefix + SetYaml.shown(name),
+                        reading.secrets().contains(holder) ? holder : prefix + SetYaml.shown(name),
                         "There is no such field. Use "
                                 + Arrays.stream(components)
                                         .map(RecordComponent::getName)
@@ -111,6 +121,10 @@ class SetBinder {
     }
 
     private Object component(RecordComponent component, Field field, String path, Reading reading) {
+        if (field.value() instanceof Blank) {
+            reading.unfit(field.line(), path, BLANK);
+            return null;
+        }
         if (field.value() instanceof Text text && text.text() == null) {
             if (reading.clearable().contains(path)) {
                 reading.cleared().add(path);
@@ -175,6 +189,9 @@ class SetBinder {
     }
 
     private static Object single(Class<?> type, Value value) {
+        if (value instanceof Blank) {
+            throw new Unfit(BLANK);
+        }
         if (!(value instanceof Text(String text, int _))) {
             throw new Unfit("It must be one value.");
         }
@@ -182,10 +199,10 @@ class SetBinder {
             return text;
         }
         if (type == Integer.class) {
-            return number(text, Integer::valueOf, "It must be a whole number.");
+            return number(text, WHOLE, Integer::valueOf, "It must be a whole number.");
         }
         if (type == Double.class) {
-            Double number = number(text, Double::valueOf, "It must be a number.");
+            Double number = number(text, NUMBER, Double::valueOf, "It must be a number.");
             if (!Double.isFinite(number)) {
                 throw new Unfit("It must be a number.");
             }
@@ -210,7 +227,10 @@ class SetBinder {
         throw new IllegalStateException("An entry cannot hold " + type);
     }
 
-    private static <N> N number(String text, Function<String, N> parse, String otherwise) {
+    private static <N> N number(String text, Pattern written, Function<String, N> parse, String otherwise) {
+        if (!written.matcher(text).matches()) {
+            throw new Unfit(otherwise);
+        }
         try {
             return parse.apply(text);
         } catch (NumberFormatException _) {

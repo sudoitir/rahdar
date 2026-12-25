@@ -1,11 +1,13 @@
 package io.github.sudoitir.rahdar.feature.alerting;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import io.github.sudoitir.openbroker.model.MetricKeys;
 import io.github.sudoitir.rahdar.feature.alerting.AlertRuleSetKind.AlertRuleEntry;
 import io.github.sudoitir.rahdar.feature.alerting.AlertRuleSetKind.RuleScope;
 import io.github.sudoitir.rahdar.feature.alerting.AlertRuleSetKind.Severity;
@@ -18,6 +20,7 @@ import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertRule
 import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.NotificationChannelEntity;
 import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.NotificationChannelRepository;
 import io.github.sudoitir.rahdar.feature.alerting.web.AlertViews.AlertRuleRequest;
+import io.github.sudoitir.rahdar.feature.alerting.web.AlertViews.NotificationChannelRequest;
 import io.github.sudoitir.rahdar.feature.sets.Declared;
 import io.github.sudoitir.rahdar.feature.sets.Planned;
 import io.github.sudoitir.rahdar.feature.sets.Planned.Change;
@@ -30,7 +33,12 @@ import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterR
 import io.github.sudoitir.rahdar.support.AdminAuthenticationExtension;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import io.github.sudoitir.rahdar.system.kafka.KafkaModule;
+import java.net.InetAddress;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Base64;
+import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -67,7 +75,10 @@ class AlertingSetKindsIntegrationTest extends PostgresIntegrationTest {
     NotificationChannelRepository channels;
 
     @Autowired
-    ChannelConfigValidator validator;
+    DestinationPolicy destinations;
+
+    @Autowired
+    NotificationChannelService channelService;
 
     @Autowired
     ClusterAccessGuard access;
@@ -145,7 +156,7 @@ class AlertingSetKindsIntegrationTest extends PostgresIntegrationTest {
         assertThat(moved.state()).as(moved.reason()).isEqualTo(State.CHANGE);
         assertThat(moved.changes())
                 .containsExactly(new Change("config.url", "93.184.216.34", "93.184.216.34 (another path)"));
-        assertThat(moved.detail()).contains("two");
+        assertThat(moved.observed()).contains("one");
     }
 
     @Test
@@ -188,16 +199,17 @@ class AlertingSetKindsIntegrationTest extends PostgresIntegrationTest {
     @Test
     void channelsNeedAnInstallationWidePermission() {
         PermissionResolver none = mock(PermissionResolver.class);
-        Planned unread = plan(new ChannelSetKind(channels, validator, none, json), webhook(pager, "two", null));
-        assertThat(unread.state()).isEqualTo(State.FORBIDDEN);
+        Planned unread = plan(new ChannelSetKind(channels, destinations, none, json), webhook(pager, "two", null));
+        assertThat(unread.state()).isEqualTo(State.UNKNOWN);
+        assertThat(unread.allowed()).isFalse();
         assertThat(unread.changes()).isEmpty();
 
         PermissionResolver reader = mock(PermissionResolver.class);
         when(reader.can(AlertPermissions.ALERT_READ)).thenReturn(true);
-        Planned read = plan(new ChannelSetKind(channels, validator, reader, json), webhook(pager, "two", null));
-        assertThat(read.state()).isEqualTo(State.FORBIDDEN);
+        Planned read = plan(new ChannelSetKind(channels, destinations, reader, json), webhook(pager, "two", null));
+        assertThat(read.state()).isEqualTo(State.CHANGE);
         assertThat(read.changes()).hasSize(1);
-        assertThat(read.reason()).contains(AlertPermissions.ALERT_WRITE);
+        assertThat(read.missing()).contains(AlertPermissions.ALERT_WRITE);
     }
 
     // ---- rules -------------------------------------------------------------------------------------------
@@ -312,12 +324,159 @@ class AlertingSetKindsIntegrationTest extends PostgresIntegrationTest {
         AlertRuleSetKind kind = new AlertRuleSetKind(service, rules, ruleChannels, channels, reader, none, json);
 
         Planned named = plan(kind, degraded("down", Severity.WARNING, List.of("nobody")));
-        assertThat(named.state()).isEqualTo(State.FORBIDDEN);
-        assertThat(named.changes()).isEmpty();
+        assertThat(named.state()).isEqualTo(State.UNKNOWN);
+        assertThat(named.missing()).contains("on the whole installation");
+        assertThat(named.toString()).doesNotContain(pager);
 
         Planned changed = plan(kind, degraded("down", Severity.CRITICAL, null));
-        assertThat(changed.state()).isEqualTo(State.FORBIDDEN);
+        assertThat(changed.state()).isEqualTo(State.CHANGE);
+        assertThat(changed.notes()).containsExactly(AlertRuleSetKind.NOT_COMPARED);
         assertThat(changed.changes()).containsExactly(new Change("severity", "WARNING", "CRITICAL"));
-        assertThat(changed.reason()).contains(AlertPermissions.ALERT_WRITE);
+        assertThat(changed.missing()).contains(AlertPermissions.ALERT_WRITE);
+    }
+
+    // ---- a second plan is empty --------------------------------------------------------------------------
+
+    private AlertRuleRequest request(AlertRuleEntry entry, String scope, String runbook) {
+        return new AlertRuleRequest(
+                entry.name(),
+                entry.kind().name(),
+                entry.metric(),
+                entry.comparator(),
+                entry.threshold(),
+                entry.stateCondition(),
+                0,
+                entry.severity().name(),
+                scope,
+                true,
+                entry.channels() == null ? null : List.of(channel),
+                runbook);
+    }
+
+    private static AlertRuleEntry backlog(RuleScope scope, List<String> notified, String runbook) {
+        return new AlertRuleEntry(
+                "watch",
+                AlertRuleSetKind.Kind.METRIC_THRESHOLD,
+                MetricKeys.BACKLOG.name(),
+                "GT",
+                100.0,
+                null,
+                null,
+                Severity.WARNING,
+                scope,
+                null,
+                notified,
+                runbook);
+    }
+
+    @Test
+    void aSecondPlanOfARuleIsEmpty() {
+        AlertRuleEntry entry =
+                backlog(new RuleScope(null, "orders.*", null, null), List.of(pager), "  https://example.com/runbook  ");
+        Planned first = plan(ruleKind, entry);
+        assertThat(first.state()).as(first.reason()).isEqualTo(State.CREATE);
+        assertThat(first.changes()).contains(new Change("runbookUrl", null, "https://example.com/runbook"));
+
+        service.create(cluster, request(entry, "{\"subscriptionPattern\": \"orders.*\"}", entry.runbookUrl()));
+
+        assertThat(plan(ruleKind, entry)).satisfies(second -> {
+            assertThat(second.changes()).isEmpty();
+            assertThat(second.state()).isEqualTo(State.UNCHANGED);
+        });
+    }
+
+    @Test
+    void aRuleThatBecomesAStateRuleShowsThatItsScopeGoesAndIsThenAsDeclared() {
+        AlertRuleEntry before = backlog(new RuleScope(null, "orders.*", null, null), null, null);
+        service.create(cluster, request(before, "{\"subscriptionPattern\": \"orders.*\"}", null));
+        AlertRuleEntry entry = degraded("watch", Severity.WARNING, null);
+
+        Planned first = plan(ruleKind, entry);
+        assertThat(first.state()).as(first.reason()).isEqualTo(State.CHANGE);
+        assertThat(first.changes())
+                .contains(
+                        new Change("kind", "METRIC_THRESHOLD", "STATE"),
+                        new Change("metric", MetricKeys.BACKLOG.name(), null),
+                        new Change("scope.subscriptionPattern", "orders.*", null));
+
+        service.update(cluster, rules.findByClusterId(cluster).getFirst().getId(), request(entry, null, null));
+
+        assertThat(plan(ruleKind, entry).changes()).isEmpty();
+    }
+
+    @Test
+    void aStateRuleHasNoScope() {
+        AlertRuleEntry entry = new AlertRuleEntry(
+                "down",
+                AlertRuleSetKind.Kind.STATE,
+                null,
+                null,
+                null,
+                "CLUSTER_DEGRADED",
+                null,
+                Severity.CRITICAL,
+                new RuleScope(null, null, "n1", null),
+                null,
+                null,
+                null);
+        List<String> fields = new ArrayList<>();
+
+        ruleKind.check(entry, (field, _) -> fields.add(field));
+
+        assertThat(fields).containsExactly("scope");
+    }
+
+    @Test
+    void aSecondPlanOfAChannelIsEmpty() {
+        ChannelEntry entry = webhook("new-" + run, "x", "alerts/pager");
+        assertThat(plan(channelKind, entry).state()).isEqualTo(State.CREATE);
+
+        UUID made = channelService
+                .create(new NotificationChannelRequest(
+                        entry.name(),
+                        "WEBHOOK",
+                        "{\"url\": \"" + ADDRESS + "x\"}",
+                        Base64.getEncoder().encodeToString("example-example-example".getBytes(StandardCharsets.UTF_8)),
+                        true))
+                .id();
+        try {
+            assertThat(plan(channelKind, entry)).satisfies(second -> {
+                assertThat(second.state()).isEqualTo(State.UNCHANGED);
+                assertThat(second.changes()).isEmpty();
+            });
+        } finally {
+            channels.deleteById(made);
+        }
+    }
+
+    @Test
+    void eachHostIsLookedUpOnceAndWithinTheTime() {
+        List<String> asked = Collections.synchronizedList(new ArrayList<>());
+        DestinationPolicy slow = new DestinationPolicy() {
+            @Override
+            InetAddress[] resolve(String host) {
+                asked.add(host);
+                if (host.startsWith("slow")) {
+                    try {
+                        Thread.sleep(Duration.ofSeconds(20));
+                    } catch (InterruptedException _) {
+                        Thread.currentThread().interrupt();
+                    }
+                }
+                return new InetAddress[] {InetAddress.getLoopbackAddress()};
+            }
+        };
+
+        LookedUpDestinations hosts =
+                new LookedUpDestinations(slow, Set.of("a.example", "slow.example"), Duration.ofMillis(500));
+
+        for (int i = 0; i < 3; i++) {
+            assertThatThrownBy(() -> hosts.requirePublic("url", "https://a.example/x"))
+                    .hasMessageContaining("internal address");
+        }
+        hosts.requirePublic("url", "https://slow.example/x");
+        assertThat(hosts.unanswered("slow.example")).isTrue();
+        assertThat(hosts.unanswered("a.example")).isFalse();
+        assertThat(asked).containsExactlyInAnyOrder("a.example", "slow.example");
     }
 }

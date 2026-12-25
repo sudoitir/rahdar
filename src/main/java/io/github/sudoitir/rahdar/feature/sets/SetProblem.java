@@ -1,7 +1,8 @@
 package io.github.sudoitir.rahdar.feature.sets;
 
 /**
- * One mistake in a document. The message never repeats a value, which may be a secret in the wrong place.
+ * One mistake in a document. The message may repeat the name of a cluster, an entry or a field, and no other value: that
+ * may be a secret in the wrong place. Under a field that says where a secret is, it does not repeat names either.
  *
  * @param document {@code set} or {@code values}
  * @param line counted from 1; null when it is about the whole document

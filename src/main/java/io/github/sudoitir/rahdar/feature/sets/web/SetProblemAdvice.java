@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.feature.sets.web;
 
 import io.github.sudoitir.rahdar.feature.sets.SetInvalidException;
+import io.github.sudoitir.rahdar.feature.sets.SetTooLargeException;
 import io.github.sudoitir.rahdar.feature.sets.SetsProblems;
 import io.github.sudoitir.rahdar.kernel.core.Problems;
 import org.springframework.http.ProblemDetail;
@@ -10,6 +11,11 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 /** A set with mistakes: all of them, so that they are corrected in one go. */
 @RestControllerAdvice
 class SetProblemAdvice {
+
+    @ExceptionHandler(SetTooLargeException.class)
+    ProblemDetail onTooLarge(SetTooLargeException e) {
+        return Problems.of(SetsProblems.SET_TOO_LARGE, e.getMessage());
+    }
 
     @ExceptionHandler(SetInvalidException.class)
     ProblemDetail onInvalid(SetInvalidException e) {

@@ -18,6 +18,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.net.URI;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -45,6 +46,16 @@ class ChannelSetKind implements SetKind<ChannelEntry> {
     private static final String URL = "url";
     private static final String CONFIG = "config.";
     private static final String TO = "to";
+    private static final String SECRET = "secret";
+
+    /** The most channels of a set: the host of each address is looked up. */
+    private static final int MOST = 200;
+
+    /** How long all the lookups together may take. */
+    private static final Duration LOOKUPS = Duration.ofSeconds(5);
+
+    static final String NOT_LOOKED_UP =
+            "The host of its address was not found in time, so it was not checked that it is a public one.";
     static final String SECRET_STORED =
             "The channel has a secret. A plan cannot tell whether it is the one the reference names.";
 
@@ -105,7 +116,7 @@ class ChannelSetKind implements SetKind<ChannelEntry> {
             String ref) {}
 
     private final NotificationChannelRepository channels;
-    private final ChannelConfigValidator validator;
+    private final DestinationPolicy destinations;
     private final PermissionResolver permissions;
     private final ObjectMapper json;
 
@@ -127,6 +138,16 @@ class ChannelSetKind implements SetKind<ChannelEntry> {
     @Override
     public Class<ChannelEntry> entryType() {
         return ChannelEntry.class;
+    }
+
+    @Override
+    public int most() {
+        return MOST;
+    }
+
+    @Override
+    public Set<String> secrets() {
+        return Set.of(SECRET);
     }
 
     @Override
@@ -159,29 +180,65 @@ class ChannelSetKind implements SetKind<ChannelEntry> {
     @Override
     public List<Planned> plan(SetPlace place, List<Declared<ChannelEntry>> entries) {
         if (!permissions.can(AlertPermissions.ALERT_READ)) {
-            Planned unread = Planned.forbidden(
-                    List.of(),
-                    "You may not read notification channels. Ask for " + AlertPermissions.ALERT_READ
-                            + " on the whole installation.");
+            Planned unread = Planned.unreadable(
+                    "You may not read notification channels, so nothing is said about them.",
+                    needs(AlertPermissions.ALERT_READ));
             return entries.stream().map(_ -> unread).toList();
         }
         Map<String, NotificationChannelEntity> stored = channels.findAllByOrderByName().stream()
                 .collect(Collectors.toMap(NotificationChannelEntity::getName, Function.identity()));
         boolean mayWrite = permissions.can(AlertPermissions.ALERT_WRITE);
+        LookedUpDestinations hosts = new LookedUpDestinations(
+                destinations,
+                entries.stream()
+                        .map(e -> config(e.entry(), stored.get(e.entry().name())))
+                        .map(ChannelSetKind::hostOf)
+                        .filter(Objects::nonNull)
+                        .collect(Collectors.toSet()),
+                LOOKUPS);
         return entries.stream()
-                .map(e -> plan(e.entry(), stored.get(e.entry().name()), mayWrite))
+                .map(e -> {
+                    NotificationChannelEntity there = stored.get(e.entry().name());
+                    Planned planned = plan(e.entry(), there, hosts).observing(observed(there));
+                    return mayWrite || planned.state() == State.UNCHANGED
+                            ? planned
+                            : planned.lacking(needs(AlertPermissions.ALERT_WRITE));
+                })
                 .toList();
     }
 
-    private Planned plan(ChannelEntry entry, NotificationChannelEntity stored, boolean mayWrite) {
+    private static String needs(String permission) {
+        return "You need " + permission + " on the whole installation.";
+    }
+
+    /** All of it, as the changes show only the host of an address. */
+    private static String observed(NotificationChannelEntity stored) {
+        return stored == null
+                ? null
+                : stored.getKind() + " " + stored.isEnabled() + " " + (stored.getSealed() != null) + " "
+                        + stored.getConfig();
+    }
+
+    /** The configuration as it would be stored. */
+    private ObjectNode config(ChannelEntry entry, NotificationChannelEntity stored) {
+        ObjectNode config = stored == null ? json.createObjectNode() : (ObjectNode) json.readTree(stored.getConfig());
+        entry.declared().forEach((field, value) -> config.set(field, json.valueToTree(value)));
+        return config;
+    }
+
+    /** The host as {@link DestinationPolicy} asks for it; null without one. */
+    private static String hostOf(ObjectNode config) {
+        URI address = config.hasNonNull(URL) ? address(config.get(URL).asString()) : null;
+        return address == null ? null : address.getHost();
+    }
+
+    private Planned plan(ChannelEntry entry, NotificationChannelEntity stored, LookedUpDestinations hosts) {
         List<Change> changes = new ArrayList<>();
         if (stored == null) {
             changes.add(new Change("kind", null, entry.kind().name()));
         } else if (!stored.getKind().equals(entry.kind().name())) {
             changes.add(new Change("kind", stored.getKind(), entry.kind().name()));
-            return mayWrite
-                    ? Planned.blocked(changes, "A channel keeps its kind. Declare it under another name.")
-                    : lacking(changes);
+            return Planned.blocked(changes, "A channel keeps its kind. Declare it under another name.");
         }
         if (entry.enabled() != null && (stored == null || stored.isEnabled() != entry.enabled())) {
             changes.add(new Change(
@@ -189,41 +246,39 @@ class ChannelSetKind implements SetKind<ChannelEntry> {
                     stored == null ? null : String.valueOf(stored.isEnabled()),
                     String.valueOf(entry.enabled())));
         }
-        ObjectNode config = stored == null ? json.createObjectNode() : (ObjectNode) json.readTree(stored.getConfig());
-        entry.declared().forEach((field, value) -> {
-            JsonNode before = config.get(field);
-            JsonNode after = json.valueToTree(value);
-            if (!after.equals(before)) {
-                changes.add(change(field, before, after));
-                config.set(field, after);
-            }
-        });
+        ObjectNode now = stored == null ? json.createObjectNode() : (ObjectNode) json.readTree(stored.getConfig());
+        ObjectNode then = config(entry, stored);
+        entry.declared().keySet().stream()
+                .filter(field -> !then.get(field).equals(now.get(field)))
+                .forEach(field -> changes.add(change(field, now.get(field), then.get(field))));
         boolean secretStored = stored != null && stored.getSealed() != null;
         if (entry.secret() != null && !secretStored) {
-            changes.add(new Change("secret", null, "will be set"));
+            changes.add(new Change(SECRET, null, "will be set"));
         }
-        List<String> notes = entry.secret() != null && secretStored ? List.of(SECRET_STORED) : List.of();
+        List<String> notes = new ArrayList<>();
+        if (entry.secret() != null && secretStored) {
+            notes.add(SECRET_STORED);
+        }
         if (changes.isEmpty()) {
-            return new Planned(State.UNCHANGED, List.of(), null, notes, List.of(), null);
+            return Planned.unchanged(notes);
         }
-        if (!mayWrite) {
-            return lacking(changes);
-        }
-        String written = json.writeValueAsString(config);
         try {
-            validator.validate(entry.kind().name(), written, null, secretStored || entry.secret() != null);
+            new ChannelConfigValidator(json, hosts)
+                    .validate(
+                            entry.kind().name(),
+                            json.writeValueAsString(then),
+                            null,
+                            secretStored || entry.secret() != null);
         } catch (IllegalArgumentException e) {
-            return Planned.blocked(changes, "The channel would be refused: " + e.getMessage() + ".")
-                    .withDetail(written);
+            return Planned.blocked(changes, "The channel would be refused: " + e.getMessage() + ".");
         }
-        return (stored == null
-                        ? Planned.create(changes, notes, "notification-channel.create")
-                        : Planned.change(changes, notes, List.of("notification-channel.update")))
-                .withDetail(written);
-    }
-
-    private static Planned lacking(List<Change> changes) {
-        return Planned.forbidden(changes, "You need " + AlertPermissions.ALERT_WRITE + " on the whole installation.");
+        String host = hostOf(then);
+        if (host != null && hosts.unanswered(host)) {
+            notes.add(NOT_LOOKED_UP);
+        }
+        return stored == null
+                ? Planned.create(changes, notes, "notification-channel.create")
+                : Planned.change(changes, notes, List.of("notification-channel.update"));
     }
 
     private static Change change(String field, JsonNode before, JsonNode after) {

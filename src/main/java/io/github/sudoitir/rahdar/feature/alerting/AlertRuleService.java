@@ -343,11 +343,16 @@ public class AlertRuleService {
      * The rule a request asks for on a cluster, refused as a save would refuse it. It checks the rule and not the
      * caller.
      */
-    AlertRuleEntity checked(UUID clusterId, AlertRuleRequest request) {
+    AlertRuleEntity checked(UUID clusterId, String system, AlertRuleRequest request) {
         AlertRuleEntity rule = validated(request, false);
         rule.setClusterId(clusterId);
-        SystemRules.requireOn(clusterKinds.systemId(clusterId), rule);
+        SystemRules.requireOn(system, rule);
         return rule;
+    }
+
+    /** The system the cluster runs, which {@link #checked} needs once for all its rules. */
+    String systemOf(UUID clusterId) {
+        return clusterKinds.systemId(clusterId);
     }
 
     private AlertRuleEntity validated(AlertRuleRequest r, boolean installation) {

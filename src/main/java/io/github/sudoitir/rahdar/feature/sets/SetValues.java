@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.feature.sets;
 
+import io.github.sudoitir.rahdar.feature.sets.SetYaml.Blank;
 import io.github.sudoitir.rahdar.feature.sets.SetYaml.Field;
 import io.github.sudoitir.rahdar.feature.sets.SetYaml.Fields;
 import io.github.sudoitir.rahdar.feature.sets.SetYaml.Items;
@@ -42,7 +43,7 @@ final class SetValues {
                 switch (field.value()) {
                     case Text text -> !refers(text);
                     case Items items -> items.items().stream().allMatch(i -> i instanceof Text text && !refers(text));
-                    case Fields _ -> false;
+                    case Fields _, Blank _ -> false;
                 };
         if (!plain) {
             mistakes.add(
@@ -50,7 +51,9 @@ final class SetValues {
                     field.line(),
                     null,
                     "values." + SetYaml.shown(name),
-                    "It must be one value or a list of values, without a reference in it.");
+                    field.value() instanceof Blank
+                            ? SetBinder.BLANK
+                            : "It must be one value or a list of values, without a reference in it.");
         }
     }
 
@@ -69,6 +72,7 @@ final class SetValues {
             case Items items ->
                 new Items(items.items().stream().map(this::resolve).toList(), items.line());
             case Text text -> resolve(text);
+            case Blank blank -> blank;
         };
     }
 
@@ -109,7 +113,7 @@ final class SetValues {
                 counted(list.items().size(), text.line());
                 yield new Items(list.items(), text.line());
             }
-            case Fields _ -> new Text(null, text.line());
+            case Fields _, Blank _ -> new Text(null, text.line());
         };
     }
 

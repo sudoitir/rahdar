@@ -943,7 +943,7 @@ export interface paths {
         put?: never;
         /**
          * Compare a set with its clusters
-         * @description Says what applying the set would create or change now, field by field, and what stands in the way. Nothing is stored and nothing is changed. Entries the set leaves out are not mentioned, and fields an entry leaves out are left as they are. When the documents have mistakes the answer is a 422 problem of the type set-invalid, whose property problems lists all of them, each with its document, line, entry, field and message.
+         * @description Says what applying the set would create or change now, field by field, what stands in the way and whether you may do it. Nothing is stored and nothing is changed. Entries the set leaves out are not mentioned, and fields an entry leaves out are left as they are. When the documents have mistakes the answer is a 422 problem of the type set-invalid, whose property problems lists all of them, each with its document, line, entry, field and message.
          */
         post: operations["setPlanSet"];
         delete?: never;
@@ -8046,7 +8046,7 @@ export interface components {
         };
         PlanSetRequest: {
             /**
-             * @description The set, as YAML text of at most 1 MiB: the format, a name, the names of its clusters, and a list for each kind of entry. Anchors, aliases, tags and duplicate fields are refused. ${name} as a whole value is replaced from the values document.
+             * @description The set, as YAML text: the format, a name, the names of its clusters, and a list for each kind of entry. Anchors, aliases, tags and duplicate fields are refused. ${name} as a whole value is replaced from the values document. Write null where that takes away what is there; a blank value is a mistake.
              * @example format: 1
              *     set: orders
              *     clusters: [main]
@@ -8071,7 +8071,7 @@ export interface components {
              */
             document: string;
             /**
-             * @description What differs between environments, as YAML text: which registered cluster each name of the set is, and the values it refers to. Left out for a set that needs neither.
+             * @description What differs between environments, as YAML text: which registered cluster each name of the set is, and the values it refers to. A cluster is found by its name and environment; environment: null finds the one without. Left out for a set that needs neither.
              * @example format: 1
              *     clusters:
              *       main: { environment: production, name: eu-west-kafka }
@@ -8146,13 +8146,7 @@ export interface components {
             blocked: number;
             /**
              * Format: int32
-             * @description You may not make the change, or may not know what is there.
-             * @example 0
-             */
-            forbidden: number;
-            /**
-             * Format: int32
-             * @description What is there could not be read.
+             * @description What is there could not be read, or you may not read it.
              * @example 0
              */
             unknown: number;
@@ -8180,11 +8174,21 @@ export interface components {
              */
             line: number;
             /**
-             * @description CREATE and CHANGE would be applied, UNCHANGED is as declared. BLOCKED, FORBIDDEN and UNKNOWN stand in the way, and reason says why.
+             * @description CREATE and CHANGE would be applied, UNCHANGED is as declared. BLOCKED and UNKNOWN stand in the way whoever applies it, and reason says why. More states may be added: treat one you do not know as standing in the way.
              * @example CHANGE
              * @enum {string}
              */
-            state: "CREATE" | "CHANGE" | "UNCHANGED" | "BLOCKED" | "FORBIDDEN" | "UNKNOWN";
+            state: "CREATE" | "CHANGE" | "UNCHANGED" | "BLOCKED" | "UNKNOWN";
+            /**
+             * @description Whether you may apply this entry; null when that is not known, as what is there is not. An unchanged entry needs no permission.
+             * @example false
+             */
+            allowed?: boolean | null;
+            /**
+             * @description The permission you lack; null when none was found missing.
+             * @example You need destination:update on this topic.
+             */
+            missing?: string | null;
             /**
              * @description The types of the operations that would make the change, in order.
              * @example [
@@ -8195,7 +8199,7 @@ export interface components {
             /** @description Each declared field that differs. A field the entry leaves out is not compared. */
             changes: components["schemas"]["SetChange"][];
             /**
-             * @description Why it cannot be applied, and what to do; null when it can.
+             * @description Why nobody can apply it as it is, and what to do; null when it can be applied. A permission you lack is in missing.
              * @example The topic has 12 partitions, and their number cannot be lowered.
              */
             reason?: string | null;
@@ -8214,16 +8218,21 @@ export interface components {
              */
             set: string;
             /**
-             * @description Names exactly this plan. It is the same while the set, the clusters and what you may do are the same.
+             * @description Names this plan: both documents as they were sent, what was found on the clusters and what would change. Permissions are not part of it, so two callers who may see the same get the same.
              * @example 3b5d5c3712955042212316173ccf37be800a1e3b2a4f6a4c4c1b9ffb9b6b3a55
              */
             etag: string;
             /**
-             * @description Whether nothing stands in the way of applying it: no entry is blocked, forbidden or unknown.
+             * @description Whether the set could be applied by somebody who may: no entry is blocked or unknown. Whether you may is in allowed.
              * @example true
              */
             ready: boolean;
-            /** @description How many entries are in each state. */
+            /**
+             * @description Whether you may apply all of it: allowed is true for every entry.
+             * @example false
+             */
+            allowed: boolean;
+            /** @description How many entries are in each state. More states may be added. */
             counts: components["schemas"]["SetCounts"];
             /** @description The registered clusters the set's names stand for. */
             clusters: components["schemas"]["SetCluster"][];
@@ -12643,7 +12652,7 @@ export interface components {
                  */
                 field?: string | null;
                 /**
-                 * @description What is wrong and what to do. It never repeats a value.
+                 * @description What is wrong and what to do. It may repeat the name of a cluster, an entry or a field, and no other value.
                  * @example It must be a whole number.
                  */
                 message?: string;

@@ -4,7 +4,6 @@ import io.github.sudoitir.rahdar.feature.resources.ResourcePermissions;
 import io.github.sudoitir.rahdar.feature.sets.Declared;
 import io.github.sudoitir.rahdar.feature.sets.Planned;
 import io.github.sudoitir.rahdar.feature.sets.Planned.Change;
-import io.github.sudoitir.rahdar.feature.sets.Planned.State;
 import io.github.sudoitir.rahdar.feature.sets.SetKind;
 import io.github.sudoitir.rahdar.feature.sets.SetPlace;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
@@ -21,10 +20,12 @@ import jakarta.validation.constraints.NotNull;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -42,8 +43,33 @@ class KafkaAclSetKind implements SetKind<AccessRuleEntry> {
     private static final String DENY = "deny";
     private static final String LITERAL = "literal";
     private static final String PREFIXED = "prefixed";
-    private static final Set<String> TYPES =
-            Set.of("topic", "group", "cluster", "transactional_id", "delegation_token", "user");
+    private static final String CLUSTER = "cluster";
+    private static final String CLUSTER_NAME = "kafka-cluster";
+
+    /** What each type of resource has, as Kafka's own tool takes it; every type also has all. */
+    private static final Map<String, Set<String>> TYPES = Map.of(
+            "topic",
+            Set.of("read", "write", "create", "describe", "delete", "alter", "describe_configs", "alter_configs"),
+            "group",
+            Set.of("read", "describe", "delete", "describe_configs", "alter_configs"),
+            CLUSTER,
+            Set.of(
+                    "create",
+                    "cluster_action",
+                    "describe_configs",
+                    "alter_configs",
+                    "idempotent_write",
+                    "alter",
+                    "describe"),
+            "transactional_id",
+            Set.of("describe", "write"),
+            "delegation_token",
+            Set.of("describe"),
+            "user",
+            Set.of("create_tokens", "describe_tokens"));
+
+    /** A name without a space around it, which would be another principal. */
+    private static final Pattern PRINCIPAL = Pattern.compile("[A-Za-z]+:\\S(.*\\S)?");
 
     static final String DENY_WINS = "A deny rule wins over every allow rule it covers.";
 
@@ -117,23 +143,23 @@ class KafkaAclSetKind implements SetKind<AccessRuleEntry> {
 
     @Override
     public void check(AccessRuleEntry entry, Mistakes mistakes) {
-        boolean known = oneOf("resourceType", entry.resourceType(), TYPES, mistakes);
-        known &= oneOf("pattern", entry.pattern(), Set.of(LITERAL, PREFIXED), mistakes);
-        known &= oneOf("permission", entry.permission(), Set.of(ALLOW, DENY), mistakes);
-        Set<String> operations = new TreeSet<>(KafkaAclAccess.OPERATIONS);
-        operations.add("all");
-        for (String operation : entry.operations()) {
-            known &= oneOf(OPERATIONS, operation, operations, mistakes);
+        oneOf("pattern", entry.pattern(), Set.of(LITERAL, PREFIXED), mistakes);
+        oneOf("permission", entry.permission(), Set.of(ALLOW, DENY), mistakes);
+        if (!PRINCIPAL.matcher(entry.principal()).matches()) {
+            mistakes.add("principal", "Write it as User:name, or User:* for everybody.");
         }
-        if (known) {
-            try {
-                entry.acls();
-            } catch (IllegalArgumentException _) {
-                mistakes.add(
-                        null,
-                        "Kafka has no such rule. Write the principal as User:name, and check that the resource type has"
-                                + " these operations and this name.");
-            }
+        if (entry.host() != null && entry.host().isBlank()) {
+            mistakes.add("host", "It is empty. Give it an address, or * for any.");
+        }
+        if (!oneOf("resourceType", entry.resourceType(), TYPES.keySet(), mistakes)) {
+            return;
+        }
+        Set<String> operations = new TreeSet<>(TYPES.get(entry.resourceType()));
+        operations.add("all");
+        entry.operations().forEach(operation -> oneOf(OPERATIONS, operation, operations, mistakes));
+        if (CLUSTER.equals(entry.resourceType())
+                && !(CLUSTER_NAME.equals(entry.name()) && !PREFIXED.equals(entry.pattern()))) {
+            mistakes.add("name", "The cluster itself is " + CLUSTER_NAME + ", with the literal pattern. Write that.");
         }
     }
 
@@ -151,10 +177,9 @@ class KafkaAclSetKind implements SetKind<AccessRuleEntry> {
         if (!access.holds(clusterId, ResourcePermissions.ACCESS_RULE_READ)) {
             return all(
                     entries,
-                    Planned.forbidden(
-                            List.of(),
-                            "You may not read the access rules of this cluster. Ask for "
-                                    + ResourcePermissions.ACCESS_RULE_READ + "."));
+                    Planned.unreadable(
+                            "You may not read the access rules of this cluster, so nothing is said about them.",
+                            needs(ResourcePermissions.ACCESS_RULE_READ)));
         }
         Held held;
         try {
@@ -189,6 +214,11 @@ class KafkaAclSetKind implements SetKind<AccessRuleEntry> {
                 .filter(operation -> now.contains(entry.acl(operation)))
                 .forEach(there::add);
 
+        return compared(entry, declared, there, truncated, mayWrite).observing(there.toString());
+    }
+
+    private static Planned compared(
+            AccessRuleEntry entry, Set<String> declared, Set<String> there, boolean truncated, boolean mayWrite) {
         List<String> notes = new ArrayList<>();
         Set<String> others = new TreeSet<>(there);
         others.removeAll(declared);
@@ -196,7 +226,7 @@ class KafkaAclSetKind implements SetKind<AccessRuleEntry> {
             notes.add("The cluster also has " + String.join(", ", others) + " here. A set leaves them as they are.");
         }
         if (there.containsAll(declared)) {
-            return new Planned(State.UNCHANGED, List.of(), null, notes, List.of(), null);
+            return Planned.unchanged(notes);
         }
         if (truncated) {
             return Planned.unknown("The cluster has more than " + KafkaAcls.MAX_READ
@@ -206,15 +236,16 @@ class KafkaAclSetKind implements SetKind<AccessRuleEntry> {
         after.addAll(declared);
         List<Change> changes = List.of(
                 new Change(OPERATIONS, there.isEmpty() ? null : String.join(", ", there), String.join(", ", after)));
-        if (!mayWrite) {
-            return Planned.forbidden(
-                    changes, "You need " + ResourcePermissions.ACCESS_RULE_WRITE + " on this cluster.");
-        }
         if (DENY.equals(entry.permission())) {
             notes.add(DENY_WINS);
         }
-        return there.isEmpty()
+        Planned planned = there.isEmpty()
                 ? Planned.create(changes, notes, "access-rule.change")
                 : Planned.change(changes, notes, List.of("access-rule.change"));
+        return mayWrite ? planned : planned.lacking(needs(ResourcePermissions.ACCESS_RULE_WRITE));
+    }
+
+    private static String needs(String permission) {
+        return "You need " + permission + " on this cluster.";
     }
 }

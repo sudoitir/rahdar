@@ -29,6 +29,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -40,8 +41,17 @@ class SetPlannerTest {
     private static final UUID HIDDEN = UUID.randomUUID();
     private static final UUID RABBIT = UUID.randomUUID();
     private static final UUID TWIN = UUID.randomUUID();
+    private static final UUID LONE = UUID.randomUUID();
+    private static final UUID ALONE = UUID.randomUUID();
 
-    record Thing(@NotBlank String name, @Min(1) Integer size, Map<String, String> settings, List<String> friends) {}
+    record Secret(String ref) {}
+
+    record Thing(
+            @NotBlank String name,
+            @Min(1) Integer size,
+            Map<String, String> settings,
+            List<String> friends,
+            Secret secret) {}
 
     /** A kind whose plan is given. */
     private static final class Things implements SetKind<Thing> {
@@ -94,6 +104,11 @@ class SetPlannerTest {
         }
 
         @Override
+        public Set<String> secrets() {
+            return Set.of("secret");
+        }
+
+        @Override
         public void check(Thing entry, Mistakes mistakes) {
             if (entry.settings() != null && entry.settings().containsKey("wrong")) {
                 mistakes.add("settings.wrong", "Remove it.");
@@ -116,26 +131,32 @@ class SetPlannerTest {
 
     private final Things global = new Things("own", null, false);
     private final Things things = new Things("things", "kafka", true);
+    private final Things quick = new Things("othe", "kafka", true);
     private final Things others = new Things("othersToo", "kafka", true);
     private final Things kept = new Things("keptByUsAll", null, true);
     private SetPlanner planner;
 
     @BeforeEach
     void engine() {
-        ClusterDirectory clusters = mock(ClusterDirectory.class);
-        ClusterEnvironmentIndex environments = mock(ClusterEnvironmentIndex.class);
-        ClusterAccessGuard access = mock(ClusterAccessGuard.class);
-        BrokerSystems systems = mock(BrokerSystems.class);
-        List<RegisteredCluster> all = List.of(
+        engine(List.of(
                 new Cluster(EAST, "east"),
                 new Cluster(WEST, "west"),
                 new Cluster(HIDDEN, "hidden"),
                 new Cluster(RABBIT, "rabbit"),
-                new Cluster(TWIN, "west"));
+                new Cluster(TWIN, "west"),
+                new Cluster(LONE, "lone"),
+                new Cluster(ALONE, "lone")));
+    }
+
+    private void engine(List<RegisteredCluster> all) {
+        ClusterDirectory clusters = mock(ClusterDirectory.class);
+        ClusterEnvironmentIndex environments = mock(ClusterEnvironmentIndex.class);
+        ClusterAccessGuard access = mock(ClusterAccessGuard.class);
+        BrokerSystems systems = mock(BrokerSystems.class);
         when(clusters.clusters()).thenAnswer(_ -> all);
         UUID prod = UUID.randomUUID();
         when(environments.environmentOf(WEST)).thenReturn(prod);
-        when(environments.environmentName(prod)).thenReturn("prod");
+        when(environments.environmentNames(any())).thenReturn(Map.of(prod, "prod"));
         for (RegisteredCluster cluster : all) {
             when(access.mayVisible(cluster.getId())).thenReturn(!cluster.getId().equals(HIDDEN));
             when(systems.idOf(cluster.getId())).thenReturn(cluster.getId().equals(RABBIT) ? "rabbitmq" : "kafka");
@@ -148,7 +169,8 @@ class SetPlannerTest {
         SetBinder binder =
                 new SetBinder(Validation.buildDefaultValidatorFactory().getValidator());
         planner = new SetPlanner(
-                new SetReader(List.of(things, others, kept, global), binder, clusters, environments, access, systems),
+                new SetReader(
+                        List.of(things, quick, others, kept, global), binder, clusters, environments, access, systems),
                 handoff);
     }
 
@@ -167,7 +189,7 @@ class SetPlannerTest {
             """;
 
     private SetPlan plan(String document, String values) {
-        return planner.plan(document, values, Duration.ofSeconds(5));
+        return planner.plan(document, values, new SetPlanner.Limits(Duration.ofSeconds(5), Duration.ofSeconds(5)));
     }
 
     private List<SetProblem> problems(String document, String values) {
@@ -284,6 +306,61 @@ class SetPlannerTest {
     }
 
     @Test
+    void aClusterWithoutAnEnvironmentIsNamedByWritingNull() {
+        String document = "format: 1\nset: orders\nclusters: [main]\n";
+
+        assertThat(plan(document, "format: 1\nclusters: { main: { name: west, environment: null } }\n")
+                        .clusters())
+                .extracting(SetPlan.Cluster::id)
+                .containsExactly(TWIN);
+        assertThat(problems(document, "format: 1\nclusters: { main: { name: lone, environment: null } }\n"))
+                .singleElement()
+                .satisfies(problem -> assertThat(problem.message()).contains("cannot tell them apart"));
+        assertThat(problems(document, "format: 1\nclusters:\n  main:\n    name: west\n    environment:\n"))
+                .singleElement()
+                .satisfies(problem -> assertThat(problem.field()).isEqualTo("clusters.main.environment"));
+    }
+
+    @Test
+    void aBlankIsAMistakeAndOnlyAWrittenNullTakesAway() {
+        assertThat(problems("""
+                format: 1
+                set: orders
+                own:
+                  - name: a
+                    size:
+                  - name: b
+                    settings:
+                      x:
+                  - name: ${blank}
+                """, "format: 1\nvalues:\n  blank:\n"))
+                .extracting(SetProblem::document, SetProblem::line)
+                .contains(tuple(SetProblem.SET, 5), tuple(SetProblem.SET, 8), tuple(SetProblem.VALUES, 3));
+    }
+
+    @Test
+    void numbersAreDecimal() {
+        for (String number : List.of("010", "0x10", "10d", "+1", "1_000")) {
+            assertThat(problems("format: 1\nset: orders\nown:\n  - { name: a, size: " + number + " }\n", null))
+                    .as(number)
+                    .singleElement()
+                    .satisfies(problem -> assertThat(problem.field()).isEqualTo("size"));
+        }
+    }
+
+    @Test
+    void whatIsWrittenUnderASecretIsNotRepeated() {
+        List<SetProblem> problems = problems("""
+                format: 1
+                set: orders
+                own:
+                  - { name: a, secret: { hunter2: x, hunter2: y } }
+                """, null);
+
+        assertThat(problems).hasSize(2).noneMatch(problem -> problem.toString().contains("hunter2"));
+    }
+
+    @Test
     void twoNamesForOneClusterAreRefused() {
         assertThat(problems("""
                 format: 1
@@ -319,7 +396,7 @@ class SetPlannerTest {
         List<Declared<Thing>> seen = new ArrayList<>();
         things.answer = _ -> declared -> {
             seen.add(declared);
-            return Planned.unchanged();
+            return Planned.unchanged(List.of());
         };
         plan("""
                 format: 1
@@ -340,7 +417,7 @@ class SetPlannerTest {
                   friends: ["x: y", z]
                 """);
 
-        assertThat(seen.getFirst().entry()).isEqualTo(new Thing("a", 7, null, List.of("x: y", "z")));
+        assertThat(seen.getFirst().entry()).isEqualTo(new Thing("a", 7, null, List.of("x: y", "z"), null));
         assertThat(seen.getLast().cleared()).containsExactly("size");
         assertThat(seen.getLast().entry().settings()).containsEntry("x", null);
 
@@ -386,7 +463,7 @@ class SetPlannerTest {
             if (place.clusterId().equals(EAST)) {
                 throw new BrokerConnectionException(BrokerConnectionException.Kind.UNREACHABLE, "It is away.");
             }
-            return _ -> Planned.unchanged();
+            return _ -> Planned.unchanged(List.of());
         };
         SetPlan plan = plan("""
                 format: 1
@@ -424,20 +501,98 @@ class SetPlannerTest {
             } catch (InterruptedException _) {
                 Thread.currentThread().interrupt();
             }
-            return _ -> Planned.unchanged();
+            return _ -> Planned.unchanged(List.of());
         };
 
-        SetPlan plan = planner.plan("""
+        SetPlan plan = planner.plan(
+                """
                 format: 1
                 set: orders
                 clusters: [main]
                 things:
                   - { cluster: main, name: a }
-                """, "format: 1\nclusters: { main: { name: east } }\n", Duration.ofMillis(200));
+                """,
+                "format: 1\nclusters: { main: { name: east } }\n",
+                new SetPlanner.Limits(Duration.ofSeconds(5), Duration.ofMillis(200)));
 
         assertThat(plan.items())
                 .singleElement()
                 .satisfies(item -> assertThat(item.planned().state()).isEqualTo(State.UNKNOWN));
+    }
+
+    @Test
+    void moreHangingClustersThanTurnsLeaveTheRestNotAskedAndWhatIsKeptHerePlanned() {
+        List<RegisteredCluster> many = new ArrayList<>();
+        for (int i = 0; i < 20; i++) {
+            many.add(new Cluster(UUID.randomUUID(), "c" + i));
+        }
+        engine(many);
+        things.answer = _ -> {
+            try {
+                Thread.sleep(Duration.ofSeconds(20));
+            } catch (InterruptedException _) {
+                Thread.currentThread().interrupt();
+            }
+            return _ -> Planned.unchanged(List.of());
+        };
+        StringBuilder document = new StringBuilder("format: 1\nset: orders\nclusters: [");
+        StringBuilder values = new StringBuilder("format: 1\nclusters:\n");
+        StringBuilder entries = new StringBuilder("own:\n  - { name: a }\nthings:\n");
+        StringBuilder quick = new StringBuilder("keptByUsAll:\n");
+        StringBuilder first = new StringBuilder("othe:\n");
+        for (int i = 0; i < 20; i++) {
+            document.append(i == 0 ? "" : ", ").append("c").append(i);
+            values.append("  c" + i + ": { name: c" + i + " }\n");
+            entries.append("  - { cluster: c" + i + ", name: a }\n");
+            quick.append("  - { cluster: c" + i + ", name: a }\n");
+            first.append("  - { cluster: c" + i + ", name: a }\n");
+        }
+        document.append("]\n").append(entries).append(quick).append(first);
+
+        SetPlan plan = planner.plan(
+                document.toString(),
+                values.toString(),
+                new SetPlanner.Limits(Duration.ofMillis(1_500), Duration.ofSeconds(1)));
+
+        assertThat(plan.items())
+                .filteredOn(
+                        item -> item.section().equals("own") || item.section().equals("keptByUsAll"))
+                .hasSize(21)
+                .allMatch(item -> item.planned().state() == State.CREATE);
+        Map<Boolean, List<SetPlan.Item>> asked = plan.items().stream()
+                .filter(item -> item.section().equals("things"))
+                .collect(Collectors.partitioningBy(
+                        item -> item.planned().reason().contains("did not answer in time")));
+        assertThat(asked.get(true)).hasSize(16);
+        assertThat(asked.get(false))
+                .hasSize(4)
+                .allMatch(item -> item.planned().reason().contains("was not asked"));
+        // What a cluster answered before it hung is kept.
+        assertThat(plan.items())
+                .filteredOn(item -> item.section().equals("othe"))
+                .filteredOn(item -> item.planned().state() == State.CREATE)
+                .hasSize(16);
+    }
+
+    @Test
+    void aMissingPermissionIsToldBesideThePlanAndNotInItsEtag() {
+        String document = "format: 1\nset: orders\nown:\n  - { name: a }\n";
+        SetPlan may = plan(document, null);
+        assertThat(may.allowed()).isTrue();
+
+        global.answer = _ -> _ -> Planned.create(List.of(new Change("size", null, "1")), List.of(), "thing.create")
+                .lacking("You need thing:write.");
+        SetPlan mayNot = plan(document, null);
+        assertThat(mayNot.ready()).isTrue();
+        assertThat(mayNot.allowed()).isFalse();
+        assertThat(mayNot.etag()).isEqualTo(may.etag());
+
+        assertThat(plan(document + "# a comment\n", null).etag()).isNotEqualTo(may.etag());
+        assertThat(plan(document, "format: 1\n").etag()).isNotEqualTo(may.etag());
+
+        global.answer = _ -> _ -> Planned.unknown("It is away.");
+        assertThat(plan(document, null).items().getFirst().planned().allowed()).isNull();
+        assertThat(plan(document, null).allowed()).isFalse();
     }
 
     @Test
@@ -459,7 +614,7 @@ class SetPlannerTest {
         assertThat(plan(document, null).etag()).isEqualTo(first);
 
         global.answer = _ -> _ -> Planned.create(List.of(new Change("size", null, "1")), List.of(), "thing.create")
-                .withDetail("another path");
+                .observing("another path");
 
         assertThat(plan(document, null).etag()).isNotEqualTo(first);
     }

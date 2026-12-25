@@ -47,23 +47,29 @@ public final class SetViews {
               partitions: 12
             """;
 
+    private static final int MOST = 1024 * 1024;
+
     private SetViews() {}
 
     @Schema(name = "PlanSetRequest")
     public record PlanSetRequest(
             @Schema(
                     requiredMode = REQUIRED,
-                    description =
-                            "The set, as YAML text of at most 1 MiB: the format, a name, the names of its clusters,"
-                                    + " and a list for each kind of entry. Anchors, aliases, tags and duplicate fields are"
-                                    + " refused. ${name} as a whole value is replaced from the values document.",
+                    description = "The set, as YAML text: the format, a name, the names of its clusters,"
+                            + " and a list for each kind of entry. Anchors, aliases, tags and duplicate fields are"
+                            + " refused. ${name} as a whole value is replaced from the values document."
+                            + " Write null where that takes away what is there; a blank value is a mistake.",
+                    maxLength = MOST,
                     example = DOCUMENT)
             @NotBlank String document,
 
             @Schema(
                     nullable = true,
                     description = "What differs between environments, as YAML text: which registered cluster each name"
-                            + " of the set is, and the values it refers to. Left out for a set that needs neither.",
+                            + " of the set is, and the values it refers to. A cluster is found by its name and"
+                            + " environment; environment: null finds the one without. Left out for a set that needs"
+                            + " neither.",
+                    maxLength = MOST,
                     example = VALUES)
             String values) {}
 
@@ -74,19 +80,30 @@ public final class SetViews {
 
             @Schema(
                     requiredMode = REQUIRED,
-                    description = "Names exactly this plan. It is the same while the set, the clusters and what you may"
-                            + " do are the same.",
+                    description =
+                            "Names this plan: both documents as they were sent, what was found on the clusters and"
+                                    + " what would change. Permissions are not part of it, so two callers who may see the same"
+                                    + " get the same.",
                     example = "3b5d5c3712955042212316173ccf37be800a1e3b2a4f6a4c4c1b9ffb9b6b3a55")
             String etag,
 
             @Schema(
                     requiredMode = REQUIRED,
-                    description = "Whether nothing stands in the way of applying it: no entry is blocked, forbidden or"
-                            + " unknown.",
+                    description =
+                            "Whether the set could be applied by somebody who may: no entry is blocked or unknown."
+                                    + " Whether you may is in allowed.",
                     example = "true")
             boolean ready,
 
-            @Schema(requiredMode = REQUIRED, description = "How many entries are in each state.")
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "Whether you may apply all of it: allowed is true for every entry.",
+                    example = "false")
+            boolean allowed,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "How many entries are in each state. More states may be added.")
             SetCountsView counts,
 
             @Schema(requiredMode = REQUIRED, description = "The registered clusters the set's names stand for.")
@@ -105,6 +122,7 @@ public final class SetViews {
                     plan.set(),
                     plan.etag(),
                     plan.ready(),
+                    plan.allowed(),
                     SetCountsView.of(counts),
                     plan.clusters().stream()
                             .map(c -> new SetClusterView(c.alias(), c.id(), c.name(), c.environment()))
@@ -129,11 +147,8 @@ public final class SetViews {
 
             @Schema(
                     requiredMode = REQUIRED,
-                    description = "You may not make the change, or may not know what is there.",
+                    description = "What is there could not be read, or you may not read it.",
                     example = "0")
-            int forbidden,
-
-            @Schema(requiredMode = REQUIRED, description = "What is there could not be read.", example = "0")
             int unknown) {
 
         static SetCountsView of(Map<State, Integer> counts) {
@@ -142,7 +157,6 @@ public final class SetViews {
                     counts.getOrDefault(State.CHANGE, 0),
                     counts.getOrDefault(State.UNCHANGED, 0),
                     counts.getOrDefault(State.BLOCKED, 0),
-                    counts.getOrDefault(State.FORBIDDEN, 0),
                     counts.getOrDefault(State.UNKNOWN, 0));
         }
     }
@@ -183,10 +197,24 @@ public final class SetViews {
 
             @Schema(
                     requiredMode = REQUIRED,
-                    description = "CREATE and CHANGE would be applied, UNCHANGED is as declared. BLOCKED, FORBIDDEN and"
-                            + " UNKNOWN stand in the way, and reason says why.",
+                    description = "CREATE and CHANGE would be applied, UNCHANGED is as declared. BLOCKED and UNKNOWN"
+                            + " stand in the way whoever applies it, and reason says why. More states may be added: treat"
+                            + " one you do not know as standing in the way.",
                     example = "CHANGE")
             State state,
+
+            @Schema(
+                    nullable = true,
+                    description = "Whether you may apply this entry; null when that is not known, as what is there is"
+                            + " not. An unchanged entry needs no permission.",
+                    example = "false")
+            Boolean allowed,
+
+            @Schema(
+                    nullable = true,
+                    description = "The permission you lack; null when none was found missing.",
+                    example = "You need destination:update on this topic.")
+            String missing,
 
             @Schema(
                     requiredMode = REQUIRED,
@@ -201,7 +229,8 @@ public final class SetViews {
 
             @Schema(
                     nullable = true,
-                    description = "Why it cannot be applied, and what to do; null when it can.",
+                    description = "Why nobody can apply it as it is, and what to do; null when it can be applied. A"
+                            + " permission you lack is in missing.",
                     example = "The topic has 12 partitions, and their number cannot be lowered.")
             String reason,
 
@@ -219,6 +248,8 @@ public final class SetViews {
                     item.name(),
                     item.line(),
                     planned.state(),
+                    planned.allowed(),
+                    planned.missing(),
                     planned.operations(),
                     planned.changes().stream()
                             .map(c -> new SetChangeView(c.field(), c.before(), c.after()))

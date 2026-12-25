@@ -39,23 +39,34 @@ class KafkaQuotaSetKind implements SetKind<QuotaEntry> {
     private static final String LIMITS = "limits.";
     private static final String OPERATION = "kafka.client-quota.change";
     private static final String IP = "ip";
+
+    /** The word for everyone without a quota of their own, as Kafka's own tools print it. */
+    static final String DEFAULT = "<default>";
+
     private static final Set<String> ENTITY = Set.of("user", "client-id", IP);
     private static final Set<String> IP_LIMITS = Set.of("connection_creation_rate");
     private static final Set<String> CLIENT_LIMITS =
             Set.of("producer_byte_rate", "consumer_byte_rate", "request_percentage", "controller_mutation_rate");
 
     /**
-     * @param entity a user, a client id or both, or an IP address, by name; null for the default
+     * @param entity a user, a client id or both, or an IP address, by name; the default is {@link #DEFAULT}
      * @param limits a null value takes the limit away
      */
     record QuotaEntry(
             @NotEmpty Map<String, String> entity, @NotEmpty Map<String, Double> limits) {
 
         QuotaEntity of() {
-            return KafkaQuotas.entity(new TreeMap<>(entity)
+            return KafkaQuotas.entity(new TreeMap<>(named())
                     .descendingMap().entrySet().stream()
                             .map(part -> new EntityPart(part.getKey(), part.getValue()))
                             .toList());
+        }
+
+        /** The entity as Kafka names it, where null is the default. */
+        Map<String, String> named() {
+            Map<String, String> named = new HashMap<>();
+            entity.forEach((type, name) -> named.put(type, DEFAULT.equals(name) ? null : name));
+            return named;
         }
     }
 
@@ -99,8 +110,8 @@ class KafkaQuotaSetKind implements SetKind<QuotaEntry> {
         entry.entity().forEach((type, name) -> {
             if (!ENTITY.contains(type)) {
                 mistakes.add("entity." + type, "Use user, client-id or ip.");
-            } else if (name != null && name.isBlank()) {
-                mistakes.add("entity." + type, "It is empty. Give it a name, or null for the default.");
+            } else if (name == null || name.isBlank()) {
+                mistakes.add("entity." + type, "It is empty. Give it a name, or " + DEFAULT + " for the default.");
             }
         });
         boolean ip = entry.entity().containsKey(IP);
@@ -125,9 +136,9 @@ class KafkaQuotaSetKind implements SetKind<QuotaEntry> {
         if (!access.holds(clusterId, KafkaModule.QUOTA_READ)) {
             return all(
                     entries,
-                    Planned.forbidden(
-                            List.of(),
-                            "You may not read the quotas of this cluster. Ask for " + KafkaModule.QUOTA_READ + "."));
+                    Planned.unreadable(
+                            "You may not read the quotas of this cluster, so nothing is said about them.",
+                            needs(KafkaModule.QUOTA_READ)));
         }
         Map<QuotaEntity, Map<String, Double>> now;
         try {
@@ -137,7 +148,7 @@ class KafkaQuotaSetKind implements SetKind<QuotaEntry> {
             return all(entries, Planned.blocked(List.of(), e.getMessage()));
         }
         boolean mayWrite = access.holds(clusterId, KafkaModule.QUOTA_WRITE);
-        String unavailable = mayWrite ? unavailable(clusterId) : null;
+        String unavailable = unavailable(clusterId);
 
         List<Planned> planned = new ArrayList<>();
         Map<ClientQuotaEntity, Integer> asked = new HashMap<>();
@@ -156,9 +167,7 @@ class KafkaQuotaSetKind implements SetKind<QuotaEntry> {
             });
             Planned plan;
             if (changes.isEmpty()) {
-                plan = Planned.unchanged();
-            } else if (!mayWrite) {
-                plan = Planned.forbidden(changes, "You need " + KafkaModule.QUOTA_WRITE + " on this cluster.");
+                plan = Planned.unchanged(List.of());
             } else if (unavailable != null) {
                 plan = Planned.blocked(changes, unavailable);
             } else {
@@ -167,17 +176,27 @@ class KafkaQuotaSetKind implements SetKind<QuotaEntry> {
                         ? Planned.create(changes, notes, OPERATION)
                         : Planned.change(changes, notes, List.of(OPERATION));
                 ClientQuotaEntity target =
-                        new ClientQuotaEntity(new HashMap<>(declared.entry().entity()));
+                        new ClientQuotaEntity(declared.entry().named());
                 asked.put(target, planned.size());
                 alterations.add(new ClientQuotaAlteration(target, ops));
             }
-            planned.add(plan);
+            plan = plan.observing(new TreeMap<>(limits).toString());
+            planned.add(changes.isEmpty() || mayWrite ? plan : plan.lacking(needs(KafkaModule.QUOTA_WRITE)));
         }
         batches.refusedQuotas(clusterId, alterations).forEach((entity, reason) -> {
             int at = asked.get(entity);
-            planned.set(at, Planned.blocked(planned.get(at).changes(), reason));
+            Planned open = planned.get(at);
+            planned.set(
+                    at,
+                    Planned.blocked(open.changes(), reason)
+                            .observing(open.observed())
+                            .lacking(open.missing()));
         });
         return planned;
+    }
+
+    private static String needs(String permission) {
+        return "You need " + permission + " on this cluster.";
     }
 
     private static List<Planned> all(List<Declared<QuotaEntry>> entries, Planned planned) {

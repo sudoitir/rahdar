@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.system.kafka;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyMap;
@@ -276,6 +277,11 @@ class KafkaSetKindsTest {
 
         Planned same = planTopic(topic("orders", null, 2, Map.of("cleanup.policy", "delete, compact")));
         assertThat(same.state()).isEqualTo(State.UNCHANGED);
+        assertThat(same.notes()).isEmpty();
+
+        Planned inherited = planTopic(topic("orders", null, null, Map.of("retention.bytes", "-1")));
+        assertThat(inherited.state()).isEqualTo(State.UNCHANGED);
+        assertThat(inherited.notes()).containsExactly(KafkaTopicSetKind.inherited(List.of("retention.bytes")));
 
         Map<String, String> declared = new HashMap<>();
         declared.put("retention.ms", null);
@@ -332,8 +338,9 @@ class KafkaSetKindsTest {
                 planTopics(CreationRulesFixture.none(), topic("there", 3, null, null), topic("missing", 3, null, null));
 
         assertThat(planned.getFirst()).isEqualTo(planned.getLast());
-        assertThat(planned.getFirst().state()).isEqualTo(State.FORBIDDEN);
+        assertThat(planned.getFirst().state()).isEqualTo(State.UNKNOWN);
         assertThat(planned.getFirst().changes()).isEmpty();
+        assertThat(planned.getFirst().missing()).contains(Permissions.DESTINATION_READ);
         assertThat(adminCalls()).isZero();
     }
 
@@ -343,14 +350,28 @@ class KafkaSetKindsTest {
         denied.add(ResourcePermissions.DESTINATION_UPDATE);
         denied.add(ResourcePermissions.DESTINATION_CREATE);
 
-        List<Planned> planned =
-                planTopics(CreationRulesFixture.none(), topic("there", 3, null, null), topic("missing", 3, null, null));
+        TopicEntry[] entries = {
+            topic("there", 3, null, null), topic("missing", 3, null, null), topic("large", 2, null, null)
+        };
+        topics.put("large", 6);
+        refused.put("missing", new PolicyViolationException("names start with a team"));
 
-        assertThat(planned).extracting(Planned::state).containsOnly(State.FORBIDDEN);
-        assertThat(planned.getFirst().reason()).contains(ResourcePermissions.DESTINATION_UPDATE);
-        assertThat(planned.getLast().reason()).contains(ResourcePermissions.DESTINATION_CREATE);
+        List<Planned> planned = planTopics(CreationRulesFixture.none(), entries);
+
+        assertThat(planned).extracting(Planned::state).containsExactly(State.CHANGE, State.BLOCKED, State.BLOCKED);
+        assertThat(planned).extracting(Planned::allowed).containsOnly(false);
+        assertThat(planned.getFirst().missing()).contains(ResourcePermissions.DESTINATION_UPDATE);
+        assertThat(planned.get(1).missing()).contains(ResourcePermissions.DESTINATION_CREATE);
+        assertThat(planned.get(1).reason()).contains("names start with a team");
+        assertThat(planned.getLast().reason()).contains("cannot be lowered");
         assertThat(planned).allSatisfy(p -> assertThat(p.changes()).hasSize(1));
-        assertThat(validated).isEmpty();
+
+        denied.clear();
+        assertThat(planTopics(CreationRulesFixture.none(), entries))
+                .extracting(Planned::state, Planned::observed, Planned::changes, Planned::operations)
+                .isEqualTo(planned.stream()
+                        .map(p -> tuple(p.state(), p.observed(), p.changes(), p.operations()))
+                        .toList());
     }
 
     @Test
@@ -439,7 +460,8 @@ class KafkaSetKindsTest {
         when(acls.held(eq(CLUSTER), any())).thenReturn(new KafkaAcls.Held(List.of(), false));
         denied.add(ResourcePermissions.ACCESS_RULE_WRITE);
         assertThat(planRules(rule("User:app", null, "read")).getFirst()).satisfies(planned -> {
-            assertThat(planned.state()).isEqualTo(State.FORBIDDEN);
+            assertThat(planned.state()).isEqualTo(State.CREATE);
+            assertThat(planned.missing()).contains(ResourcePermissions.ACCESS_RULE_WRITE);
             assertThat(planned.changes()).hasSize(1);
         });
         denied.add(ResourcePermissions.ACCESS_RULE_READ);
@@ -453,8 +475,17 @@ class KafkaSetKindsTest {
         KafkaAclSetKind kind = new KafkaAclSetKind(acls, access, features);
         kind.check(rule("User:app", "maybe", "read", "fly"), (field, _) -> fields.add(field));
         kind.check(rule("app", null, "read"), (field, _) -> fields.add(field));
+        kind.check(rule("User:app", null, "idempotent_write"), (field, _) -> fields.add(field));
+        assertThat(fields).containsExactly("permission", "operations", "principal", "operations");
 
-        assertThat(fields).containsExactly("permission", "operations", null);
+        fields.clear();
+        kind.check(
+                new AccessRuleEntry("User:app", "cluster", "foo", null, List.of("alter"), null, null),
+                (field, _) -> fields.add(field));
+        kind.check(
+                new AccessRuleEntry("User:app", "cluster", "kafka-cluster", null, List.of("alter"), null, null),
+                (field, _) -> fields.add(field));
+        assertThat(fields).containsExactly("name");
     }
 
     // ---- quotas ------------------------------------------------------------------------------------------
@@ -477,7 +508,7 @@ class KafkaSetKindsTest {
         when(quotas.call(eq(CLUSTER), any()))
                 .thenReturn(List.of(
                         new ClientQuota(quota("app", "x", 1.0).of(), Map.of("producer_byte_rate", 1048576.0)),
-                        new ClientQuota(quota(null, "x", 1.0).of(), Map.of("producer_byte_rate", 5.0))));
+                        new ClientQuota(quota("<default>", "x", 1.0).of(), Map.of("producer_byte_rate", 5.0))));
         refused.put("bad", new PolicyViolationException("too much"));
 
         List<Planned> planned = planQuotas(
@@ -485,7 +516,7 @@ class KafkaSetKindsTest {
                 quota("app", "producer_byte_rate", null),
                 quota("app", "consumer_byte_rate", null),
                 quota("new", "producer_byte_rate", 2.5),
-                quota(null, "producer_byte_rate", 6.0),
+                quota("<default>", "producer_byte_rate", 6.0),
                 quota("bad", "producer_byte_rate", 1.0));
 
         assertThat(planned)
@@ -511,11 +542,14 @@ class KafkaSetKindsTest {
                 .extracting(Planned::state, Planned::reason)
                 .containsExactly(State.BLOCKED, "This cluster is too old.");
         denied.add(KafkaModule.QUOTA_WRITE);
-        assertThat(planQuotas(entry).getFirst().reason()).contains(KafkaModule.QUOTA_WRITE);
+        assertThat(planQuotas(entry).getFirst()).satisfies(planned -> {
+            assertThat(planned.reason()).isEqualTo("This cluster is too old.");
+            assertThat(planned.missing()).contains(KafkaModule.QUOTA_WRITE);
+        });
         denied.add(KafkaModule.QUOTA_READ);
         assertThat(planQuotas(entry).getFirst())
                 .extracting(Planned::state, planned -> planned.changes().size())
-                .containsExactly(State.FORBIDDEN, 0);
+                .containsExactly(State.UNKNOWN, 0);
         assertThat(validated).isEmpty();
     }
 
@@ -537,5 +571,9 @@ class KafkaSetKindsTest {
                         "entity.group",
                         "entity.user",
                         "limits.consumer_byte_rate");
+
+        fields.clear();
+        kind.check(quota(null, "producer_byte_rate", 1.0), (field, _) -> fields.add(field));
+        assertThat(fields).containsExactly("entity.user");
     }
 }

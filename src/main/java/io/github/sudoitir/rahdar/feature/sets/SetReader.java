@@ -16,6 +16,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
@@ -98,6 +99,15 @@ class SetReader {
                 continue;
             }
             entries += items.items().size();
+            if (items.items().size() > kind.most()) {
+                mistakes.add(
+                        SetProblem.SET,
+                        field.line(),
+                        null,
+                        kind.section(),
+                        "A set has at most " + kind.most() + " of these. Split it into several sets.");
+                continue;
+            }
             if (entries > MAX_ENTRIES) {
                 mistakes.add(
                         SetProblem.SET,
@@ -237,7 +247,7 @@ class SetReader {
     }
 
     private SetPlan.Cluster place(String alias, int line, Fields places, Clusters visible, SetMistakes mistakes) {
-        SetPlan.Cluster unknown = new SetPlan.Cluster(alias, null, null, null);
+        SetPlan.Cluster unknown = new SetPlan.Cluster(alias, null, null, null, null);
         Field field = places == null ? null : places.fields().get(alias);
         if (field == null) {
             mistakes.add(
@@ -256,33 +266,42 @@ class SetReader {
                     field.line(),
                     null,
                     at,
-                    "Give its name, and its environment when several clusters have that name.");
+                    "Give its name, and its environment when several clusters have that name, or environment: null for"
+                            + " the one without.");
             return unknown;
         }
         refuseOthers(SetProblem.VALUES, place, CLUSTER_FIELDS, at + ".", mistakes);
         String environment = text(place, "environment");
         String name = text(place, "name");
-        if (name == null || environment == null && place.fields().containsKey("environment")) {
+        boolean without = place.get("environment") instanceof Text written && written.text() == null;
+        if (name == null || environment == null && !without && place.fields().containsKey("environment")) {
             String missing = name == null ? "name" : "environment";
             mistakes.add(SetProblem.VALUES, field.line(), null, at + "." + missing, "Give it one name.");
             return unknown;
         }
-        List<SetPlan.Cluster> matches = visible.named(alias, name, environment);
+        List<SetPlan.Cluster> matches = visible.named(name, environment, without);
         if (matches.size() == 1) {
-            return matches.getFirst();
+            SetPlan.Cluster found = matches.getFirst();
+            return new SetPlan.Cluster(alias, found.id(), found.name(), found.environment(), systems.idOf(found.id()));
         }
         // One they may not see gets the words of one that does not exist.
         mistakes.add(
-                SetProblem.VALUES,
-                field.line(),
-                null,
-                at,
-                matches.isEmpty()
-                        ? "There is no cluster named " + SetYaml.shown(name)
-                                + (environment == null ? "" : " in " + SetYaml.shown(environment))
-                                + ", or you may not see it. Correct the name, or ask for access."
-                        : "Several clusters are named " + SetYaml.shown(name) + ". Add its environment.");
+                SetProblem.VALUES, field.line(), null, at, notOne(matches, SetYaml.shown(name), environment, without));
         return unknown;
+    }
+
+    private static String notOne(List<SetPlan.Cluster> matches, String name, String environment, boolean without) {
+        if (matches.isEmpty()) {
+            String where = environment == null ? "" : " in " + SetYaml.shown(environment);
+            return "There is no cluster named " + name + (without ? " without an environment" : where)
+                    + ", or you may not see it. Correct the name, or ask for access.";
+        }
+        if (matches.stream().allMatch(cluster -> cluster.environment() == null)) {
+            return "Several clusters without an environment are named " + name
+                    + ", so a set cannot tell them apart. Rename one of them, or put it in an environment.";
+        }
+        return "Several clusters are named " + name
+                + ". Add its environment, or environment: null for the one without.";
     }
 
     private static String text(Fields fields, String name) {
@@ -297,26 +316,33 @@ class SetReader {
     private final class Clusters {
         private List<SetPlan.Cluster> all;
 
-        List<SetPlan.Cluster> named(String alias, String name, String environment) {
+        List<SetPlan.Cluster> named(String name, String environment, boolean without) {
             if (all == null) {
-                all = clusters.clusters().stream()
+                List<RegisteredCluster> visible = clusters.clusters().stream()
                         .filter(cluster -> access.mayVisible(cluster.getId()))
-                        .map(this::of)
                         .toList();
+                Map<UUID, String> names = environments.environmentNames(visible.stream()
+                        .map(cluster -> environments.environmentOf(cluster.getId()))
+                        .filter(Objects::nonNull)
+                        .collect(Collectors.toSet()));
+                all = visible.stream().map(cluster -> of(cluster, names)).toList();
             }
             return all.stream()
-                    .filter(c -> c.name().equals(name) && (environment == null || environment.equals(c.environment())))
-                    .map(c -> new SetPlan.Cluster(alias, c.id(), c.name(), c.environment()))
+                    .filter(c -> c.name().equals(name))
+                    .filter(c -> without
+                            ? c.environment() == null
+                            : environment == null || environment.equals(c.environment()))
                     .toList();
         }
 
-        private SetPlan.Cluster of(RegisteredCluster cluster) {
+        private SetPlan.Cluster of(RegisteredCluster cluster, Map<UUID, String> names) {
             UUID environment = environments.environmentOf(cluster.getId());
             return new SetPlan.Cluster(
                     null,
                     cluster.getId(),
                     cluster.getName(),
-                    environment == null ? null : environments.environmentName(environment));
+                    environment == null ? null : names.get(environment),
+                    null);
         }
     }
 
@@ -366,7 +392,7 @@ class SetReader {
             alias = text(fields, "cluster");
             placed = placed(kind, fields, cluster, alias, aliases, report);
         }
-        Declared<E> declared = binder.bind(kind.entryType(), own, kind.clearable(), report);
+        Declared<E> declared = binder.bind(kind, own, report);
         if (declared == null) {
             return null;
         }
@@ -402,7 +428,7 @@ class SetReader {
             return false;
         }
         String needed = kind.system().orElse(null);
-        String system = systems.idOf(cluster.id());
+        String system = cluster.system();
         if (needed != null && !needed.equals(system)) {
             report.add(
                     written.line(),

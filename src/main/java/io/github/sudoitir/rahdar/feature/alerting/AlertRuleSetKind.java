@@ -11,9 +11,11 @@ import io.github.sudoitir.rahdar.feature.alerting.web.AlertViews.AlertRuleReques
 import io.github.sudoitir.rahdar.feature.sets.Declared;
 import io.github.sudoitir.rahdar.feature.sets.Planned;
 import io.github.sudoitir.rahdar.feature.sets.Planned.Change;
+import io.github.sudoitir.rahdar.feature.sets.Planned.State;
 import io.github.sudoitir.rahdar.feature.sets.SetKind;
 import io.github.sudoitir.rahdar.feature.sets.SetPlace;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
+import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
@@ -45,6 +47,11 @@ class AlertRuleSetKind implements SetKind<AlertRuleEntry> {
     private static final String RUNBOOK = "runbookUrl";
     private static final String SCOPE = "scope";
     private static final String THRESHOLD = "METRIC_THRESHOLD";
+
+    /** Said to everyone who may not read every queue, whether or not there is such a rule. */
+    static final String NOT_COMPARED =
+            "You may not read every queue of this cluster. A rule with this name on queues you may not read is not"
+                    + " compared.";
 
     enum Kind {
         METRIC_THRESHOLD,
@@ -115,17 +122,31 @@ class AlertRuleSetKind implements SetKind<AlertRuleEntry> {
         return entry.name();
     }
 
-    /** What is there on one cluster: the rules the caller may see by name, and the channels each notifies. */
+    @Override
+    public void check(AlertRuleEntry entry, Mistakes mistakes) {
+        if (entry.kind() == Kind.STATE && entry.scope() != null) {
+            mistakes.add(SCOPE, "A state rule watches the whole cluster, so it has no scope. Remove it.");
+        }
+    }
+
+    /**
+     * What is there on one cluster: the rules the caller may see by name, and the channels each notifies.
+     *
+     * @param channelNames null when the caller may not know them
+     */
     private record Stored(
-            Map<String, List<AlertRuleEntity>> rules, Map<UUID, List<UUID>> notified, Map<UUID, String> channelNames) {}
+            String system,
+            Map<String, List<AlertRuleEntity>> rules,
+            Map<UUID, List<UUID>> notified,
+            Map<UUID, String> channelNames) {}
 
     @Override
     public List<Planned> plan(SetPlace place, List<Declared<AlertRuleEntry>> entries) {
         UUID clusterId = place.clusterId();
         if (!access.holds(clusterId, AlertPermissions.ALERT_READ)) {
-            Planned unread = Planned.forbidden(
-                    List.of(),
-                    "You may not read the alert rules of this cluster. Ask for " + AlertPermissions.ALERT_READ + ".");
+            Planned unread = Planned.unreadable(
+                    "You may not read the alert rules of this cluster, so nothing is said about them.",
+                    needs(AlertPermissions.ALERT_READ) + " on this cluster.");
             return entries.stream().map(_ -> unread).toList();
         }
         List<AlertRuleEntity> seen = rules.findByClusterId(clusterId).stream()
@@ -137,6 +158,7 @@ class AlertRuleSetKind implements SetKind<AlertRuleEntry> {
                         .collect(Collectors.toMap(NotificationChannelEntity::getId, NotificationChannelEntity::getName))
                 : null;
         Stored stored = new Stored(
+                service.systemOf(clusterId),
                 seen.stream().collect(Collectors.groupingBy(AlertRuleEntity::getName)),
                 ruleChannels
                         .findByRuleIdIn(
@@ -147,8 +169,10 @@ class AlertRuleSetKind implements SetKind<AlertRuleEntry> {
                                 Collectors.mapping(AlertRuleChannelEntity::getChannelId, Collectors.toList()))),
                 names);
         boolean mayWrite = access.holds(clusterId, AlertPermissions.ALERT_WRITE);
+        boolean seesAll = access.mayOnAll(clusterId, ResourceType.SUBSCRIPTION, "#", Permissions.SUBSCRIPTION_READ);
         return entries.stream()
                 .map(declared -> plan(place, declared, stored, mayWrite))
+                .map(planned -> seesAll ? planned : planned.noting(NOT_COMPARED))
                 .toList();
     }
 
@@ -160,31 +184,52 @@ class AlertRuleSetKind implements SetKind<AlertRuleEntry> {
                     List.of(),
                     found.size() + " rules on this cluster have this name. Rename all but one, then plan again.");
         }
-        if (entry.channels() != null && stored.channelNames() == null) {
-            return Planned.forbidden(
-                    List.of(),
-                    "You may not read notification channels. Ask for " + AlertPermissions.ALERT_READ
-                            + " on the whole installation, or leave channels out.");
-        }
         AlertRuleEntity rule = found.isEmpty() ? null : found.getFirst();
         AlertRuleRequest wanted = merged(declared, rule);
-        List<Change> changes = changes(entry, rule, wanted, stored);
+        List<UUID> notified = rule == null ? List.of() : stored.notified().getOrDefault(rule.getId(), List.of());
+        String observed = rule == null
+                ? null
+                : Facts.of(rule, rule.isEnabled(), json) + " "
+                        + notified.stream().sorted().toList();
         AlertRuleEntity checked;
         try {
-            checked = service.checked(place.clusterId(), wanted);
+            checked = service.checked(place.clusterId(), stored.system(), wanted);
         } catch (IllegalArgumentException | ConflictException e) {
-            return mayWrite
-                    ? Planned.blocked(changes, "The rule would be refused: " + e.getMessage())
-                    : lacking(changes, AlertPermissions.ALERT_WRITE + " on this cluster.");
+            Planned refused = Planned.blocked(
+                            changes(entry, rule, Facts.of(wanted, json), notified, stored),
+                            "The rule would be refused: " + e.getMessage())
+                    .observing(observed);
+            return mayWrite ? refused : refused.lacking(needs(AlertPermissions.ALERT_WRITE) + " on this cluster.");
         }
-        if (!service.seen(place.clusterId(), checked)) {
-            return lacking(changes, Permissions.SUBSCRIPTION_READ + " on every queue the rule watches.");
-        }
-        if (changes.isEmpty()) {
-            return Planned.unchanged();
+        // What a save would store, which is not always what was asked for.
+        List<Change> changes = changes(entry, rule, Facts.of(checked, wanted.enabled(), json), notified, stored);
+        Planned planned = compared(place, entry, rule == null, changes, stored).observing(observed);
+        if (planned.missing() != null || planned.state() == State.UNCHANGED) {
+            return planned;
         }
         if (!mayWrite) {
-            return lacking(changes, AlertPermissions.ALERT_WRITE + " on this cluster.");
+            return planned.lacking(needs(AlertPermissions.ALERT_WRITE) + " on this cluster.");
+        }
+        return service.seen(place.clusterId(), checked)
+                ? planned
+                : planned.lacking(needs(Permissions.SUBSCRIPTION_READ) + " on every queue the rule watches.");
+    }
+
+    private static Planned compared(
+            SetPlace place, AlertRuleEntry entry, boolean fresh, List<Change> changes, Stored stored) {
+        if (entry.channels() != null && stored.channelNames() == null) {
+            return new Planned(
+                    State.UNKNOWN,
+                    changes,
+                    "You may not read notification channels, so it is not known which ones the rule has. Leave channels"
+                            + " out to plan the rest.",
+                    List.of(),
+                    List.of(),
+                    null,
+                    needs(AlertPermissions.ALERT_READ) + " on the whole installation.");
+        }
+        if (changes.isEmpty()) {
+            return Planned.unchanged(List.of());
         }
         List<String> missing = entry.channels() == null
                 ? List.of()
@@ -199,13 +244,13 @@ class AlertRuleSetKind implements SetKind<AlertRuleEntry> {
                     "There is no channel named " + String.join(", ", missing)
                             + ". Declare it under channels, or correct the name.");
         }
-        return rule == null
+        return fresh
                 ? Planned.create(changes, List.of(), "alert-rule.create")
                 : Planned.change(changes, List.of(), List.of("alert-rule.update"));
     }
 
-    private static Planned lacking(List<Change> changes, String needed) {
-        return Planned.forbidden(changes, "You need " + needed);
+    private static String needs(String permission) {
+        return "You need " + permission;
     }
 
     /** The rule as it would be: what the entry leaves out stays. A rule of another kind keeps no condition. */
@@ -219,8 +264,9 @@ class AlertRuleSetKind implements SetKind<AlertRuleEntry> {
             scope = rule.getScope();
         }
         String runbook = entry.runbookUrl();
-        if (runbook == null && rule != null && !declared.cleared().contains(RUNBOOK)) {
-            runbook = rule.getRunbookUrl();
+        if (runbook == null && rule != null) {
+            // To an update, null says to keep it and empty text to take it away.
+            runbook = declared.cleared().contains(RUNBOOK) ? "" : rule.getRunbookUrl();
         }
         return new AlertRuleRequest(
                 entry.name(),
@@ -241,25 +287,79 @@ class AlertRuleSetKind implements SetKind<AlertRuleEntry> {
         return declared == null ? stored : declared;
     }
 
-    private List<Change> changes(AlertRuleEntry entry, AlertRuleEntity rule, AlertRuleRequest wanted, Stored stored) {
+    /** What a rule says, whether it is stored or would be. */
+    private record Facts(
+            String kind,
+            String metric,
+            String comparator,
+            String threshold,
+            String stateCondition,
+            Integer forSeconds,
+            String severity,
+            AlertScope scope,
+            Boolean enabled,
+            String runbookUrl) {
+
+        static final Facts NONE = new Facts(null, null, null, null, null, null, null, AlertScope.NONE, null, null);
+
+        static Facts of(AlertRuleEntity rule, boolean enabled, ObjectMapper json) {
+            return new Facts(
+                    rule.getKind(),
+                    rule.getMetric(),
+                    rule.getComparator(),
+                    shown(rule.getThreshold()),
+                    rule.getStateCondition(),
+                    rule.getForSeconds(),
+                    rule.getSeverity(),
+                    AlertScope.parse(rule.getScope(), json),
+                    enabled,
+                    rule.getRunbookUrl());
+        }
+
+        static Facts of(AlertRuleRequest rule, ObjectMapper json) {
+            return new Facts(
+                    rule.kind(),
+                    rule.metric(),
+                    rule.comparator(),
+                    shown(rule.threshold()),
+                    rule.stateCondition(),
+                    rule.forSeconds(),
+                    rule.severity(),
+                    AlertScope.parse(rule.scope(), json),
+                    rule.enabled(),
+                    rule.runbookUrl());
+        }
+    }
+
+    private List<Change> changes(
+            AlertRuleEntry entry, AlertRuleEntity rule, Facts then, List<UUID> notified, Stored stored) {
+        Facts now = rule == null ? Facts.NONE : Facts.of(rule, rule.isEnabled(), json);
         List<Change> changes = new ArrayList<>();
-        boolean fresh = rule == null;
-        differ(changes, "kind", fresh ? null : rule.getKind(), wanted.kind());
-        differ(changes, "metric", fresh ? null : rule.getMetric(), wanted.metric());
-        differ(changes, "comparator", fresh ? null : rule.getComparator(), wanted.comparator());
-        differ(changes, "threshold", fresh ? null : shown(rule.getThreshold()), shown(wanted.threshold()));
-        differ(changes, "stateCondition", fresh ? null : rule.getStateCondition(), wanted.stateCondition());
-        differ(changes, "forSeconds", fresh ? null : rule.getForSeconds(), wanted.forSeconds());
-        differ(changes, "severity", fresh ? null : rule.getSeverity(), wanted.severity());
-        AlertScope now = AlertScope.parse(fresh ? null : rule.getScope(), json);
-        AlertScope then = AlertScope.parse(wanted.scope(), json);
-        differ(changes, "scope.destinationPattern", now.destinationPattern(), then.destinationPattern());
-        differ(changes, "scope.subscriptionPattern", now.subscriptionPattern(), then.subscriptionPattern());
-        differ(changes, "scope.node", now.node(), then.node());
-        differ(changes, "scope.subjectPattern", now.subjectPattern(), then.subjectPattern());
-        differ(changes, "enabled", fresh ? null : rule.isEnabled(), wanted.enabled());
-        if (entry.channels() != null) {
-            List<UUID> notified = fresh ? List.of() : stored.notified().getOrDefault(rule.getId(), List.of());
+        differ(changes, "kind", now.kind(), then.kind());
+        differ(changes, "metric", now.metric(), then.metric());
+        differ(changes, "comparator", now.comparator(), then.comparator());
+        differ(changes, "threshold", now.threshold(), then.threshold());
+        differ(changes, "stateCondition", now.stateCondition(), then.stateCondition());
+        differ(changes, "forSeconds", now.forSeconds(), then.forSeconds());
+        differ(changes, "severity", now.severity(), then.severity());
+        differ(
+                changes,
+                "scope.destinationPattern",
+                now.scope().destinationPattern(),
+                then.scope().destinationPattern());
+        differ(
+                changes,
+                "scope.subscriptionPattern",
+                now.scope().subscriptionPattern(),
+                then.scope().subscriptionPattern());
+        differ(changes, "scope.node", now.scope().node(), then.scope().node());
+        differ(
+                changes,
+                "scope.subjectPattern",
+                now.scope().subjectPattern(),
+                then.scope().subjectPattern());
+        differ(changes, "enabled", now.enabled(), then.enabled());
+        if (entry.channels() != null && stored.channelNames() != null) {
             differ(
                     changes,
                     "channels",
@@ -269,7 +369,7 @@ class AlertRuleSetKind implements SetKind<AlertRuleEntry> {
                             .toList()),
                     listed(entry.channels()));
         }
-        differ(changes, RUNBOOK, fresh ? null : rule.getRunbookUrl(), wanted.runbookUrl());
+        differ(changes, RUNBOOK, now.runbookUrl(), then.runbookUrl());
         return changes;
     }
 

@@ -35,14 +35,17 @@ final class SetYaml {
     static final int MAX_DEPTH = 10;
     static final int MAX_TEXT = 4096;
 
-    private static final Set<String> NOTHING = Set.of("", "~", "null", "Null", "NULL");
+    private static final Set<String> NOTHING = Set.of("~", "null", "Null", "NULL");
 
     sealed interface Value {
         int line();
     }
 
-    /** One value as it was written; null text is YAML's null. */
+    /** One value as it was written; null text is a written null. */
     record Text(String text, int line) implements Value {}
+
+    /** Nothing was written. YAML reads that as null; here it is a mistake, as null takes away what is there. */
+    record Blank(int line) implements Value {}
 
     record Items(List<Value> items, int line) implements Value {}
 
@@ -140,6 +143,9 @@ final class SetYaml {
                 mistakes.add(document, line, null, null, "This value is longer than " + MAX_TEXT + " characters.");
                 text = "";
             }
+            if (scalar.isPlain() && text.isEmpty()) {
+                return new Blank(line);
+            }
             return new Text(scalar.isPlain() && NOTHING.contains(text) ? null : text, line);
         }
         CollectionStartEvent start = (CollectionStartEvent) event;
@@ -175,8 +181,9 @@ final class SetYaml {
                             document,
                             at,
                             null,
-                            shown(text),
-                            "It is here twice: line " + first.line() + " has it too. Remove one.");
+                            null,
+                            // The name is not repeated: under a secret it may be the secret.
+                            "This field is here twice: line " + first.line() + " has it too. Remove one.");
                 }
             } else {
                 mistakes.add(document, at, null, null, "The name of a field must be text.");

@@ -36,6 +36,16 @@ public class HeavyLimitException extends RuntimeException {
                 true);
     }
 
+    /** {@code cap} requests of {@code endpoint} run for everybody together, the most of that kind at once. */
+    public static HeavyLimitException everybody(String endpoint, int cap) {
+        return new HeavyLimitException(
+                "%d %s are already running, the most at once for everybody. Try again shortly."
+                        .formatted(cap, endpoint),
+                endpoint,
+                cap,
+                true);
+    }
+
     /** What the refused request was. */
     public String endpoint() {
         return endpoint;

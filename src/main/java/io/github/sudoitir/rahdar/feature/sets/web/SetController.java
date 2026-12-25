@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.feature.sets.web;
 import io.github.sudoitir.rahdar.feature.sets.SetPlanner;
 import io.github.sudoitir.rahdar.feature.sets.web.SetViews.PlanSetRequest;
 import io.github.sudoitir.rahdar.feature.sets.web.SetViews.SetPlanView;
+import io.github.sudoitir.rahdar.kernel.core.HeavyLimitException;
 import io.github.sudoitir.rahdar.kernel.core.HeavyRequests;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.swagger.v3.oas.annotations.Operation;
@@ -20,12 +21,17 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class SetController {
 
-    /** A plan may read thousands of topics on many clusters. */
     private static final HeavyRequests.Endpoint PLANS =
-            new HeavyRequests.Endpoint("set plans", 2, Duration.ofSeconds(90), 5_000);
+            new HeavyRequests.Endpoint("set plans", 1, Duration.ofSeconds(50), 5_000);
+
+    /** How many run at once for everybody. Together they leave half of the heavy requests to other pages. */
+    private static final int AT_ONCE = 2;
+
+    private static final String EVERYBODY = "set plans of everybody";
 
     /** Shorter than the request, so that a cluster that hangs is reported and does not end the plan. */
-    private static final Duration CLUSTERS = Duration.ofSeconds(75);
+    private static final SetPlanner.Limits LIMITS =
+            new SetPlanner.Limits(Duration.ofSeconds(40), Duration.ofSeconds(15));
 
     private final SetPlanner planner;
     private final HeavyRequests heavy;
@@ -34,16 +40,19 @@ public class SetController {
     @Operation(
             summary = "Compare a set with its clusters",
             description =
-                    "Says what applying the set would create or change now, field by field, and what stands in the"
-                            + " way. Nothing is stored and nothing is changed. Entries the set leaves out are not mentioned, and"
-                            + " fields an entry leaves out are left as they are. When the documents have mistakes the answer is a"
+                    "Says what applying the set would create or change now, field by field, what stands in the way"
+                            + " and whether you may do it. Nothing is stored and nothing is changed. Entries the set"
+                            + " leaves out are not mentioned, and fields an entry leaves out are left as they are. When the documents have mistakes the answer is a"
                             + " 422 problem of the type set-invalid, whose property problems lists all of them, each with its"
                             + " document, line, entry, field and message.")
     @PostMapping("/plan")
     public SetPlanView planSet(@Valid @RequestBody PlanSetRequest request) {
-        return heavy.run(
-                PLANS,
-                actors.resolve().displayName(),
-                _ -> SetPlanView.of(planner.plan(request.document(), request.values(), CLUSTERS)));
+        int cap = Math.min(AT_ONCE, Math.max(1, heavy.installationCap() / 2));
+        return heavy.run(PLANS, actors.resolve().displayName(), _ -> {
+            try (HeavyRequests.Permit _ = heavy.tryKeyed(EVERYBODY, cap, PLANS.time())
+                    .orElseThrow(() -> HeavyLimitException.everybody(PLANS.name(), cap))) {
+                return SetPlanView.of(planner.plan(request.document(), request.values(), LIMITS));
+            }
+        });
     }
 }

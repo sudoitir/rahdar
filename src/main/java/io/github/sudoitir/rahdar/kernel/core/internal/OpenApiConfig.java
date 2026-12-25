@@ -386,7 +386,8 @@ class OpenApiConfig {
         mistake.addProperty(
                 "message",
                 new StringSchema()
-                        .description("What is wrong and what to do. It never repeats a value.")
+                        .description("What is wrong and what to do. It may repeat the name of a cluster, an entry or a"
+                                + " field, and no other value.")
                         .example("It must be a whole number."));
         return mistake;
     }

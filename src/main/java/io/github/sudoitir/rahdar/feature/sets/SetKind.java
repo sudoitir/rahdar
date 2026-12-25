@@ -39,6 +39,16 @@ public interface SetKind<E extends Record> {
         return Set.of();
     }
 
+    /** The fields that say where a secret is. What else is written in one may be the secret, so it is not repeated. */
+    default Set<String> secrets() {
+        return Set.of();
+    }
+
+    /** The most entries of the kind in a set; the limit of the whole set holds as well. */
+    default int most() {
+        return Integer.MAX_VALUE;
+    }
+
     /** What the fields' own rules cannot say. */
     default void check(E entry, Mistakes mistakes) {}
 
@@ -48,7 +58,8 @@ public interface SetKind<E extends Record> {
     /**
      * What applying each entry would do, in their order. Nothing is changed. It is run as the caller and says what they
      * may not do or know in the answer: it uses the quiet checks, as a refusal for each entry would fill the audit trail.
-     * What is thrown makes every entry unknown.
+     * What is thrown makes every entry unknown. A permission the caller lacks to make a change is told beside it, and
+     * hides neither the change nor what stands in its way.
      */
     List<Planned> plan(SetPlace place, List<Declared<E>> entries);
 

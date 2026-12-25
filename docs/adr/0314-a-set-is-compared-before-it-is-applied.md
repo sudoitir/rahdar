@@ -14,7 +14,8 @@ first part, `POST /sets/plan`, reads and compares, and changes nothing.
 
 1. **One format for every kind.** A set is YAML with `format: 1`, a name, its clusters under names of its own, and a list
    for each kind of entry. A second file says which registered cluster each name is and holds the values that differ between
-   environments. A field that is left out is left alone; null takes an override away.
+   environments. A field that is left out is left alone; a written null takes an override away, and a blank is a mistake.
+   Clusters are known by name and environment, never by id.
 2. **One engine, and a kind is one class.** `SetKind` reads, checks and plans its own entries. A new kind, for any system,
    implements it and nothing else. Every change goes through the operations that exist, with their permissions, creation
    rules, approvals and audit.
@@ -33,21 +34,38 @@ read without a request.
 
 ## How a plan stays honest
 
-- An entry is one of create, change, unchanged, blocked, forbidden or unknown. A cluster that does not answer, and a topic
-  the account may not describe, are unknown and never create.
+- An entry is one of create, change, unchanged, blocked or unknown. A cluster that does not answer, and a topic the account
+  may not describe, are unknown and never create. More states will come, such as removal, and clients must accept them.
+- Whether the caller may make the change is told beside the state, with the permission they lack. It hides neither the change
+  nor what blocks it, so a read-only token in a pipeline sees the whole plan.
 - A cluster the caller may not see gets the words of one that does not exist, and an entry they may not read says nothing
   about whether it exists.
-- Topics are asked for by name, in batches of 500, so the cost follows the set and not the cluster. The cluster itself
-  checks the changes, with the requests' validate-only option.
-- Every mistake in the files is told at once, with its line, its entry and what to do. No message repeats a value.
+- Topics are asked for by name, in batches of 500, so the cost follows the set and not the cluster. Kafka itself checks the
+  changes of topics and quotas, with the requests' validate-only option. It has none for access rules, so those are checked
+  against the operations each type of resource has.
+- What Rahdar keeps, alert rules and channels, is planned first and apart. Each cluster has a time limit of its own, keeps what
+  it answered before it hung, and one that got no turn says that it was not asked.
+- Every mistake in the files is told at once, with its line, its entry and what to do. A message may repeat the name of a
+  cluster, an entry or a field, and no other value; under a secret it repeats nothing.
 - Anchors, aliases and tags are refused. That stops documents that grow when they are read, and a reviewer sees what is
   written.
+- The etag covers both files, what was found and what would change, and not the caller's permissions: somebody who asks and
+  somebody who approves get the same one when they may see the same. Applying will plan again and compare the etag.
 
 ## Consequences
 
 - Alert rules and channels are in the database, so they are planned also while their cluster does not answer.
 - A plan cannot tell whether a stored secret is the one a reference names, and says so.
-- What is in a plan can change before it is applied. Its etag names exactly what was seen.
+- What is in a plan can change before it is applied. Its etag then differs.
+- A setting that equals the broker's default is not written to the topic. The plan says so.
+
+## Open until sets are applied
+
+- Who may use a set's name. Two teams that both write `set: orders` would share what it owns.
+- A structured key for what a set owns. The name of an access rule is a sentence.
+- `SetKind` returns text for people. Applying needs the change itself, so that it is not worked out twice.
+- A new reference for a stored secret is not seen as a change.
+- Taking a runbook address away: an update takes null as keep, so applying has to send empty text.
 
 ## Alternatives considered
 
